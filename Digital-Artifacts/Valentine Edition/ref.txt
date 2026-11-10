@@ -1,0 +1,13 @@
+Valentine Edition recipient integration, schema/template version 2.
+
+Private data is returned by the Forever Link recipient API after capability and
+optional server-side PIN verification. No expected PIN or default password is
+present in the recipient payload or browser configuration.
+
+Required fields: recipient, sender, message, first_meeting, first_date,
+proposal_date, promise, bucket_list, and five ordered photos {id, url}.
+Optional field: final_message.
+
+Dates use YYYY-MM-DD and render from UTC midnight. Config adaptation validates
+the entire payload before the native page starts. Personalized text is inserted
+as text; private media URLs must match the authorized session's media gateway.

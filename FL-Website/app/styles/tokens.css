@@ -1,0 +1,18 @@
+:root {
+  color-scheme: light;
+  --ink: #171718;
+  --ink-soft: #343337;
+  --muted: #6f7078;
+  --quiet: #9999a0;
+  --paper: #faf9f7;
+  --paper-white: #fdfcfb;
+  --rule: rgba(57, 47, 45, .19);
+  --accent: #f52f4c;
+  --accent-dark: #88192f;
+  --wine: #68122a;
+  --serif: 'Iowan Old Style', 'Baskerville', 'Palatino Linotype', Georgia, serif;
+  --sans: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --max-width: 1460px;
+  --gutter: clamp(24px, 8vw, 144px);
+  --aura-dark-wine: radial-gradient(ellipse at 8% 18%, #9f3b575c, transparent 60%), radial-gradient(ellipse at 96% 90%, #4a55745c, transparent 62%), #3e131b;
+}

@@ -1,0 +1,44 @@
+.mesh {
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+  overflow: hidden;
+  pointer-events: none;
+  background: #faf9f7;
+  contain: strict;
+}
+.reviewMesh {
+  display: none;
+  position: fixed;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 100lvh;
+  overflow: hidden;
+  pointer-events: none;
+  background: #faf9f7;
+  contain: strict;
+}
+.reviewColors { position: absolute; inset: 0; opacity: var(--review-aura-reveal, 0); }
+.cloud {
+  position: absolute;
+  left: -44vw;
+  top: -55lvh;
+  width: 88vw;
+  height: 110lvh;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, var(--cloud-color), transparent 70%);
+  will-change: transform, opacity;
+}
+.cloud:nth-child(1) { --cloud-color: #ffc1d1; transform: translate3d(12vw, 20lvh, 0); opacity: .60; }
+.cloud:nth-child(2) { --cloud-color: #b9d4ff; transform: translate3d(96vw, 72lvh, 0) scale(1.05); opacity: .60; }
+.cloud:nth-child(3) { --cloud-color: #cfc0f5; transform: translate3d(82vw, 94lvh, 0) scale(.9); opacity: .52; }
+.cloud:nth-child(4) { --cloud-color: #ffdabd; transform: translate3d(-6vw, 85lvh, 0) scale(.8); opacity: .42; }
+@media (max-width: 600px) {
+  .cloud { left: -70vw; width: 140vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cloud { will-change: auto; }
+}

@@ -1,0 +1,165 @@
+import { expect, test, type Page } from '@playwright/test';
+import { setupBackendBoundary } from './helpers/backend-fixtures';
+
+const api = 'https://wbmymigalgpaictdhxhq.supabase.co/functions/v1/foreverlink-api';
+const orderId = '9ec568f1-1971-4eba-8ae1-e1ea4b2501f8';
+const photoIds = [1, 2, 3, 4, 5].map(number => `${number}a2463c7-2134-4bfa-b479-d9fc3487bb4${number}`);
+const musicIds = ['6a2463c7-2134-4bfa-b479-d9fc3487bb46', '7a2463c7-2134-4bfa-b479-d9fc3487bb47'];
+const replacementId = '8a2463c7-2134-4bfa-b479-d9fc3487bb48';
+const now = '2026-11-10T10:00:00.000Z';
+type Product = 'promises-i-made' | 'warm-of-kiss' | 'melody-secret' | 'valentine-edition';
+const titles: Record<Product, string> = { 'promises-i-made': 'Promises I made', 'warm-of-kiss': 'Warm of Kiss', 'melody-secret': 'Melody Secret', 'valentine-edition': 'Valentine Edition' };
+
+async function setup(page: Page, template: Product, initial: Record<string, unknown>, options: { version?: number; locked?: boolean } = {}) {
+  await setupBackendBoundary(page, { signedIn: true });
+  const version = options.version ?? 2;
+  const order = { id: orderId, reference: 'FL-O-PRODUCTS', product_id: 'product', product_title: titles[template], template_key: template, template_version: version, kind: 'paid', status: 'ACCEPTED', fulfilment_status: 'draft', role: 'purchaser_owner', amount_minor: 6900, currency: 'INR', created_at: now, paid_at: null, ready_at: null, delivered_at: null, expires_at: null };
+  let locked = Boolean(options.locked), data = initial;
+  let uploads = [...photoIds.map((id, index) => ({ id, filename: `memory-${index + 1}.jpg`, content_type: 'image/jpeg', size_bytes: 1024, status: 'ready' })), ...musicIds.map((id, index) => ({ id, filename: `song-${index + 1}.mp3`, content_type: 'audio/mpeg', size_bytes: 2048, status: 'ready' }))];
+  let prepared: { id: string; filename: string; content_type: string; size_bytes: number; status: string };
+  const commands: { action: string; payload: Record<string, unknown> }[] = [];
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route(api, async route => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const command = route.request().postDataJSON();
+    const json = (result: unknown) => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify({ data: result }) });
+    commands.push(command);
+    if (command.action === 'orders.list') return json({ orders: [order], tickets: [], payments: [] });
+    if (command.action === 'personalizations.get') return json({ template_key: template, template_version: version, personalization: { schema_version: version, data, locked_at: locked ? now : null, submitted_at: locked ? now : null }, uploads });
+    if (command.action === 'personalizations.update') { data = command.payload.data; return json({ saved: true }); }
+    if (command.action === 'personalizations.lock') { locked = true; return json({ locked: true }); }
+    if (command.action === 'uploads.prepare') { prepared = { id: replacementId, filename: command.payload.filename, content_type: command.payload.content_type, size_bytes: command.payload.size_bytes, status: 'ready' }; return json({ upload: { ...prepared, signed_url: 'https://upload.example/product-file' } }); }
+    if (command.action === 'uploads.complete') { uploads.push(prepared); return json({ ready: true }); }
+    if (command.action === 'uploads.delete') { uploads = uploads.filter(file => file.id !== command.payload.upload_id); return json({ deleted: true }); }
+    if (command.action === 'reviews.eligibility') return json({ reviews: [], orders: [] });
+    return route.fallback();
+  });
+  await page.route('https://upload.example/**', route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' } }));
+  await page.goto('/account');
+  const card = page.getByRole('article').filter({ hasText: 'FL-O-PRODUCTS' });
+  await expect(card).toBeVisible();
+  await card.getByText('Edit personalization', { exact: true }).click();
+  await expect(card.getByRole('button', { name: 'Save draft', exact: true })).toBeVisible();
+  return { card, commands, errors };
+}
+
+test('Promises pairs five bounded promises with five ordered private photos and preserves replacements', async ({ page }) => {
+  const { card, commands, errors } = await setup(page, 'promises-i-made', { recipient: 'Alex', promises: ['One', 'Two', 'Three', 'Four', 'Five'], photos: [...photoIds] });
+  await expect(card.getByRole('group', { name: /^Photo [1-5]$/ })).toHaveCount(5);
+  await expect(card.getByLabel('Your name', { exact: true })).toHaveCount(0);
+  await expect(card.getByLabel('Your message', { exact: true })).toHaveCount(0);
+  await expect(card.getByLabel('Upload music', { exact: true })).toHaveCount(0);
+  for (let number = 1; number <= 5; number++) await expect(card.getByLabel(`Promise ${number}`, { exact: true })).toHaveAttribute('maxlength', '1000');
+  await card.getByLabel('Promise 5', { exact: true }).fill('I will always make time for us.');
+  await card.getByRole('checkbox').check();
+  await card.getByRole('button', { name: 'Remove photo 3', exact: true }).click();
+  await expect(card.getByRole('group', { name: 'Photo 4', exact: true })).toContainText('memory-4.jpg');
+  await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeDisabled();
+  await card.getByLabel('Upload photo 3', { exact: true }).setInputFiles({ name: 'replacement.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('private fixture') });
+  await expect(card.getByRole('group', { name: 'Photo 3', exact: true })).toContainText('replacement.jpg');
+  await card.getByRole('button', { name: 'Move photo 5 earlier', exact: true }).click();
+  await expect(card.getByRole('group', { name: 'Photo 4', exact: true })).toContainText('memory-5.jpg');
+  await expect(card.getByLabel('Choose photo 2', { exact: true }).locator(`option[value="${photoIds[0]}"]`)).toHaveCount(0);
+  await card.locator('summary').filter({ hasText: /^Unused private uploads/ }).click();
+  await card.getByRole('button', { name: 'Delete unused memory-3.jpg', exact: true }).click();
+  await card.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(card.getByRole('status')).toContainText('draft saved');
+  expect(commands.filter(command => command.action === 'personalizations.update').at(-1)?.payload).toMatchObject({ schema_version: 2, data: { recipient: 'Alex', promises: ['One', 'Two', 'Three', 'Four', 'I will always make time for us.'], photos: [photoIds[0], photoIds[1], replacementId, photoIds[4], photoIds[3]] } });
+  expect(commands.filter(command => command.action === 'uploads.delete').map(command => command.payload.upload_id)).toEqual([photoIds[2]]);
+  await page.screenshot({ path: `/tmp/promises-form-${test.info().project.name}.png`, fullPage: true });
+  await card.getByRole('button', { name: 'Lock reviewed content' }).click();
+  await expect(card).toContainText('Your reviewed content is locked.');
+  await expect(card.getByLabel('Promise 1', { exact: true })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('Warm uses photos only, saves an empty draft, and locks only five distinct ready photos', async ({ page }) => {
+  const { card, commands, errors } = await setup(page, 'warm-of-kiss', {});
+  await expect(card.getByRole('group', { name: /^Photo [1-5]$/ })).toHaveCount(5);
+  await expect(card.getByLabel('Their name', { exact: true })).toHaveCount(0);
+  await expect(card.getByLabel('Your name', { exact: true })).toHaveCount(0);
+  await expect(card.locator('textarea')).toHaveCount(0);
+  await expect(card.locator('input[type=file]')).toHaveCount(5);
+  await card.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(card.getByRole('status')).toContainText('draft saved');
+  expect(commands.filter(command => command.action === 'personalizations.update').at(-1)?.payload.data).toEqual({});
+  await card.getByRole('checkbox').check();
+  await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeDisabled();
+  for (let index = 0; index < photoIds.length; index++) {
+    await card.getByLabel(`Choose photo ${index + 1}`, { exact: true }).selectOption(photoIds[index]);
+    await expect(card.getByRole('group', { name: `Photo ${index + 1}`, exact: true })).toContainText(`memory-${index + 1}.jpg`);
+  }
+  await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeEnabled();
+  await card.getByRole('button', { name: 'Lock reviewed content' }).click();
+  await expect(card).toContainText('Your reviewed content is locked.');
+  expect(errors).toEqual([]);
+});
+
+test('Melody validates the optional username and preserves two optional ordered music slots', async ({ page }) => {
+  const { card, commands, errors } = await setup(page, 'melody-secret', { recipient: 'Alex', message: 'This song is for you.', music: [...musicIds] });
+  await expect(card.getByRole('group', { name: /^Music [12]$/ })).toHaveCount(2);
+  await expect(card.getByRole('group', { name: /^Photo/ })).toHaveCount(0);
+  await expect(card.getByLabel('Your name', { exact: true })).toHaveCount(0);
+  await expect(card.getByLabel('Your message', { exact: true })).toHaveAttribute('maxlength', '10000');
+  const username = card.getByLabel('Instagram username (optional)', { exact: true });
+  await expect(username).toHaveAttribute('maxlength', '30');
+  await username.fill('https://instagram.com/alex');
+  await card.getByRole('checkbox').check();
+  await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeDisabled();
+  await username.fill('alex.music_1');
+  await card.getByRole('button', { name: 'Move music 2 earlier', exact: true }).click();
+  await expect(card.getByRole('group', { name: 'Music 1', exact: true })).toContainText('song-2.mp3');
+  await expect(card.getByLabel('Choose music 2', { exact: true }).locator(`option[value="${musicIds[1]}"]`)).toHaveCount(0);
+  await card.getByLabel('Upload music 2', { exact: true }).setInputFiles({ name: 'replacement.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('private song fixture') });
+  await expect(card.getByRole('group', { name: 'Music 2', exact: true })).toContainText('replacement.mp3');
+  await card.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(card.getByRole('status')).toContainText('draft saved');
+  expect(commands.filter(command => command.action === 'personalizations.update').at(-1)?.payload).toMatchObject({ schema_version: 2, data: { instagram: 'alex.music_1', music: [musicIds[1], replacementId] } });
+  await card.getByRole('button', { name: 'Remove music 1', exact: true }).click();
+  await expect(card.getByRole('group', { name: 'Music 2', exact: true })).toContainText('replacement.mp3');
+  await card.getByRole('button', { name: 'Remove music 2', exact: true }).click();
+  await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeEnabled();
+  await card.getByRole('button', { name: 'Lock reviewed content' }).click();
+  await expect(card).toContainText('Your reviewed content is locked.');
+  expect(commands.filter(command => command.action === 'personalizations.update').at(-1)?.payload.data).toMatchObject({ music: [] });
+  expect(errors).toEqual([]);
+});
+
+test('Valentine requires real calendar dates, promise and bucket list, and keeps PIN outside content', async ({ page }) => {
+  const { card, commands, errors } = await setup(page, 'valentine-edition', { recipient: 'Alex', sender: 'Sam', message: 'Our story.', photos: [...photoIds], first_meeting: '2025-02-30', first_date: '2025-03-01', proposal_date: '2025-04-01', promise: 'Always us.', bucket_list: 'See the sea together.' });
+  await expect(card.getByRole('group', { name: /^Photo [1-5]$/ })).toHaveCount(5);
+  await expect(card.getByLabel('Your promise', { exact: true })).toHaveAttribute('maxlength', '1000');
+  await expect(card.getByLabel('Your bucket list', { exact: true })).toHaveAttribute('maxlength', '2000');
+  await expect(card.getByLabel('Final message (optional)', { exact: true })).toHaveAttribute('maxlength', '1000');
+  await card.getByRole('checkbox').check();
+  await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeDisabled();
+  await card.getByLabel('First meeting', { exact: true }).fill('2024-02-29');
+  await card.getByLabel('Your bucket list', { exact: true }).fill('');
+  await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeDisabled();
+  await card.getByLabel('Your bucket list', { exact: true }).fill('See the sea together.');
+  await card.getByLabel('Final message (optional)', { exact: true }).fill('Every day, I choose you.');
+  await card.getByLabel('Optional gift PIN', { exact: true }).fill('123456');
+  await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeEnabled();
+  await page.screenshot({ path: `/tmp/valentine-form-${test.info().project.name}.png`, fullPage: true });
+  await card.getByRole('button', { name: 'Lock reviewed content' }).click();
+  await expect(card).toContainText('Your reviewed content is locked.');
+  const update = commands.filter(command => command.action === 'personalizations.update').at(-1)?.payload;
+  expect(update).toMatchObject({ schema_version: 2, pin: '123456', data: { first_meeting: '2024-02-29', first_date: '2025-03-01', proposal_date: '2025-04-01', final_message: 'Every day, I choose you.' } });
+  expect(update?.data).not.toHaveProperty('pin');
+  expect(errors).toEqual([]);
+});
+
+test('historical schema 1 product orders keep their broad existing editor', async ({ page }) => {
+  const { card } = await setup(page, 'promises-i-made', { recipient: 'Alex', sender: 'Sam', message: 'Earlier content.' }, { version: 1 });
+  await expect(card.getByLabel('Your name', { exact: true })).toHaveValue('Sam');
+  await expect(card.getByLabel('Your message', { exact: true })).toHaveValue('Earlier content.');
+  await expect(card.getByLabel('Add a file', { exact: true })).toHaveAttribute('accept', /video\/mp4,application\/pdf/);
+  await expect(card.getByLabel('Promise 1', { exact: true })).toHaveCount(0);
+});
+
+for (const template of Object.keys(titles) as Product[]) test(`${template} exposes the private gift controls from its persisted version`, async ({ page }) => {
+  const { card } = await setup(page, template, {});
+  expect(await card.getByRole('region', { name: 'Gift access' }).count()).toBe(1);
+  await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toBeVisible();
+});

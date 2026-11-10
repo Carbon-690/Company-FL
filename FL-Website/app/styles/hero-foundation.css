@@ -1,0 +1,62 @@
+@font-face {
+  font-family: 'Forever Link Editorial';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/assets/fonts/cormorant-garamond/medium-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Forever Link Editorial';
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/assets/fonts/cormorant-garamond/medium-italic-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Forever Link Interface';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/assets/fonts/dm-sans/variable-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Forever Link Sunset Text';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/eb-garamond/regular-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Forever Link Sunset';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/dm-serif-display/regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Forever Link Sunset';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/dm-serif-display/italic.woff2') format('woff2');
+}
+
+/* These tokens are consumed only by the hero and its homepage navigation. */
+:where([data-cinematic-experience], [data-aura-section='hero'], [data-forever-header]) {
+  --hero-burgundy: #bd1631;
+  --hero-coral: #f33e59;
+  --hero-ink: #382735;
+  --hero-slate: #6f7986;
+  --hero-muted: #684e5d;
+  --hero-ivory: #fff9f6;
+  --hero-icon-paper: #f7e6e4;
+  --hero-rule: #6e2f4826;
+  --hero-heading-font: 'Forever Link Sunset', Georgia, 'Times New Roman', serif;
+  --hero-interface-font: 'Forever Link Interface', 'DM Sans', var(--sans);
+  --hero-gutter: clamp(28px, 5.55vw, 100px);
+}

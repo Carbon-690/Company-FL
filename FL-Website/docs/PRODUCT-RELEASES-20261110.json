@@ -1,0 +1,128 @@
+{
+  "deployments": [
+    {
+      "project": "promises-i-made",
+      "id": "07e5aba6-abe5-4a9f-b7cf-0ef167999c19",
+      "url": "https://07e5aba6.promises-i-made.pages.dev",
+      "release_identity": "026c143c06e4483a2de21fc8f394cfc8ef4a32aaa1019114b2fc256beffc8003",
+      "origin": "https://promises-i-made.foreverlink.online",
+      "source_release_identity": "8f9bf71045213c97fe237186d73f3d6c0422d93063f423cfd21e43706cc013bd",
+      "environment": "production",
+      "status": "success"
+    },
+    {
+      "project": "warm-of-kiss",
+      "id": "e0532ae5-65ce-477f-8480-4f205afa4ded",
+      "url": "https://e0532ae5.warm-of-kiss.pages.dev",
+      "environment": "production",
+      "stage": {
+        "name": "queued",
+        "started_on": null,
+        "ended_on": null,
+        "status": "idle"
+      },
+      "release_identity": "ee0a47d59188e2dfd4b7c980e47a141d8c53102170ab11c98bed78cba6a77a7d",
+      "origin": "https://warm-of-kiss.foreverlink.online",
+      "source_release_identity": "13510b9c132ce704aa6b9764446d90819a2d0cc6f65eeab16c25a2d35acae938",
+      "status": "success"
+    },
+    {
+      "project": "melody-secret",
+      "id": "35727f09-0714-4822-bf6e-129f5dc0ee0c",
+      "url": "https://35727f09.melody-secret.pages.dev",
+      "environment": "production",
+      "stage": {
+        "name": "queued",
+        "started_on": null,
+        "ended_on": null,
+        "status": "idle"
+      },
+      "release_identity": "18adcc1ecd5afadd6d4bd442491293d2778058ef8d84839bcc6deb4e3eabcf8f",
+      "origin": "https://melody-secret.foreverlink.online",
+      "source_release_identity": "a7f07ff7c8adc2fcae1eb8b3d87d4dc9a940bd0a81b14b876b221063c73493d4",
+      "status": "success"
+    },
+    {
+      "project": "valentine-edition",
+      "id": "1cacbf73-d64a-497e-aee8-9e4c96415e85",
+      "url": "https://1cacbf73.valentine-edition.pages.dev",
+      "environment": "production",
+      "stage": {
+        "name": "queued",
+        "started_on": null,
+        "ended_on": null,
+        "status": "idle"
+      },
+      "release_identity": "7e71fe6f41420b830737135a7bef8f6aad08a05186de495f46b4c9f317f12a19",
+      "origin": "https://valentine-edition.foreverlink.online",
+      "source_release_identity": "d5c2f800b98bb79d7dd798c1ff68df44b840fb0f63c238e01dedae78fffc28ec",
+      "status": "success"
+    }
+  ],
+  "public_verification": [
+    {
+      "project": "promises-i-made",
+      "origin": "https://promises-i-made.foreverlink.online",
+      "release_identity": "026c143c06e4483a2de21fc8f394cfc8ef4a32aaa1019114b2fc256beffc8003",
+      "checked_public_paths": 24,
+      "expected_public_paths": 24,
+      "security_headers_checked": [
+        "Content-Security-Policy",
+        "Referrer-Policy",
+        "X-Content-Type-Options",
+        "X-Frame-Options",
+        "X-Robots-Tag",
+        "Permissions-Policy"
+      ],
+      "failures": []
+    },
+    {
+      "project": "warm-of-kiss",
+      "origin": "https://warm-of-kiss.foreverlink.online",
+      "release_identity": "ee0a47d59188e2dfd4b7c980e47a141d8c53102170ab11c98bed78cba6a77a7d",
+      "checked_public_paths": 28,
+      "expected_public_paths": 28,
+      "security_headers_checked": [
+        "Content-Security-Policy",
+        "Referrer-Policy",
+        "X-Content-Type-Options",
+        "X-Frame-Options",
+        "X-Robots-Tag",
+        "Permissions-Policy"
+      ],
+      "failures": []
+    },
+    {
+      "project": "melody-secret",
+      "origin": "https://melody-secret.foreverlink.online",
+      "release_identity": "18adcc1ecd5afadd6d4bd442491293d2778058ef8d84839bcc6deb4e3eabcf8f",
+      "checked_public_paths": 28,
+      "expected_public_paths": 28,
+      "security_headers_checked": [
+        "Content-Security-Policy",
+        "Referrer-Policy",
+        "X-Content-Type-Options",
+        "X-Frame-Options",
+        "X-Robots-Tag",
+        "Permissions-Policy"
+      ],
+      "failures": []
+    },
+    {
+      "project": "valentine-edition",
+      "origin": "https://valentine-edition.foreverlink.online",
+      "release_identity": "7e71fe6f41420b830737135a7bef8f6aad08a05186de495f46b4c9f317f12a19",
+      "checked_public_paths": 38,
+      "expected_public_paths": 38,
+      "security_headers_checked": [
+        "Content-Security-Policy",
+        "Referrer-Policy",
+        "X-Content-Type-Options",
+        "X-Frame-Options",
+        "X-Robots-Tag",
+        "Permissions-Policy"
+      ],
+      "failures": []
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+project_id = "wbmymigalgpaictdhxhq"
+
+[functions.foreverlink-api]
+# Handler validates end-user sessions via Auth; webhook/worker use distinct secrets.
+verify_jwt = false
+entrypoint = "./functions/foreverlink-api/index.ts"

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>Our Love Story</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Quicksand:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+<body>
+    <section id="access-screen" aria-labelledby="access-heading">
+        <div class="access-card">
+            <div class="access-heart" aria-hidden="true">💗</div>
+            <h1 id="access-heading">Opening your gift…</h1>
+            <p id="access-message" role="status" aria-live="polite">Checking your private gift link.</p>
+            <form id="pin-form" hidden>
+                <label for="gift-pin">Gift PIN</label>
+                <input id="gift-pin" type="password" inputmode="numeric" autocomplete="off" required minlength="6" maxlength="12" pattern="[0-9]{6,12}" aria-describedby="pin-hint">
+                <p id="pin-hint">Use 6 to 12 digits.</p>
+                <button id="unlock-btn" type="submit">Unlock gift</button>
+            </form>
+            <button id="retry-btn" type="button" hidden>Try again</button>
+            <noscript><p>Please enable JavaScript to open this gift.</p></noscript>
+        </div>
+    </section>
+    <div id="preview-label" hidden>Private owner preview · This is not the recipient share link</div>
+    <div id="gift-content" hidden>
+
+    
+    <div id="scroll-progress"></div>
+    <div class="floating-hearts" id="floating-hearts"></div>
+
+    <div id="main-content" >
+        
+        <div class="music-btn" id="music-toggle" role="button" tabindex="0" aria-label="Toggle music">
+            <i class="fas fa-music" id="music-icon"></i>
+        </div>
+        <audio id="bg-music" loop>
+            
+        </audio>
+        <audio id="sfx-flip" data-template-src="asset/flip.mp3"></audio>
+        <audio id="sfx-pop" data-template-src="asset/pop.mp3"></audio>
+        <audio id="sfx-scratch" data-template-src="asset/scratch.mp3"></audio>
+        <audio id="sfx-open" data-template-src="asset/open.mp3"></audio>
+
+        <audio id="sfx-boing" data-template-src="asset/boing.mp3"></audio>
+        <audio id="sfx-cheer" data-template-src="asset/Cheer.mp3" preload="auto"></audio>
+
+        <div class="container">
+            <h1 class="reveal" data-couple-names></h1>
+            <p class="subtitle reveal">A Valentine's Journey</p>
+
+            <div id="love-timer" class="reveal">
+                <div class="time-box"><span id="days">0</span><p>Days</p></div>
+                <div class="time-box"><span id="hours">0</span><p>Hours</p></div>
+                <div class="time-box"><span id="minutes">0</span><p>Mins</p></div>
+                <div class="time-box"><span id="seconds">0</span><p>Secs</p></div>
+            </div>
+
+            <h2 class="reveal">Our Journey</h2>
+            <div id="timeline-container" class="timeline-container reveal"></div>
+
+            <h2 class="reveal">Captured Moments</h2>
+            <p class="instruction reveal">(Tap to flip)</p>
+            <div class="gallery-grid reveal" id="gallery-container"></div>
+
+            <h2 class="reveal">Our Bucket List</h2>
+            <div class="bucket-list reveal" id="bucket-list"></div>
+
+            <h2 class="reveal">Your Surprise</h2>
+            <div class="scratch-container reveal">
+                <div class="scratch-card">
+                    <div class="scratch-content">
+                        <h3 id="coupon-title">Prize</h3>
+                        <p id="coupon-text">Loading...</p>
+                    </div>
+                    <canvas id="scratch-canvas"></canvas>
+                </div>
+                <p class="instruction">Scratch to reveal!</p>
+            </div>
+
+            <h2 class="reveal">Letter For You</h2>
+            <div class="envelope-container reveal">
+                <div class="envelope-wrapper" id="envelope-wrapper">
+                    <div class="envelope-flap"></div>
+                    <div class="envelope-pocket"></div>
+                    <div class="envelope-body">
+                         <div class="heart-seal"></div>
+                    </div>
+                    <div class="card-stack" id="card-stack"></div>
+                </div>
+            </div>
+            <p class="instruction reveal">Tap the seal to open!</p>
+
+            <div class="final-section reveal">
+                <div class="liquid-glass-card" id="question-card">
+                    <div class="liquid-content">
+                        <h2 class="glowing-text" id="final-msg">Will you be my Valentine?</h2>
+                        <div class="btn-group">
+                            <button class="yes-btn" id="yes-btn">Yes! 💖</button>
+                            <button class="no-btn" id="no-btn">No 😢</button>
+                        </div>
+                    </div>
+                    <div class="bubble b1"></div>
+                    <div class="bubble b2"></div>
+                </div>
+            </div>
+            
+            <p class="footer-credit">designed by Foreverlink.</p>
+        </div>
+    </div>
+
+<div id="celebration-overlay" class="modal-hidden">
+        <div class="celebration-glass-card">
+            <h2 class="celebration-title">You are my home 🏠</h2>
+            <div class="celebration-divider"></div>
+            <p id="celebration-text"></p>
+            <i class="fas fa-heart pulse-heart final-heart"></i>
+        </div>
+    </div>
+
+    </div>
+    <script type="module" src="script.js"></script>
+</body>
+</html>

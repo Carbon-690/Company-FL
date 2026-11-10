@@ -1,0 +1,47 @@
+/* React Router restores a saved position before hydration. Smooth scrolling
+   and browser anchoring must not move it again as the pinned layout initializes. */
+:global(html:has([data-cinematic-experience])) { scroll-behavior: auto; overflow-anchor: none; }
+.experience {
+  --cinematic-hero-height: 100svh;
+  --cinematic-intro-extra: 95svh;
+  --cinematic-stage-top: 0px;
+  --cinematic-story-travel: 500svh;
+  position: relative;
+  overflow-anchor: none;
+}
+.introTrack { position: relative; isolation: isolate; z-index: 2; }
+.introStage { position: relative; }
+.headerSpace { height: 64px; }
+@media (max-width: 600px) { .headerSpace { display: none; } }
+@media (max-height: 570px) and (min-width: 601px) { .headerSpace { height: 52px; } }
+.heroLayer { position: relative; z-index: 2; background: var(--paper); transform-origin: 50% 45%; pointer-events: auto; }
+/* Native stops follow the existing pinned timeline; they add no visual layout. */
+.snapStops { display: none; position: absolute; inset: 0; pointer-events: none; }
+.experience[data-motion='cinematic'][data-snap-ready='true'][data-snap-enabled='true'] .snapStops { display: block; }
+.snapStop { position: absolute; left: 0; right: 0; height: var(--cinematic-snap-viewport); scroll-snap-align: start; scroll-snap-stop: always; }
+.heroSnap { top: 0; height: var(--cinematic-hero-height); }
+.heroReadingSnap { top: max(0px, calc(var(--cinematic-hero-height) - var(--cinematic-snap-viewport))); scroll-snap-stop: normal; }
+.lastSnap { height: max(var(--cinematic-snap-viewport), var(--cinematic-snap-tail, 0px)); }
+@media (max-width: 767px) and (pointer: coarse) {
+  /* Bound the final story stop so a fast swipe decelerates at reviews. The
+     hook releases snapping once that gesture settles, leaving reviews native. */
+  .experience[data-review-brake='true'] .lastSnap { height: var(--cinematic-snap-viewport); }
+  :global(html:has([data-cinematic-experience][data-motion='cinematic'][data-review-brake='true'][data-snap-enabled='true']) [data-reviews]) {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+}
+:global(html:has([data-cinematic-experience][data-motion='cinematic'][data-snap-ready='true'][data-snap-enabled='true'])) { scroll-snap-type: y mandatory; }
+/* Keep the document-end keyboard target reachable while inside the story.
+   Snap enforcement is off by the time ordinary content is reached. */
+:global(html:has([data-cinematic-experience][data-snap-enabled='true']) footer) { scroll-snap-align: end; }
+:global(html:has([role='dialog'])) { scroll-snap-type: none; }
+.experience[data-motion='cinematic'] .introTrack { height: calc(var(--cinematic-hero-height) + var(--cinematic-intro-extra)); pointer-events: none; }
+.experience[data-motion='cinematic'] .introStage { position: sticky; top: var(--cinematic-stage-top); height: var(--cinematic-hero-height); overflow: hidden; background: transparent; }
+.experience[data-motion='cinematic'] .heroLayer { position: absolute; inset: 0; will-change: opacity; }
+@media (max-width: 600px) { .experience { --cinematic-hero-height: max(100svh, 179vw); } }
+@media (prefers-reduced-motion: reduce) {
+  .experience .introTrack { height: auto; }
+  .experience .introStage { position: relative; top: 0; height: auto; overflow: visible; }
+  .experience .heroLayer { position: relative; opacity: 1 !important; }
+}

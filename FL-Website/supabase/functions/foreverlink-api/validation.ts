@@ -1,0 +1,84 @@
+export type Payload = Record<string, unknown>;
+export class ApiError extends Error {
+  status:number; code:string;
+  constructor(status:number,code:string,message:string) { super(message); this.status=status; this.code=code; }
+}
+export const fail=(status:number,code:string,message:string):never=>{throw new ApiError(status,code,message);};
+export const fields:Record<string,string[]>={
+  'gifts.prepare':['order_id'],'gifts.preview':['order_id'],'gifts.link':['order_id'],
+  'catalog.list':[], 'orders.list':[], 'orders.get':['order_id'], 'orders.draft':['product_id','request_key','personalization','delivery'], 'orders.cancel':['order_id'],
+  'checkout.create':['product_id','request_key','personalization','delivery'], 'checkout.status':['order_id'],
+  'personalizations.get':['order_id'],'personalizations.update':['order_id','data','schema_version','pin'],'personalizations.lock':['order_id'], 'personalizations.pin':['order_id','pin'],
+  'uploads.prepare':['order_id','filename','content_type','size_bytes'],'uploads.complete':['order_id','upload_id'],'uploads.read':['order_id','upload_id'],'uploads.delete':['order_id','upload_id'],
+  'transfers.create':['order_id'],'transfers.redeem':['code'],'transfers.revoke':['order_id'],
+  'reviews.list':['product_id','limit','offset'],'reviews.featured':['limit'],'reviews.eligible':['product_id'],'reviews.eligibility':['product_id'],'reviews.mine':[],'reviews.create':['order_id','rating','body'],'reviews.delete':['review_id'],
+  'profile.update':['username','display_name','whatsapp_number'],
+  'custom.create':['request_key','terms_version','accepted','brief'],'custom.cancel':['ticket_id','reason'],'custom.accept_quote':['ticket_id','quote_version'],'custom.approve':['ticket_id','approval_note'],
+  'custom.notifications.update':['ticket_id','channels','delivery'],
+  'support.create':['request_key','subject','message','email','order_reference'],'support.list':[],
+  'admin.status':[],'admin.overview':[],
+  'admin.catalog.update':['product_id','slug','title','price_minor','currency','published','template_key','tagline','head_description','sub_description','personalization_description','image_url','image_alt','demo_url','feature_badges','search_keywords','categories','detail_steps','hosting_months','template_version','position'],
+  'admin.custom.quote':['ticket_id','scope','revision_terms','amount_minor','currency','hosting_months'],'admin.custom.start':['ticket_id'],'admin.custom.approve':['ticket_id','approval_note'],
+  'admin.custom.attach':['ticket_id','artifact_url'],'admin.custom.release':['ticket_id'],'admin.custom.cancel':['ticket_id','reason'],
+  'admin.support.update':['request_id','status'],'admin.members.list':[],'admin.members.lookup':['email'],'admin.members.add':['user_id'],
+  'admin.reviews.list':[],'admin.reviews.feature':['review_id','is_featured'],'admin.operations':[],'admin.jobs.retry':['job_id'],
+  'admin.settings.update':['busy_period','registered_free_enabled'],
+  'payments.status':['order_id'],'payments.begin':['order_id','purpose'],'payments.verify':['order_id','purpose','razorpay_order_id','razorpay_payment_id','razorpay_signature'],
+};
+export const publicActions=new Set(['catalog.list','reviews.list','reviews.featured','checkout.status']);
+export function object(value:unknown):Payload {
+  if(!value||typeof value!=='object'||Array.isArray(value)) fail(400,'INVALID_REQUEST','A JSON object is required.'); return value as Payload;
+}
+function untrusted(value:unknown,depth=0) {
+  if(depth>12) fail(400,'INVALID_REQUEST','Request nesting is too deep.');
+  if(Array.isArray(value)) { for(const entry of value) untrusted(entry,depth+1); return; }
+  if(value&&typeof value==='object') for(const [key,entry] of Object.entries(value)) {
+    if(key.startsWith('_')||['__proto__','prototype','constructor'].includes(key)) fail(400,'INVALID_REQUEST','Reserved fields are not accepted.'); untrusted(entry,depth+1);
+  }
+}
+export function text(value:unknown,label:string,max:number,required=true):string {
+  if((value===undefined||value===null)&&!required) return '';
+  if(typeof value!=='string') fail(400,'INVALID_REQUEST',`${label} must be text.`);
+  const result=(value as string).trim(); if((required&&!result)||[...result].length>max) fail(400,'INVALID_REQUEST',`${label} is missing or too long.`); return result;
+}
+function email(value:unknown,required=false) {
+  const result=text(value,'Email',254,required).toLowerCase();
+  if(result&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result)) fail(400,'INVALID_REQUEST','Enter a valid email address.'); return result;
+}
+export const uploadMimes:Record<string,number>={'image/jpeg':10*1024*1024,'image/png':10*1024*1024,'image/webp':10*1024*1024,'audio/mpeg':20*1024*1024,'audio/mp4':20*1024*1024,'video/mp4':30*1024*1024,'application/pdf':10*1024*1024};
+export function normalize(action:string,input:Payload):Payload {
+  untrusted(input); if(Object.keys(input).some(key=>!fields[action].includes(key))) fail(400,'INVALID_REQUEST','Unexpected request fields.');
+  const p={...input};
+  for(const key of ['order_id','ticket_id','upload_id','review_id','user_id','job_id']) if(p[key]!==undefined&&!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(String(p[key]))) fail(400,'INVALID_REQUEST','A valid record identifier is required.');
+  if(p.request_key!==undefined) { p.request_key=text(p.request_key,'Request key',128); if(String(p.request_key).length<8) fail(400,'INVALID_REQUEST','A valid request key is required.'); }
+  if(p.delivery!==undefined) {
+    const d=object(p.delivery); if(Object.keys(d).some(k=>!['email','whatsapp'].includes(k))) fail(400,'INVALID_REQUEST','Unexpected contact fields.');
+    const mail=email(d.email),phone=text(d.whatsapp,'WhatsApp number',32,false).replace(/[\s().-]/g,'');
+    if(phone&&!/^\+[1-9][0-9]{7,14}$/.test(phone)) fail(400,'INVALID_REQUEST','Enter a valid international WhatsApp number.'); p.delivery={...(mail?{email:mail}:{}),...(phone?{whatsapp:phone}:{})};
+  }
+  if(action==='custom.notifications.update') {
+    if(!Array.isArray(p.channels)||p.channels.length>2||new Set(p.channels).size!==p.channels.length||p.channels.some(c=>!['email','whatsapp'].includes(String(c)))) fail(400,'INVALID_REQUEST','Choose email, WhatsApp, or no notification.');
+    const d=object(p.delivery); for(const channel of p.channels as string[]) if(!d[channel]) fail(400,'INVALID_REQUEST','Add a valid destination for every selected channel.');
+  }
+  if(action==='custom.create') {
+    if(p.accepted!==true) fail(400,'INVALID_REQUEST','Accept the custom request terms first.'); p.terms_version=text(p.terms_version,'Terms version',80); p.brief=text(p.brief,'Request brief',5000);
+  }
+  if(action==='support.create') {p.subject=text(p.subject,'Subject',140);p.message=text(p.message,'Message',3000);if(p.email!==undefined)p.email=email(p.email,true);if(p.order_reference!==undefined)p.order_reference=text(p.order_reference,'Order reference',100,false);}
+  if(action==='orders.draft'||action==='checkout.create') {
+    p.product_id=text(p.product_id,'Product',80);
+    if(p.personalization!==undefined) {
+      const d=object(p.personalization);if(Object.keys(d).some(k=>!['recipient','sender','message'].includes(k))) fail(400,'INVALID_REQUEST','Unexpected personalization fields.');
+      p.personalization={recipient:text(d.recipient,'Recipient',120,false),sender:text(d.sender,'Sender',120,false),message:text(d.message,'Message',10000,false)};
+    }
+  }
+  if(p.pin!==undefined&&p.pin!==null&&!/^\d{6,12}$/.test(text(p.pin,'PIN',12))) fail(400,'INVALID_REQUEST','PIN must contain 6 to 12 digits.');
+  if(action==='personalizations.update') {object(p.data);if(!Number.isInteger(p.schema_version)||Number(p.schema_version)<1)fail(400,'INVALID_REQUEST','A valid personalization version is required.');}
+  if(action==='uploads.prepare') {p.filename=text(p.filename,'File name',160);const mime=String(p.content_type);if(!Object.hasOwn(uploadMimes,mime)||!Number.isInteger(p.size_bytes)||Number(p.size_bytes)<1||Number(p.size_bytes)>uploadMimes[mime])fail(400,'INVALID_REQUEST','Choose a supported file within its size limit.');}
+  if(action==='custom.accept_quote'&&(!Number.isInteger(p.quote_version)||Number(p.quote_version)<1))fail(400,'INVALID_REQUEST','Refresh the current quote before accepting it.');
+  if(action==='transfers.redeem') {p.code=text(p.code,'Transfer code',64).toLowerCase();if(!/^[a-f0-9]{64}$/.test(String(p.code)))fail(400,'INVALID_REQUEST','Enter a complete transfer code.');}
+  if(action==='admin.members.lookup')p.email=email(p.email,true);
+  if(action==='reviews.create') {if(!Number.isInteger(p.rating)||Number(p.rating)<1||Number(p.rating)>5)fail(400,'INVALID_REQUEST','Choose a rating from 1 to 5.');p.body=text(p.body,'Review',2000);}
+  if(action==='admin.reviews.feature'&&typeof p.is_featured!=='boolean')fail(400,'INVALID_REQUEST','Choose whether to feature this review.');
+  for(const key of ['limit','offset'])if(p[key]!==undefined&&(!Number.isInteger(p[key])||Number(p[key])<0||Number(p[key])>(key==='limit'?100:10000)))fail(400,'INVALID_REQUEST','Invalid page size.');
+  return p;
+}

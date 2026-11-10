@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Warm of kiss</title>
+
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <section id="access-screen" aria-labelledby="access-heading">
+      <div class="access-card">
+        <h1 id="access-heading">Opening your gift…</h1>
+        <p id="access-message" role="status" aria-live="polite">Checking your private gift link.</p>
+        <form id="pin-form" hidden>
+          <label for="gift-pin">Gift PIN</label>
+          <input id="gift-pin" type="password" inputmode="numeric" autocomplete="off" required minlength="6" maxlength="12" pattern="[0-9]{6,12}" aria-describedby="pin-hint">
+          <p id="pin-hint">Use 6 to 12 digits.</p>
+          <button id="unlock-btn" type="submit">Unlock gift</button>
+        </form>
+        <button id="retry-btn" type="button" hidden>Try again</button>
+        <noscript><p>Please enable JavaScript to open this gift.</p></noscript>
+      </div>
+    </section>
+    <div id="preview-label" hidden>Private owner preview · This is not the recipient share link</div>
+    <div id="gift-content" hidden>
+
+  <main id="app">
+    <div class="breath-bg initial-blur"></div>
+
+    <div id="startOverlay" class="overlay">
+      <div class="overlay-card glass">
+        <h1>🫠🫣</h1>
+        <p>Tap to start — hold the vibe.</p>
+        <button id="startBtn" class="btn glass">Tap to Start</button>
+      </div>
+    </div>
+
+    <section id="scene" class="container initial-blur">
+      
+      <div id="scene1" class="scene active">
+        <div class="card glass big-card">
+          <h2>Charge the Kiss</h2>
+          <p class="muted">Tap anywhere on the screen to build charge</p>
+
+          <div id="meterWrap" class="meter-wrap" aria-hidden="false">
+            <div id="meterTrack" class="meter-track">
+              <div id="meterFill" class="meter-fill"></div>
+            </div>
+            <div id="meterTips" class="meter-tips">0%</div>
+          </div>
+
+          <div class="hint muted">Keep tapping — reach 100% to open the envelope</div>
+        </div>
+      </div>
+
+      <div id="scene2" class="scene">
+        <div class="card glass big-card center">
+          <div id="envelope" class="envelope">
+            <div class="env-top"></div>
+            <div class="env-body">
+               <div class="env-seal"></div>
+            </div>
+          </div>
+          <p class="muted">An envelope appears — open it to reveal cards</p>
+        </div>
+      </div>
+
+      <div id="scene3" class="scene">
+        <div class="card glass big-card center">
+          <div id="deck" class="deck" aria-live="polite"></div>
+          <div class="controls">
+            <button id="resetBtn" class="btn glass subtle">Reset</button>
+          </div>
+          <p class="muted">Tap the top card to discard and reveal the next.</p>
+        </div>
+      </div>
+
+<div id="scene4" class="scene">
+        <div class="card glass video-card">
+           <img id="finalGif" src="" alt="Teddy Bear" />
+        </div>
+        <p class="muted center" style="margin-top:15px">Sending you kissss sweetheart 💖..</p>
+      </div>
+
+    </section>
+
+    <div id="finalOverlay">
+      <div class="final-msg-card">
+        <div id="finalText" class="final-text"></div>
+      </div>
+    </div>
+
+    <footer class="footer glass small">
+        ForeverLink.
+    </footer>
+  </main>
+
+  </div>
+  <script src="gsap.min.js"></script>
+  <script type="module" src="script.js"></script>
+</body>
+</html>

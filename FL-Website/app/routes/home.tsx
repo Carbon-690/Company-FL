@@ -1,0 +1,29 @@
+import { CinematicExperience } from '../components/CinematicExperience';
+import { UserReviews } from '../components/UserReviews';
+import { SpatialTransition } from '../components/SpatialTransition';
+import { Storefront } from '../components/Storefront';
+import { FinalInvitation } from '../components/FinalInvitation';
+import { FaqHelp } from '../components/FaqHelp';
+
+// Start the visible picture before the five below-fold chapter requests.
+export const links = () => [
+  { rel: 'preload', as: 'image', href: '/images/hero-mobile-reference-v3.webp', imageSrcSet: '/images/hero-mobile-reference-v3-768.webp 768w, /images/hero-mobile-reference-v3.webp 941w', imageSizes: '100vw', media: '(max-width: 600px)', fetchPriority: 'high' },
+  { rel: 'preload', as: 'image', href: '/images/hero-tablet-v1.webp', media: '(min-width: 600.01px) and (max-width: 900px)', fetchPriority: 'high' },
+  { rel: 'preload', as: 'image', href: '/images/hero-atmosphere-v2.webp', media: '(min-width: 900.01px)', fetchPriority: 'high' },
+  { rel: 'preload', as: 'font', href: '/assets/fonts/cormorant-garamond/medium-latin.woff2', type: 'font/woff2', crossOrigin: 'anonymous' },
+  { rel: 'preload', as: 'font', href: '/assets/fonts/cormorant-garamond/medium-italic-latin.woff2', type: 'font/woff2', crossOrigin: 'anonymous' },
+];
+
+export const meta = () => [
+  { title: 'Forever Link — Make a moment last forever' },
+  { name: 'description', content: 'Turn your words, memories and moments into a personalized digital gift they’ll always cherish.' },
+];
+
+export default function Home() {
+  return <>
+    <CinematicExperience/>
+    <UserReviews />
+    <SpatialTransition><Storefront /></SpatialTransition>
+    <FinalInvitation><FaqHelp /></FinalInvitation>
+  </>;
+}

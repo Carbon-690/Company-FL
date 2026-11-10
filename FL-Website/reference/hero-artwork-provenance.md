@@ -1,0 +1,13 @@
+# Homepage artwork restoration — 26 October 2026
+
+Input: the owner's newly supplied approved reference, preserved verbatim as `approved-hero-2026-10-26.png` (1689 × 931). The original ZIP reference is retained separately.
+
+Output used by the homepage: `public/images/hero-atmosphere-v2.webp` (1689 × 931; 152,910 bytes). It was produced with the built-in ImageGen editing tool, then encoded as WebP at quality 92. The previous right-hand crops are retained for narrow-screen art direction and rollback.
+
+The edit removes webpage typography, navigation, buttons, feature-strip UI and the scroll arrow from the supplied image, restoring the illustration beneath them. All visible page copy, icons, links, buttons and features are separately rendered by React. This asset contains no usable webpage UI. It is an AI-assisted restoration of the approved illustration, not the missing original layered artwork. Details in formerly covered areas can differ from the reference; this remains subject to owner visual review.
+
+No CLI/API fallback, additional library, provider integration or deployment was used for the edit.
+
+## Exact edit prompt
+
+Use case: precise-object-edit. Asset type: production artwork-only background for the existing Forever Link homepage, not a UI mockup. EDIT THE PROVIDED IMAGE; DO NOT REDESIGN OR REPLACE ITS ILLUSTRATION. Preserve the original wide 1689 x 931 composition and aspect ratio. Remove ONLY all webpage UI overlays: the entire header wordmark/nav/icons/divider; the left eyebrow/heading/body copy; both CTA buttons and labels; all four bottom feature icons/text/dividers; the bottom down arrow. Fill these small removed UI regions seamlessly from the immediately surrounding background. Keep the original illustration otherwise exactly unchanged, including BOTH characters' faces, hair, clothing, bodies, exact size and exact positions (male head at x~950 y~220 facing left; female head x~1360 y~400 facing right); dark silhouettes, pink-orange sunset rim lighting, all clouds, skyline especially the detailed lower-left city, foreground flowers/leaves, drifting petals, the fine flowing red thread across the lower-left and between the characters. Keep the airy pale warm off-white upper-left negative space at its exact original position and the subtle atmospheric bottom fade, while retaining scenery behind where feature text used to be. No text, typography, logo, button, icon, border, divider, interface, watermark, new subject, extra thread, new flower species, lens flare, or artistic reinterpretation. This is faithful UI removal and background restoration, NOT a new image inspired by the reference. Do not crop, zoom, stretch, simplify the skyline, lighten the characters, shift objects, or change the colors.

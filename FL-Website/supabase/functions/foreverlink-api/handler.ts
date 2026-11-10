@@ -1,0 +1,141 @@
+import { ApiError, fail, fields, normalize, object, publicActions, type Payload } from './validation.ts';
+import { storageService } from './storage.ts';
+import { NotificationError, sendNotification } from './notifications.ts';
+import { notificationWebhook } from './notification-webhooks.ts';
+import { paymentService } from './payments.ts';
+import { giftHash, giftSecret, giftService, supportedGiftTemplate } from './gifts.ts';
+type Env=Record<string,string|undefined>;
+type Deps={env:Env;fetch?:typeof fetch};
+const encoder=new TextEncoder();
+const hex=(bytes:ArrayBuffer)=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+const sha256=async(value:string)=>hex(await crypto.subtle.digest('SHA-256',encoder.encode(value)));
+const secret=()=>hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
+const same=(a:string,b:string)=>{let diff=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)diff|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);return diff===0;};
+async function pinHash(value:unknown) {
+  if(value===null)return null;
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const key=await crypto.subtle.importKey('raw',encoder.encode(String(value)),'PBKDF2',false,['deriveBits']);
+  const derived=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},key,256);
+  return `pbkdf2-sha256$600000$${hex(salt.buffer)}$${hex(derived)}`;
+}
+export function createHandler({env,fetch:fetcher=fetch}:Deps) {
+  const setting=(name:string)=>env[name]||fail(503,'NOT_CONFIGURED','This service is not configured yet.');
+  const base=()=>setting('SUPABASE_URL').replace(/\/$/,'');
+  const origins=new Set(['http://localhost:5173','http://127.0.0.1:5173','http://localhost:5174','http://127.0.0.1:5174','http://localhost:4173','http://127.0.0.1:4173',...(env.FL_ALLOWED_ORIGINS??'').split(',').map(x=>x.trim()).filter(Boolean)]);
+  async function rpc(action:string,actor:string|null,payload:Payload={},name='fl_production') {
+    const service=setting('SUPABASE_SERVICE_ROLE_KEY');
+    const response=await fetcher(`${base()}/rest/v1/rpc/${name}`,{method:'POST',headers:{apikey:service,authorization:`Bearer ${service}`,'content-type':'application/json'},body:JSON.stringify({p_action:action,p_actor:actor,p_payload:payload}),signal:AbortSignal.timeout(25000)});
+    const result=await response.json().catch(()=>null);
+    if(!response.ok) {
+      if(result?.code==='P0001') {
+        const message=typeof result.message==='string'?result.message.slice(0,240):'The request could not be completed.';
+        const status=/forbidden|not authorized|access denied|administrator|not permitted/i.test(message)?403:/already|conflict|cancel|state|locked|expired|no longer/i.test(message)?409:400;
+        fail(status,'DOMAIN_ERROR',message);
+      }
+      fail(502,'DATABASE_UNAVAILABLE','The service could not complete this request. Please try again.');
+    }
+    return result;
+  }
+  async function actor(request:Request) {
+    const authorization=request.headers.get('authorization');if(!authorization)return null;
+    if(!/^Bearer \S+$/i.test(authorization))fail(401,'INVALID_SESSION','Please sign in again.');
+    const response=await fetcher(`${base()}/auth/v1/user`,{headers:{apikey:env.SUPABASE_ANON_KEY||setting('SUPABASE_SERVICE_ROLE_KEY'),authorization},signal:AbortSignal.timeout(15000)});
+    const user=await response.json().catch(()=>null);
+    if(!response.ok||!user?.id||!user.email||!user.email_confirmed_at||user.is_anonymous)fail(401,'INVALID_SESSION','Please sign in with a verified account.');return user.id as string;
+  }
+  const payments=paymentService({env,rpc:(action,user,payload)=>rpc(action,user,payload,'fl_payment'),fetcher});
+  const storage=()=>storageService(base(),setting('SUPABASE_SERVICE_ROLE_KEY'),fetcher);
+  async function worker(request:Request) {
+    const bearer=request.headers.get('authorization')??'';
+    if(!/^Bearer \S+$/.test(bearer))fail(401,'INVALID_WORKER_SECRET','Worker authentication failed.');
+    if(!env.FL_WORKER_SECRET||!same(bearer,`Bearer ${env.FL_WORKER_SECRET}`)) {const authorized=await rpc('worker.authorize',null,{_worker_hash:await sha256(bearer.slice(7))},'fl_worker_authorize');if(authorized?.authorized!==true)fail(401,'INVALID_WORKER_SECRET','Worker authentication failed.');}
+    await rpc('jobs.schedule',null);
+    const claimed=await rpc('jobs.claim',null,{limit:5});const results=[];
+    for(const job of claimed.jobs??[]) {
+      const lease={job_id:job.id,lease_token:job.lease_token};let dispatched=false;
+      try {
+        const prepared=await rpc('jobs.prepare',null,lease);
+        if(prepared.skip||prepared.cancelled){results.push({id:job.id,skipped:true});continue;}
+        if(['content.delete','upload.delete','content.cleanup','upload.cleanup'].includes(job.kind)) {
+          await storage().remove(prepared.paths??[]);
+          await rpc('jobs.finish',null,{...lease,success:true});results.push({id:job.id,completed:true});
+        } else if(job.kind==='artifact.fulfil'&&supportedGiftTemplate(prepared.template_key,prepared.template_version)) {
+          const gift=await rpc('gifts.prepare_internal',null,{order_id:prepared.order_id},'fl_gift');
+          if(gift?.prepared!==true||gift?.released!==true)throw new Error('Gift preparation has not met its release requirements.');
+          await rpc('jobs.finish',null,{...lease,success:true});results.push({id:job.id,completed:true});
+        } else if(job.kind.startsWith('notification.')||job.kind==='delivery.send') {
+          const accepted=await sendNotification(env,fetcher,prepared,async()=>{await rpc('jobs.dispatch',null,lease);dispatched=true;});await rpc('jobs.finish',null,{...lease,success:true,...accepted});results.push({id:job.id,accepted:true});
+        } else throw new Error('The artifact renderer is not integrated.');
+      } catch(error) {
+        const message=error instanceof ApiError?error.message:error instanceof Error?error.message:'The operation failed.';
+        await rpc('jobs.finish',null,{...lease,success:false,error:message.slice(0,240),_uncertain:error instanceof NotificationError?error.uncertain:dispatched});results.push({id:job.id,completed:false});
+      }
+    }
+    return {processed:results.length,jobs:results};
+  }
+  return async(request:Request):Promise<Response>=>{
+    const origin=request.headers.get('origin');
+    const headers:Record<string,string>={'content-type':'application/json','cache-control':'no-store','vary':'Origin','x-content-type-options':'nosniff'};
+    if(origin&&origins.has(origin))headers['access-control-allow-origin']=origin;
+    try {
+      const url=new URL(request.url),path=url.pathname.replace(/\/$/,'');let result:any;
+      const isGift=path.includes('/foreverlink-api/gift/');
+      if(origin&&!origins.has(origin)) {
+        const allowed=isGift&&await rpc('origin.allowed',null,{origin},'fl_gift');
+        if(!allowed?.allowed)fail(403,'ORIGIN_NOT_ALLOWED','This browser origin is not allowed.');
+        headers['access-control-allow-origin']=origin;
+      }
+      if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'access-control-allow-methods':'POST, GET, HEAD, OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, range, x-fl-guest-token, x-client-info','access-control-max-age':'600'}});
+      if(isGift)return await giftService({rpc:(a,u,p)=>rpc(a,u,p,'fl_gift'),storageBase:base(),serviceKey:setting('SUPABASE_SERVICE_ROLE_KEY'),fetcher})(request,path,headers);
+      if(path.endsWith('/webhooks/razorpay'))return Response.json({data:await payments.webhook(request)},{headers});
+      if(path.endsWith('/webhooks/resend')||path.endsWith('/webhooks/whatsapp')) {
+        const receipt=await notificationWebhook(request,env,p=>rpc('notification.receipt',null,p,'fl_delivery'));
+        if(receipt.challenge!==undefined)return new Response(receipt.challenge,{headers:{...headers,'content-type':'text/plain'}});
+        result=receipt;
+      } else if(request.method==='POST'&&path.endsWith('/internal/jobs'))result=await worker(request);
+      else {
+        if(!path.endsWith('/foreverlink-api')&&path!=='')fail(404,'NOT_FOUND','API route not found.');
+        if(!['POST','GET'].includes(request.method))fail(405,'METHOD_NOT_ALLOWED','Use POST for this request.');
+        let body='';if(request.body) {
+          const reader=request.body.getReader(),chunks:Uint8Array[]=[];let size=0;
+          while(true) {const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>65536){await reader.cancel();fail(413,'REQUEST_TOO_LARGE','Request body exceeds 64 KiB.');}chunks.push(value);}
+          const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+          try{body=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{fail(400,'INVALID_REQUEST','Invalid UTF-8 request.');}
+        }
+        const raw=request.method==='GET'?{action:url.searchParams.get('action'),payload:{}}:(()=>{try{return JSON.parse(body);}catch{return fail(400,'INVALID_REQUEST','Invalid JSON request.');}})();
+        const envelope=object(raw);if(Object.keys(envelope).some(k=>!['action','payload'].includes(k)))fail(400,'INVALID_REQUEST','Unexpected request fields.');
+        const action=String(envelope.action??'');if(!Object.hasOwn(fields,action)||(request.method==='GET'&&action!=='catalog.list'&&action!=='reviews.featured'))fail(400,'UNKNOWN_ACTION','Unknown API action.');
+        // Existing provider flags cannot activate a deferred integration.
+        if(action.startsWith('payments.')&&!payments.enabled)fail(503,'PAYMENTS_UNAVAILABLE','Test payments are not configured yet.');
+        const p=normalize(action,object(envelope.payload??{}));const user=await actor(request);
+        if(!user&&!publicActions.has(action))fail(401,'SIGN_IN_REQUIRED','Please sign in to continue.');
+        const guest=request.headers.get('x-fl-guest-token');
+        if(guest&&!/^[a-f0-9]{64}$/i.test(guest))fail(400,'INVALID_GUEST_TOKEN','Invalid order capability.');
+        if(guest&&action==='checkout.status')p._guest_hash=await sha256(guest);
+        if(p.pin!==undefined){p._pin_hash=await pinHash(p.pin);delete p.pin;}
+        let code:string|undefined;
+        if(action==='transfers.create'){code=secret();p._code_hash=await sha256(code);}
+        if(action==='transfers.redeem'){p._code_hash=await sha256(String(p.code));delete p.code;}
+        if(action.startsWith('payments.')) {
+          result=action==='payments.begin'?await payments.begin(user!,p):action==='payments.verify'?await payments.verify(user!,p):await payments.status(user!,p);
+        } else if(action.startsWith('gifts.')) {
+          let previewSession:string|undefined;
+          if(action==='gifts.preview'){previewSession=giftSecret();p._session_hash=await giftHash(previewSession);}
+          result=await rpc(action,user,p,'fl_gift');
+          if(previewSession)result={...result,url:`${result.url.replace(/#.*$/,'')}#preview=${previewSession}`};
+        } else if(action==='uploads.complete') {
+          const inspected=await rpc('uploads.inspect',user,p);await storage().verify(inspected.upload);result=await rpc(action,user,p);
+        } else if(action==='uploads.prepare') {const prepared=await rpc(action,user,p);result=await storage().signUpload(prepared.upload);}
+        else if(action==='uploads.read') {const prepared=await rpc(action,user,p);result=await storage().signRead(prepared.upload);}
+        else if(['admin.operations','admin.settings.update'].includes(action))result=await rpc(action,user,p,'fl_operations');
+        else result=await rpc(action==='checkout.create'?'orders.draft':action==='personalizations.pin'?'orders.pin.update':action,user,p);
+        if(code)result={...result,code};
+        if(action==='catalog.list')result={...result,capabilities:{payments_enabled:payments.enabled,...(payments.enabled?{payments_mode:'test'}:{}),guest_checkout_enabled:false,free_claims_enabled:false,artifacts_enabled:false}};
+      }
+      return Response.json({data:result},{headers});
+    } catch(error) {
+      const safe=error instanceof ApiError?error:new ApiError(500,'INTERNAL_ERROR','The request could not be completed. Please try again.');
+      return Response.json({error:{code:safe.code,message:safe.message}},{status:safe.status,headers});
+    }
+  };
+}

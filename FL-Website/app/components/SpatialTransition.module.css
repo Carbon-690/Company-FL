@@ -1,0 +1,98 @@
+.sequence {
+  --spatial-travel: 175svh;
+  position: relative;
+  isolation: isolate;
+}
+.transition {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(var(--spatial-travel) + 100svh);
+  pointer-events: none;
+}
+.spacer { display: none; }
+.sequence[data-spatial-motion='animated'] .spacer {
+  display: block;
+  height: var(--spatial-travel);
+}
+.sequence[data-spatial-motion='animated'] .transition { display: block; }
+.sequence[data-spatial-motion='animated'] .arrivalPin {
+  position: sticky;
+  top: 0;
+  perspective: 1000px;
+  perspective-origin: 50% 45svh;
+}
+.arrival { transform-origin: 50% 45svh; }
+/* Establish identical geometry before hydration, including when a visitor
+   follows a link before the motion bundle has loaded. Scripting-disabled
+   browsers keep the ordinary, clear document flow. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .sequence[data-spatial-motion='pending'] .spacer { display: block; height: var(--spatial-travel); }
+  .sequence[data-spatial-motion='pending'] .arrivalPin {
+    position: sticky;
+    top: 0;
+    perspective: 1000px;
+    perspective-origin: 50% 45svh;
+  }
+}
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+  perspective: 1000px;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.item, .focal {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  translate: -50% -50%;
+  transform: translateZ(-850px);
+  transform-style: preserve-3d;
+  opacity: 0;
+  will-change: transform, opacity, filter;
+}
+.word { color: #6b555a; white-space: nowrap; font: italic 400 clamp(20px, 3vw, 48px)/1 Georgia, serif; }
+.accent { color: #c2324e; }
+.picture { width: clamp(90px, 15vw, 210px); aspect-ratio: 1; display: grid; place-items: center; }
+.picture img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 12px 25px #73435620); }
+.focal { width: min(75vw, 650px); text-align: center; color: #282122; }
+.focal span { display: block; margin-bottom: 15px; color: #8a6a6e; text-transform: uppercase; letter-spacing: .28em; font: 400 10px/1.4 'DM Sans', var(--sans); }
+.focal strong { display: block; font: 400 clamp(42px, 6vw, 92px)/1 Georgia, serif; letter-spacing: -.05em; }
+.focal em { color: #d92745; font-weight: 400; }
+@media (max-width: 600px) {
+  .sequence { --spatial-travel: 155svh; }
+  .word { font-size: clamp(18px, 5vw, 28px); }
+  .picture { width: clamp(74px, 23vw, 118px); }
+  .focal { width: 80vw; }
+  .focal strong { font-size: clamp(39px, 11vw, 58px); }
+}
+/* Touch scrolling stays in document flow: only this small decorative surface
+   separates reviews and the store. Never transform or blur the whole catalogue. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  @media (hover: none), (pointer: coarse) {
+    .sequence .transition {
+      display: block;
+      position: relative;
+      height: clamp(240px, 38svh, 420px);
+    }
+    .sequence .spacer { display: none; }
+    .sequence .arrivalPin { position: static; perspective: none; }
+    .stage { position: relative; height: 100%; perspective: none; transform-style: flat; }
+    .word { display: none; }
+    .picture, .focal { transform: none; transform-style: flat; will-change: auto; }
+    .picture { width: clamp(54px, 10vw, 110px); opacity: .35; }
+    .picture img { filter: none; }
+    .focal { top: 50%; width: min(74vw, 600px); opacity: 1; }
+    .focal strong { font-size: clamp(38px, 6vw, 64px); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sequence[data-spatial-motion='animated'] .spacer, .sequence .transition { display: none; }
+  .sequence[data-spatial-motion='animated'] .arrivalPin { position: static; perspective: none; }
+}

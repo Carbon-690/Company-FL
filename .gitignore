@@ -1,0 +1,33 @@
+# Private credentials and local tool state
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+.aws/
+.codex/
+.agents/
+.git/
+
+# Dependencies and generated application output
+node_modules/
+build/
+dist/
+.react-router/
+.next/
+.vite/
+.cache/
+coverage/
+playwright-report/
+test-results/
+
+# Generated Supabase CLI state
+supabase/.temp/
+supabase/.branches/
+
+# Local logs and operating-system files
+*.log
+.DS_Store
+Thumbs.db
