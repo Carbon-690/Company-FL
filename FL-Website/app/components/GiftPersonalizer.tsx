@@ -7,8 +7,7 @@ import { useCatalog } from '../lib/useCatalog';
 import { SignInForm } from './SignInForm';
 import { PersonalizationEditor } from './PersonalizationEditor';
 import { OrderCheckout } from './OrderCheckout';
-import backendStyles from '../styles/backend.module.css';
-import styles from './GiftDetail.module.css';
+import styles from './GiftPersonalizer.module.css';
 
 export function GiftPersonalizer({ title, giftId, onClose }: { title: string; giftId: string; onClose: () => void }) {
   const { user, profile } = useAuth();
@@ -63,23 +62,24 @@ export function GiftPersonalizer({ title, giftId, onClose }: { title: string; gi
   return <dialog ref={dialogRef} className={styles.dialog} aria-labelledby={`${id}-title`} onCancel={closePersonalizer} onClick={event => { if (event.target === event.currentTarget) closePersonalizer(); }}>
     <div className={styles.dialogInner}>
       <button type="button" className={styles.dialogClose} aria-label="Close personalization" onClick={closePersonalizer}><CloseIcon /></button>
-      <p className={styles.draftLabel}>{title} · Personalization draft</p>
-      <h2 id={`${id}-title`}>A little of you.<br /><em>A lot of feeling.</em></h2>
+      <p className={styles.product}>{title}</p>
+      <h2 id={`${id}-title`}>Make it personal.</h2>
+      <p className={styles.intro}>{order ? 'Your words, your memories. All yours to give.' : 'A thoughtful gift starts with a little of you.'}</p>
       {order ? <>
-        <span className={backendStyles.reference}>Order reference {order.reference}</span>
         <PersonalizationEditor orderId={order.id} onLocked={() => setContentLocked(true)} />
         <OrderCheckout order={order} locked={contentLocked || Boolean(order.personalization_locked_at)} delivery={{ email, whatsapp }} handOffSurface={handOffCheckout} />
-        <Link className={backendStyles.secondary} to="/account" onClick={closePersonalizer}>Continue from my account</Link>
-      </> : !user ? <div className={backendStyles.panel}><p className={styles.dialogLead}>Sign in to save your words and private files to your account.</p><SignInForm /></div> : <form className={backendStyles.form} onSubmit={createDraft}>
-        <p className={styles.dialogLead}>Save a private draft, add your words and files, then review your content.</p>
-        <p className={styles.draftNote}>{product ? product.price_minor === 0 ? 'Free gift · 24 hours of hosting from release.' : `${formatMoney(product.price_minor, product.currency)} · Hosting starts at release.` : catalogError || 'Checking gift availability…'}</p>
-        <label>Your delivery email<input type="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} /></label>
-        <label>Your WhatsApp number <span>(optional)</span><input type="tel" maxLength={32} value={whatsapp} onChange={event => setWhatsapp(event.target.value)} placeholder="+919876543210" disabled={busy} /></label>
-        <p className={styles.draftNote}>Use contacts you control. You receive your gift first and choose when to share it.</p>
-        <button type="submit" className={styles.primary} disabled={busy || !product || (!email.trim() && !whatsapp.trim())}>{busy ? 'Saving draft…' : 'Start my personalization'}<ArrowIcon /></button>
-        <p className={styles.draftNote}>{integratedV2 ? 'A draft does not take payment, release your gift or start hosting. Lock your reviewed content to continue, or return to it from your account.' : 'Payment collection and gift creation are not available yet. A draft does not purchase, create or release a gift.'}</p>
+        <footer className={styles.accountLink}><Link to="/account" onClick={closePersonalizer}>Continue from my account <span aria-hidden="true">↗</span></Link><span>{order.reference}</span></footer>
+      </> : !user ? <div className={styles.signIn}><p>Sign in to keep your words and private files in one place.</p><SignInForm /></div> : <form className={styles.entryForm} onSubmit={createDraft}>
+        <div className={styles.sectionHeading}><h3>Where should we send your gift?</h3><p>You receive it first, then choose when to share it.</p></div>
+        <label>Your delivery email<input type="email" autoComplete="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} placeholder="you@example.com" /></label>
+        <label>Your WhatsApp number <span>(optional)</span><input type="tel" autoComplete="tel" maxLength={32} value={whatsapp} onChange={event => setWhatsapp(event.target.value)} placeholder="+91 98765 43210" disabled={busy} /></label>
+        <div className={styles.startActions}>
+          <p className={styles.price}>{product ? product.price_minor === 0 ? 'Free gift · 24 hours of hosting from release.' : <><strong>{formatMoney(product.price_minor, product.currency)}</strong><span>Hosting starts at release.</span></> : catalogError || 'Checking gift availability…'}</p>
+          <button type="submit" className={styles.primary} disabled={busy || !product || (!email.trim() && !whatsapp.trim())}>{busy ? 'Saving draft…' : 'Start my personalization'}<ArrowIcon /></button>
+          <p className={styles.note}>{integratedV2 ? 'Start with a private draft. No payment or hosting starts here.' : 'A private draft saves your content. Payment and gift creation are not available yet.'}</p>
+        </div>
       </form>}
-      {notice && <p className={backendStyles.error} role="alert">{notice}</p>}
+      {notice && <p className={styles.error} role="alert">{notice}</p>}
     </div>
   </dialog>;
 }

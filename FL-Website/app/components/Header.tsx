@@ -147,6 +147,14 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
     if (waitlistsRef.current) waitlistsRef.current.open = false;
   }, [location.pathname]);
   useEffect(() => {
+    const closeWaitlists = (event: PointerEvent) => {
+      const waitlists = waitlistsRef.current;
+      if (waitlists && event.target instanceof Node && !waitlists.contains(event.target)) waitlists.open = false;
+    };
+    document.addEventListener('pointerdown', closeWaitlists);
+    return () => document.removeEventListener('pointerdown', closeWaitlists);
+  }, []);
+  useEffect(() => {
     if (!menuMounted) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -206,8 +214,8 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
           <details ref={waitlistsRef} className={styles.waitlists} onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); event.stopPropagation(); } }}>
             <summary>Waitlists<img src="/assets/icons/phosphor/caret-down-light.svg" alt="" width="18" height="18" /></summary>
             <div className={styles.waitlistMenu}>
-              <Link to="/about#what-we-offer" onClick={() => { if (waitlistsRef.current) waitlistsRef.current.open = false; }}>Creator Waitlist <span>Coming soon</span></Link>
-              <Link to="/about#what-we-offer" onClick={() => { if (waitlistsRef.current) waitlistsRef.current.open = false; }}>Developer Waitlist <span>Coming soon</span></Link>
+              <div>Creator Waitlist <span>Coming soon</span></div>
+              <div>Developer Waitlist <span>Coming soon</span></div>
             </div>
           </details>
           <NavLink to="/about" className={({ isActive }) => isActive ? styles.active : ''}>About Us</NavLink>
@@ -229,7 +237,7 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
           </div>}
           <div className={styles.menuGroup}>
             {signedIn ? <>
-              <span className={styles.unavailable}>My Dashboard <small>Coming soon</small></span>
+              <Link to="/account" onClick={closeMenu}>My Dashboard</Link>
               {!navFits && <Link to="/account" onClick={closeMenu}>Manage Account</Link>}
             </> : <button type="button" onClick={() => { setMenuOpen(false); setMenuExiting(false); setAccountOrigin('menu'); setAccountOpen(true); }}>Sign in</button>}
             {navFits && <>

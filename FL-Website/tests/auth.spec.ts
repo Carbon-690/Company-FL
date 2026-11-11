@@ -33,7 +33,7 @@ const user = {
   is_anonymous: false,
 };
 
-function session() {
+function session(currentUser = user) {
   const expiry = Math.floor(Date.now() / 1000) + 3600;
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const accessToken = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({
@@ -42,10 +42,11 @@ function session() {
     session_id: '9a9663bd-7b17-42bf-ae05-4af7142c46d2', is_anonymous: false,
   })}.browser-test-signature`;
   return { access_token: accessToken, token_type: 'bearer', expires_in: 3600,
-    expires_at: expiry, refresh_token: 'browser-test-refresh-token', user };
+    expires_at: expiry, refresh_token: 'browser-test-refresh-token', user: currentUser };
 }
 
-async function interceptSupabase(page: Page) {
+async function interceptSupabase(page: Page, providerName?: string) {
+  const currentUser = providerName ? { ...user, user_metadata: { ...user.user_metadata, full_name: providerName } } : user;
   const state = {
     profile: {
       id: userId,
@@ -82,10 +83,10 @@ async function interceptSupabase(page: Page) {
       if (body.type !== 'email' || body.email !== email || body.token !== '123456') {
         return json({ code: 'otp_expired', error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
       }
-      return json(session());
+      return json(session(currentUser));
     }
-    if (url.pathname === '/auth/v1/user' && method === 'GET') return json(user);
-    if (url.pathname === '/auth/v1/token' && method === 'POST') return json(session());
+    if (url.pathname === '/auth/v1/user' && method === 'GET') return json(currentUser);
+    if (url.pathname === '/auth/v1/token' && method === 'POST') return json(session(currentUser));
     if (url.pathname === '/auth/v1/logout' && method === 'POST') return route.fulfill({ status: 204 });
     if (url.pathname === '/functions/v1/foreverlink-api' && method === 'POST') {
       const { action } = request.postDataJSON();
@@ -114,8 +115,30 @@ async function interceptSupabase(page: Page) {
   return state;
 }
 
+test('signed-in profile shows the provider name and the saved name after editing', async ({ page }, testInfo) => {
+  const state = await interceptSupabase(page, 'Jordan Lee');
+  state.profile.username = 'jordan';
+  await signIn(page);
+  await page.getByRole('button', { name: 'Your account', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Your account' });
+  await expect(dialog.getByRole('heading', { name: 'Hi Jordan Lee' })).toBeVisible();
+  await expect(dialog.getByRole('link', { name: /My orders/ })).toHaveAttribute('href', '/account#orders');
+  await expect(dialog.getByText('Your gifts. Your details. Your own little corner.')).toBeVisible();
+  await page.screenshot({ path: `/tmp/foreverlink-profile-panel-${testInfo.project.name}.png` });
+  await dialog.getByRole('link', { name: /Account settings/ }).click();
+  await expect(page).toHaveURL(/\/account#account-settings$/);
+  await page.getByLabel('Your name', { exact: false }).fill('Alex');
+  await page.getByRole('button', { name: 'Save details', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Your details have been saved.');
+  await page.getByRole('button', { name: 'Your account', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'Hi Alex' })).toBeVisible();
+  await dialog.getByRole('link', { name: /My orders/ }).click();
+  await expect(page).toHaveURL(/\/account#orders$/);
+  await expect(page.getByRole('heading', { name: 'My orders', level: 1, exact: true })).toBeInViewport();
+});
+
 async function requestEmailCode(page: Page) {
-  await page.goto('/account');
+  await page.goto('/account#account-settings');
   await expect(page).toHaveTitle('Your account — Forever Link');
   await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
   await page.getByLabel('Your email address', { exact: true }).fill(email);

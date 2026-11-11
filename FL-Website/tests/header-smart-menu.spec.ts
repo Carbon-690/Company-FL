@@ -27,11 +27,23 @@ test('homepage navigation is shared across the website', async ({ page }) => {
     baseline ??= appearance;
     expect(appearance, path).toEqual(baseline);
   }
-  const waitlists = page.getByRole('navigation', { name: 'Main navigation' }).getByText('Waitlists', { exact: true });
+  const details = page.getByRole('navigation', { name: 'Main navigation' }).locator('details');
+  const waitlists = details.getByText('Waitlists', { exact: true });
   await waitlists.click();
-  await page.getByRole('link', { name: /Creator Waitlist/ }).click();
-  await expect(page).toHaveURL(/\/about#what-we-offer$/);
-  await expect(page.getByRole('link', { name: /Creator Waitlist/ })).toBeHidden();
+  const originalUrl = page.url();
+  for (const label of ['Creator Waitlist', 'Developer Waitlist']) {
+    const item = details.getByText(label, { exact: false });
+    await expect(item).toBeVisible();
+    await expect(item).not.toHaveAttribute('href');
+    await item.click();
+    await expect(page).toHaveURL(originalUrl);
+  }
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await expect(details).not.toHaveAttribute('open');
+  await page.getByRole('button', { name: 'Close menu' }).click();
+  await waitlists.click();
+  await page.locator('main').click({ position: { x: 10, y: 100 } });
+  await expect(details).not.toHaveAttribute('open');
 });
 
 test('the menu coordinates with the space available in the header', async ({ page }) => {
@@ -139,6 +151,9 @@ test('the header account control opens the original account panel and restores f
     await account.click();
     const dialog = page.getByRole('dialog', { name: 'Your account' });
     await expect(dialog.getByRole('heading', { name: 'Your moments, all together.' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /My dashboard/ })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /Account settings/ })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /My orders/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(account).toBeFocused();

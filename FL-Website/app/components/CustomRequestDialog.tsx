@@ -166,7 +166,7 @@ export function CustomRequestDialog({ onClose, trigger }: { onClose: () => void;
         <p className={styles.eyebrow}>FROM AN IDEA TO A CONVERSATION</p>
         <h2 ref={heading} tabIndex={-1}>Your conversation<br /><em>starts here.</em></h2>
         <p className={styles.description}>Continue to the official Forever Link WhatsApp chat with your username and ticket ready to send.</p>
-        <p className={styles.handoffNote}>{whatsAppUrl ? 'Opening WhatsApp prepares the message. You choose when to send it.' : 'The WhatsApp contact is being configured. Your ticket is saved in your account.'}</p>{whatsAppUrl && <a className={styles.accountButton} href={whatsAppUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp<ArrowIcon /></a>}<Link className={styles.accountButton} to="/account" onClick={requestClose}>View my requests<ArrowIcon /></Link>
+        <p className={styles.handoffNote}>{whatsAppUrl ? 'Opening WhatsApp prepares the message. You choose when to send it.' : 'The WhatsApp contact is being configured. Your ticket is saved in your account.'}</p>{whatsAppUrl && <a className={styles.accountButton} href={whatsAppUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp<ArrowIcon /></a>}<Link className={styles.accountButton} to="/account#custom-requests" onClick={requestClose}>View my requests<ArrowIcon /></Link>
       </>}
       {(step === 'ticket' || step === 'handoff') && <div className={styles.messageArea}>
         <label htmlFor={`${id}-message`}>WhatsApp message</label>

@@ -49,6 +49,30 @@ export function SpatialTransition({ children }: { children: ReactNode }) {
       if (disposed) return;
       gsap.registerPlugin(ScrollTrigger);
       const media = gsap.matchMedia();
+      media.add('(prefers-reduced-motion: no-preference) and (hover: none), (prefers-reduced-motion: no-preference) and (pointer: coarse)', () => {
+        const decoration = root.querySelector<HTMLElement>('[data-spatial-transition]')!;
+        // Keep touch scrolling native. Animate only the small decorative area;
+        // blurring or transforming the full catalogue is costly on phones.
+        const timeline = gsap.timeline({
+          scrollTrigger: {
+            trigger: decoration,
+            start: 'top bottom',
+            end: 'bottom top',
+            scrub: true,
+          },
+        });
+        decoration.querySelectorAll<HTMLElement>('[data-spatial-item] img').forEach(image => {
+          const item = image.parentElement!;
+          const stagger = Number(item.dataset.spatialStart) * .18;
+          timeline.fromTo(item, { y: 26, opacity: 0 },
+            { y: 0, opacity: .35, duration: .25, ease: 'none' }, .08 + stagger);
+          timeline.to(item, { y: -26, opacity: 0, duration: .3, ease: 'none' }, .6 + stagger);
+        });
+        const focal = decoration.querySelector<HTMLElement>('[data-spatial-focal]');
+        timeline.fromTo(focal, { y: 24, opacity: 0 },
+          { y: 0, opacity: 1, duration: .25, ease: 'none' }, .1);
+        timeline.to(focal, { y: -18, opacity: 0, duration: .35, ease: 'none' }, .65);
+      });
       media.add(depthMotion, () => {
         const decoration = root.querySelector<HTMLElement>('[data-spatial-transition]')!;
         const arrival = root.querySelector<HTMLElement>('[data-spatial-arrival]')!;

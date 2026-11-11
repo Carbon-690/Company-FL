@@ -10,6 +10,14 @@ const now = '2026-11-09T10:00:00.000Z';
 const shareUrl = 'https://hold-me-close.example/#gift=private-share-token';
 const previewUrl = 'https://hold-me-close.example/#preview=private-owner-session';
 
+async function selectOrder(page: Page) {
+  const card = page.getByRole('article').filter({ hasText: 'FL-O-HOLD123' });
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: /^(Continue|View order)( |$)/ }).click();
+  await expect(page.getByRole('button', { name: 'Back to my orders', exact: true })).toBeVisible();
+  return card;
+}
+
 async function setup(page: Page, options: { version?: number; locked?: boolean; released?: boolean; role?: string; failPrepare?: boolean; releaseOnPrepare?: boolean; privateGrace?: boolean; dispatchPending?: boolean } = {}) {
   await setupBackendBoundary(page, { signedIn: true });
   const version = options.version ?? 2;
@@ -43,9 +51,8 @@ async function setup(page: Page, options: { version?: number; locked?: boolean; 
     return route.fallback();
   });
   await page.route('https://upload.example/**', route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' } }));
-  await page.goto('/account');
-  const card = page.getByRole('article').filter({ hasText: 'FL-O-HOLD123' });
-  await expect(card).toBeVisible();
+  await page.goto('/account#orders');
+  const card = await selectOrder(page);
   return { card, commands };
 }
 
@@ -120,6 +127,7 @@ test('private preparation and preview never imply payment, release or a public s
 test('reopened submitted orders can prepare without a separate lock timestamp in the order response', async ({ page }) => {
   const { card } = await setup(page, { locked: true });
   await page.reload();
+  await selectOrder(page);
   await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toBeEnabled();
   await card.getByRole('button', { name: 'Prepare gift', exact: true }).click();
   await card.getByRole('button', { name: 'Preview private gift', exact: true }).click();
@@ -129,6 +137,7 @@ test('reopened submitted orders can prepare without a separate lock timestamp in
 test('reopened released orders can preview immediately while public sharing awaits dispatch', async ({ page }) => {
   const { card, commands } = await setup(page, { locked: true, released: true, dispatchPending: true });
   await page.reload();
+  await selectOrder(page);
   await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toBeEnabled();
   await card.getByRole('button', { name: 'Preview private gift', exact: true }).click();
   await expect(card.getByRole('link', { name: 'Open private preview', exact: true })).toHaveAttribute('href', previewUrl);

@@ -2,31 +2,43 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
+import { backendRequest } from '../lib/backend';
 import { ArrowIcon, CloseIcon, GiftIcon, UserIcon } from './icons';
-import { ProfileForm } from './ProfileForm';
 import { SignInForm } from './SignInForm';
 import styles from './AccountDialog.module.css';
 
-type Destination = 'dashboard' | 'orders' | 'settings';
+type Destination = 'dashboard' | 'settings';
 const destinations = [
   { id: 'dashboard', title: 'My dashboard', detail: 'Your gifts and custom creations, together.' },
-  { id: 'orders', title: 'My orders', detail: 'Follow the moments you’re making.' },
   { id: 'settings', title: 'Account settings', detail: 'A little space for your personal details.' },
 ] as const;
 const signInCopy: Record<Destination, string> = {
   dashboard: 'Sign in to access your dashboard.',
-  orders: 'Sign in to find your orders and custom creations.',
   settings: 'Sign in to access your account and personal details.',
 };
 
 export function AccountDialog({ onClose, triggerRef, initialView = 'account' }: { onClose: () => void; triggerRef: RefObject<HTMLButtonElement | null>; initialView?: 'account' | 'signin' }) {
-  const { user, loading } = useAuth();
+  const { user, profile, loading } = useAuth();
+  const providerName = user?.user_metadata?.full_name ?? user?.user_metadata?.name;
+  const displayName = profile?.display_name?.trim() || (typeof providerName === 'string' ? providerName.trim() : '') || '';
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [view, setView] = useState<'account' | 'signin'>(initialView);
   const previousView = useRef(`${view}:${user?.id ?? ''}`);
   const [destination, setDestination] = useState<Destination>('dashboard');
+  const [adminUserId, setAdminUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setAdminUserId(null);
+    if (!user) return;
+    const userId = user.id;
+    backendRequest<{ is_admin: boolean }>('admin.status')
+      .then(result => { if (active && result.is_admin === true) setAdminUserId(userId); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [user?.id]);
 
   useEffect(() => {
     const element = dialog.current!;
@@ -74,11 +86,25 @@ export function AccountDialog({ onClose, triggerRef, initialView = 'account' }: 
       <button ref={closeButton} type="button" className={styles.close} aria-label="Close account" onClick={onClose}><CloseIcon /></button>
     </div>
     {loading ? <p className={styles.notice} role="status">Checking your account…</p> : user ? <>
-      <span className={styles.avatar} aria-hidden="true"><UserIcon /></span>
-      <h2 ref={heading} tabIndex={-1}>Make yourself<br /><em>at home.</em></h2>
-      <p className={styles.description}>Your account and the details you choose to share.</p>
-      <ProfileForm />
-      <Link to="/account" className={styles.accountLink} onClick={onClose}>Open account settings <ArrowIcon /></Link>
+      <div className={styles.signedInGreeting}>
+        <span className={styles.avatar} aria-hidden="true"><UserIcon /></span>
+        <h2 ref={heading} tabIndex={-1}><span className={styles.greetingHi}>Hi</span>{' '}{displayName ? <span className={styles.greetingName}>{displayName}</span> : 'there'}</h2>
+      </div>
+      <nav className={styles.destinations} aria-label="Customer account">
+        <Link to="/account#orders" onClick={onClose}>
+          <span className={styles.destinationIcon}><GiftIcon /></span>
+          <span><strong>My orders</strong><small>Your gifts and custom creations, together.</small></span><ArrowIcon />
+        </Link>
+        <Link to="/account#account-settings" onClick={onClose}>
+          <span className={styles.destinationIcon}><UserIcon /></span>
+          <span><strong>Account settings</strong><small>A little space for your personal details.</small></span><ArrowIcon />
+        </Link>
+        {adminUserId === user.id && <Link to="/admin" onClick={onClose}>
+          <span className={styles.destinationIcon}><UserIcon /></span>
+          <span><strong>Admin workspace</strong><small>Manage your Forever Link workspace.</small></span><ArrowIcon />
+        </Link>}
+      </nav>
+      <p className={styles.footnote}>Your gifts. Your details. Your own little corner.</p>
     </> : view === 'account' ? <>
       <span className={styles.avatar} aria-hidden="true"><UserIcon /></span>
       <h2 ref={heading} tabIndex={-1}>Your moments,<br /><em>all together.</em></h2>

@@ -41,24 +41,26 @@ test('customer role cannot load privileged overview or render admin forms',async
 });
 test('admin product changes are saved through the API with minor currency units',async({page},testInfo)=>{
   const calls=await boundary(page); await page.goto('/admin');
-  await page.getByRole('button',{name:'Gift Catalogue',exact:true}).click();
+  await page.getByRole('link',{name:'Gift Catalogue',exact:true}).click();
+  await page.getByRole('button',{name:'Edit gift Valentine Edition',exact:true}).click();
   const product=page.getByRole('article',{name:'Valentine Edition'});
-  await product.getByLabel('Price (INR)').fill('79.50');
+  await product.getByLabel('Price (INR; 0 means free)',{exact:true}).fill('79.50');
   await product.getByLabel('Published').uncheck();
   await product.getByRole('button',{name:'Save product',exact:true}).click();
-  await expect(product.getByRole('status')).toContainText('Saved');
-  expect(calls.find(call=>call.action==='admin.catalog.update')?.payload).toEqual({product_id:'xxx1',price_minor:7950,currency:'INR',published:false});
+  await expect(product.getByRole('status')).toContainText(/saved/i);
+  expect(calls.find(call=>call.action==='admin.catalog.update')?.payload).toMatchObject({product_id:'xxx1',price_minor:7950,currency:'INR',published:false});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
   await page.screenshot({path:`/tmp/foreverlink-admin-${testInfo.project.name}.png`,fullPage:true});
 });
 test('failed product save stays editable and never reports success',async({page})=>{
   await boundary(page,{failSave:true}); await page.goto('/admin');
-  await page.getByRole('button',{name:'Gift Catalogue',exact:true}).click();
+  await page.getByRole('link',{name:'Gift Catalogue',exact:true}).click();
+  await page.getByRole('button',{name:'Edit gift Valentine Edition',exact:true}).click();
   const product=page.getByRole('article',{name:'Valentine Edition'});
-  await product.getByLabel('Price (INR)').fill('89');
+  await product.getByLabel('Price (INR; 0 means free)',{exact:true}).fill('89');
   await product.getByRole('button',{name:'Save product',exact:true}).click();
   await expect(product.getByRole('alert')).toContainText('could not be saved');
-  await expect(product.getByLabel('Price (INR)')).toHaveValue('89');
+  await expect(product.getByLabel('Price (INR; 0 means free)',{exact:true})).toHaveValue('89');
   await expect(product.getByRole('button',{name:'Save product',exact:true})).toBeEnabled();
-  await expect(product.getByRole('status')).not.toContainText('Saved');
+  await expect(product.getByRole('status').filter({hasText:/saved/i})).toHaveCount(0);
 });

@@ -51,7 +51,7 @@ test('acceptance gates persisted tickets and stepping back reuses the saved requ
   await page.getByRole('button',{name:'Start a custom order',exact:true}).first().click();
   await dialog.getByRole('button',{name:'Continue to process',exact:true}).click();
   await expect(acceptance).not.toBeChecked();
-  await page.keyboard.press('Escape');await page.goto('/account');
+  await page.keyboard.press('Escape');await page.goto('/account#custom-requests');
   await expect(page.getByText(ticketReference,{exact:true})).toBeVisible();
 });
 test('copy reports success only after the persisted ticket message reaches the clipboard',async({page,context})=>{
@@ -81,7 +81,8 @@ test('WhatsApp handoff retains the saved ticket and provides a working account d
     const target=new URL((await whatsapp.getAttribute('href'))!);expect(target.origin).toBe('https://wa.me');expect(target.searchParams.get('text')).toBe(handoffMessage);
   } else await expect(dialog.getByText('The WhatsApp contact is being configured. Your ticket is saved in your account.',{exact:true})).toBeVisible();
   await dialog.getByRole('link',{name:'View my requests',exact:true}).click();
-  await expect(page).toHaveURL(/\/account$/);await expect(page.getByText(ticketReference,{exact:true})).toBeVisible();
+  await page.getByRole('navigation',{name:'Account sections'}).getByRole('link',{name:'Custom requests',exact:true}).click();
+  await expect(page).toHaveURL(/\/account#custom-requests$/);await expect(page.getByText(ticketReference,{exact:true})).toBeVisible();
 });
 test('modal keyboard focus stays contained and backdrop returns to the exact trigger',async({page})=>{
   await setupBackendBoundary(page,{signedIn:true});await page.goto('/custom');

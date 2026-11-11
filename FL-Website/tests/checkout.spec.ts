@@ -26,6 +26,14 @@ const checkoutScript = `window.checkoutOpens=0; window.Razorpay=class {
   }
 };`;
 
+async function selectOrder(page: Page, reference = 'FL-O-CHECKOUT') {
+  const card = page.getByRole('article').filter({ hasText: reference }).first();
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: /^(Continue|View order)( |$)/ }).click();
+  await expect(page.getByRole('button', { name: 'Back to my orders', exact: true })).toBeVisible();
+  return card;
+}
+
 async function setup(page: Page, options: { flow?: Flow; locked?: boolean; initialPayment?: Payment; setupState?: string; scriptFailsOnce?: boolean; verifyFails?: boolean; enabled?: boolean; mode?: string; orderMode?: 'test' | 'live'; orders?: Record<string, unknown>[] } = {}) {
   await setupBackendBoundary(page, { signedIn: true });
   await page.addInitScript(flow => { (window as unknown as { checkoutFlow: Flow }).checkoutFlow = flow; }, options.flow || 'captured');
@@ -53,7 +61,7 @@ async function setup(page: Page, options: { flow?: Flow; locked?: boolean; initi
     if (command.action === 'reviews.eligibility') return json({ reviews: [], orders: [] });
     return route.fallback();
   });
-  const account = async () => { await page.goto('/account'); const card = page.getByRole('article').filter({ hasText: 'FL-O-CHECKOUT' }); await expect(card.first()).toBeVisible(); return card; };
+  const account = async () => { await page.goto('/account#orders'); return selectOrder(page); };
   return { account, commands, errors, setPayment: (next: Payment) => { payment = next; }, scriptRequests: () => scriptRequests };
 }
 
@@ -132,7 +140,9 @@ test('native dialog does not reopen after leaving personalization while external
   await page.evaluate(() => document.querySelector<HTMLAnchorElement>('dialog a[href="/account"]')!.click());
   await expect(page).toHaveURL(/\/account$/);
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('article').filter({ hasText: 'FL-O-CHECKOUT' })).toBeVisible();
   await page.locator('#razorpay-fixture-overlay button').filter({ hasText: 'Complete test payment' }).click({ timeout: 5000 });
+  await selectOrder(page);
   const checkout = page.getByRole('article').filter({ hasText: 'FL-O-CHECKOUT' }).getByRole('region', { name: 'Review and payment' });
   await checkout.getByRole('button', { name: 'Refresh payment status' }).click();
   await expect(checkout).toContainText('Test payment confirmed');
@@ -151,8 +161,10 @@ test('account checkout leaves authorized payments pending and refreshes capture 
   await checkout.getByRole('button', { name: 'Refresh payment status' }).click();
   await expect(checkout).toContainText('Test payment confirmed');
   await page.reload();
+  await selectOrder(page);
   await expect(card.getByRole('region', { name: 'Review and payment' })).toContainText('Test payment confirmed');
-  await expect(page.getByRole('heading', { name: 'My payments', exact: true }).locator('..')).toContainText('Test mode');
+  await page.getByRole('navigation', { name: 'Account sections' }).getByRole('link', { name: 'Payments', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Your payments' })).toContainText('Test mode');
   expect(state.commands.filter(command => command.action === 'payments.begin')).toHaveLength(1);
   expect(state.errors).toEqual([]);
 });
@@ -212,8 +224,13 @@ for (const setupState of ['creating', 'unknown']) test(`${setupState} payment se
 test('free, historical, custom, non-purchaser, untagged and closed orders never offer test checkout', async ({ page }) => {
   const variants = [{ kind: 'free', template_key: 'hold-me-close' }, { template_version: 1 }, { source: 'custom' }, { role: 'owner' }, { source: undefined }, { payment_mode: undefined }, { released_at: now }, { content_deleted_at: now }, { status: 'CANCELLED' }];
   const orders = variants.map((variant, index) => ({ id: `${index}ec568f1-1971-4eba-8ae1-e1ea4b2501f8`, reference: `FL-O-CHECKOUT-${index}`, product_id: 'xxx2', product_title: 'Melody Secret', source: 'standard', template_key: 'melody-secret', template_version: 2, kind: 'paid', status: 'PAYMENT_PENDING', fulfilment_status: 'submitted', role: 'purchaser_owner', payment_mode: 'test', amount_minor: 6900, currency: 'INR', created_at: now, paid_at: null, personalization_locked_at: now, ...variant }));
-  const state = await setup(page, { orders }); await state.account();
-  await expect(page.getByRole('button', { name: 'Pay in test mode' })).toHaveCount(0);
+  const state = await setup(page, { orders });
+  await page.goto('/account#orders');
+  for (const saved of orders) {
+    await selectOrder(page, saved.reference);
+    await expect(page.getByRole('button', { name: 'Pay in test mode' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Back to my orders', exact: true }).click();
+  }
   expect(state.commands.some(command => command.action.startsWith('payments.'))).toBe(false);
 });
 

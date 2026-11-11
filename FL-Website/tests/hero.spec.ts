@@ -27,8 +27,11 @@ test('account access replaces header search and opens the selected sign-in desti
   await dialog.getByRole('button', { name: 'Continue with email' }).click();
   await expect(dialog.getByRole('status')).toContainText('No code has been sent.');
   await dialog.getByRole('button', { name: 'Your account', exact: true }).click();
-  await dialog.getByRole('button', { name: /My orders/ }).click();
-  await expect(dialog.getByText('Sign in to find your orders and custom creations.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /My orders/ })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /My dashboard/ })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Account settings/ })).toBeVisible();
+  await dialog.getByRole('button', { name: /My dashboard/ }).click();
+  await expect(dialog.getByText('Sign in to access your dashboard.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Your account', exact: true }).click();
   await dialog.getByRole('button', { name: /Account settings/ }).click();
   await expect(dialog.getByText('Sign in to access your account and personal details.')).toBeVisible();

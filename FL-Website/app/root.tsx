@@ -3,7 +3,7 @@ import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useNaviga
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { AuraBackground } from './components/AuraBackground';
-import { AuthProvider } from './auth/AuthProvider';
+import { AuthProvider, useAuth } from './auth/AuthProvider';
 import tokens from './styles/tokens.css?url';
 import global from './styles/global.css?url';
 
@@ -18,6 +18,12 @@ export function Layout({ children }: {children: ReactNode}) {
   return <html lang="en"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><Meta/><Links/></head><body>{children}<ScrollRestoration/><Scripts/></body></html>;
 }
 
+function AccountAwareFooter({ pathname, legalPage }: { pathname: string; legalPage: boolean }) {
+  const { user, loading } = useAuth();
+  if (legalPage || (['/account', '/admin'].includes(pathname) && (user || loading))) return null;
+  return <Footer />;
+}
+
 export default function App() {
   const { pathname, key, hash } = useLocation();
   const navigationType = useNavigationType();
@@ -28,7 +34,7 @@ export default function App() {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
   }, [key, hash, navigationType]);
-  return <AuthProvider>{pathname !== '/custom' && <AuraBackground/>}{pathname !== '/' && <Header/>}<main id="main-content"><Outlet/></main>{!legalPage && <Footer/>}</AuthProvider>;
+  return <AuthProvider>{pathname !== '/custom' && <AuraBackground/>}{pathname !== '/' && <Header/>}<main id="main-content"><Outlet/></main><AccountAwareFooter pathname={pathname} legalPage={legalPage} /></AuthProvider>;
 }
 
 export function ErrorBoundary() {

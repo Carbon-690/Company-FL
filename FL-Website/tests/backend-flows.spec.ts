@@ -63,8 +63,8 @@ test('an accepted authenticated custom request displays the persisted ticket and
   await expect(dialog.getByText('FL-C-REAL123', { exact: true })).toBeVisible();
   await expect(dialog.getByLabel('WhatsApp message', { exact: true })).toHaveValue(/FL-C-REAL123/);
   await page.keyboard.press('Escape');
-  await page.goto('/account');
-  await expect(page.getByRole('heading', { name: 'My custom requests' })).toBeVisible();
+  await page.goto('/account#custom-requests');
+  await expect(page.getByRole('heading', { name: 'Custom requests', level: 1, exact: true })).toBeVisible();
   await expect(page.getByText('FL-C-REAL123', { exact: true })).toBeVisible();
 });
 
@@ -115,5 +115,6 @@ test('saving a reviewed checkout uses the returned order and keeps payment disab
   await expect(dialog.getByRole('status')).toContainText('does not take a payment');
   await dialog.getByRole('link', { name: 'View my orders' }).click();
   await expect(page.getByText('FL-O-REAL123', { exact: true })).toBeVisible();
+  await page.getByRole('article').filter({ hasText: 'FL-O-REAL123' }).getByRole('button', { name: /^(Continue|View order)( |$)/ }).click();
   await expect(page.getByRole('button', { name: 'Pay securely', exact: true })).toBeDisabled();
 });

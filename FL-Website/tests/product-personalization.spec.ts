@@ -36,9 +36,11 @@ async function setup(page: Page, template: Product, initial: Record<string, unkn
     return route.fallback();
   });
   await page.route('https://upload.example/**', route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' } }));
-  await page.goto('/account');
+  await page.goto('/account#orders');
   const card = page.getByRole('article').filter({ hasText: 'FL-O-PRODUCTS' });
   await expect(card).toBeVisible();
+  await card.getByRole('button', { name: /^(Continue|View order)( |$)/ }).click();
+  await expect(page.getByRole('button', { name: 'Back to my orders', exact: true })).toBeVisible();
   await card.getByText('Edit personalization', { exact: true }).click();
   await expect(card.getByRole('button', { name: 'Save draft', exact: true })).toBeVisible();
   return { card, commands, errors };

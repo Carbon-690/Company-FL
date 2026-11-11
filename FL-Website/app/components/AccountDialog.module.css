@@ -13,13 +13,17 @@
 .primary svg, .emailButton svg { width: 20px; height: 20px; }
 .primary:hover { background: #3e131b; }
 .destinations { margin-top: 29px; border-top: 1px solid #e4dcd6; }
-.destinations button { display: flex; align-items: center; gap: 15px; width: 100%; padding: 20px 0; border: 0; border-bottom: 1px solid #e4dcd6; text-align: left; background: transparent; color: inherit; }
+.destinations button, .destinations a { display: flex; align-items: center; gap: 15px; width: 100%; padding: 20px 0; border: 0; border-bottom: 1px solid #e4dcd6; text-align: left; text-decoration: none; background: transparent; color: inherit; }
 .destinationIcon { flex: none; display: grid; place-items: center; width: 35px; height: 35px; border-radius: 10px; background: #f2ede7; color: #84505a; }
 .destinationIcon svg { width: 19px; height: 19px; }
 .destinations strong { display: block; font-size: 14px; font-weight: 500; }
 .destinations small { display: block; margin-top: 5px; color: #827577; font-size: 11px; line-height: 1.5; }
-.destinations button > svg { margin-left: auto; width: 18px; flex: none; color: #885f67; }
-.destinations button:hover strong { color: #a9344e; }
+.destinations button > svg, .destinations a > svg { margin-left: auto; width: 18px; flex: none; color: #885f67; }
+.destinations button:hover strong, .destinations a:hover strong { color: #a9344e; }
+.signedInGreeting { display: grid; justify-items: center; padding: 8px 0 2px; text-align: center; }
+.signedInGreeting .avatar { margin-bottom: 20px; }
+.signedInGreeting h2 { max-width: 100%; overflow-wrap: anywhere; }
+.greetingName { display: inline-block; max-width: 100%; vertical-align: baseline; color: #a9344e; font-style: italic; }
 .footnote { margin: 23px 0 0; color: #8c7d7e; text-align: center; font-size: 11px; line-height: 1.6; }
 .back { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0; border: 0; background: transparent; color: #76565f; font-size: 12px; }
 .back svg { transform: rotate(180deg); width: 18px; }
@@ -50,4 +54,4 @@
 .signOut { width: 100%; min-height: 44px; margin-top: 18px; padding: 10px; border: 1px solid #d8ccc6; border-radius: 999px; background: transparent; color: #76505c; font-size: 12px; }
 .accountLink { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-top: 12px; color: #76505c; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .accountLink svg { width: 16px; height: 16px; }
-@media (max-width: 600px) { .dialog { inset: auto 12px 12px auto; width: calc(100vw - 24px); max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 20px 25px 26px; border-radius: 22px; } .top { margin-bottom: 19px; } .avatar { width: 52px; height: 52px; margin-bottom: 20px; } .dialog h2 { font-size: 38px; } .description { font-size: 13px; } .destinations button { padding-block: 17px; } }
+@media (max-width: 600px) { .dialog { inset: auto 12px 12px auto; width: calc(100vw - 24px); max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 20px 25px 26px; border-radius: 22px; } .top { margin-bottom: 19px; } .avatar { width: 52px; height: 52px; margin-bottom: 20px; } .dialog h2 { font-size: 38px; } .description { font-size: 13px; } .destinations button, .destinations a { padding-block: 17px; } }

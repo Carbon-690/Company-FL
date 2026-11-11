@@ -1,0 +1,29 @@
+.panel { color: #241a1d; }
+.muted { margin: 0; color: #796b70; font-size: 13px; line-height: 1.65; }
+.grid { display: grid; gap: 0; }
+.record { padding: 26px 0; border-bottom: 1px solid #e4dcd6; }
+.record:first-child { border-top: 1px solid #e4dcd6; }
+.reviewHeading, .formHeading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.reviewHeading h3, .formHeading h3 { margin: 0; font: 400 24px/1.2 'Times New Roman', var(--serif); }
+.stars { flex: none; color: #9b5064; font-size: 17px; letter-spacing: 2px; }
+.stars > span { color: #bbadb0; }
+.reviewBody { max-width: 65ch; margin: 16px 0 9px; color: #66585e; font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
+.textButton { min-height: 40px; padding: 7px 0; border: 0; background: none; color: #8a4a5b; font-size: 12px; text-decoration: underline; text-underline-offset: 4px; }
+.empty { display: grid; justify-items: center; gap: 13px; padding: 54px 20px; border-block: 1px solid #e4dcd6; text-align: center; }
+.empty > span { font-size: 42px; line-height: 1; color: #b48793; }
+.empty h3 { margin: 0; font: 400 28px/1.2 'Times New Roman', var(--serif); }
+.empty p { max-width: 43ch; margin: 0; color: #796b70; font-size: 13px; line-height: 1.65; }
+.writeAction { display: grid; justify-items: start; gap: 12px; margin-top: 25px; }
+.form { display: grid; gap: 19px; max-width: 620px; margin-top: 28px; padding-top: 24px; border-top: 1px solid #e4dcd6; }
+.form label { display: grid; gap: 9px; color: #5b4149; font-size: 13px; }
+.form select, .form textarea { width: 100%; min-height: 47px; padding: 12px; border: 1px solid #d9cec8; border-radius: 8px; background: #fffdfa; color: #302127; font: 400 14px/1.5 'DM Sans', sans-serif; }
+.form textarea { resize: vertical; }
+.button, .secondary { display: inline-flex; justify-content: center; align-items: center; justify-self: start; min-height: 44px; padding: 11px 23px; border: 1px solid #652a3b; border-radius: 999px; background: #652a3b; color: #fffaf6; font: 500 13px/1.3 'DM Sans', sans-serif; text-decoration: none; }
+.secondary { background: transparent; color: #652a3b; }
+.button:disabled, .secondary:disabled { opacity: .55; cursor: not-allowed; }
+.confirm { margin-top: 18px; padding: 18px; border-radius: 10px; background: #f5ece8; font-size: 13px; line-height: 1.6; }
+.confirm p { margin-bottom: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.error { color: #a12a3d; font-size: 13px; line-height: 1.6; }
+.success { margin-top: 20px; color: #376342; font-size: 13px; line-height: 1.6; }
+@media (max-width: 600px) { .reviewHeading { align-items: flex-start; gap: 12px; } .reviewHeading h3 { font-size: 22px; } .stars { font-size: 15px; letter-spacing: 0; } .empty { padding: 40px 10px; } }

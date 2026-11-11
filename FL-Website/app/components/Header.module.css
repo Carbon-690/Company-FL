@@ -150,8 +150,7 @@
 .homeHeader.cinematicHeader[data-hero-overlay='true'] .waitlists summary img { filter: none; }
 .waitlists summary:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
 .waitlistMenu { position: absolute; top: calc(100% + 12px); left: -22px; display: grid; gap: 3px; width: 260px; padding: 12px; border: 1px solid #ffffff26; border-radius: 14px; background: #3b3042f5; box-shadow: 0 14px 40px #211b3233; color: #fff8f5; }
-.waitlistMenu a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 10px; border-radius: 7px; font-size: .8125rem; }
-.waitlistMenu a:hover { background: #ffffff10; color: #fff; }
+.waitlistMenu > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 10px; border-radius: 7px; font-size: .8125rem; }
 .waitlistMenu span { color: #dec5ce; font-size: .625rem; }
 @media (max-width: 600px) {
   .sharedHeader .inner { height: 56px; gap: 12px; padding-inline: 7%; }

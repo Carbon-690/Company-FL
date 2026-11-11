@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { backendRequest, formatMoney, type BackendProduct } from '../lib/backend';
 import { invalidateCatalog } from '../lib/useCatalog';
 import styles from '../styles/backend.module.css';
+import ui from './AdminWorkspace.module.css';
 
 const publicFields = ['title','slug','tagline','head_description','sub_description','personalization_description','image_url','image_alt','demo_url','template_key'] as const;
 const labels: Record<typeof publicFields[number], string> = { title: 'Gift title', slug: 'URL slug', tagline: 'Card tagline', head_description: 'Page introduction', sub_description: 'Full description', personalization_description: 'Personalization description', image_url: 'Artwork URL', image_alt: 'Artwork description', demo_url: 'Demo preview URL', template_key: 'Template key' };
@@ -31,16 +32,25 @@ export function AdminProductEditor({ product, onSave }: { product: BackendProduc
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'This product could not be saved.'); }
     finally { setPending(false); }
   }
-  return <article className={styles.record} aria-label={product.title}><span className={styles.reference}>{product.id}</span><h3>{product.title}</h3><p className={styles.muted}>{product.price_minor === 0 ? 'Free gift' : formatMoney(product.price_minor, product.currency)}</p><details><summary>Edit catalogue content</summary><form className={styles.form} onSubmit={save}>
-    {publicFields.map(field => <label key={field}>{labels[field]}{['sub_description','personalization_description','head_description'].includes(field) ? <textarea rows={3} maxLength={10000} value={values[field]} disabled={pending} onChange={event => setValues(previous => ({ ...previous, [field]: event.target.value }))} /> : <input value={values[field]} required={['title','slug','template_key'].includes(field)} maxLength={field === 'image_url' || field === 'demo_url' ? 2048 : 500} disabled={pending} onChange={event => setValues(previous => ({ ...previous, [field]: event.target.value }))} />}</label>)}
-    <label>Price (INR; 0 means free)<input inputMode="decimal" required value={price} onChange={event => setPrice(event.target.value)} disabled={pending} /></label>
-    <label>Paid hosting (calendar months)<input type="number" min={1} max={120} required value={hosting} onChange={event => setHosting(event.target.value)} disabled={pending} /></label><p className={styles.muted}>Every free gift has exactly 24 hours of hosting from release, regardless of this paid hosting setting.</p>
-    <label>Template version<input type="number" min={1} max={1000} value={version} onChange={event => setVersion(event.target.value)} required disabled={pending} /></label>
-    <label>Search keywords<input value={keywords} onChange={event => setKeywords(event.target.value)} disabled={pending} /></label>
-    <label>Categories, separated by commas<input value={categories} onChange={event => setCategories(event.target.value)} disabled={pending} /></label>
-    <label>Feature badges (JSON array of label and icon)<textarea rows={5} value={badges} onChange={event => setBadges(event.target.value)} disabled={pending} spellCheck={false} /></label>
-    <label>Detail steps (JSON array of title and description)<textarea rows={5} value={steps} onChange={event => setSteps(event.target.value)} disabled={pending} spellCheck={false} /></label>
-    <label className={styles.check}><input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)} disabled={pending} />Published</label>
-    <button className={styles.button} type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save product'}</button>
-  </form></details>{error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}</article>;
+  const field = (name: typeof publicFields[number]) => <label key={name}>{labels[name]}{['sub_description','personalization_description','head_description'].includes(name) ? <textarea rows={3} maxLength={10000} value={values[name]} disabled={pending} onChange={event => setValues(previous => ({ ...previous, [name]: event.target.value }))} /> : <input value={values[name]} required={['title','slug','template_key'].includes(name)} maxLength={name === 'image_url' || name === 'demo_url' ? 2048 : 500} disabled={pending} onChange={event => setValues(previous => ({ ...previous, [name]: event.target.value }))} />}</label>;
+  return <article className={styles.record} aria-label={product.title}>
+    <span className={styles.reference}>{product.id}</span><h2 className={ui.editorTitle}>{product.title}</h2><p className={styles.muted}>{product.price_minor === 0 ? 'Free gift' : formatMoney(product.price_minor, product.currency)}</p>
+    <form className={`${styles.form} ${ui.productForm}`} onSubmit={save} onChange={() => setNotice('')}>
+      <fieldset className={ui.formGroup}><legend>Gift essentials</legend><div className={ui.formGrid}>{(['title', 'slug', 'tagline', 'image_url', 'image_alt', 'demo_url'] as const).map(field)}</div></fieldset>
+      <fieldset className={ui.formGroup}><legend>Price &amp; hosting</legend><div className={ui.formGrid}>
+        <label>Price (INR; 0 means free)<input inputMode="decimal" required value={price} onChange={event => setPrice(event.target.value)} disabled={pending} /></label>
+        <label>Paid hosting (calendar months)<input type="number" min={1} max={120} required value={hosting} onChange={event => setHosting(event.target.value)} disabled={pending} /></label>
+      </div><p className={styles.muted}>Every free gift has exactly 24 hours of hosting from release. These settings apply to future orders.</p></fieldset>
+      <details className={ui.formDisclosure}><summary>Story &amp; page content</summary><div className={ui.formStack}>{(['head_description', 'sub_description', 'personalization_description'] as const).map(field)}</div></details>
+      <details className={ui.formDisclosure}><summary>Advanced catalogue settings</summary><div className={ui.formStack}>
+        {field('template_key')}
+        <label>Template version<input type="number" min={1} max={1000} value={version} onChange={event => setVersion(event.target.value)} required disabled={pending} /></label>
+        <label>Search keywords<input value={keywords} onChange={event => setKeywords(event.target.value)} disabled={pending} /></label>
+        <label>Categories, separated by commas<input value={categories} onChange={event => setCategories(event.target.value)} disabled={pending} /></label>
+        <label>Feature badges (JSON array of label and icon)<textarea rows={5} value={badges} onChange={event => setBadges(event.target.value)} disabled={pending} spellCheck={false} /></label>
+        <label>Detail steps (JSON array of title and description)<textarea rows={5} value={steps} onChange={event => setSteps(event.target.value)} disabled={pending} spellCheck={false} /></label>
+      </div></details>
+      <div className={ui.saveBar}><label className={styles.check}><input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)} disabled={pending} />Published</label><button className={styles.button} type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save product'}</button></div>
+    </form>{error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}
+  </article>;
 }

@@ -1,36 +1,151 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { backendRequest, statusLabel } from '../lib/backend';
-import styles from '../styles/backend.module.css';
+import styles from './AdminPanels.module.css';
 
 type Job = { id: string; kind: string; status: string; attempts: number; available_at?: string; last_error?: string | null };
 type Delivery = { id: string; order_id: string; channel: string; purpose: string; status: string; accepted_at: string | null; delivered_at?: string | null; failed_at?: string | null; created_at: string };
 type Operations = { jobs: Job[]; delivery_attempts: Delivery[]; counters: Record<string, number>; settings: Record<string, unknown> };
+
+const counterDescriptions: Record<string, { label: string; detail: string }> = {
+  failed: { label: 'Failed jobs', detail: 'Review errors before retrying' },
+  blocked: { label: 'Blocked jobs', detail: 'Awaiting configuration or implementation' },
+  overdue: { label: 'Overdue jobs', detail: 'Over 15 minutes past their scheduled time' },
+};
+
+function dateTime(value: string) {
+  return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function statusTone(status: string) {
+  if (status === 'failed') return 'danger';
+  if (status === 'delivered' || status === 'completed') return 'success';
+  if (status === 'awaiting_configuration' || status === 'awaiting_implementation' || status === 'uncertain') return 'warning';
+  return 'neutral';
+}
+
 export function AdminOperations() {
-  const [data, setData] = useState<Operations | null>(null), [busyPeriod, setBusyPeriod] = useState(false), [pending, setPending] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState('');
-  const load = useCallback(async () => { const result = await backendRequest<Operations>('admin.operations'); setData(result); setBusyPeriod(result.settings.busy_period === true); }, []);
-  useEffect(() => { let active = true; backendRequest<Operations>('admin.operations').then(result => { if (active) { setData(result); setBusyPeriod(result.settings.busy_period === true); } }).catch(failure => { if (active) setError(failure instanceof Error ? failure.message : 'Operations could not be loaded.'); }); return () => { active = false; }; }, []);
+  const [data, setData] = useState<Operations | null>(null);
+  const [busyPeriod, setBusyPeriod] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const load = useCallback(async () => {
+    const result = await backendRequest<Operations>('admin.operations');
+    setData(result);
+    setBusyPeriod(result.settings.busy_period === true);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    backendRequest<Operations>('admin.operations').then(result => {
+      if (active) {
+        setData(result);
+        setBusyPeriod(result.settings.busy_period === true);
+      }
+    }).catch(failure => {
+      if (active) setError(failure instanceof Error ? failure.message : 'Operations could not be loaded.');
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  async function refresh() {
+    if (loading || pending) return;
+    setLoading(true);
+    setError('');
+    try { await load(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'Operations could not be refreshed.'); }
+    finally { setLoading(false); }
+  }
+
   async function retry(jobId: string) {
-    if (pending) return; setPending(jobId); setError(''); setNotice('');
-    try { await backendRequest('admin.jobs.retry', { job_id: jobId }); await load(); setNotice('The job is queued for a safe retry.'); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'This job could not be retried.'); }
+    if (pending || loading) return;
+    setPending(jobId);
+    setError('');
+    setNotice('');
+    try {
+      await backendRequest('admin.jobs.retry', { job_id: jobId });
+      setNotice('The job is queued for a safe retry.');
+      try { await load(); }
+      catch { setError('The job was queued, but operations could not be refreshed. Refresh to see its latest status.'); }
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'This job could not be retried.'); }
     finally { setPending(''); }
   }
+
   async function saveSettings(event: FormEvent) {
-    event.preventDefault(); if (pending) return; setPending('settings'); setError(''); setNotice('');
-    try { await backendRequest('admin.settings.update', { busy_period: busyPeriod }); await load(); setNotice('Admission setting saved.'); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'This setting could not be saved.'); }
+    event.preventDefault();
+    if (pending || loading) return;
+    setPending('settings');
+    setError('');
+    setNotice('');
+    try {
+      await backendRequest('admin.settings.update', { busy_period: busyPeriod });
+      setNotice('Admission setting saved.');
+      try { await load(); }
+      catch { setError('The setting was saved, but operations could not be refreshed. Refresh to see the saved setting.'); }
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'This setting could not be saved.'); }
     finally { setPending(''); }
   }
-  return <>
-    <p className={styles.notice}>Hosting starts at release. Paid orders keep their saved calendar-month entitlement; free gifts get exactly 24 hours. Access stops at expiry even if content cleanup is still retrying.</p>
-    <button type="button" className={styles.secondary} disabled={Boolean(pending)} onClick={() => { setError(''); void load().catch(failure => setError(failure instanceof Error ? failure.message : 'Operations could not be refreshed.')); }}>Refresh operations</button>
+
+  const disabled = Boolean(pending) || loading;
+  const jobs = data ? [...data.jobs].sort((a, b) => Number(b.status === 'failed') - Number(a.status === 'failed')) : [];
+
+  return <div className={styles.panel}>
+    <div className={styles.toolbar}>
+      <p className={styles.intro}>Monitor background work, delivery receipts, and free-gift admission.</p>
+      <button type="button" className={styles.secondary} disabled={disabled} onClick={() => void refresh()}>{loading ? 'Refreshing…' : 'Refresh operations'}</button>
+    </div>
+    {error && <p role="alert" className={styles.error}>{error}</p>}
+    {notice && <p role="status" className={styles.success}>{notice}</p>}
+    {loading && !data && <div className={styles.empty} role="status">Loading operations…</div>}
+    {!loading && !data && <div className={styles.empty}><h2>Operations are unavailable</h2><p>Refresh operations to try loading the latest records again.</p></div>}
     {data && <>
-      <div className={styles.grid}>{Object.entries(data.counters || {}).map(([key,value]) => <article key={key} className={styles.record}><h3>{statusLabel(key)}</h3><strong>{value}</strong></article>)}</div>
-      <form className={styles.form} onSubmit={saveSettings}><label className={styles.check}><input type="checkbox" checked={busyPeriod} onChange={event => setBusyPeriod(event.target.checked)} disabled={Boolean(pending)} />Busy period</label><p className={styles.muted}>Free-gift admission remains unavailable while gift creation is unavailable. The allowance is reserved atomically when that flow is enabled.</p><button className={styles.secondary} disabled={Boolean(pending)}>Save admission setting</button></form>
-      <h3>Background jobs</h3>{data.jobs.length ? <div className={styles.stack}>{data.jobs.map(job => <article key={job.id} className={styles.record}><span className={styles.reference}>{job.id}</span><div className={styles.row}><h3>{statusLabel(job.kind)}</h3><span className={styles.badge}>{statusLabel(job.status)}</span></div><p className={styles.muted}>{job.attempts} attempts{job.available_at ? ` · Available ${new Date(job.available_at).toLocaleString()}` : ''}</p>{job.last_error && <p className={styles.muted}>{job.last_error}</p>}{job.status === 'failed' && <button type="button" className={styles.secondary} disabled={Boolean(pending)} onClick={() => void retry(job.id)}>Retry job</button>}</article>)}</div> : <p className={styles.muted}>No background jobs recorded.</p>}
-      <h3>Delivery attempts</h3>{data.delivery_attempts.length ? <div className={styles.stack}>{data.delivery_attempts.map(attempt => <article key={attempt.id} className={styles.record}><h3>{statusLabel(attempt.channel)} · {statusLabel(attempt.purpose)}</h3><span className={styles.badge}>{statusLabel(attempt.status)}</span><p className={styles.muted}>{attempt.accepted_at ? `Provider accepted ${new Date(attempt.accepted_at).toLocaleString()}` : 'No provider acceptance recorded.'}</p>{attempt.delivered_at && <p className={styles.muted}>Delivery confirmed {new Date(attempt.delivered_at).toLocaleString()}.</p>}{attempt.failed_at && <p className={styles.muted}>Delivery failure reported {new Date(attempt.failed_at).toLocaleString()}.</p>}</article>)}</div> : <p className={styles.muted}>No delivery attempts recorded.</p>}
+      <dl className={styles.counterBand} aria-label="Background job counters">
+        {Object.entries(data.counters || {}).map(([key, value]) => <div className={styles.counter} key={key}>
+          <dt>{counterDescriptions[key]?.label || statusLabel(key)}</dt>
+          <dd>{value.toLocaleString()}</dd>
+          {counterDescriptions[key] && <dd className={styles.counterDetail}>{counterDescriptions[key].detail}</dd>}
+        </div>)}
+      </dl>
+
+      <section className={styles.section} aria-labelledby="admission-heading">
+        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Admission</p><h2 id="admission-heading">Busy-period setting</h2></div><span className={styles.badge} data-tone={data.settings.busy_period === true ? 'warning' : 'neutral'}>{data.settings.busy_period === true ? 'Busy period on' : 'Busy period off'}</span></div>
+        <form className={styles.settingForm} onSubmit={saveSettings}>
+          <label className={styles.checkboxRow}><input type="checkbox" aria-label="Busy period" checked={busyPeriod} onChange={event => setBusyPeriod(event.target.checked)} disabled={disabled} /><span><strong>Busy period</strong><span>Applies the reduced free-gift allowance when admission is available.</span></span></label>
+          <button className={styles.button} disabled={disabled}>{pending === 'settings' ? 'Saving…' : 'Save admission setting'}</button>
+        </form>
+        <p className={styles.footnote}>Free-gift admission: {data.settings.registered_free_enabled === true ? 'enabled' : 'unavailable'}. This setting does not open admission.</p>
+      </section>
+
+      <section className={styles.section} aria-labelledby="jobs-heading" aria-busy={loading}>
+        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Background work</p><h2 id="jobs-heading">Job activity <span className={styles.count}>{data.jobs.length}</span></h2></div></div>
+        <p className={styles.sectionDescription}>Failed jobs appear first. Review the recorded error before retrying.</p>
+        {jobs.length ? <ul className={styles.recordList}>{jobs.map(job => <li key={job.id} className={styles.record}>
+          <div className={styles.recordHeading}><h3>{statusLabel(job.kind)}</h3><span className={styles.badge} data-tone={statusTone(job.status)}>{statusLabel(job.status)}</span></div>
+          <p className={styles.meta}>{job.attempts} {job.attempts === 1 ? 'attempt' : 'attempts'}{job.available_at && <> · Available <time dateTime={job.available_at}>{dateTime(job.available_at)}</time></>}</p>
+          <p className={styles.reference}>Job {job.id}</p>
+          {job.last_error && <div className={styles.jobError}><span>Last recorded error</span><p>{job.last_error}</p></div>}
+          {job.status === 'failed' && <div className={styles.recordActions}><button type="button" className={styles.secondary} disabled={disabled} onClick={() => void retry(job.id)}>{pending === job.id ? 'Queuing retry…' : 'Retry job'}</button></div>}
+        </li>)}</ul> : <div className={styles.empty}><h3>No background jobs recorded</h3><p>New background work will appear here.</p></div>}
+      </section>
+
+      <section className={styles.section} aria-labelledby="delivery-heading" aria-busy={loading}>
+        <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Notifications</p><h2 id="delivery-heading">Delivery attempts <span className={styles.count}>{data.delivery_attempts.length}</span></h2></div></div>
+        <p className={styles.sectionDescription}>Provider acceptance and confirmed delivery are separate events.</p>
+        {data.delivery_attempts.length ? <ul className={styles.recordList}>{data.delivery_attempts.map(attempt => <li key={attempt.id} className={styles.record}>
+          <div className={styles.recordHeading}><h3>{statusLabel(attempt.channel)} <span className={styles.titleSeparator}>/</span> {statusLabel(attempt.purpose)}</h3><span className={styles.badge} data-tone={statusTone(attempt.status)}>{statusLabel(attempt.status)}</span></div>
+          <p className={styles.meta}>Created <time dateTime={attempt.created_at}>{dateTime(attempt.created_at)}</time></p>
+          <p className={styles.reference}>Order {attempt.order_id}</p>
+          <dl className={styles.deliveryEvents}>
+            <div><dt>Provider acceptance</dt><dd>{attempt.accepted_at ? <><span className={styles.eventRecorded}>Accepted</span><time dateTime={attempt.accepted_at}>{dateTime(attempt.accepted_at)}</time></> : <span className={styles.muted}>Not recorded</span>}</dd></div>
+            <div><dt>Confirmed delivery</dt><dd>{attempt.delivered_at ? <><span className={styles.eventSuccess}>Delivered</span><time dateTime={attempt.delivered_at}>{dateTime(attempt.delivered_at)}</time></> : <span className={styles.muted}>Not recorded</span>}</dd></div>
+          </dl>
+          {attempt.failed_at && <p className={styles.failureNote}>Delivery failure reported <time dateTime={attempt.failed_at}>{dateTime(attempt.failed_at)}</time>.</p>}
+        </li>)}</ul> : <div className={styles.empty}><h3>No delivery attempts recorded</h3><p>Notification attempts and provider receipts will appear here.</p></div>}
+      </section>
     </>}
-    <p className={styles.muted}>Waitlist programmes remain inactive. Payment credentials are configured outside this page.</p>
-    {error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}
-  </>;
+    <p className={styles.footerNote}>Hosting starts at release. Paid gifts retain their saved calendar-month entitlement; free gifts last 24 hours. Access ends at expiry even if cleanup is retrying.</p>
+    <p className={styles.footnote}>Waitlist programmes are inactive. Payment credentials are managed outside this page.</p>
+  </div>;
 }

@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import styles from './AccountDialog.module.css';
 
-export function ProfileForm() {
+export function ProfileForm({ showSignOut = true }: { showSignOut?: boolean } = {}) {
   const { user, profile, profileLoading, error: profileError, saveProfile, refreshProfile, signOut } = useAuth();
   const id = useId();
   const [username, setUsername] = useState(profile?.username?.startsWith('fl_') && profile.username.length === 35 ? '' : profile?.username ?? '');
@@ -68,6 +68,6 @@ export function ProfileForm() {
     </>}
     {error && <p className={styles.notice} role="alert">{error}</p>}
     {notice && <p className={styles.notice} role="status">{notice}</p>}
-    <button type="button" className={styles.signOut} onClick={() => void leaveAccount()} disabled={!!pending}>{pending === 'signout' ? 'Signing out…' : 'Sign out'}</button>
+    {showSignOut && <button type="button" className={styles.signOut} onClick={() => void leaveAccount()} disabled={!!pending}>{pending === 'signout' ? 'Signing out…' : 'Sign out'}</button>}
   </div>;
 }

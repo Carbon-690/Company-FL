@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { backendRequest, type PersonalizationData as PersonalData, type PersonalizationRecord as RecordData, type PrivateUpload as Upload } from '../lib/backend';
 import { musicContentTypes, photoContentTypes, personalizationPhotoCount, personalizationReadyToLock, personalizationTemplate } from '../lib/personalization';
-import styles from '../styles/backend.module.css';
+import styles from './PersonalizationEditor.module.css';
 
 const failureMessage = (failure: unknown) => failure instanceof Error ? failure.message : 'Your personalization could not be saved. Please try again.';
 const uploadTypes = 'image/jpeg,image/png,image/webp,audio/mpeg,audio/mp4,video/mp4,application/pdf';
@@ -9,7 +9,12 @@ const photoTypes = photoContentTypes.join(',');
 const musicTypes = musicContentTypes.join(',');
 const emptySlots = (count: number) => Array.from({ length: count }, () => '');
 
+function FilePicker({ label, caption, accept, disabled, onFile }: { label: string; caption: string; accept: string; disabled: boolean; onFile: (file: File) => void }) {
+  return <label className={styles.uploadButton} data-disabled={disabled || undefined}><span>{caption}</span><input aria-label={label} type="file" accept={accept} disabled={disabled} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) onFile(file); }} /></label>;
+}
+
 export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderId: string; onChanged?: () => void; onLocked?: () => void }) {
+  const id = useId();
   const [record, setRecord] = useState<RecordData | null>(null);
   const [data, setData] = useState<PersonalData>({});
   const [pin, setPin] = useState('');
@@ -125,78 +130,85 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
     finally { setPending(''); }
   }
   if (pending === 'load') return <p role="status" className={styles.muted}>Loading your private personalization…</p>;
-  return <div>
+  return <div className={styles.editor}>
     {record && <>
       {locked && <p className={styles.notice}>Content locked {new Date(record.personalization.locked_at!).toLocaleString()}. Your words and files are preserved for this order.</p>}
       <form className={styles.form} onSubmit={save} aria-label={template ? `${template} personalization` : 'Gift personalization'}>
-        {!warmV2 && <label>Their name<input aria-label="Their name" maxLength={120} value={data.recipient || ''} onChange={event => setData(previous => ({ ...previous, recipient: event.target.value }))} disabled={locked || Boolean(pending)} />{template && <span className={styles.muted}>Required · up to 120 characters</span>}</label>}
-        {(!template || holdV2 || valentineV2) && <label>Your name<input aria-label="Your name" maxLength={120} value={data.sender || ''} onChange={event => setData(previous => ({ ...previous, sender: event.target.value }))} disabled={locked || Boolean(pending)} />{template && <span className={styles.muted}>Required · up to 120 characters</span>}</label>}
-        {!warmV2 && !promisesV2 && <label>{holdV2 ? 'Your letter' : 'Your message'}<textarea aria-label={holdV2 ? 'Your letter' : 'Your message'} rows={5} maxLength={10000} value={data.message || ''} onChange={event => setData(previous => ({ ...previous, message: event.target.value }))} disabled={locked || Boolean(pending)} />{template && <span className={styles.muted}>Required · up to 10,000 characters · {(data.message || '').length.toLocaleString()} used</span>}</label>}
-        {promisesV2 && <section className={styles.stack} aria-label="Your five promises"><h4>Your five promises</h4><p className={styles.muted}>Each promise appears with the photo in the matching numbered slot.</p>{emptySlots(5).map((_, index) => <label key={index}>Promise {index + 1}<textarea aria-label={`Promise ${index + 1}`} rows={3} maxLength={1000} value={data.promises?.[index] || ''} onChange={event => setData(previous => ({ ...previous, promises: emptySlots(5).map((_, slot) => slot === index ? event.target.value : previous.promises?.[slot] || '') }))} disabled={locked || Boolean(pending)} /><span className={styles.muted}>Required · up to 1,000 characters</span></label>)}</section>}
-        {melodyV2 && <label>Instagram username (optional)<input aria-label="Instagram username (optional)" maxLength={30} value={data.instagram || ''} onChange={event => setData(previous => ({ ...previous, instagram: event.target.value }))} disabled={locked || Boolean(pending)} autoCapitalize="none" spellCheck={false} /><span className={styles.muted}>Letters, numbers, periods and underscores only. Enter the username without @ or a link · up to 30 characters.</span>{data.instagram && !/^[A-Za-z0-9._]+$/.test(data.instagram) && <span className={styles.error}>Enter a username using letters, numbers, periods or underscores.</span>}</label>}
-        {valentineV2 && <>
-          <section className={styles.stack} aria-label="Your story dates"><h4>Your story dates</h4>{([['first_meeting', 'First meeting'], ['first_date', 'First date'], ['proposal_date', 'Proposal date']] as const).map(([field, label]) => <label key={field}>{label}<input aria-label={label} type="date" min="0001-01-01" max="9999-12-31" value={data[field] || ''} onChange={event => setData(previous => ({ ...previous, [field]: event.target.value }))} disabled={locked || Boolean(pending)} /><span className={styles.muted}>Required · choose a calendar date</span></label>)}</section>
-          <label>Your promise<textarea aria-label="Your promise" rows={3} maxLength={1000} value={data.promise || ''} onChange={event => setData(previous => ({ ...previous, promise: event.target.value }))} disabled={locked || Boolean(pending)} /><span className={styles.muted}>Required · up to 1,000 characters</span></label>
-          <label>Your bucket list<textarea aria-label="Your bucket list" rows={4} maxLength={2000} value={data.bucket_list || ''} onChange={event => setData(previous => ({ ...previous, bucket_list: event.target.value }))} disabled={locked || Boolean(pending)} /><span className={styles.muted}>Required · up to 2,000 characters</span></label>
-        </>}
-        {(holdV2 || valentineV2) && <label>Final message (optional)<textarea aria-label="Final message (optional)" rows={3} maxLength={1000} value={data.final_message || ''} onChange={event => setData(previous => ({ ...previous, final_message: event.target.value }))} disabled={locked || Boolean(pending)} /><span className={styles.muted}>Shown after the photos · up to 1,000 characters · {(data.final_message || '').length} used</span></label>}
+        {!warmV2 && <section className={styles.section} aria-labelledby={`${id}-words`}>
+          <div className={styles.sectionHeading}><h4 id={`${id}-words`}>Your words</h4><p>{template ? 'Fields are required unless marked optional.' : 'Add the details you’d like to include.'}</p></div>
+          <div className={styles.names}>
+            <label>Their name<input aria-label="Their name" aria-required={Boolean(template)} maxLength={120} value={data.recipient || ''} onChange={event => setData(previous => ({ ...previous, recipient: event.target.value }))} disabled={locked || Boolean(pending)} placeholder="The person this is for" /></label>
+            {(!template || holdV2 || valentineV2) && <label>Your name<input aria-label="Your name" aria-required={Boolean(template)} maxLength={120} value={data.sender || ''} onChange={event => setData(previous => ({ ...previous, sender: event.target.value }))} disabled={locked || Boolean(pending)} placeholder="Who it’s from" /></label>}
+          </div>
+          {!promisesV2 && <label>{holdV2 ? 'Your letter' : 'Your message'}<textarea aria-label={holdV2 ? 'Your letter' : 'Your message'} aria-required={Boolean(template)} aria-describedby={`${id}-message-count`} rows={5} maxLength={10000} value={data.message || ''} onChange={event => setData(previous => ({ ...previous, message: event.target.value }))} disabled={locked || Boolean(pending)} placeholder={holdV2 ? 'Tell them what they mean to you…' : 'Something only you would say…'} /><span id={`${id}-message-count`} className={styles.counter}>{(data.message || '').length.toLocaleString()} / 10,000</span></label>}
+          {promisesV2 && <section className={styles.stack} aria-label="Your five promises"><div className={styles.subheading}><h4>Your five promises</h4><p>Each promise goes with the photo in the same numbered slot.</p></div>{emptySlots(5).map((_, index) => <label key={index}>Promise {index + 1}<textarea aria-label={`Promise ${index + 1}`} aria-required="true" rows={3} maxLength={1000} value={data.promises?.[index] || ''} onChange={event => setData(previous => ({ ...previous, promises: emptySlots(5).map((_, slot) => slot === index ? event.target.value : previous.promises?.[slot] || '') }))} disabled={locked || Boolean(pending)} placeholder="I promise…" /><span className={styles.counter}>{(data.promises?.[index] || '').length.toLocaleString()} / 1,000</span></label>)}</section>}
+          {melodyV2 && <label>Instagram username <span className={styles.optional}>(optional)</span><input aria-label="Instagram username (optional)" aria-describedby={`${id}-instagram-hint`} aria-invalid={Boolean(data.instagram && !/^[A-Za-z0-9._]+$/.test(data.instagram))} maxLength={30} value={data.instagram || ''} onChange={event => setData(previous => ({ ...previous, instagram: event.target.value }))} disabled={locked || Boolean(pending)} autoCapitalize="none" spellCheck={false} placeholder="their.username" /><span id={`${id}-instagram-hint`} className={styles.hint}>Their username, without @ or a link.</span>{data.instagram && !/^[A-Za-z0-9._]+$/.test(data.instagram) && <span className={styles.error}>Use letters, numbers, periods or underscores.</span>}</label>}
+          {valentineV2 && <>
+            <section className={styles.stack} aria-label="Your story dates"><div className={styles.subheading}><h4>Your story dates</h4><p>The little beginnings you still remember.</p></div><div className={styles.dates}>{([['first_meeting', 'First meeting'], ['first_date', 'First date'], ['proposal_date', 'Proposal date']] as const).map(([field, label]) => <label key={field}>{label}<input aria-label={label} aria-required="true" type="date" min="0001-01-01" max="9999-12-31" value={data[field] || ''} onChange={event => setData(previous => ({ ...previous, [field]: event.target.value }))} disabled={locked || Boolean(pending)} /></label>)}</div></section>
+            <label>Your promise<textarea aria-label="Your promise" aria-required="true" rows={3} maxLength={1000} value={data.promise || ''} onChange={event => setData(previous => ({ ...previous, promise: event.target.value }))} disabled={locked || Boolean(pending)} placeholder="What will you always do for them?" /><span className={styles.counter}>{(data.promise || '').length.toLocaleString()} / 1,000</span></label>
+            <label>Your bucket list<textarea aria-label="Your bucket list" aria-required="true" rows={4} maxLength={2000} value={data.bucket_list || ''} onChange={event => setData(previous => ({ ...previous, bucket_list: event.target.value }))} disabled={locked || Boolean(pending)} placeholder="The things you want to do together…" /><span className={styles.counter}>{(data.bucket_list || '').length.toLocaleString()} / 2,000</span></label>
+          </>}
+          {(holdV2 || valentineV2) && <label>Final message <span className={styles.optional}>(optional)</span><textarea aria-label="Final message (optional)" rows={3} maxLength={1000} value={data.final_message || ''} onChange={event => setData(previous => ({ ...previous, final_message: event.target.value }))} disabled={locked || Boolean(pending)} placeholder="One last thing to leave them with…" /><span className={styles.fieldMeta}><span>Shown after the photos.</span><span>{(data.final_message || '').length.toLocaleString()} / 1,000</span></span></label>}
+        </section>}
+        {template ? <>
+          {photoCount > 0 && <section className={styles.section} aria-labelledby={`${id}-photos`}>
+            <div className={styles.sectionHeading}><h4 id={`${id}-photos`}>Your {holdV2 ? 'three' : 'five'} photo memories</h4><p>{warmV2 ? 'Just your photos. The words and music are already included.' : 'Add different photos in the order you’d like them to appear.'}</p><p>JPG, PNG or WebP · 10 MB each</p></div>
+            <div className={styles.mediaSlots}>{photoSlots.map((photoId, index) => {
+              const file = photoFiles.find(item => item.id === photoId), number = index + 1;
+              return <fieldset className={styles.mediaSlot} key={index}><legend>Photo {number}</legend><div className={styles.slotBody}>
+                <p className={styles.filename} title={file?.filename}>{file ? file.filename : 'No photo selected'}</p>
+                {!locked && <>
+                  <FilePicker label={`Upload photo ${number}`} caption={file ? 'Replace' : 'Add photo'} accept={photoTypes} disabled={Boolean(pending)} onFile={file => void upload(file, index)} />
+                  {photoFiles.length > 0 && <label className={styles.libraryChoice}><span className={styles.srOnly}>Choose photo {number}</span><select aria-label={`Choose photo ${number}`} value={photoId} disabled={Boolean(pending)} onChange={event => void selectPhotos(photoSlots.map((value, slot) => slot === index ? event.target.value : value), `Photo ${number} selected.`)}><option value="">Choose an uploaded photo</option>{photoFiles.filter(item => item.id === photoId || !photoSlots.includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.id === photoId ? 'Choose another upload' : item.filename}</option>)}</select></label>}
+                  {file && <div className={styles.actions}>
+                    {index > 0 && <button className={styles.iconButton} type="button" title="Move earlier" aria-label={`Move photo ${number} earlier`} disabled={Boolean(pending)} onClick={() => { const next = [...photoSlots]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; void selectPhotos(next, 'Photo order updated.'); }}>↑</button>}
+                    {index < photoCount - 1 && <button className={styles.iconButton} type="button" title="Move later" aria-label={`Move photo ${number} later`} disabled={Boolean(pending)} onClick={() => { const next = [...photoSlots]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; void selectPhotos(next, 'Photo order updated.'); }}>↓</button>}
+                    <button className={styles.iconButton} type="button" title="Remove photo" aria-label={`Remove photo ${number}`} disabled={Boolean(pending)} onClick={() => void selectPhotos(photoSlots.map((value, slot) => slot === index ? '' : value), `Photo ${number} removed from the draft. Its private upload can be selected again.`)}>×</button>
+                  </div>}
+                </>}
+              </div></fieldset>;
+            })}</div>
+            {!locked && <p className={styles.hint}>{photoSlots.filter(Boolean).length} of {photoCount} photos selected. Replacing or removing a photo keeps the other slots in place.</p>}
+          </section>}
+          {(holdV2 || melodyV2) && <section className={styles.section} aria-labelledby={`${id}-music`}>
+            <div className={styles.sectionHeading}><h4 id={`${id}-music`}>{holdV2 ? 'Music' : 'Your music'} <span className={styles.optional}>(optional)</span></h4><p>{holdV2 ? 'One song, if you’d like.' : 'Up to two songs, in the order they should play.'} MP3 or M4A · 20 MB each</p></div>
+            <div className={styles.mediaSlots}>{musicSlots.map((musicId, index) => {
+              const file = musicFiles.find(item => item.id === musicId), number = index + 1;
+              return <fieldset className={styles.mediaSlot} key={index}><legend>{melodyV2 ? `Music ${number}` : 'Your song'}</legend><div className={styles.slotBody}>
+                <p className={styles.filename} title={file?.filename}>{file?.filename || 'No music selected'}</p>
+                {!locked && <>
+                  <FilePicker label={melodyV2 ? `Upload music ${number}` : 'Upload music'} caption={file ? 'Replace' : 'Add music'} accept={musicTypes} disabled={Boolean(pending)} onFile={file => void upload(file, undefined, index)} />
+                  {musicFiles.length > 0 && <label className={styles.libraryChoice}><span className={styles.srOnly}>{melodyV2 ? `Choose music ${number}` : 'Choose music'}</span><select aria-label={melodyV2 ? `Choose music ${number}` : 'Choose music'} value={musicId} disabled={Boolean(pending)} onChange={event => void selectMusic(musicSlots.map((value, slot) => slot === index ? event.target.value : value), event.target.value ? `Music ${number} selected.` : 'Music removed from this draft.')}><option value="">Choose an uploaded song</option>{musicFiles.filter(item => item.id === musicId || !musicSlots.includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.id === musicId ? 'Choose another upload' : item.filename}</option>)}</select></label>}
+                  {file && <div className={styles.actions}>
+                    {melodyV2 && <button className={styles.iconButton} type="button" title={index ? 'Move earlier' : 'Move later'} aria-label={`Move music ${number} ${index ? 'earlier' : 'later'}`} disabled={Boolean(pending)} onClick={() => void selectMusic([...musicSlots].reverse(), 'Music order updated.')}>{index ? '↑' : '↓'}</button>}
+                    <button className={styles.iconButton} type="button" title="Remove music" aria-label={melodyV2 ? `Remove music ${number}` : 'Remove music'} disabled={Boolean(pending)} onClick={() => void selectMusic(musicSlots.map((value, slot) => slot === index ? '' : value), `Music ${number} removed from the draft. Its private upload can be selected again.`)}>×</button>
+                  </div>}
+                </>}
+              </div></fieldset>;
+            })}</div>
+          </section>}
+          {!locked && unusedFiles.length > 0 && <details className={styles.library}><summary>Unused private uploads ({unusedFiles.length})</summary><p className={styles.hint}>Files you haven’t selected. Delete any you no longer need to make room for new uploads.</p><ul className={styles.files}>{unusedFiles.map(file => <li key={file.id}><span>{file.filename}<small>{(file.size_bytes / 1024 / 1024).toFixed(1)} MB</small></span><button className={styles.textButton} type="button" aria-label={`Delete unused ${file.filename}`} disabled={Boolean(pending)} onClick={() => void remove(file)}>Delete</button></li>)}</ul></details>}
+        </> : <section className={styles.section} aria-label="Private files">
+          <div className={styles.sectionHeading}><h4>Private files</h4><p>Photos or PDFs · 10 MB. Music · 20 MB. MP4 video · 30 MB.</p></div>
+          {record.uploads.length ? <ul className={styles.files}>{record.uploads.map(file => <li key={file.id}><span>{file.filename}<small>{(file.size_bytes / 1024 / 1024).toFixed(1)} MB · {file.status}</small></span><div className={styles.actions}>{file.status === 'ready' && (downloads[file.id] ? <a className={styles.textButton} href={downloads[file.id]} target="_blank" rel="noreferrer">Open private file</a> : <button className={styles.textButton} type="button" disabled={Boolean(pending)} onClick={() => void prepareDownload(file)}>Prepare private link</button>)}{!locked && <button className={styles.textButton} type="button" disabled={Boolean(pending)} onClick={() => void remove(file)}>Remove file</button>}</div></li>)}</ul> : <p className={styles.hint}>No files uploaded.</p>}
+          {!locked && <FilePicker label="Add a file" caption="Add a file" accept={uploadTypes} disabled={Boolean(pending)} onFile={file => void upload(file)} />}
+        </section>}
         {!locked && <>
-          <label>Optional gift PIN<input type="password" autoComplete="new-password" inputMode="numeric" pattern="[0-9]{6,12}" minLength={6} maxLength={12} value={pin} onChange={event => setPin(event.target.value)} disabled={Boolean(pending)} placeholder="6–12 digits; leave blank to keep current PIN" /></label>
-          <button className={styles.secondary} type="submit" disabled={Boolean(pending)}>{pending === 'save' ? 'Saving…' : 'Save draft'}</button>
+          <label className={styles.pin}>Optional gift PIN<input aria-label="Optional gift PIN" type="password" autoComplete="new-password" inputMode="numeric" pattern="[0-9]{6,12}" minLength={6} maxLength={12} value={pin} onChange={event => setPin(event.target.value)} disabled={Boolean(pending)} placeholder="6–12 digits" aria-describedby={`${id}-pin-hint`} /><span className={styles.hint} id={`${id}-pin-hint`}>Leave blank to keep your current PIN.</span></label>
+          <section className={styles.review} aria-labelledby={`${id}-review`}>
+            <h4 id={`${id}-review`}>Ready when you are</h4>
+            <label className={styles.check}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={Boolean(pending)} /><span>I have checked my words and files. Lock this content for my order.</span></label>
+            <div className={styles.reviewActions}><button className={styles.secondary} type="submit" disabled={Boolean(pending)}>{pending === 'save' ? 'Saving…' : 'Save draft'}</button><button className={styles.button} type="button" disabled={!confirmed || Boolean(pending) || !canLock} onClick={() => void lock()}>{pending === 'lock' ? 'Locking…' : 'Lock reviewed content'}</button></div>
+            {template && !canLock && <p className={styles.hint}>{photoCount > 0 && !hasAllPhotos ? `Add all ${photoCount} photos${warmV2 ? '' : ' and complete your words'} before locking.` : 'Complete the required fields before locking. You can save a draft at any time.'}</p>}
+            <p className={styles.hint}>Saving or locking doesn’t take payment, create your gift or start hosting.</p>
+          </section>
         </>}
       </form>
-      {template ? <div className={styles.form}>
-        {photoCount > 0 && <>
-        <h4>Your {holdV2 ? 'three' : 'five'} photo memories</h4>
-        <p className={styles.muted}>Choose exactly {holdV2 ? 'three' : 'five'} different photos in the order they should appear. JPG, PNG or WebP, up to 10 MB each. Removing a photo leaves its slot open so you can replace it.</p>
-        <div className={styles.photoSlots}>{photoSlots.map((photoId, index) => {
-          const file = photoFiles.find(item => item.id === photoId);
-          const number = index + 1;
-          return <fieldset className={styles.photoSlot} key={index}><legend>Photo {number}</legend>
-            <p className={styles.muted}>{file ? file.filename : 'No photo selected'}</p>
-            {!locked && <>
-              <label>Choose photo {number}<select aria-label={`Choose photo ${number}`} value={photoId} disabled={Boolean(pending)} onChange={event => void selectPhotos(photoSlots.map((value, slot) => slot === index ? event.target.value : value), `Photo ${number} selected.`)}><option value="">Choose an uploaded photo</option>{photoFiles.filter(item => item.id === photoId || !photoSlots.includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.filename}</option>)}</select></label>
-              <label>Upload photo {number}<input aria-label={`Upload photo ${number}`} type="file" accept={photoTypes} disabled={Boolean(pending)} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void upload(file, index); }} /></label>
-              {file && <div className={styles.actions}>
-                <button className={styles.secondary} type="button" aria-label={`Remove photo ${number}`} disabled={Boolean(pending)} onClick={() => void selectPhotos(photoSlots.map((value, slot) => slot === index ? '' : value), `Photo ${number} removed from the draft. Its private upload can be selected again.`)}>Remove</button>
-                {index > 0 && <button className={styles.secondary} type="button" aria-label={`Move photo ${number} earlier`} disabled={Boolean(pending)} onClick={() => { const next = [...photoSlots]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; void selectPhotos(next, 'Photo order updated.'); }}>Move earlier</button>}
-                {index < photoCount - 1 && <button className={styles.secondary} type="button" aria-label={`Move photo ${number} later`} disabled={Boolean(pending)} onClick={() => { const next = [...photoSlots]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; void selectPhotos(next, 'Photo order updated.'); }}>Move later</button>}
-              </div>}
-            </>}
-          </fieldset>;
-        })}</div>
-        </>}
-        {warmV2 && <p className={styles.muted}>Your gift includes its original words and music. Only your five photos need personalizing.</p>}
-        {holdV2 && <>
-        <h4>Music (optional)</h4>
-        <p className={styles.muted}>One MP3 or M4A file, up to 20 MB. Your gift also works without music.</p>
-        {locked ? <p className={styles.muted}>{musicFiles.find(file => file.id === musicSlots[0])?.filename || 'No music selected'}</p> : <>
-          <label>Choose music<select aria-label="Choose music" value={musicSlots[0] || ''} disabled={Boolean(pending)} onChange={event => void selectMusic([event.target.value], event.target.value ? 'Music selected for this draft.' : 'Music removed from this draft.')}><option value="">No music</option>{musicFiles.map(file => <option key={file.id} value={file.id}>{file.filename}</option>)}</select></label>
-          <label>Upload music<input aria-label="Upload music" type="file" accept={musicTypes} disabled={Boolean(pending)} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void upload(file); }} /></label>
-          {musicSlots[0] && <button className={styles.secondary} type="button" disabled={Boolean(pending)} onClick={() => void selectMusic([''], 'Music removed from this draft.')}>Remove music</button>}
-        </>}
-        </>}
-        {melodyV2 && <>
-          <h4>Your music (optional)</h4>
-          <p className={styles.muted}>Choose up to two different tracks in the order they should play. MP3 or M4A, up to 20 MB each. Your gift also works without uploaded music.</p>
-          <div className={styles.photoSlots}>{musicSlots.map((musicId, index) => {
-            const file = musicFiles.find(item => item.id === musicId), number = index + 1;
-            return <fieldset className={styles.photoSlot} key={index}><legend>Music {number}</legend><p className={styles.muted}>{file?.filename || 'No music selected'}</p>{!locked && <>
-              <label>Choose music {number}<select aria-label={`Choose music ${number}`} value={musicId} disabled={Boolean(pending)} onChange={event => void selectMusic(musicSlots.map((value, slot) => slot === index ? event.target.value : value), `Music ${number} selected.`)}><option value="">No music</option>{musicFiles.filter(item => item.id === musicId || !musicSlots.includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.filename}</option>)}</select></label>
-              <label>Upload music {number}<input aria-label={`Upload music ${number}`} type="file" accept={musicTypes} disabled={Boolean(pending)} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void upload(file, undefined, index); }} /></label>
-              {file && <div className={styles.actions}><button className={styles.secondary} type="button" aria-label={`Remove music ${number}`} disabled={Boolean(pending)} onClick={() => void selectMusic(musicSlots.map((value, slot) => slot === index ? '' : value), `Music ${number} removed from the draft. Its private upload can be selected again.`)}>Remove</button><button className={styles.secondary} type="button" aria-label={`Move music ${number} ${index ? 'earlier' : 'later'}`} disabled={Boolean(pending)} onClick={() => void selectMusic([...musicSlots].reverse(), 'Music order updated.')}>{index ? 'Move earlier' : 'Move later'}</button></div>}
-            </>}</fieldset>;
-          })}</div>
-        </>}
-        {!locked && unusedFiles.length > 0 && <details><summary>Unused private uploads ({unusedFiles.length})</summary><p className={styles.muted}>These files are not selected for your gift. Delete any you no longer need to free your draft’s upload allowance.</p><ul className={styles.files}>{unusedFiles.map(file => <li key={file.id}><span>{file.filename} · {(file.size_bytes / 1024 / 1024).toFixed(1)} MB</span><div className={styles.actions}><button className={styles.secondary} type="button" aria-label={`Delete unused ${file.filename}`} disabled={Boolean(pending)} onClick={() => void remove(file)}>Delete unused file</button></div></li>)}</ul></details>}
-      </div> : <div className={styles.form}>
-        <h4>Private files</h4>
-        <p className={styles.muted}>Photos (JPG, PNG, WebP, up to 10 MB), music (MP3 or M4A, up to 20 MB), MP4 video (up to 30 MB), or a PDF (up to 10 MB). Template and total upload limits apply.</p>
-        {record.uploads.length ? <ul className={styles.files}>{record.uploads.map(file => <li key={file.id}><span>{file.filename} · {(file.size_bytes / 1024 / 1024).toFixed(1)} MB · {file.status}</span><div className={styles.actions}>{file.status === 'ready' && (downloads[file.id] ? <a className={styles.secondary} href={downloads[file.id]} target="_blank" rel="noreferrer">Open private file</a> : <button className={styles.secondary} type="button" disabled={Boolean(pending)} onClick={() => void prepareDownload(file)}>Prepare private link</button>)}{!locked && <button className={styles.secondary} type="button" disabled={Boolean(pending)} onClick={() => void remove(file)}>Remove file</button>}</div></li>)}</ul> : <p className={styles.muted}>No files uploaded.</p>}
-        {!locked && <label>Add a file<input aria-label="Add a file" type="file" accept={uploadTypes} disabled={Boolean(pending)} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void upload(file); }} /></label>}
-      </div>}
-      {!locked && <div className={styles.form}><label className={styles.check}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={Boolean(pending)} /><span>I have checked my words and files. Lock this content for my order.</span></label><button className={styles.button} type="button" disabled={!confirmed || Boolean(pending) || !canLock} onClick={() => void lock()}>{pending === 'lock' ? 'Locking…' : 'Lock reviewed content'}</button>{photoCount > 0 && !hasAllPhotos && <p className={styles.muted}>Fill all {holdV2 ? 'three' : 'five'} photo slots before locking your content.</p>}{template && !canLock && <p className={styles.muted}>Complete the required fields and review your selected files before locking.</p>}<p className={styles.muted}>Saving or locking your personalization does not collect payment or create a gift.</p></div>}
     </>}
-    {error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}{pending && pending !== 'load' && <p className={styles.muted} role="status">Working…</p>}
+    <div className={styles.feedback}>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {notice && <p role="status" className={styles.success}>{notice}</p>}
+      {pending && pending !== 'load' && <p className={styles.muted} role="status">{pending === 'upload' ? 'Uploading your private file…' : 'Saving your changes…'}</p>}
+    </div>
   </div>;
 }
