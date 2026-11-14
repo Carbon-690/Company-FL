@@ -138,10 +138,6 @@
 .art { background: #f5e9df; touch-action: pan-y; }
 .artPlaceholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; color: #79575a; font-size: 15px; }
 .artPlaceholder svg { width: 48px; height: 48px; opacity: .65; }
-.imageDots { display: flex; justify-content: center; margin-top: 9px; }
-.imageDots button { display: grid; place-items: center; width: 24px; height: 28px; padding: 0; border: 0; background: transparent; color: #cda8a7; cursor: pointer; border-radius: 999px; }
-.imageDots span { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.imageDots button[aria-pressed='true'] { color: var(--card-wine); }
 .cardBody { display: flex; flex: 1; flex-direction: column; align-items: stretch; text-align: center; padding-top: 7px; }
 .card h3 { margin: 0; text-transform: uppercase; letter-spacing: -.035em; font: 700 clamp(20px, 8cqw, 34px)/1.13 'Times New Roman', var(--serif); text-wrap: balance; }
 .description { flex: 1; margin: 10px auto 0; padding: 0 10px; max-width: 32ch; color: #65605e; font: 400 clamp(16px, 5.3cqw, 23px)/1.26 'Times New Roman', var(--serif); text-wrap: pretty; }
@@ -206,9 +202,6 @@
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   .card { padding: 8px 8px 12px; border-radius: 18px; }
   .art { border-radius: 12px; }
-  .imageDots { margin-top: 4px; }
-  .imageDots button { width: 23px; height: 24px; }
-  .imageDots span { width: 6px; height: 6px; }
   .cardBody { padding-top: 5px; }
   .card h3 { font-size: clamp(14px, 8cqw, 22px); line-height: 1.2; }
   .description { margin-top: 7px; padding-inline: 2px; font-size: clamp(13px, 6.6cqw, 17px); line-height: 1.3; }

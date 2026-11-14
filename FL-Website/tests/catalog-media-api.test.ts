@@ -4,8 +4,8 @@ import { createHandler } from '../supabase/functions/foreverlink-api/handler.ts'
 
 const actor='f6000000-0000-4000-8000-000000000001';
 const upload={id:actor,bucket:'foreverlink-catalog',path:`products/xxx1/${actor}.png`,content_type:'image/png',size_bytes:32};
-const product={id:'xxx1',gallery:[{id:actor,url:`https://db.example/storage/v1/object/public/${upload.bucket}/${upload.path}`,alt:''}]};
-function setup(options:{deny?:boolean;storageError?:boolean;bytes?:Uint8Array;size?:number;invalidPath?:boolean}={}) {
+const product={id:'xxx1',cover_image:{id:actor,url:`https://db.example/storage/v1/object/public/${upload.bucket}/${upload.path}`,alt:''}};
+function setup(options:{deny?:boolean;storageError?:boolean;bytes?:Uint8Array;size?:number;invalidPath?:boolean;cleanupError?:boolean}={}) {
   const calls:{url:string;body:any;init?:RequestInit}[]=[];
   const handler=createHandler({env:{SUPABASE_URL:'https://db.example',SUPABASE_SERVICE_ROLE_KEY:'test-service-key'},fetch:async(input,init)=>{
     const url=String(input),body=init?.body?JSON.parse(String(init.body)):null;calls.push({url,body,init});
@@ -21,7 +21,7 @@ function setup(options:{deny?:boolean;storageError?:boolean;bytes?:Uint8Array;si
     if(url.includes('/storage/v1/')) {
       if(options.storageError)return Response.json({error:'storage down'},{status:503});
       if(url.includes('/object/upload/sign/'))return Response.json({url:`/object/upload/sign/${upload.bucket}/${upload.path}?token=fixture`});
-      if(init?.method==='DELETE')return Response.json([]);
+      if(init?.method==='DELETE')return options.cleanupError?Response.json({error:'cleanup down'},{status:503}):Response.json([]);
       const bytes=options.bytes??new Uint8Array([137,80,78,71,13,10,26,10,...Array(24).fill(0)]);
       return new Response(new Uint8Array(bytes).buffer,{status:206,headers:{'content-type':'image/png','content-range':`bytes 0-31/${options.size??32}`}});
     }
@@ -42,19 +42,19 @@ test('catalogue upload signing follows current database administrator authorizat
 });
 test('catalogue media validation rejects arbitrary destinations, image types, excess size and malformed order',async()=>{
   const x=setup();for(const payload of [{...prepare,content_type:'image/svg+xml'},{...prepare,size_bytes:5242881},{...prepare,size_bytes:0},{...prepare,path:'other'},{...prepare,_public_base:'https://evil.invalid'}])assert.equal((await x.request('admin.catalog.media.prepare',payload)).status,400);
-  for(const images of [null,[{id:actor,alt:'a'.repeat(301)}],[{id:actor,alt:'ok',url:'https://evil.invalid'}],[{id:actor,alt:''},{id:actor,alt:''}],Array(11).fill({id:actor,alt:''})])assert.equal((await x.request('admin.catalog.media.update',{product_id:'xxx1',images})).status,400);
+  for(const images of [null,[{id:actor,alt:'a'.repeat(301)}],[{id:actor,alt:'ok',url:'https://evil.invalid'}],[{id:actor,alt:''},{id:actor,alt:''}],[{id:actor,alt:''},{id:'f6000000-0000-4000-8000-000000000002',alt:''}]])assert.equal((await x.request('admin.catalog.media.update',{product_id:'xxx1',images})).status,400);
   assert.equal(x.calls.length,0);
   const wrongBucket=setup({invalidPath:true});assert.equal((await wrongBucket.request('admin.catalog.media.prepare',prepare)).status,502);assert.equal(wrongBucket.calls.length,2);
 });
 test('catalogue completion validates image signature and actual byte size before publishing',async()=>{
   const payload={product_id:'xxx1',upload_id:actor};
   const x=setup();assert.equal((await x.request('admin.catalog.media.complete',payload)).status,200);
-  assert.deepEqual(x.calls.filter(c=>c.body?.p_action).map(c=>c.body.p_action),['admin.catalog.media.inspect','admin.catalog.media.complete']);
+  assert.deepEqual(x.calls.filter(c=>c.body?.p_action).map(c=>c.body.p_action),['admin.catalog.media.inspect','admin.catalog.media.complete','admin.catalog.media.pending','admin.catalog.media.delete','admin.catalog.media.deleted']);
   for(const options of [{bytes:new Uint8Array(32)},{size:100}]) {
     const y=setup(options);assert.equal((await y.request('admin.catalog.media.complete',payload)).status,400);assert.equal(y.calls.some(c=>c.body?.p_action==='admin.catalog.media.complete'),false);
   }
 });
-test('catalogue reordering retains explicit image identities and normalizes alt text',async()=>{
+test('cover description retains the image identity and normalizes alt text',async()=>{
   const x=setup();const response=await x.request('admin.catalog.media.update',{product_id:'xxx1',images:[{id:actor,alt:'  Product cover  '}]});assert.equal(response.status,200);
   assert.deepEqual(x.calls.at(-1)?.body.p_payload.images,[{id:actor,alt:'Product cover'}]);
   assert.deepEqual((await response.json()).data.product,product);
@@ -78,4 +78,12 @@ test('pending catalogue removals can be recovered after refresh through an admin
   const denied=setup({deny:true});assert.equal((await denied.request('admin.catalog.media.pending',{product_id:'xxx1'})).status,403);
   const signedOut=setup();assert.equal((await signedOut.request('admin.catalog.media.pending',{product_id:'xxx1'},false)).status,401);assert.equal(signedOut.calls.length,0);
   for(const payload of [{},{product_id:'xxx1',upload_id:actor}])assert.equal((await x.request('admin.catalog.media.pending',payload)).status,400);
+});
+
+test('successful cover replacement remains successful when old-file cleanup fails',async()=>{
+  const x=setup({cleanupError:true});
+  const response=await x.request('admin.catalog.media.complete',{product_id:'xxx1',upload_id:actor});
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).data.product,product);
+  assert.equal(x.calls.some(c=>c.body?.p_action==='admin.catalog.media.deleted'),false);
 });

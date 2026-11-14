@@ -36,35 +36,16 @@ function FeatureIcon({ feature }: { feature: string }) {
 }
 
 function GiftCard({ gift }: { gift: Gift }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const gallery = gift.gallery || [];
-  const imageIndex = Math.max(0, gallery.findIndex(image => image.id === selectedId));
-  const illustration = gallery[imageIndex];
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const swiped = useRef(false);
-  function selectImage(direction: number) {
-    if (gallery.length > 1) setSelectedId(gallery[(imageIndex + direction + gallery.length) % gallery.length].id);
-  }
   const features = gift.featureBadges || gift.features.map(label => ({ label, icon: label }));
   const description = gift.description;
   const productUrl = `/gifts/${giftSlug(gift)}`;
   return <article className={styles.card} data-gift={gift.id}>
-    <div className={styles.media} onTouchStart={event => { const point = event.touches[0]; if (point) touch.current = { x: point.clientX, y: point.clientY }; swiped.current = false; }} onTouchEnd={event => {
-      const point = event.changedTouches[0], start = touch.current; touch.current = null;
-      if (!point || !start || gallery.length < 2) return;
-      const dx = point.clientX - start.x, dy = point.clientY - start.y;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) { swiped.current = true; selectImage(dx < 0 ? 1 : -1); }
-    }} onTouchCancel={() => { touch.current = null; swiped.current = false; }}>
-      <Link className={styles.art} to={productUrl} aria-label={`View ${gift.title}`} onClick={event => { if (swiped.current) { event.preventDefault(); swiped.current = false; } }} onKeyDown={event => {
-        if (gallery.length > 1 && ['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); selectImage(event.key === 'ArrowRight' ? 1 : -1); }
-      }}>
-        {illustration ? <img crossOrigin="anonymous" src={illustration.url} alt={illustration.alt || gift.title} width={736} height={736} loading="lazy" /> : <span className={styles.artPlaceholder}><PhotoIcon /><span>Artwork coming soon</span></span>}
+    <div className={styles.media}>
+      <Link className={styles.art} to={productUrl} aria-label={`View ${gift.title}`}>
+        {gift.image ? <img crossOrigin="anonymous" src={gift.image} alt={gift.imageAlt || gift.title} width={736} height={736} loading="lazy" /> : <span className={styles.artPlaceholder}><PhotoIcon /><span>Artwork coming soon</span></span>}
       </Link>
       <ProductLabel label={gift.catalogLabel} />
     </div>
-    {gallery.length > 1 && <div className={styles.imageDots} role="group" aria-label={`${gift.title} artwork options`}>
-      {gallery.map((image, index) => <button key={image.id} type="button" aria-label={`Show ${gift.title} artwork ${index + 1}`} aria-pressed={imageIndex === index} onClick={() => setSelectedId(image.id)}><span /></button>)}
-    </div>}
     <div className={styles.cardBody}>
       <h3><Link to={productUrl}>{gift.title}</Link></h3>
       <p className={styles.description}>{description}</p>

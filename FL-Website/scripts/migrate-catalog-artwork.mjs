@@ -17,9 +17,8 @@ export async function migrateCatalogArtwork({ base, serviceKey, actor, readAsset
   const { products } = await rpc('admin.overview', {}, 'fl_production');
   const transferred = [];
   for (const product of products) {
-    let current = product;
-    for (const legacy of product.gallery || []) {
-      if (!legacy.url.startsWith('/assets/')) continue;
+    const legacy = product.cover_image;
+    if (legacy?.url.startsWith('/assets/')) {
       const { bytes, contentType } = await readAsset(legacy.url);
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType) || !bytes.length || bytes.length > 5242880) throw new Error('A legacy cover is not a supported image within 5 MiB.');
       const { upload } = await rpc('admin.catalog.media.prepare', { product_id: product.id, filename: legacy.url.split('/').pop(), content_type: contentType, size_bytes: bytes.length, _public_base: base });
@@ -31,16 +30,17 @@ export async function migrateCatalogArtwork({ base, serviceKey, actor, readAsset
       const response = await fetcher(publicUrl, { signal: AbortSignal.timeout(20000) });
       const stored = new Uint8Array(await response.arrayBuffer());
       if (!response.ok || stored.length !== bytes.length || !stored.every((byte, index) => byte === bytes[index])) throw new Error('Stored cover verification failed.');
-      current = (await rpc('admin.catalog.media.complete', { product_id: product.id, upload_id: upload.id })).product;
-      const replacement = { id: upload.id, alt: legacy.alt };
-      const order = current.gallery.filter(image => image.id !== upload.id).flatMap(image => image.id === legacy.id ? [replacement, { id: image.id, alt: image.alt }] : [{ id: image.id, alt: image.alt }]);
-      current = (await rpc('admin.catalog.media.update', { product_id: product.id, images: order })).product;
-      const removal = await rpc('admin.catalog.media.delete', { product_id: product.id, upload_id: legacy.id });
-      await storage.remove(removal.paths || []);
-      current = (await rpc('admin.catalog.media.deleted', { product_id: product.id, upload_id: legacy.id })).product;
-      const cover = current.gallery.find(image => image.id === upload.id);
+      let current = (await rpc('admin.catalog.media.complete', { product_id: product.id, upload_id: upload.id })).product;
+      current = (await rpc('admin.catalog.media.update', { product_id: product.id, images: [{ id: upload.id, alt: legacy.alt }] })).product;
+      const cover = current.cover_image;
       const item = { product_id: product.id, source: legacy.url, url: cover.url, size_bytes: bytes.length };
       transferred.push(item); onProgress(item);
+    }
+    const { deletions } = await rpc('admin.catalog.media.pending', { product_id: product.id });
+    for (const image of deletions) {
+      const removal = await rpc('admin.catalog.media.delete', { product_id: product.id, upload_id: image.id });
+      await storage.remove(removal.paths || []);
+      await rpc('admin.catalog.media.deleted', { product_id: product.id, upload_id: image.id });
     }
   }
   return { transferred };

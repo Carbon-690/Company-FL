@@ -1,0 +1,43 @@
+{
+  "verified_at": "2026-11-14T08:01:16.200Z",
+  "api_version": 35,
+  "migration_version": "20261114073756",
+  "legacy_review_count": 20,
+  "historical_helpful_total": 554,
+  "products": [
+    {
+      "product_id": "xxx1",
+      "total": 4,
+      "average": 4
+    },
+    {
+      "product_id": "xxx2",
+      "total": 4,
+      "average": 4.25
+    },
+    {
+      "product_id": "xxx3",
+      "total": 4,
+      "average": 4.25
+    },
+    {
+      "product_id": "xxx4",
+      "total": 4,
+      "average": 4
+    },
+    {
+      "product_id": "xxx5",
+      "total": 4,
+      "average": 4.75
+    }
+  ],
+  "official_site_reviews_visible": true,
+  "normal_local_server_reviews_visible": true,
+  "frontend_helpful_ui_deployed": true,
+  "production_votes_created_by_agent": 0,
+  "frontend_deployment_id": "236dcee3-648f-4962-bb17-2ab6cdfd2807",
+  "frontend_release_identity": "ccc3c34dbd091ec63221761e3bc87acbb256892f67a420439d706bff53e070d9",
+  "frontend_files_verified": 143,
+  "public_helpful_sign_in_check": true,
+  "desktop_mobile_verified": true
+}

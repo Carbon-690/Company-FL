@@ -5,6 +5,7 @@
     ".react-router/types/**/*"
   ],
   "exclude": [
+    "playgrounds",
     "supabase/functions",
     "tests/*.test.ts"
   ],

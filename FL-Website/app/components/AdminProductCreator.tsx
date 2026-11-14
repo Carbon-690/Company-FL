@@ -45,7 +45,7 @@ export function AdminProductCreator({ onCreate, onCancel }: { onCreate: (product
 
   return <article className={styles.record} aria-label="New gift">
     <h2 className={ui.editorTitle}>Add gift</h2>
-    <p className={styles.muted}>Create a draft, then add images and page content before publishing it.</p>
+    <p className={styles.muted}>Create a draft, then add a cover image and page content before publishing it.</p>
     <form className={`${styles.form} ${ui.productForm}`} aria-label="Add gift" onSubmit={create}>
       <fieldset className={ui.formGroup} disabled={pending}><legend>Gift essentials</legend><div className={ui.formGrid}>
         <label>Gift title<input autoFocus required maxLength={140} value={title} onChange={event => {

@@ -1,18 +1,15 @@
-.gallery { max-width: 800px; margin: 25px 0; padding: 22px 0; border-block: 1px solid #e4dcd6; }
-.heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.cover { max-width: 800px; margin: 25px 0; padding: 22px 0; border-block: 1px solid #e4dcd6; }
+.heading { display: grid; gap: 4px; }
 .heading h3 { margin-top: 0; }
 .heading p, .upload p { margin: 8px 0; color: #7c6c72; }
-.count { flex: none; padding: 6px 10px; border-radius: 20px; background: #f0e7e3; color: #713b4c; font-size: 12px; }
 .upload { display: grid; gap: 10px; margin: 18px 0; padding: 18px; border: 1px dashed #b98d98; border-radius: 10px; background: #fcf6f0; }
 .upload label { font-weight: 600; color: #713b4c; }
 .upload input { width: 100%; min-width: 0; padding: 8px; }
 .upload input::file-selector-button { margin-right: 12px; padding: 10px 12px; border: 1px solid #8b5263; border-radius: 6px; background: #fffaf6; color: #762d43; cursor: pointer; }
 .upload p { margin: 0; font-size: 12px; }
-.list { display: grid; gap: 14px; list-style: none; margin: 0; padding: 0; }
-.thumbnail { display: flex; gap: 18px; padding: 15px; border: 1px solid #e4dcd6; border-radius: 10px; background: #fffdfa; }
+.image { display: flex; gap: 18px; padding: 15px; border: 1px solid #e4dcd6; border-radius: 10px; background: #fffdfa; }
 .preview { position: relative; flex: none; align-self: start; }
 .preview img { display: block; width: 114px; height: 114px; object-fit: contain; border-radius: 7px; background: #f4eeea; }
-.cover { position: absolute; left: 6px; bottom: 6px; padding: 4px 8px; border-radius: 20px; background: #652a3b; color: #fffaf6; font-size: 11px; }
 .details { flex: 1; min-width: 0; }
 .details label { display: grid; gap: 8px; color: #713b4c; }
 .details input { width: 100%; min-width: 0; padding: 10px; border: 1px solid #dcccc7; }
@@ -25,4 +22,4 @@
 .notice { color: #42623c; }
 .recovery { padding: 12px; background: #fff1df; border-radius: 8px; }
 .recovery button { margin-right: 20px; }
-@media (max-width: 599px) { .thumbnail { gap: 12px; padding: 12px; flex-direction: column; } .preview img { width: 100px; height: 100px; } .details { width: 100%; } .upload { padding: 13px; } }
+@media (max-width: 599px) { .image { gap: 12px; padding: 12px; flex-direction: column; } .preview img { width: 100px; height: 100px; } .details { width: 100%; } .upload { padding: 13px; } }

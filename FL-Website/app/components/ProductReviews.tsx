@@ -1,10 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { useAuth } from '../auth/AuthProvider';
 import { backendRequest } from '../lib/backend';
 import type { PublicReview } from '../lib/community';
 import { ArrowIcon, CloseIcon } from './icons';
 import styles from './ProductReviews.module.css';
 
-const reviewDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const reviewDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+type ReviewRecords = { reviews: PublicReview[]; total: number; average: number | null };
+type VoteState = { pending?: boolean; error?: string };
+type ReviewActions = { votes: Record<string, VoteState>; canVote: boolean; authLoading: boolean; onHelpful: (review: PublicReview) => Promise<void> };
+
+function CheckIcon() {
+  return <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="m4.5 8 2.2 2.2 4.8-4.6" fill="none" stroke="#fffaf4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
 
 function Stars({ rating }: { rating: number }) {
   return <span className={styles.stars} role="img" aria-label={`${rating.toFixed(1)} out of 5 stars`}>
@@ -14,21 +23,28 @@ function Stars({ rating }: { rating: number }) {
 
 function RatingSummary({ average, total }: { average: number | null; total: number }) {
   if (average === null || !total) return null;
-  return <div className={styles.ratingSummary} title={`Average of ${total} purchaser reviews`}><strong>{average.toFixed(1)}</strong><Stars rating={average} /><span>({total})</span></div>;
+  return <div className={styles.ratingSummary}><strong>{average.toFixed(1)}</strong><Stars rating={average} /><span className={styles.summaryLabel}>Based on {total} customer {total === 1 ? 'review' : 'reviews'}</span></div>;
 }
 
-function ReviewEntry({ review, full = false }: { review: PublicReview; full?: boolean }) {
+function ReviewEntry({ review, full = false, votes, canVote, authLoading, onHelpful }: { review: PublicReview; full?: boolean } & ReviewActions) {
+  const vote = votes[review.id];
+  const voted = review.viewer_has_voted === true;
+  const count = review.helpful_count ?? 0;
   return <article className={styles.review} data-full={full} aria-label={`Review by ${review.attribution}`}>
     <div className={styles.reviewTop}><Stars rating={review.rating} /><time dateTime={review.created_at}>{reviewDate.format(new Date(review.created_at))}</time></div>
     <div className={styles.attribution}>
       <span className={styles.name}>{review.attribution}</span>
-      <span className={styles.verified} title="Purchased this gift"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="m4.5 8 2.2 2.2 4.8-4.6" fill="none" stroke="#fffaf4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>Verified purchaser</span>
+      {review.verified_purchase === true ? <span className={styles.verified} title="Purchase confirmed for this gift"><CheckIcon />Verified purchaser</span> : null}
     </div>
     <blockquote><p>“{review.body}”</p></blockquote>
+    <button type="button" className={styles.helpful} aria-pressed={voted} aria-label={`${voted ? 'Thanks for your feedback' : 'Helpful'} (${count})`} disabled={voted || vote?.pending || authLoading} onClick={() => void onHelpful(review)}>
+      {voted ? <><CheckIcon />Thanks for your feedback</> : vote?.pending ? 'Saving…' : 'Helpful'}<span className={styles.helpfulCount}>({count})</span>
+    </button>
+    {vote?.error ? <p role="status" className={styles.voteMessage}>{vote.error}{!canVote ? <> <Link to="/account">Sign in</Link></> : null}</p> : null}
   </article>;
 }
 
-function ReviewsPanel({ reviews, total, average, trigger, onClose }: { reviews: readonly PublicReview[]; total: number; average: number | null; trigger: HTMLButtonElement | null; onClose: () => void }) {
+function ReviewsPanel({ reviews, total, average, trigger, onClose, actions, loadingMore, loadError, onLoadMore }: { reviews: readonly PublicReview[]; total: number; average: number | null; trigger: HTMLButtonElement | null; onClose: () => void; actions: ReviewActions; loadingMore: boolean; loadError: string; onLoadMore: () => void }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
@@ -61,6 +77,13 @@ function ReviewsPanel({ reviews, total, average, trigger, onClose }: { reviews: 
   }
 
   return <dialog ref={dialog} className={styles.panel} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
+    onKeyDown={event => {
+      if (event.key !== 'Tab') return;
+      const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], [tabindex="0"]')).filter(element => element.getClientRects().length > 0);
+      const first = controls[0], last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first && last) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last && first) { event.preventDefault(); first.focus(); }
+    }}
     onCancel={event => { event.preventDefault(); requestClose(); }}
     onClick={event => {
       if (event.target !== event.currentTarget) return;
@@ -69,11 +92,13 @@ function ReviewsPanel({ reviews, total, average, trigger, onClose }: { reviews: 
     }}>
     <div className={styles.panelLayout}>
       <header className={styles.panelHeader}>
-        <div><h2 id={`${id}-title`}>Community <em>stories.</em><span className={styles.count}>{reviews.length}</span></h2><RatingSummary average={average} total={total} /><p id={`${id}-description`}>{reviews.length < total ? `The latest ${reviews.length} of ${total} purchaser reviews.` : 'Words from people who purchased this gift.'}</p></div>
+        <div><h2 id={`${id}-title`}>Community <em>stories.</em><span className={styles.count}>{total}</span></h2><RatingSummary average={average} total={total} /><p id={`${id}-description`}>{reviews.length < total ? `Showing ${reviews.length} of ${total} customer reviews.` : 'Words from people who experienced this gift.'}</p></div>
         <button ref={close} type="button" className={styles.close} aria-label="Close reviews" onClick={requestClose}><CloseIcon /></button>
       </header>
       <div className={styles.panelContent} tabIndex={0} aria-label="All reviews">
-        {reviews.map(review => <ReviewEntry key={review.id} review={review} full />)}
+        {reviews.map(review => <ReviewEntry key={review.id} review={review} full {...actions} />)}
+        {loadError ? <p role="status" className={styles.voteMessage}>{loadError}</p> : null}
+        {reviews.length < total ? <div className={styles.readMoreArea}><button className={styles.readMore} type="button" disabled={loadingMore} onClick={onLoadMore}>{loadingMore ? 'Loading…' : 'Load more reviews'}</button></div> : null}
         <p className={styles.endNote}>A little thought can leave a lasting feeling.</p>
       </div>
     </div>
@@ -81,26 +106,71 @@ function ReviewsPanel({ reviews, total, average, trigger, onClose }: { reviews: 
 }
 
 export function ProductReviews({ productId }: { productId: string }) {
+  const { user, loading } = useAuth();
+  // A different account must never inherit another viewer's vote or pending state.
+  return <ReviewsForViewer key={`${productId}:${user?.id ?? 'public'}`} productId={productId} canVote={Boolean(user)} authLoading={loading} />;
+}
+
+function ReviewsForViewer({ productId, canVote, authLoading }: { productId: string; canVote: boolean; authLoading: boolean }) {
   const [open, setOpen] = useState(false);
-  const [records, setRecords] = useState<{ reviews: PublicReview[]; total: number; average: number | null }>({ reviews: [], total: 0, average: null });
+  const [records, setRecords] = useState<ReviewRecords>({ reviews: [], total: 0, average: null });
+  const [votes, setVotes] = useState<Record<string, VoteState>>({});
+  const pendingVotes = useRef(new Set<string>());
+  const active = useRef(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const morePending = useRef(false);
+  const [loadError, setLoadError] = useState('');
+  const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    let active = true;
+    let current = true;
+    active.current = true;
     setLoading(true); setError('');
-    void backendRequest<typeof records>('reviews.list', { product_id: productId, limit: 100 }).then(result => {
-      if (active) { setRecords(result); setLoading(false); }
-    }).catch(failure => { if (active) { setError(failure instanceof Error ? failure.message : 'Reviews are temporarily unavailable.'); setLoading(false); } });
-    return () => { active = false; };
-  }, [productId]);
+    void backendRequest<ReviewRecords>('reviews.list', { product_id: productId, limit: 100 }).then(result => {
+      if (current) { setRecords(result); setLoading(false); }
+    }).catch(failure => { if (current) { setError(failure instanceof Error ? failure.message : 'Reviews are temporarily unavailable.'); setLoading(false); } });
+    return () => { current = false; active.current = false; };
+  }, [productId, retry]);
+
+  async function helpful(review: PublicReview) {
+    if (review.viewer_has_voted || pendingVotes.current.has(review.id)) return;
+    if (!canVote) { setVotes(previous => ({ ...previous, [review.id]: { error: 'Sign in with a verified account to mark a review helpful.' } })); return; }
+    pendingVotes.current.add(review.id);
+    setVotes(previous => ({ ...previous, [review.id]: { pending: true } }));
+    try {
+      const result = await backendRequest<{ review_id: string; helpful_count: number; viewer_has_voted: boolean }>('reviews.helpful', { review_id: review.id });
+      if (active.current) {
+        setRecords(previous => ({ ...previous, reviews: previous.reviews.map(item => item.id === result.review_id ? { ...item, helpful_count: result.helpful_count, viewer_has_voted: result.viewer_has_voted } : item) }));
+        setVotes(previous => ({ ...previous, [review.id]: {} }));
+      }
+    } catch (failure) {
+      if (active.current) setVotes(previous => ({ ...previous, [review.id]: { error: failure instanceof Error ? failure.message : 'Your feedback could not be saved. Please try again.' } }));
+    } finally { pendingVotes.current.delete(review.id); }
+  }
+
+  async function loadMore() {
+    if (morePending.current) return;
+    morePending.current = true; setLoadingMore(true); setLoadError('');
+    try {
+      const result = await backendRequest<ReviewRecords>('reviews.list', { product_id: productId, limit: 100, offset: records.reviews.length });
+      if (active.current) setRecords(previous => {
+        const existing = new Set(previous.reviews.map(review => review.id));
+        return { ...result, reviews: [...previous.reviews, ...result.reviews.filter(review => !existing.has(review.id))] };
+      });
+    } catch (failure) {
+      if (active.current) setLoadError(failure instanceof Error ? failure.message : 'More reviews could not be loaded. Please try again.');
+    } finally { morePending.current = false; if (active.current) setLoadingMore(false); }
+  }
+  const actions: ReviewActions = { votes, canVote, authLoading, onHelpful: helpful };
   return <section className={styles.section} aria-label="Community reviews">
     <h2 className={styles.heading}>Reviews</h2>
-    <RatingSummary average={records.average} total={records.total} />
-    {loading ? <p role="status">Loading reviews…</p> : error ? <p role="status">Reviews are temporarily unavailable.</p> : records.reviews.length ? <>
-      <div className={styles.previewGrid}>{records.reviews.slice(0, 4).map(review => <ReviewEntry key={review.id} review={review} />)}</div>
+    {!loading && !error ? <RatingSummary average={records.average} total={records.total} /> : null}
+    {loading ? <p role="status">Loading reviews…</p> : error ? <><p role="status">Reviews are temporarily unavailable.</p><button type="button" className={styles.helpful} onClick={() => setRetry(value => value + 1)}>Try again</button></> : records.reviews.length ? <>
+      <div className={styles.previewGrid}>{records.reviews.slice(0, 4).map(review => <ReviewEntry key={review.id} review={review} {...actions} />)}</div>
       {records.total > 4 ? <div className={styles.readMoreArea}><button ref={trigger} className={styles.readMore} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>Read more <ArrowIcon /></button></div> : null}
     </> : <p>No reviews yet. Purchasers can share their experience from their account after release.</p>}
-    {open ? <ReviewsPanel reviews={records.reviews} total={records.total} average={records.average} trigger={trigger.current} onClose={() => setOpen(false)} /> : null}
+    {open ? <ReviewsPanel reviews={records.reviews} total={records.total} average={records.average} trigger={trigger.current} onClose={() => setOpen(false)} actions={actions} loadingMore={loadingMore} loadError={loadError} onLoadMore={() => void loadMore()} /> : null}
   </section>;
 }

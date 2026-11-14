@@ -83,7 +83,7 @@ test('the storefront page uses the approved catalogue and filters', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('the replacement keeps artwork controls, gift navigation and responsive sticky controls', async ({ page, isMobile }) => {
+test('the replacement keeps one cover, gift navigation and responsive sticky controls', async ({ page, isMobile }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/functions/v1/foreverlink-api', async route => {
@@ -95,7 +95,7 @@ test('the replacement keeps artwork controls, gift navigation and responsive sti
         currency: 'INR', template_key: giftSlug(gift), tagline: gift.description,
         catalog_label: gift.catalogLabel,
         image_url: gift.image, categories: gift.categories,
-        gallery: [{ id: gift.id + '-cover', url: gift.image, alt: gift.title }, { id: gift.id + '-detail', url: '/assets/store/gift-1.webp', alt: gift.title + ' detail' }],
+        cover_image: { id: gift.id + '-cover', url: gift.image, alt: gift.title },
         feature_badges: gift.features.map(label => ({ label, icon: label })),
       })),
       capabilities: { payments_enabled: false, guest_checkout_enabled: false, free_claims_enabled: false, artifacts_enabled: false },
@@ -107,8 +107,9 @@ test('the replacement keeps artwork controls, gift navigation and responsive sti
   const card = store.getByRole('article').first();
   const image = card.getByRole('link', { name: 'View Melody Secret', exact: true }).locator('img');
   const original = await image.getAttribute('src');
-  await card.getByRole('button', { name: 'Show Melody Secret artwork 2', exact: true }).click();
-  await expect(image).not.toHaveAttribute('src', original!);
+  await expect(card.getByRole('button', { name: /artwork/ })).toHaveCount(0);
+  await card.getByRole('link', { name: 'View Melody Secret', exact: true }).press('ArrowRight');
+  await expect(image).toHaveAttribute('src', original!);
   await expect(store.getByRole('button', { name: /^(Save|Unsave) / })).toHaveCount(0);
   await expect(card.locator('[data-product-label]')).toHaveCount(0);
   await expect(store.locator('[data-product-label="Free"]')).toHaveCount(3);

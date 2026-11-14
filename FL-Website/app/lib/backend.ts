@@ -9,7 +9,7 @@ export type BackendProduct = {
   search_keywords?: string; categories?: string[]; detail_steps?: { title: string; description: string }[];
   hosting_months?: number; template_version?: number;
   catalog_label?: ProductLabel | null;
-  gallery?: ProductImage[];
+  cover_image?: ProductImage | null;
 };
 export type DeliveryStatus = {
   channel: 'email' | 'whatsapp'; status: string; destination_masked?: string;

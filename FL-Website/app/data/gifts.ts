@@ -1,6 +1,6 @@
 // Static route metadata supports pre-rendering. Public catalogue content and availability
 // are fetched from the backend; checkout always snapshots authoritative server values.
-import { formatMoney, type ProductImage } from '../lib/backend';
+import { formatMoney } from '../lib/backend';
 import type { ProductPresentation } from '../lib/community';
 import { productLabels, type ProductLabel } from './product-labels';
 export type Gift = {
@@ -8,7 +8,6 @@ export type Gift = {
   preview: string; categories: string[]; search: string; features: string[];
   slug?: string; imageAlt?: string; featureBadges?: { label: string; icon: string }[];
   catalogLabel?: ProductLabel | null;
-  gallery?: ProductImage[];
 };
 
 export function giftSlug(gift: Gift) {
@@ -27,7 +26,6 @@ export function giftFromProduct(product: ProductPresentation): Gift {
   return {
     id: product.id, slug: product.slug, title: product.title, description: product.tagline || '',
     catalogLabel: product.catalog_label ?? null,
-    gallery: product.gallery,
     price: product.price_minor === 0 ? 'Free' : formatMoney(product.price_minor, product.currency),
     image: product.image_url || '', imageAlt: product.image_alt || product.title, preview: product.demo_url || '',
     categories: product.categories || [], search: `${product.sub_description || ''} ${product.search_keywords || ''}`,

@@ -4,6 +4,7 @@ import type { BackendProduct } from './backend';
 export type PublicReview = {
   id: string; product_id: string | null; product_title: string; attribution: string;
   rating: number; body: string; created_at: string; is_featured: boolean;
+  verified_purchase?: boolean; helpful_count?: number; viewer_has_voted?: boolean;
 };
 export type ProductPresentation = BackendProduct & {
   tagline?: string; head_description?: string; sub_description?: string; personalization_description?: string;

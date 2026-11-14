@@ -15,7 +15,7 @@ export const fields:Record<string,string[]>={
   'personalizations.get':['order_id'],'personalizations.update':['order_id','data','schema_version','pin'],'personalizations.lock':['order_id'], 'personalizations.pin':['order_id','pin'],
   'uploads.prepare':['order_id','filename','content_type','size_bytes'],'uploads.complete':['order_id','upload_id'],'uploads.read':['order_id','upload_id'],'uploads.delete':['order_id','upload_id'],
   'transfers.create':['order_id'],'transfers.redeem':['code'],'transfers.revoke':['order_id'],
-  'reviews.list':['product_id','limit','offset'],'reviews.featured':['limit'],'reviews.eligible':['product_id'],'reviews.eligibility':['product_id'],'reviews.mine':[],'reviews.create':['order_id','rating','body'],'reviews.delete':['review_id'],
+  'reviews.list':['product_id','limit','offset'],'reviews.featured':['limit'],'reviews.eligible':['product_id'],'reviews.eligibility':['product_id'],'reviews.mine':[],'reviews.create':['order_id','rating','body'],'reviews.delete':['review_id'],'reviews.helpful':['review_id'],
   'profile.update':['username','display_name','whatsapp_number'],
   'custom.create':['request_key','terms_version','accepted','brief'],'custom.cancel':['ticket_id','reason'],'custom.accept_quote':['ticket_id','quote_version'],'custom.approve':['ticket_id','approval_note'],
   'custom.notifications.update':['ticket_id','channels','delivery'],
@@ -60,6 +60,7 @@ export const uploadMimes:Record<string,number>={'image/jpeg':10*1024*1024,'image
 export function normalize(action:string,input:Payload):Payload {
   untrusted(input); if(Object.keys(input).some(key=>!fields[action].includes(key))) fail(400,'INVALID_REQUEST','Unexpected request fields.');
   const p={...input};
+  if(action==='reviews.helpful'&&!p.review_id)fail(400,'INVALID_REQUEST','Choose a review.');
   for(const key of ['order_id','ticket_id','upload_id','review_id','user_id','job_id']) if(p[key]!==undefined&&!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(String(p[key]))) fail(400,'INVALID_REQUEST','A valid record identifier is required.');
   if(p.request_key!==undefined) { p.request_key=text(p.request_key,'Request key',128); if(String(p.request_key).length<8) fail(400,'INVALID_REQUEST','A valid request key is required.'); }
   if(p.delivery!==undefined) {
@@ -111,15 +112,15 @@ export function normalize(action:string,input:Payload):Payload {
       p.filename=text(p.filename,'File name',160);
       if(!['image/jpeg','image/png','image/webp'].includes(String(p.content_type))||!Number.isInteger(p.size_bytes)||Number(p.size_bytes)<1||Number(p.size_bytes)>5*1024*1024)fail(400,'INVALID_REQUEST','Choose a JPEG, PNG, or WebP image up to 5 MiB.');
     } else if(action.endsWith('.update')) {
-      if(!Array.isArray(p.images)||p.images.length>10)fail(400,'INVALID_REQUEST','A product can have up to 10 gallery images.');
+      if(!Array.isArray(p.images)||p.images.length>1)fail(400,'INVALID_REQUEST','A product has one cover image.');
       const seen=new Set<string>();
       p.images=(p.images as unknown[]).map(value=>{
         const item=object(value),id=String(item.id??'');
-        if(Object.keys(item).some(k=>!['id','alt'].includes(k))||!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)||seen.has(id.toLowerCase()))fail(400,'INVALID_REQUEST','Choose each current gallery image exactly once.');
+        if(Object.keys(item).some(k=>!['id','alt'].includes(k))||!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)||seen.has(id.toLowerCase()))fail(400,'INVALID_REQUEST','Choose the current cover image.');
         if(typeof item.alt!=='string')fail(400,'INVALID_REQUEST','Image description must be text.');
         seen.add(id.toLowerCase());return {id,alt:text(item.alt,'Image description',300,false)};
       });
-    } else if(!action.endsWith('.pending')&&!p.upload_id)fail(400,'INVALID_REQUEST','Choose a gallery image.');
+    } else if(!action.endsWith('.pending')&&!p.upload_id)fail(400,'INVALID_REQUEST','Choose a cover image.');
   }
   if(action==='custom.accept_quote'&&(!Number.isInteger(p.quote_version)||Number(p.quote_version)<1))fail(400,'INVALID_REQUEST','Refresh the current quote before accepting it.');
   if(action==='transfers.redeem') {p.code=text(p.code,'Transfer code',64).toLowerCase();if(!/^[a-f0-9]{64}$/.test(String(p.code)))fail(400,'INVALID_REQUEST','Enter a complete transfer code.');}

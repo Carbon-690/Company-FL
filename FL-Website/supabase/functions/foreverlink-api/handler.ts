@@ -21,7 +21,7 @@ async function pinHash(value:unknown) {
 export function createHandler({env,fetch:fetcher=fetch}:Deps) {
   const setting=(name:string)=>env[name]||fail(503,'NOT_CONFIGURED','This service is not configured yet.');
   const base=()=>setting('SUPABASE_URL').replace(/\/$/,'');
-  const origins=new Set(['https://foreverlink.online','https://forever-dot-link.pages.dev','http://localhost:5173','http://127.0.0.1:5173','http://localhost:5174','http://127.0.0.1:5174','http://localhost:4173','http://127.0.0.1:4173',...(env.FL_ALLOWED_ORIGINS??'').split(',').map(x=>x.trim()).filter(Boolean)]);
+  const origins=new Set(['https://foreverlink.online','https://forever-dot-link.pages.dev','http://localhost:5173','http://127.0.0.1:5173','http://localhost:5174','http://127.0.0.1:5174','http://localhost:4173','http://127.0.0.1:4173','http://172.18.0.1:5173','http://172.18.0.1:5174',...(env.FL_ALLOWED_ORIGINS??'').split(',').map(x=>x.trim()).filter(Boolean)]);
   async function rpc(action:string,actor:string|null,payload:Payload={},name='fl_production') {
     const service=setting('SUPABASE_SERVICE_ROLE_KEY');
     const response=await fetcher(`${base()}/rest/v1/rpc/${name}`,{method:'POST',headers:{apikey:service,authorization:`Bearer ${service}`,'content-type':'application/json'},body:JSON.stringify({p_action:action,p_actor:actor,p_payload:payload}),signal:AbortSignal.timeout(25000)});
@@ -147,6 +147,17 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
           } else if(action.endsWith('.complete')) {
             const inspected=await rpc('admin.catalog.media.inspect',user,p,'fl_catalog_media');
             await storage().verifyCatalog(inspected.upload);result=await rpc(action,user,p,'fl_catalog_media');
+            // The new cover is already committed. Cleanup failures must not turn a
+            // successful replacement into an upload error; the editor offers retries.
+            try {
+              const pending=await rpc('admin.catalog.media.pending',user,{product_id:p.product_id},'fl_catalog_media');
+              for(const item of pending.deletions??[]) {
+                const deletion={product_id:p.product_id,upload_id:item.id};
+                const hidden=await rpc('admin.catalog.media.delete',user,deletion,'fl_catalog_media');
+                await storage().remove(hidden.paths??[]);
+                await rpc('admin.catalog.media.deleted',user,deletion,'fl_catalog_media');
+              }
+            } catch { /* Deleting records remain available for an administrator retry. */ }
           } else if(action.endsWith('.delete')) {
             // Hide first. A failed storage call leaves a retryable deleting record.
             const prepared=await rpc(action,user,p,'fl_catalog_media');
@@ -158,6 +169,7 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
           const inspected=await rpc('uploads.inspect',user,p);await storage().verify(inspected.upload);result=await rpc(action,user,p);
         } else if(action==='uploads.prepare') {const prepared=await rpc(action,user,p);result=await storage().signUpload(prepared.upload);}
         else if(action==='uploads.read') {const prepared=await rpc(action,user,p);result=await storage().signRead(prepared.upload);}
+        else if(['reviews.list','reviews.featured','reviews.helpful'].includes(action))result=await rpc(action,user,p,'fl_reviews');
         else if(['admin.operations','admin.settings.update'].includes(action))result=await rpc(action,user,p,'fl_operations');
         else result=await rpc(action==='checkout.create'?'orders.draft':action==='personalizations.pin'?'orders.pin.update':action,user,p);
         if(action==='admin.delivery.reconcile'&&p.outcome==='accepted'&&result?.channel&&p.provider_reference) {

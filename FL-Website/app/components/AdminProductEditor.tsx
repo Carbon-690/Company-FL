@@ -4,10 +4,10 @@ import { invalidateCatalog } from '../lib/useCatalog';
 import { productLabelOptions, type ProductLabel } from '../data/product-labels';
 import styles from '../styles/backend.module.css';
 import ui from './AdminWorkspace.module.css';
-import { AdminProductGallery } from './AdminProductGallery';
+import { AdminProductCover } from './AdminProductCover';
 
-const publicFields = ['title','slug','tagline','head_description','sub_description','personalization_description','demo_url','template_key'] as const;
-const labels: Record<typeof publicFields[number], string> = { title: 'Gift title', slug: 'URL slug', tagline: 'Card tagline', head_description: 'Page introduction', sub_description: 'Full description', personalization_description: 'Personalization description', demo_url: 'Demo preview URL', template_key: 'Template key' };
+const publicFields = ['title','slug','tagline','sub_description','personalization_description','demo_url','template_key'] as const;
+const labels: Record<typeof publicFields[number], string> = { title: 'Gift title', slug: 'URL slug', tagline: 'Card tagline', sub_description: 'Full description', personalization_description: 'Personalization description', demo_url: 'Demo preview URL', template_key: 'Template key' };
 function valuesFor(product: BackendProduct) { return Object.fromEntries(publicFields.map(field => [field, product[field] || ''])) as Record<typeof publicFields[number], string>; }
 export function AdminProductEditor({ product, onSave, onRemove }: { product: BackendProduct; onSave: (product: BackendProduct) => void; onRemove: (id: string) => void }) {
   const [values, setValues] = useState(() => valuesFor(product));
@@ -49,10 +49,10 @@ export function AdminProductEditor({ product, onSave, onRemove }: { product: Bac
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'This product could not be saved.'); }
     finally { setPending(false); }
   }
-  const field = (name: typeof publicFields[number]) => <label key={name}>{labels[name]}{['sub_description','personalization_description','head_description'].includes(name) ? <textarea rows={3} maxLength={10000} value={values[name]} disabled={pending} onChange={event => setValues(previous => ({ ...previous, [name]: event.target.value }))} /> : <input value={values[name]} required={['title','slug','template_key'].includes(name)} maxLength={name === 'demo_url' ? 2048 : 500} disabled={pending} onChange={event => setValues(previous => ({ ...previous, [name]: event.target.value }))} />}</label>;
+  const field = (name: typeof publicFields[number]) => <label key={name}>{labels[name]}{['sub_description','personalization_description'].includes(name) ? <textarea rows={3} maxLength={10000} value={values[name]} disabled={pending} onChange={event => setValues(previous => ({ ...previous, [name]: event.target.value }))} /> : <input value={values[name]} required={['title','slug','template_key'].includes(name)} maxLength={name === 'demo_url' ? 2048 : 500} disabled={pending} onChange={event => setValues(previous => ({ ...previous, [name]: event.target.value }))} />}</label>;
   return <article className={styles.record} aria-label={product.title}>
     <span className={styles.reference}>{product.id}</span><h2 className={ui.editorTitle}>{product.title}</h2><p className={styles.muted}>{product.price_minor === 0 ? 'Free gift' : formatMoney(product.price_minor, product.currency)}</p>
-    <AdminProductGallery key={product.id} product={product} disabled={pending} onSave={onSave} onBusyChange={setMediaPending} />
+    <AdminProductCover key={product.id} product={product} disabled={pending} onSave={onSave} onBusyChange={setMediaPending} />
     <form className={`${styles.form} ${ui.productForm}`} onSubmit={save} onChange={() => setNotice('')}>
       <fieldset className={ui.formGroup}><legend>Gift essentials</legend><div className={ui.formGrid}>
         {(['title', 'slug', 'tagline'] as const).map(field)}
@@ -65,7 +65,7 @@ export function AdminProductEditor({ product, onSave, onRemove }: { product: Bac
         <label>Price (INR; 0 means free)<input inputMode="decimal" required value={price} onChange={event => setPrice(event.target.value)} disabled={pending} /></label>
         <label>Paid hosting (calendar months)<input type="number" min={1} max={120} required value={hosting} onChange={event => setHosting(event.target.value)} disabled={pending} /></label>
       </div><p className={styles.muted}>Every free gift has exactly 24 hours of hosting from release. These settings apply to future orders.</p></fieldset>
-      <details className={ui.formDisclosure}><summary>Story &amp; page content</summary><div className={ui.formStack}>{(['head_description', 'sub_description', 'personalization_description'] as const).map(field)}</div></details>
+      <details className={ui.formDisclosure}><summary>Story &amp; page content</summary><div className={ui.formStack}>{(['sub_description', 'personalization_description'] as const).map(field)}</div></details>
       <details className={ui.formDisclosure}><summary>Advanced catalogue settings</summary><div className={ui.formStack}>
         {field('template_key')}
         <label>Template version<input type="number" min={1} max={1000} value={version} onChange={event => setVersion(event.target.value)} required disabled={pending} /></label>

@@ -41,6 +41,20 @@ test('public catalogue and review reads expose honest unavailable fulfillment ca
   assert.equal((await x.request('catalog.list',{}, {authorization:'',origin:'https://evil.example'})).status,403);
   assert.equal((await x.request('catalog.list',{}, {authorization:'',origin:'https://foreverlink.online'})).status,200);
 });
+test('the two local network storefronts can preflight and load the catalogue',async()=>{
+  const x=setup();
+  for(const origin of ['http://172.18.0.1:5173','http://172.18.0.1:5174']) {
+    const preflight=await x.handler(new Request('https://edge.example/functions/v1/foreverlink-api',{
+      method:'OPTIONS',headers:{origin,'access-control-request-method':'POST','access-control-request-headers':'apikey,content-type'},
+    }));
+    assert.equal(preflight.status,204);
+    assert.equal(preflight.headers.get('access-control-allow-origin'),origin);
+    const response=await x.request('catalog.list',{}, {authorization:'',origin});
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('access-control-allow-origin'),origin);
+  }
+  assert.equal((await x.request('catalog.list',{}, {authorization:'',origin:'http://172.18.0.1:9999'})).status,403);
+});
 test('catalogue labels accept one editorial choice, explicit clearing, and omission without guessing',async()=>{
   const x=setup();
   for(const catalog_label of ['Trending','Most popular','New','Featured','Free',null]) {
