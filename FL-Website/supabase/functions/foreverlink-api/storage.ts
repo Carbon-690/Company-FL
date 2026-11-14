@@ -5,7 +5,10 @@ export function storageService(base:string,service:string,fetcher:Fetcher) {
   const endpoint=`${base}/storage/v1`;
   const headers={apikey:service,authorization:`Bearer ${service}`,'content-type':'application/json'};
   const path=(upload:Upload)=>{
-    if(upload.bucket!=='foreverlink-private'||!/^orders\/[a-f0-9-]{36}\/[a-f0-9-]{36}(\.[a-z0-9]+)?$/.test(upload.path))fail(502,'INVALID_UPLOAD','The private upload destination is not available.');
+    const valid=upload.bucket==='foreverlink-catalog'
+      ?/^products\/[A-Za-z0-9_-]{1,80}\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(upload.path)
+      :upload.bucket==='foreverlink-private'&&/^orders\/[a-f0-9-]{36}\/[a-f0-9-]{36}(\.[a-z0-9]+)?$/.test(upload.path);
+    if(!valid)fail(502,'INVALID_UPLOAD','The upload destination is not available.');
     return `${encodeURIComponent(upload.bucket)}/${upload.path.split('/').map(encodeURIComponent).join('/')}`;
   };
   async function json(url:string,method:string,body:Payload) {
@@ -16,6 +19,7 @@ export function storageService(base:string,service:string,fetcher:Fetcher) {
     const result=await json(`/object/upload/sign/${path(upload)}`,'POST',{});
     const signed=new URL(endpoint+result.url);
     if(signed.origin!==new URL(base).origin||!signed.pathname.startsWith('/storage/v1/object/upload/sign/'))fail(502,'STORAGE_UNAVAILABLE','A private upload could not be authorized.');
+    if(upload.bucket==='foreverlink-catalog'&&signed.pathname!==`/storage/v1/object/upload/sign/${path(upload)}`)fail(502,'STORAGE_UNAVAILABLE','The catalogue upload could not be authorized.');
     return {upload:{...upload,signed_url:signed.href,token:signed.searchParams.get('token')}};
   }
   async function signRead(upload:Upload) {
@@ -24,9 +28,17 @@ export function storageService(base:string,service:string,fetcher:Fetcher) {
     if(signed.origin!==new URL(base).origin||!signed.pathname.startsWith('/storage/v1/object/sign/'))fail(502,'STORAGE_UNAVAILABLE','The file could not be opened.');
     return {signed_url:signed.href,expires_in:60};
   }
-  async function verify(upload:Upload) {
+  async function verify(upload:Upload,catalog=false) {
+    if(catalog&&(upload.bucket!=='foreverlink-catalog'||!['image/jpeg','image/png','image/webp'].includes(upload.content_type)||upload.size_bytes<1||upload.size_bytes>5*1024*1024))fail(502,'INVALID_UPLOAD','The catalogue upload destination is not available.');
     const response=await fetcher(`${endpoint}/object/authenticated/${path(upload)}`,{headers:{...headers,range:'bytes=0-31'},signal:AbortSignal.timeout(20000)});
     if(!response.ok||!response.body)fail(409,'UPLOAD_INCOMPLETE','Upload the file before completing it.');
+    if(catalog) {
+      const total=response.status===206?response.headers.get('content-range')?.match(/\/(\d+)$/)?.[1]:response.headers.get('content-length');
+      const mime=response.headers.get('content-type')?.split(';')[0].trim();
+      if((total!==null&&total!==undefined&&Number(total)!==upload.size_bytes)||(mime&&mime!==upload.content_type)) {
+        await response.body!.cancel();fail(400,'UNSUPPORTED_FILE','The uploaded image size or type does not match the selected file.');
+      }
+    }
     const reader=response.body!.getReader();let buffer=new Uint8Array(0);
     try {while(buffer.length<32) {const {done,value}=await reader.read();if(done)break;const next=new Uint8Array(Math.min(32,buffer.length+value.length));next.set(buffer);next.set(value.subarray(0,next.length-buffer.length),buffer.length);buffer=next;}}
     finally {await reader.cancel();}
@@ -49,5 +61,5 @@ export function storageService(base:string,service:string,fetcher:Fetcher) {
     }
     for(const [bucket,prefixes] of byBucket)await json(`/object/${encodeURIComponent(bucket)}`,'DELETE',{prefixes});
   }
-  return {signUpload,signRead,verify,remove};
+  return {signUpload,signRead,verify,verifyCatalog:(upload:Upload)=>verify(upload,true),remove};
 }

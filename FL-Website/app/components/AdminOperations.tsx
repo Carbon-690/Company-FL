@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCatalog } from '../lib/useCatalog';
 import { backendRequest, statusLabel } from '../lib/backend';
+import { AdminDeliveryRecovery } from './AdminDeliveryRecovery';
 import styles from './AdminPanels.module.css';
 
-type Job = { id: string; kind: string; status: string; attempts: number; available_at?: string; last_error?: string | null };
-type Delivery = { id: string; order_id: string; channel: string; purpose: string; status: string; accepted_at: string | null; delivered_at?: string | null; failed_at?: string | null; created_at: string };
+type Job = { id: string; kind: string; status: string; attempts: number; order_id?: string; channel?: string; available_at?: string; last_error?: string | null; delivery_mode?: string; can_mark_sent?: boolean; manual_sent_at?: string | null; order_reference?: string };
+type Delivery = { id: string; job_id?: string; order_id: string; channel: string; purpose: string; status: string; provider_reference?: string | null; destination_masked?: string; accepted_at: string | null; delivered_at?: string | null; failed_at?: string | null; created_at: string; delivery_mode?: string };
 type Operations = { jobs: Job[]; delivery_attempts: Delivery[]; counters: Record<string, number>; settings: Record<string, unknown> };
 
 const counterDescriptions: Record<string, { label: string; detail: string }> = {
@@ -25,6 +27,9 @@ function statusTone(status: string) {
 
 export function AdminOperations() {
   const [data, setData] = useState<Operations | null>(null);
+  const { catalog } = useCatalog();
+  const emailReady = catalog?.capabilities.delivery_channels?.email === true;
+  const [freeEnabled, setFreeEnabled] = useState(false);
   const [busyPeriod, setBusyPeriod] = useState(false);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState('');
@@ -35,6 +40,7 @@ export function AdminOperations() {
     const result = await backendRequest<Operations>('admin.operations');
     setData(result);
     setBusyPeriod(result.settings.busy_period === true);
+    setFreeEnabled(result.settings.registered_free_enabled === true);
   }, []);
 
   useEffect(() => {
@@ -43,6 +49,7 @@ export function AdminOperations() {
       if (active) {
         setData(result);
         setBusyPeriod(result.settings.busy_period === true);
+        setFreeEnabled(result.settings.registered_free_enabled === true);
       }
     }).catch(failure => {
       if (active) setError(failure instanceof Error ? failure.message : 'Operations could not be loaded.');
@@ -80,7 +87,7 @@ export function AdminOperations() {
     setError('');
     setNotice('');
     try {
-      await backendRequest('admin.settings.update', { busy_period: busyPeriod });
+      await backendRequest('admin.settings.update', { busy_period: busyPeriod, ...(freeEnabled !== (data?.settings.registered_free_enabled === true) ? { registered_free_enabled: freeEnabled } : {}) });
       setNotice('Admission setting saved.');
       try { await load(); }
       catch { setError('The setting was saved, but operations could not be refreshed. Refresh to see the saved setting.'); }
@@ -113,9 +120,10 @@ export function AdminOperations() {
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Admission</p><h2 id="admission-heading">Busy-period setting</h2></div><span className={styles.badge} data-tone={data.settings.busy_period === true ? 'warning' : 'neutral'}>{data.settings.busy_period === true ? 'Busy period on' : 'Busy period off'}</span></div>
         <form className={styles.settingForm} onSubmit={saveSettings}>
           <label className={styles.checkboxRow}><input type="checkbox" aria-label="Busy period" checked={busyPeriod} onChange={event => setBusyPeriod(event.target.checked)} disabled={disabled} /><span><strong>Busy period</strong><span>Applies the reduced free-gift allowance when admission is available.</span></span></label>
+          <label className={styles.checkboxRow}><input type="checkbox" aria-label="Allow registered free gifts" checked={freeEnabled} onChange={event => setFreeEnabled(event.target.checked)} disabled={disabled || (!emailReady && !freeEnabled)} /><span><strong>Allow registered free gifts</strong><span>Open free claims with the existing daily allowance.</span></span></label>
           <button className={styles.button} disabled={disabled}>{pending === 'settings' ? 'Saving…' : 'Save admission setting'}</button>
         </form>
-        <p className={styles.footnote}>Free-gift admission: {data.settings.registered_free_enabled === true ? 'enabled' : 'unavailable'}. This setting does not open admission.</p>
+        <p className={styles.footnote}>Free-gift admission: {data.settings.registered_free_enabled === true ? 'enabled' : 'unavailable'}. Email delivery must be configured and enabled before opening claims.</p>
       </section>
 
       <section className={styles.section} aria-labelledby="jobs-heading" aria-busy={loading}>
@@ -125,8 +133,10 @@ export function AdminOperations() {
           <div className={styles.recordHeading}><h3>{statusLabel(job.kind)}</h3><span className={styles.badge} data-tone={statusTone(job.status)}>{statusLabel(job.status)}</span></div>
           <p className={styles.meta}>{job.attempts} {job.attempts === 1 ? 'attempt' : 'attempts'}{job.available_at && <> · Available <time dateTime={job.available_at}>{dateTime(job.available_at)}</time></>}</p>
           <p className={styles.reference}>Job {job.id}</p>
+          {job.delivery_mode === 'manual_whatsapp' && <p className={styles.meta}>Manual WhatsApp delivery · Order {job.order_reference || job.order_id}{job.can_mark_sent ? ' · Awaiting manual sending' : ''}</p>}
           {job.last_error && <div className={styles.jobError}><span>Last recorded error</span><p>{job.last_error}</p></div>}
           {job.status === 'failed' && <div className={styles.recordActions}><button type="button" className={styles.secondary} disabled={disabled} onClick={() => void retry(job.id)}>{pending === job.id ? 'Queuing retry…' : 'Retry job'}</button></div>}
+          <AdminDeliveryRecovery job={job} ambiguous={data.delivery_attempts.some(attempt => attempt.job_id === job.id && ['sending', 'uncertain'].includes(attempt.status))} disabled={disabled} onSaved={async message => { setNotice(message); setError(''); try { await load(); } catch { setError('The evidence was saved. Refresh operations to see the latest status.'); } }} />
         </li>)}</ul> : <div className={styles.empty}><h3>No background jobs recorded</h3><p>New background work will appear here.</p></div>}
       </section>
 
@@ -134,9 +144,12 @@ export function AdminOperations() {
         <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Notifications</p><h2 id="delivery-heading">Delivery attempts <span className={styles.count}>{data.delivery_attempts.length}</span></h2></div></div>
         <p className={styles.sectionDescription}>Provider acceptance and confirmed delivery are separate events.</p>
         {data.delivery_attempts.length ? <ul className={styles.recordList}>{data.delivery_attempts.map(attempt => <li key={attempt.id} className={styles.record}>
-          <div className={styles.recordHeading}><h3>{statusLabel(attempt.channel)} <span className={styles.titleSeparator}>/</span> {statusLabel(attempt.purpose)}</h3><span className={styles.badge} data-tone={statusTone(attempt.status)}>{statusLabel(attempt.status)}</span></div>
+          <div className={styles.recordHeading}><h3>{attempt.delivery_mode === 'manual_whatsapp' ? 'Manual WhatsApp request email' : <>{statusLabel(attempt.channel)} <span className={styles.titleSeparator}>/</span> {statusLabel(attempt.purpose)}</>}</h3><span className={styles.badge} data-tone={statusTone(attempt.status)}>{statusLabel(attempt.status)}</span></div>
+          {attempt.delivery_mode === 'manual_whatsapp' && <p className={styles.footnote}>These events describe the internal request email. WhatsApp sending is recorded separately above.</p>}
           <p className={styles.meta}>Created <time dateTime={attempt.created_at}>{dateTime(attempt.created_at)}</time></p>
           <p className={styles.reference}>Order {attempt.order_id}</p>
+          {attempt.destination_masked && <p className={styles.meta}>Destination {attempt.destination_masked}</p>}
+          {attempt.provider_reference && <p className={styles.reference}>Provider reference {attempt.provider_reference}</p>}
           <dl className={styles.deliveryEvents}>
             <div><dt>Provider acceptance</dt><dd>{attempt.accepted_at ? <><span className={styles.eventRecorded}>Accepted</span><time dateTime={attempt.accepted_at}>{dateTime(attempt.accepted_at)}</time></> : <span className={styles.muted}>Not recorded</span>}</dd></div>
             <div><dt>Confirmed delivery</dt><dd>{attempt.delivered_at ? <><span className={styles.eventSuccess}>Delivered</span><time dateTime={attempt.delivered_at}>{dateTime(attempt.delivered_at)}</time></> : <span className={styles.muted}>Not recorded</span>}</dd></div>

@@ -9,6 +9,8 @@ select pg_temp.assert_ok(not has_table_privilege('service_role','foreverlink_pri
 insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,is_anonymous,created_at,updated_at) values
  ('f4910000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','gift-owner@example.invalid',now(),'{"provider":"email"}','{}',false,now(),now()),
  ('f4910000-0000-4000-8000-000000000002','00000000-0000-0000-0000-000000000000','authenticated','authenticated','gift-other@example.invalid',now(),'{"provider":"email"}','{}',false,now(),now());
+-- Exercise disabled -> released transitions without assuming the deployed registry is disabled.
+update foreverlink_private.template_releases set enabled=false where template_key='hold-me-close' and template_version=2;
 do $$
 declare owner_id uuid:='f4910000-0000-4000-8000-000000000001'; other_id uuid:='f4910000-0000-4000-8000-000000000002';
  oid uuid; paid_oid uuid; legacy_oid uuid; expired_oid uuid; expired_artifact uuid; job_id uuid; worker_lease uuid; ids uuid[]; borrowed uuid; token_hash text; secret_id uuid; epoch bigint; saved_payload jsonb; saved_manifest jsonb; saved_release timestamptz; expiry timestamptz;
@@ -38,25 +40,26 @@ begin
  perform pg_temp.assert_ok(token_hash ~ '^[a-f0-9]{64}$' and secret_id is not null and saved_payload->'photos'=jsonb_build_array(jsonb_build_object('id',ids[1]),jsonb_build_object('id',ids[2]),jsonb_build_object('id',ids[3])),'frozen payload preserves exact order');
  perform pg_temp.expect_domain(format('select public.fl_gift(''gifts.preview'',%L,%L::jsonb)',owner_id,jsonb_build_object('order_id',oid,'_session_hash',preview_hash)::text),'disabled deployment cannot preview');
  update foreverlink_private.template_releases set enabled=true,release_identity='synthetic-rollback-only',verified_at=clock_timestamp() where template_key='hold-me-close' and template_version=2;
- r:=public.fl_gift('origin.allowed',null,'{"origin":"https://fl-hold-me-close.pages.dev"}');
+ r:=public.fl_gift('origin.allowed',null,jsonb_build_object('origin',(select origin from foreverlink_private.template_releases where template_key='hold-me-close' and template_version=2)));
  perform pg_temp.assert_ok((r->>'allowed')::boolean,'enabled exact template origin allowed');
  r:=public.fl_gift('origin.allowed',null,'{"origin":"https://fl-hold-me-close.pages.dev.attacker.invalid"}');
  perform pg_temp.assert_ok(not (r->>'allowed')::boolean,'origin lookalike rejected');
  perform pg_temp.expect_domain(format('select public.fl_gift(''gifts.prepare'',%L,%L::jsonb)',other_id,jsonb_build_object('order_id',oid)::text),'nonowner preparation denied');
  r:=public.fl_gift('gifts.prepare',owner_id,jsonb_build_object('order_id',oid));
  select o.released_at,o.expires_at into saved_release,expiry from foreverlink_private.orders o where id=oid;
- perform pg_temp.assert_ok((r->>'released')::boolean and not (r->>'viewable')::boolean and expiry=saved_release+interval '24 hours','admitted free release starts hosting but waits for gift dispatch');
+ perform pg_temp.assert_ok((r->>'released')::boolean and (r->>'viewable')::boolean and expiry=saved_release+interval '24 hours','admitted free release starts hosting and recipient access before dispatch');
  perform public.fl_gift('gifts.prepare',owner_id,jsonb_build_object('order_id',oid));
  perform pg_temp.assert_ok((select a.share_token_hash=token_hash and a.token_secret_id=secret_id and a.private_payload=saved_payload and a.media_manifest=saved_manifest and o.released_at=saved_release and o.expires_at=expiry from foreverlink_private.artifacts a join foreverlink_private.orders o on o.id=a.order_id where o.id=oid),'repeat preparation preserves token snapshot and hosting');
- perform pg_temp.expect_domain(format('select public.fl_gift(''gifts.link'',%L,%L::jsonb)',owner_id,jsonb_build_object('order_id',oid)::text),'share link waits for accepted gift-ready dispatch');
- -- A payment notification cannot grant recipient viewing.
+ r:=public.fl_gift('gifts.link',owner_id,jsonb_build_object('order_id',oid));
+ perform pg_temp.assert_ok(r->>'url' like '%#gift=%','share link is available before provider acceptance');
+ -- A payment notification does not change the already authorized release.
  insert into foreverlink_private.delivery_attempts(order_id,channel,purpose,status,provider_reference,accepted_at) values(oid,'email','notification.payment_confirmed','accepted','synthetic-payment-notification',clock_timestamp());
  r:=public.fl_gift('recipient.inspect',null,jsonb_build_object('_share_hash',token_hash,'_client_hash',client_hash,'_template_key','hold-me-close','_template_version',2));
- perform pg_temp.assert_ok((r->>'denied')::boolean,'payment acceptance does not unlock');
+ perform pg_temp.assert_ok(not coalesce((r->>'denied')::boolean,false),'released gift remains available independently of payment-notification acceptance');
  insert into foreverlink_private.delivery_attempts(order_id,channel,purpose,status,provider_reference,accepted_at) values(oid,'email','notification.gift_ready','accepted','synthetic-gift-notification',clock_timestamp());
  perform pg_temp.assert_ok((select delivered_at is null from foreverlink_private.orders where id=oid),'acceptance never fabricates delivery receipt');
  r:=public.fl_gift('gifts.link',owner_id,jsonb_build_object('order_id',oid)); link:=r->>'url';
- perform pg_temp.assert_ok(link ~ '^https://fl-hold-me-close[.]pages[.]dev/#gift=[a-f0-9]{64}$' and link not like '%'||token_hash||'%','owner recovers raw capability only');
+ perform pg_temp.assert_ok(link like (select base_url from foreverlink_private.template_releases where template_key='hold-me-close' and template_version=2)||'#gift=%' and split_part(link,'#gift=',2) ~ '^[a-f0-9]{64}$' and link not like '%'||token_hash||'%','owner recovers capability on the registered template path');
  seen:=public.fl_gift('recipient.inspect',null,jsonb_build_object('_share_hash',token_hash,'_client_hash',client_hash,'_template_key','hold-me-close','_template_version',2)); epoch:=(seen->>'epoch')::bigint;
  perform pg_temp.assert_ok(seen->>'pin_hash'=pin_hash,'internal inspect supplies existing salted PIN hash');
  r:=public.fl_gift('recipient.inspect',null,jsonb_build_object('_share_hash',token_hash,'_client_hash',client_hash,'_template_key','hold-me-close','_template_version',1));
@@ -96,7 +99,7 @@ begin
  perform pg_temp.assert_ok((select released_at is null and expires_at is null from foreverlink_private.orders where id=paid_oid),'unpaid preparation never starts hosting');
  perform pg_temp.expect_domain(format('select foreverlink_private.release_order(%L,null,''hold-me-close/2'')',paid_oid),'direct trusted release still enforces payment');
  r:=public.fl_gift('gifts.preview',owner_id,jsonb_build_object('order_id',paid_oid,'_session_hash',preview_hash));
- perform pg_temp.assert_ok((r->>'preview')::boolean and r->>'url'='https://fl-hold-me-close.pages.dev/' and r->>'url' not like '%gift=%','preview has no share capability');
+ perform pg_temp.assert_ok((r->>'preview')::boolean and r->>'url'=(select base_url from foreverlink_private.template_releases where template_key='hold-me-close' and template_version=2) and r->>'url' not like '%gift=%','preview has no share capability');
  r:=public.fl_gift('recipient.session',null,jsonb_build_object('_session_hash',preview_hash));
  perform pg_temp.assert_ok((r->>'preview')::boolean and (select released_at is null and expires_at is null from foreverlink_private.orders where id=paid_oid),'private preview does not release or consume hosting');
  perform pg_temp.expect_domain(format('select public.fl_gift(''recipient.media'',null,%L::jsonb)',jsonb_build_object('_session_hash',session_hash,'upload_id',borrowed)::text),'cross-gift media denied even to same purchaser');

@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {notificationChannels,notificationTemplate,sendNotification,NotificationError} from '../supabase/functions/foreverlink-api/notifications.ts';
+const giftURL='https://gifts.example/v2/#gift=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+const config={
+  FL_PUBLIC_SITE_URL:'https://shop.example',RESEND_API_KEY:'fixture-email-key',FL_EMAIL_FROM:'Forever Link <gifts@example.invalid>',
+  WHATSAPP_ACCESS_TOKEN:'fixture-whatsapp-key',WHATSAPP_GRAPH_VERSION:'v23.0',WHATSAPP_PHONE_NUMBER_ID:'123456',
+  WHATSAPP_TEMPLATE_NAME:'account_notice',WHATSAPP_TEMPLATE_LANGUAGE:'en_US',
+  WHATSAPP_GIFT_TEMPLATE_NAME:'gift_link_notice',WHATSAPP_GIFT_TEMPLATE_LANGUAGE:'en_GB',
+};
+const gift=(channel='email')=>({idempotency_key:'fl-job-gift-fixture',delivery:{
+  channel,destination:channel==='email'?'recipient@example.invalid':'+919876543210',purpose:'notification.gift_ready',
+  order_reference:'100001',gift_url:giftURL,message_template:{version:'gift-link-v1',whatsapp_name:'gift_link_notice',whatsapp_language:'en_GB'},
+}});
+const manualGift=()=>({...gift(),delivery:{...gift().delivery,destination:'rudr137p@gmail.com',whatsapp_destination:'+919876543210',
+  recipient_name:'Alex',sender_name:'Sam',gift_title:'Hold Me Close',delivery_revision:3,
+  message_template:{version:'manual-whatsapp-v1'},
+}});
+
+test('manual WhatsApp request emails the operator with an encoded chat draft and exact gift link',async()=>{
+  let fenced=false;
+  await sendNotification(config,async(input,init)=>{
+    assert.equal(fenced,true);assert.equal(input,'https://api.resend.com/emails');
+    const sent=JSON.parse(String(init?.body));assert.deepEqual(sent.to,['rudr137p@gmail.com']);
+    assert.match(sent.subject,/WhatsApp/);assert.match(sent.html,/Open WhatsApp to deliver/);
+    const href=sent.html.match(/href="(https:\/\/wa\.me\/[^\"]+)"/)?.[1];assert.ok(href);
+    const chat=new URL(href.replaceAll('&amp;','&'));assert.equal(chat.pathname,'/919876543210');assert.equal(chat.hash,'');
+    assert.equal(chat.searchParams.get('text'),'Hi Alex, Sam has sent you a Forever Link gift! 🎁\n\nHold Me Close\n\nOpen your gift:\n'+giftURL);
+    for(const detail of ['Alex','Sam','Hold Me Close','100001','+919876543210',giftURL])assert.ok(sent.text.includes(detail),detail);
+    assert.match(sent.text,/manually/i);assert.match(sent.text,/revision: 3/i);
+    assert.doesNotMatch(`${sent.html} ${sent.text}`,/Recipient opt-in needed/);
+    return Response.json({id:'operator-email-accepted'});
+  },manualGift(),async()=>{fenced=true;});
+});
+
+test('manual requests reject an alternate inbox, invalid phone or missing phone before sending',async()=>{
+  let calls=0;
+  for(const patch of [{destination:'attacker@example.invalid'},{whatsapp_destination:'javascript:alert(1)'},{whatsapp_destination:undefined},{channel:'whatsapp'}]) {
+    await assert.rejects(()=>sendNotification(config,async()=>{calls++;return Response.json({id:'unexpected'});},
+      {...manualGift(),delivery:{...manualGift().delivery,...patch}},async()=>{calls++;}));
+  }
+  assert.equal(calls,0);
+});
+
+test('manual email escapes details and preserves names and punctuation in the WhatsApp draft',async()=>{
+  const prepared=manualGift();prepared.delivery.recipient_name='<Alex & Jo>';prepared.delivery.sender_name='Sam "S"';prepared.delivery.gift_title='<script>gift</script>';
+  await sendNotification(config,async(_input,init)=>{
+    const sent=JSON.parse(String(init?.body));assert.doesNotMatch(sent.html,/<script>|<Alex/);
+    assert.match(sent.html,/&lt;Alex &amp; Jo&gt;/);
+    const chat=new URL(sent.html.match(/href="(https:\/\/wa\.me\/[^\"]+)"/)[1].replaceAll('&amp;','&'));
+    assert.ok(chat.searchParams.get('text')?.includes('<Alex & Jo>'));assert.ok(chat.searchParams.get('text')?.endsWith(giftURL));
+    return Response.json({id:'escaped-manual'});
+  },prepared,async()=>{});
+});
+
+test('manual WhatsApp channel uses only enabled email configuration and needs no Meta credentials',()=>{
+  const env={FL_EMAIL_DELIVERY_ENABLED:'true',FL_WHATSAPP_MANUAL_DELIVERY_ENABLED:'true',RESEND_API_KEY:'mail',FL_EMAIL_FROM:'gifts@example.invalid',RESEND_WEBHOOK_SECRET:'fixture'};
+  assert.deepEqual(notificationChannels(env),['email','whatsapp']);
+  assert.deepEqual(notificationChannels({...env,FL_EMAIL_DELIVERY_ENABLED:'false'}),[]);
+  assert.deepEqual(notificationChannels({...env,FL_WHATSAPP_MANUAL_DELIVERY_ENABLED:'false'}),['email']);
+  assert.deepEqual(notificationChannels({...env,RESEND_WEBHOOK_SECRET:''}),[]);
+  assert.deepEqual(notificationTemplate({},'notification.gift_ready','whatsapp'),{version:'manual-whatsapp-v1'});
+});
+
+test('gift email sends the exact released path and fragment in HTML and plain text after its durable fence',async()=>{
+  let fenced=false;
+  const accepted=await sendNotification({...config,FL_PUBLIC_SITE_URL:undefined},async(input,init)=>{
+    assert.equal(fenced,true);assert.equal(input,'https://api.resend.com/emails');
+    assert.equal(new Headers(init?.headers).get('idempotency-key'),'fl-job-gift-fixture');
+    const sent=JSON.parse(String(init?.body));
+    assert.deepEqual(sent.to,['recipient@example.invalid']);
+    assert.ok(sent.text.includes(giftURL));assert.ok(sent.html.includes(`href="${giftURL}"`));
+    assert.match(sent.html,/Open your gift/);assert.doesNotMatch(`${sent.text} ${sent.html}`,/\/account/);
+    return Response.json({id:'gift-email-accepted'});
+  },gift(),async()=>{fenced=true;});
+  assert.equal(accepted.provider_reference,'gift-email-accepted');assert.ok(Number.isFinite(Date.parse(accepted.accepted_at)));
+});
+
+test('gift WhatsApp places the exact stable gift link after the support reference',async()=>{
+  let fenced=false;
+  await sendNotification(config,async(input,init)=>{
+    assert.equal(fenced,true);assert.equal(input,'https://graph.facebook.com/v23.0/123456/messages');
+    const sent=JSON.parse(String(init?.body));
+    assert.equal(sent.to,'919876543210');assert.equal(sent.template.name,'gift_link_notice');
+    assert.equal(sent.template.language.code,'en_GB');
+    assert.deepEqual(sent.template.components,[{type:'body',parameters:[{type:'text',text:'100001'},{type:'text',text:giftURL}]}]);
+    return Response.json({messages:[{id:'gift-whatsapp-accepted'}]});
+  },gift('whatsapp'),async()=>{fenced=true;});
+});
+
+test('gift binding snapshots survive changes to current approved-template defaults',async()=>{
+  const defaults={...config};
+  const snapshot=notificationTemplate(defaults,'notification.gift_ready');
+  const prepared={...gift('whatsapp'),delivery:{...gift('whatsapp').delivery,message_template:snapshot}};
+  defaults.WHATSAPP_GIFT_TEMPLATE_NAME='different_future_template';defaults.WHATSAPP_GIFT_TEMPLATE_LANGUAGE='fr';
+  await sendNotification(defaults,async(_input,init)=>{
+    const sent=JSON.parse(String(init?.body));
+    assert.equal(sent.template.name,'gift_link_notice');assert.equal(sent.template.language.code,'en_GB');
+    return Response.json({messages:[{id:'snapshot-accepted'}]});
+  },prepared,async()=>{});
+  assert.deepEqual(notificationTemplate({},'notification.gift_ready'),{version:'gift-link-v1'});
+  assert.deepEqual(notificationTemplate(config,'notification.payment_confirmed'),{version:'account-v1'});
+});
+
+test('email template candidates stay independent of missing or invalid WhatsApp configuration',()=>{
+  assert.deepEqual(notificationTemplate({...config,WHATSAPP_GIFT_TEMPLATE_NAME:'invalid name'},'notification.gift_ready','email'),{version:'gift-link-v1'});
+});
+
+test('gift email escapes every optional display value and includes no PIN or financial fields',async()=>{
+  const prepared={...gift(),delivery:{...gift().delivery,
+    recipient_name:'<img src=x onerror="steal()">',sender_name:'Sam & "Alex"',gift_title:"<script>secret()</script>",
+    order_reference:"O<&\"'",pin:'4820',amount:59900,currency:'INR',
+  }};
+  let sent:any;
+  await sendNotification(config,async(_input,init)=>{
+    sent=JSON.parse(String(init?.body));
+    return Response.json({id:'escaped-accepted'});
+  },prepared,async()=>{});
+  assert.match(sent.html,/&lt;img src=x onerror=&quot;steal\(\)&quot;&gt;/);
+  assert.match(sent.html,/Sam &amp; &quot;Alex&quot;/);assert.match(sent.html,/&lt;script&gt;secret\(\)&lt;\/script&gt;/);
+  assert.match(sent.html,/O&lt;&amp;&quot;&#39;/);assert.doesNotMatch(sent.html,/<img|<script/);
+  assert.ok(sent.text.includes('Sam & "Alex"'));assert.doesNotMatch(`${sent.text} ${sent.html}`,/4820|59900|INR/);
+});
+
+test('missing or unsupported gift binding never falls back to an account notification',async()=>{
+  let calls=0;
+  for(const binding of [undefined,null,{},'gift-link-v1',{version:'account-v1'},{version:'gift-link-v2'}]) {
+    const prepared={...gift(),delivery:{...gift().delivery,message_template:binding}};
+    await assert.rejects(()=>sendNotification(config,async()=>{calls++;return Response.json({id:'unwanted'});},prepared,async()=>{calls++;}),
+      (error:unknown)=>error instanceof NotificationError&&!error.uncertain);
+  }
+  assert.equal(calls,0);
+});
+
+test('unsafe or incomplete gift URLs fail before the durable fence and provider network',async()=>{
+  const token='0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+  const urls=[undefined,'',`http://gifts.example/v2/#gift=${token}`,`https://user:pass@gifts.example/v2/#gift=${token}`,
+    `https://gifts.example/v2/?track=1#gift=${token}`,`https://gifts.example/v2/?#gift=${token}`,
+    'https://gifts.example/account',`https://gifts.example/v2/#gift=${token}&pin=1234`,
+    `https://gifts.example/v2/#gift=${token.slice(1)}`,`https://gifts.example/v2/#gift=${'g'.repeat(64)}`,
+    ` https://gifts.example/v2/#gift=${token}`,`https://gifts.example/\n/v2/#gift=${token}`,
+    `https://gifts.example/v2/\\evil#gift=${token}`,`javascript:alert(1)#gift=${token}`];
+  let calls=0;
+  for(const gift_url of urls) {
+    await assert.rejects(()=>sendNotification(config,async()=>{calls++;return Response.json({id:'unwanted'});},
+      {...gift(),delivery:{...gift().delivery,gift_url}},async()=>{calls++;}),
+      (error:unknown)=>error instanceof NotificationError&&!error.uncertain&&!error.message.includes(token));
+  }
+  assert.equal(calls,0);
+});
+
+test('WhatsApp requires a valid bound gift template and never borrows the account template',async()=>{
+  let calls=0;
+  for(const message_template of [{version:'gift-link-v1'},{version:'gift-link-v1',whatsapp_name:'bad-name',whatsapp_language:'en'},
+    {version:'gift-link-v1',whatsapp_name:'gift_link_notice',whatsapp_language:'en-US'}]) {
+    await assert.rejects(()=>sendNotification(config,async()=>{calls++;return Response.json({messages:[{id:'unwanted'}]});},
+      {...gift('whatsapp'),delivery:{...gift('whatsapp').delivery,message_template}},async()=>{calls++;}));
+  }
+  assert.equal(calls,0);
+});
+
+test('missing provider credentials cannot fence or send either gift channel',async()=>{
+  let calls=0;
+  for(const channel of ['email','whatsapp']) {
+    await assert.rejects(()=>sendNotification({},async()=>{calls++;return Response.json({id:'unwanted'});},gift(channel),async()=>{calls++;}));
+  }
+  assert.equal(calls,0);
+});
+
+test('dispatch fence failure stops the provider call',async()=>{
+  let calls=0;
+  await assert.rejects(()=>sendNotification(config,async()=>{calls++;return Response.json({id:'unwanted'});},gift(),async()=>{throw new Error('lease expired');}),/lease expired/);
+  assert.equal(calls,0);
+});
+
+test('network timeout, server errors and missing acceptance references stay uncertain',async()=>{
+  let fenced=0;
+  const providers:Array<typeof fetch>=[async()=>{throw new Error(`network failure ${giftURL}`);},
+    async()=>new Response(`private provider details ${giftURL}`,{status:503}),async()=>new Response('timeout',{status:408}),
+    async()=>Response.json({}),async()=>new Response('not json',{status:200})];
+  for(const provider of providers) {
+    await assert.rejects(()=>sendNotification(config,provider,gift(),async()=>{fenced++;}),
+      (error:unknown)=>error instanceof NotificationError&&error.uncertain&&!error.message.includes(giftURL));
+  }
+  assert.equal(fenced,5);
+});
+
+test('known provider refusal is a generic failed send rather than an uncertain acceptance',async()=>{
+  await assert.rejects(()=>sendNotification(config,async()=>new Response(`bad destination ${giftURL}`,{status:422}),gift(),async()=>{}),
+    (error:unknown)=>error instanceof NotificationError&&!error.uncertain&&!error.message.includes(giftURL));
+});
+
+test('payment and legacy custom notices retain account links and their approved account template',async()=>{
+  for(const purpose of ['notification.payment_confirmed','notification.custom_release']) {
+    const prepared={idempotency_key:'fl-job-account-fixture',delivery:{channel:'email',destination:'buyer@example.invalid',order_reference:'100002',purpose,message_template:{version:'account-v1'}}};
+    await sendNotification(config,async(_input,init)=>{
+      const sent=JSON.parse(String(init?.body));assert.match(sent.text,/https:\/\/shop.example\/account/);assert.doesNotMatch(sent.text,/#gift=/);
+      return Response.json({id:'account-email-accepted'});
+    },prepared,async()=>{});
+    await sendNotification(config,async(_input,init)=>{
+      const sent=JSON.parse(String(init?.body));assert.equal(sent.template.name,'account_notice');assert.equal(sent.template.language.code,'en_US');
+      assert.deepEqual(sent.template.components[0].parameters,[{type:'text',text:'100002'},{type:'text',text:'https://shop.example/account'}]);
+      return Response.json({messages:[{id:'account-whatsapp-accepted'}]});
+    },{...prepared,delivery:{...prepared.delivery,channel:'whatsapp',destination:'+919876543210'}},async()=>{});
+  }
+});

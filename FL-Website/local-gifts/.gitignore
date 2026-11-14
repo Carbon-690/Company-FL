@@ -1,0 +1,4 @@
+.runtime/
+supabase/.temp/
+supabase/.branches/
+supabase/migrations/

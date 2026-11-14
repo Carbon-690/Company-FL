@@ -6,11 +6,18 @@
   "scripts": {
     "dev": "react-router dev --host 0.0.0.0",
     "build": "react-router build",
+    "build:pages": "FL_PAGES_BUILD=1 react-router build",
+    "package:website": "node scripts/package-website.mjs",
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc --noEmit",
     "test:e2e": "playwright test",
-    "test:backend": "node --test --test-isolation=none tests/backend-api.test.ts tests/gift-api.test.ts tests/product-gift-api.test.ts tests/payments-api.test.ts tests/payment-handler.test.ts",
-    "typecheck:backend": "tsc -p supabase/functions/tsconfig.json"
+    "test:backend": "node --test --test-isolation=none tests/backend-api.test.ts tests/catalog-media-api.test.ts tests/catalog-lifecycle-api.test.ts tests/catalog-artwork-import.test.ts tests/gift-api.test.ts tests/product-gift-api.test.ts tests/payments-api.test.ts tests/payment-handler.test.ts tests/gift-delivery-messages.test.ts tests/gift-delivery-worker.test.ts",
+    "typecheck:backend": "tsc -p supabase/functions/tsconfig.json",
+    "gifts:local": "node local-gifts/manage.mjs up",
+    "gifts:local:setup": "node local-gifts/manage.mjs setup",
+    "gifts:local:down": "node local-gifts/manage.mjs down",
+    "test:gifts:local": "node --test --test-isolation=none local-gifts/gateway.test.mjs local-gifts/transport.test.mjs",
+    "gifts:local:verify": "node local-gifts/verify.mjs"
   },
   "dependencies": {
     "@react-router/node": "^7.9.5",
@@ -28,6 +35,7 @@
     "@types/node": "^22.15.30",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "supabase": "2.121.0",
     "typescript": "^5.9.3",
     "vite": "^7.1.11"
   }

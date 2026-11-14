@@ -1,3 +1,6 @@
+import type { ProductLabel } from '../data/product-labels';
+
+export type ProductImage = { id: string; url: string; alt: string };
 export type BackendProduct = {
   id: string; slug: string; title: string; kind: 'paid' | 'free';
   price_minor: number | null; currency: string | null; published: boolean; template_key: string;
@@ -5,6 +8,13 @@ export type BackendProduct = {
   image_url?: string; image_alt?: string; demo_url?: string; feature_badges?: { label: string; icon: string }[];
   search_keywords?: string; categories?: string[]; detail_steps?: { title: string; description: string }[];
   hosting_months?: number; template_version?: number;
+  catalog_label?: ProductLabel | null;
+  gallery?: ProductImage[];
+};
+export type DeliveryStatus = {
+  channel: 'email' | 'whatsapp'; status: string; destination_masked?: string;
+  job_id?: string; accepted_at?: string | null; delivered_at?: string | null; failed_at?: string | null;
+  delivery_mode?: 'manual_whatsapp'; manual_sent_at?: string | null;
 };
 export type OrderSummary = {
   id: string; reference: string; product_id: string | null; product_title: string;
@@ -17,6 +27,7 @@ export type OrderSummary = {
   template_key?: string; template_version?: number;
   source?: 'standard' | 'custom'; payment_mode?: 'test' | 'live';
   delivery?: { email?: string; whatsapp?: string };
+  delivery_revision?: number; delivery_status?: DeliveryStatus[];
 };
 export type PersonalizationData = {
   recipient?: string; sender?: string; message?: string; final_message?: string;
@@ -46,6 +57,7 @@ export type CustomTicket = {
 export type Catalog = { products: BackendProduct[]; capabilities: {
   payments_enabled: boolean; guest_checkout_enabled: boolean; free_claims_enabled: boolean; artifacts_enabled: boolean;
   payments_mode?: 'test' | 'live';
+  delivery_channels?: { email: boolean; whatsapp: boolean };
 } };
 export type AccountRecords = { orders: OrderSummary[]; payments: PaymentSummary[]; tickets: CustomTicket[] };
 

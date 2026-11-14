@@ -6,6 +6,7 @@ import { GiftIcon, HeartIcon, PencilIcon, PhotoIcon, SearchIcon, WandIcon } from
 import styles from './Storefront.module.css';
 import { useCardDissolve } from './useCardDissolve';
 import { useStorefrontMesh } from './useStorefrontMesh';
+import { ProductLabel } from './ProductLabel';
 
 const filters = [ ['all', 'All'], ['love', 'Love'], ['birthday', 'Birthday'], ['anniversary', 'Anniversary'], ['party', 'Party'], ['sorry', 'Sorry'] ] as const;
 
@@ -17,15 +18,6 @@ function FilterIcon({ category }: { category: string }) {
     {category === 'anniversary' ? <><rect x="3.5" y="5" width="17" height="16" rx="2" /><path d="M7.5 3v5m9-5v5m-13 4h17M7.5 16h2" /></> : <path d={category === 'party' ? 'm3 21 5-14 9 9L3 21Zm3-8 5 5M12 3l1 3m5-2-2 4m5 2-4 1M6 3v1m14 12h1' : 'M3 6h18v14H3zM3 7l9 7 9-7'} />}
   </svg>;
 }
-
-// Approved storefront artwork and its local gallery variants.
-const illustrations: Record<string, { file: string; background: string; width: number; height: number }> = {
-  xxx2: { file: 'illustration1.jpeg', background: '#fff3dc', width: 736, height: 736 },
-  xxx1: { file: 'illustration2.jpeg', background: '#b62a4d', width: 480, height: 480 },
-  xxx4: { file: 'illustration3.jpeg', background: '#f7d4ac', width: 640, height: 640 },
-  xxx3: { file: 'illustration4.jpeg', background: '#73839a', width: 736, height: 883 },
-  xxx5: { file: 'illustration5.jpeg', background: '#f46943', width: 736, height: 736 },
-};
 
 function FeatureIcon({ feature }: { feature: string }) {
   if (feature === 'Love') return <HeartIcon />;
@@ -44,24 +36,35 @@ function FeatureIcon({ feature }: { feature: string }) {
 }
 
 function GiftCard({ gift }: { gift: Gift }) {
-  const [imageIndex, setImageIndex] = useState(0);
-  const [saved, setSaved] = useState(false);
-  const cover = { file: gift.image, background: illustrations[gift.id]?.background || '#fff3dc', width: 736, height: 736 };
-  const gallery = [cover, ...Object.entries(illustrations).filter(([id]) => id !== gift.id).map(([, illustration]) => ({ ...illustration, file: `/assets/store/playground/${illustration.file}` }))];
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const gallery = gift.gallery || [];
+  const imageIndex = Math.max(0, gallery.findIndex(image => image.id === selectedId));
   const illustration = gallery[imageIndex];
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  function selectImage(direction: number) {
+    if (gallery.length > 1) setSelectedId(gallery[(imageIndex + direction + gallery.length) % gallery.length].id);
+  }
   const features = gift.featureBadges || gift.features.map(label => ({ label, icon: label }));
   const description = gift.description;
   const productUrl = `/gifts/${giftSlug(gift)}`;
   return <article className={styles.card} data-gift={gift.id}>
-    <div className={styles.media}>
-      <Link className={styles.art} to={productUrl} aria-label={`View ${gift.title}`} style={{ backgroundColor: illustration.background }}>
-        <img src={illustration.file} alt={imageIndex === 0 ? gift.imageAlt || gift.title : ''} width={illustration.width} height={illustration.height} loading="lazy" />
+    <div className={styles.media} onTouchStart={event => { const point = event.touches[0]; if (point) touch.current = { x: point.clientX, y: point.clientY }; swiped.current = false; }} onTouchEnd={event => {
+      const point = event.changedTouches[0], start = touch.current; touch.current = null;
+      if (!point || !start || gallery.length < 2) return;
+      const dx = point.clientX - start.x, dy = point.clientY - start.y;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) { swiped.current = true; selectImage(dx < 0 ? 1 : -1); }
+    }} onTouchCancel={() => { touch.current = null; swiped.current = false; }}>
+      <Link className={styles.art} to={productUrl} aria-label={`View ${gift.title}`} onClick={event => { if (swiped.current) { event.preventDefault(); swiped.current = false; } }} onKeyDown={event => {
+        if (gallery.length > 1 && ['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); selectImage(event.key === 'ArrowRight' ? 1 : -1); }
+      }}>
+        {illustration ? <img crossOrigin="anonymous" src={illustration.url} alt={illustration.alt || gift.title} width={736} height={736} loading="lazy" /> : <span className={styles.artPlaceholder}><PhotoIcon /><span>Artwork coming soon</span></span>}
       </Link>
-      <button className={styles.favorite} type="button" aria-label={`Save ${gift.title}`} aria-pressed={saved} onClick={() => setSaved(value => !value)}><HeartIcon /></button>
+      <ProductLabel label={gift.catalogLabel} />
     </div>
-    <div className={styles.imageDots} role="group" aria-label={`${gift.title} artwork options`}>
-      {gallery.map((image, index) => <button key={image.file} type="button" aria-label={`Show ${gift.title} artwork ${index + 1}`} aria-pressed={imageIndex === index} onClick={() => setImageIndex(index)}><span /></button>)}
-    </div>
+    {gallery.length > 1 && <div className={styles.imageDots} role="group" aria-label={`${gift.title} artwork options`}>
+      {gallery.map((image, index) => <button key={image.id} type="button" aria-label={`Show ${gift.title} artwork ${index + 1}`} aria-pressed={imageIndex === index} onClick={() => setSelectedId(image.id)}><span /></button>)}
+    </div>}
     <div className={styles.cardBody}>
       <h3><Link to={productUrl}>{gift.title}</Link></h3>
       <p className={styles.description}>{description}</p>

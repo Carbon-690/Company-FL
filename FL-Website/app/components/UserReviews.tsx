@@ -66,7 +66,7 @@ export function UserReviews() {
       <div className={styles.headingRow}>
         <h2 id="reviews-title" className={styles.heading}>Some words<br />{' '}<em>stay with us.</em></h2>
         <div className={styles.introduction}>
-          <p>Real people. Real moments.<br /><span>Thoughtful words from those who<br />made a moment last forever.</span></p>
+          <p>Real stories. Real feelings.<br /><span>Words shared by people who made their moments special.</span></p>
         </div>
       </div>
       {reviews.length ? <div className={styles.carousel}>

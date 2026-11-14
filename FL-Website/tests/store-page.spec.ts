@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { gifts, giftSlug } from '../app/data/gifts';
 
 test('Gift Store navigation opens at the top instead of animating from the old scroll position', async ({ page, isMobile }) => {
   await page.goto('/gifts');
@@ -8,7 +9,7 @@ test('Gift Store navigation opens at the top instead of animating from the old s
   const entryKey = await page.evaluate(() => history.state.key);
   if (isMobile) {
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await page.getByRole('navigation', { name: 'Menu navigation' }).getByRole('link', { name: 'Storefront', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Menu navigation' }).getByRole('link', { name: 'Gift Store', exact: true }).click();
   } else {
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Gift Store', exact: true }).click();
   }
@@ -29,7 +30,7 @@ test('Gift Store navigation opens at the top instead of animating from the old s
   await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
   if (isMobile) {
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await page.getByRole('navigation', { name: 'Menu navigation' }).getByRole('link', { name: 'Storefront', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Menu navigation' }).getByRole('link', { name: 'Gift Store', exact: true }).click();
   } else {
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Gift Store', exact: true }).click();
   }
@@ -85,6 +86,21 @@ test('the storefront page uses the approved catalogue and filters', async ({ pag
 test('the replacement keeps artwork controls, gift navigation and responsive sticky controls', async ({ page, isMobile }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/functions/v1/foreverlink-api', async route => {
+    if (route.request().method() !== 'POST' || route.request().postDataJSON().action !== 'catalog.list') return route.continue();
+    await route.fulfill({ json: { data: {
+      products: gifts.map(gift => ({
+        id: gift.id, title: gift.title, slug: giftSlug(gift), published: true,
+        kind: gift.price === 'Free' ? 'free' : 'paid', price_minor: gift.price === 'Free' ? 0 : 6900,
+        currency: 'INR', template_key: giftSlug(gift), tagline: gift.description,
+        catalog_label: gift.catalogLabel,
+        image_url: gift.image, categories: gift.categories,
+        gallery: [{ id: gift.id + '-cover', url: gift.image, alt: gift.title }, { id: gift.id + '-detail', url: '/assets/store/gift-1.webp', alt: gift.title + ' detail' }],
+        feature_badges: gift.features.map(label => ({ label, icon: label })),
+      })),
+      capabilities: { payments_enabled: false, guest_checkout_enabled: false, free_claims_enabled: false, artifacts_enabled: false },
+    } } });
+  });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/gifts');
   const store = page.locator('#store');
@@ -93,9 +109,12 @@ test('the replacement keeps artwork controls, gift navigation and responsive sti
   const original = await image.getAttribute('src');
   await card.getByRole('button', { name: 'Show Melody Secret artwork 2', exact: true }).click();
   await expect(image).not.toHaveAttribute('src', original!);
-  const save = card.getByRole('button', { name: 'Save Melody Secret', exact: true });
-  await save.click();
-  await expect(save).toHaveAttribute('aria-pressed', 'true');
+  await expect(store.getByRole('button', { name: /^(Save|Unsave) / })).toHaveCount(0);
+  await expect(card.locator('[data-product-label]')).toHaveCount(0);
+  await expect(store.locator('[data-product-label="Free"]')).toHaveCount(3);
+  const freeCard = store.locator('[data-gift="xxx4"]');
+  await expect(freeCard.locator('[data-product-label]')).toHaveText('Free');
+  await expect(freeCard.getByRole('button', { name: 'Free', exact: true })).toHaveCount(0);
   const columns = await card.evaluate(element => getComputedStyle(element.parentElement!).gridTemplateColumns.split(' ').length);
   expect(columns).toBe(isMobile ? 2 : 4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth));
@@ -109,5 +128,10 @@ test('the replacement keeps artwork controls, gift navigation and responsive sti
   await card.getByRole('link', { name: 'View Melody Secret', exact: true }).click();
   await expect(page).toHaveURL(/\/gifts\/melody-secret$/);
   await expect(page.getByRole('heading', { name: 'Melody Secret', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save Melody Secret', exact: true })).toHaveCount(0);
+  await page.goto('/gifts/warm-of-kiss');
+  await expect(page.getByRole('heading', { name: 'Warm of Kiss', exact: true })).toBeVisible();
+  await expect(page.locator('[data-product-label]')).toHaveText('Free');
+  await expect(page.getByRole('button', { name: 'Save Warm of Kiss', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

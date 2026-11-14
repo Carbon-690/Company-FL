@@ -37,8 +37,24 @@ test('public catalogue and review reads expose honest unavailable fulfillment ca
   const x=setup();
   for(const action of ['catalog.list','reviews.featured','reviews.list']) assert.equal((await x.request(action,action==='reviews.list'?{product_id:'xxx2'}:{},{authorization:''})).status,200);
   const json=await(await x.request('catalog.list',{}, {authorization:''})).json();
-  assert.deepEqual(json.data.capabilities,{payments_enabled:false,guest_checkout_enabled:false,free_claims_enabled:false,artifacts_enabled:false});
+  assert.deepEqual(json.data.capabilities,{payments_enabled:false,guest_checkout_enabled:false,free_claims_enabled:false,artifacts_enabled:false,delivery_channels:{email:false,whatsapp:false}});
   assert.equal((await x.request('catalog.list',{}, {authorization:'',origin:'https://evil.example'})).status,403);
+  assert.equal((await x.request('catalog.list',{}, {authorization:'',origin:'https://foreverlink.online'})).status,200);
+});
+test('catalogue labels accept one editorial choice, explicit clearing, and omission without guessing',async()=>{
+  const x=setup();
+  for(const catalog_label of ['Trending','Most popular','New','Featured','Free',null]) {
+    assert.equal((await x.request('admin.catalog.update',{product_id:'xxx1',catalog_label})).status,200);
+    assert.equal(x.calls.at(-1)?.body.p_payload.catalog_label,catalog_label);
+  }
+  assert.equal((await x.request('admin.catalog.update',{product_id:'xxx1',title:'Existing label preserved'})).status,200);
+  assert.equal(Object.hasOwn(x.calls.at(-1)?.body.p_payload,'catalog_label'),false);
+  for(const catalog_label of ['','free','New ',[],['Trending'],{},false,1]) {
+    const count=x.calls.length;
+    assert.equal((await x.request('admin.catalog.update',{product_id:'xxx1',catalog_label})).status,400);
+    assert.equal(x.calls.length,count);
+  }
+  assert.equal((await x.request('admin.catalog.update',{product_id:'xxx1',catalog_label:'New'},{authorization:''})).status,401);
 });
 test('draft commands normalize private contacts, refuse client price, and hash PIN on save',async()=>{
   const x=setup(); const input={product_id:'xxx2',request_key:'request-123',personalization:{recipient:' Alex ',sender:' Me ',message:' Hello '},delivery:{email:' Buyer@Example.invalid ',whatsapp:'+91 98765 43210'}};
@@ -85,13 +101,13 @@ test('database infrastructure details are never returned to callers',async()=>{
   const response=await handler(new Request('https://edge.example/functions/v1/foreverlink-api',{method:'POST',headers:{authorization:'Bearer user-token','content-type':'application/json'},body:JSON.stringify({action:'orders.list'})})); assert.equal(response.status,502); assert.doesNotMatch(await response.text(),/private-test-key|secret SQL/);
 });
 
-test('notification dispatch uses account link, records provider evidence, and preserves uncertain outcomes',async()=>{
+test('gift notification dispatch uses gift link, records provider evidence, and preserves uncertain outcomes',async()=>{
   const {sendNotification,NotificationError}=await import('../supabase/functions/foreverlink-api/notifications.ts');
   const config={FL_PUBLIC_SITE_URL:'https://shop.example',RESEND_API_KEY:'fixture-mail-key',FL_EMAIL_FROM:'Forever Link <gifts@example.invalid>'};
-  const prepared={idempotency_key:'fl-job-fixture',delivery:{channel:'email',destination:'buyer@example.invalid',order_reference:'100001',purpose:'notification.gift_ready'}};
+  const prepared={idempotency_key:'fl-job-fixture',delivery:{channel:'email',destination:'recipient@example.invalid',order_reference:'100001',purpose:'notification.gift_ready',gift_url:`https://gift.example/v2/#gift=${'a'.repeat(64)}`,message_template:{version:'gift-link-v1'}}};
   let dispatched=false,sent:any;
   const accepted=await sendNotification(config,async(input,init)=>{assert.equal(dispatched,true);assert.equal(String(input),'https://api.resend.com/emails');sent=JSON.parse(String(init?.body));return Response.json({id:'email-accepted-1'});},prepared,async()=>{dispatched=true;});
-  assert.equal(accepted.provider_reference,'email-accepted-1');assert.match(sent.text,/https:\/\/shop.example\/account/);assert.match(sent.text,/100001/);
+  assert.equal(accepted.provider_reference,'email-accepted-1');assert.match(sent.text,/https:\/\/gift.example\/v2\/#gift=a{64}/);assert.match(sent.text,/100001/);
   await assert.rejects(()=>sendNotification(config,async()=>{throw new TypeError('timed out');},prepared,async()=>{}),(e:unknown)=>e instanceof NotificationError&&e.uncertain);
   let calls=0;await assert.rejects(()=>sendNotification({},async()=>{calls++;return Response.json({});},prepared,async()=>{calls++;}));assert.equal(calls,0);
 });
@@ -135,3 +151,16 @@ test('WhatsApp handshake and signed delivery statuses require configured sender 
  test('draft intake refuses PIN fields; PIN setup uses the dedicated personalization save',async()=>{
   const x=setup();assert.equal((await x.request('orders.draft',{product_id:'xxx2',request_key:'pin-draft-test',pin:'123456'})).status,400);assert.equal(x.calls.filter(c=>c.body?.p_action).length,0);
  });
+
+test('catalogue reports database free eligibility and configured email rollout without advertising WhatsApp',async()=>{
+  const extra={FL_EMAIL_DELIVERY_ENABLED:'true',RESEND_API_KEY:'fixture-key',FL_EMAIL_FROM:'gifts@example.invalid',RESEND_WEBHOOK_SECRET:'fixture-signing-key'};
+  const x=setup({extra,rpc:()=>({products:[],capabilities:{free_claims_enabled:true,artifacts_enabled:true}})});
+  const {data}=await(await x.request('catalog.list',{}, {authorization:''})).json();
+  assert.equal(data.capabilities.free_claims_enabled,true);assert.equal(data.capabilities.artifacts_enabled,true);
+  assert.deepEqual(data.capabilities.delivery_channels,{email:true,whatsapp:false});
+  const paused=setup({rpc:()=>({products:[],capabilities:{free_claims_enabled:true,artifacts_enabled:true}})});
+  const pausedData=(await(await paused.request('catalog.list',{}, {authorization:''})).json()).data;
+  assert.equal(pausedData.capabilities.free_claims_enabled,false);
+  assert.equal((await paused.request('admin.settings.update',{registered_free_enabled:true})).status,503);
+  assert.equal(paused.calls.some(c=>c.body?.p_action==='admin.settings.update'),false);
+});

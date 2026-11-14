@@ -3,9 +3,10 @@ import { ApiError, fail, type Payload } from './validation.ts';
 type Env = Record<string, string | undefined>;
 type Rpc = (action: string, actor: string | null, payload: Payload) => Promise<any>;
 type Deps = { env: Env; rpc: Rpc; fetcher?: typeof fetch };
+type PaymentMode = 'test' | 'live';
 export type PaymentSummary = {
   id: string; order_id: string; purpose: 'purchase'; status: string;
-  amount_minor: number; currency: 'INR'; provider_mode: 'test';
+  amount_minor: number; currency: 'INR'; provider_mode: PaymentMode;
   setup_state: 'creating' | 'ready' | 'unknown' | 'failed';
   provider_order_id: string | null; provider_payment_id?: string | null;
   paid_at?: string | null; captured_at?: string | null; created_at?: string; updated_at?: string;
@@ -17,7 +18,7 @@ const providerOrderId = /^order_[A-Za-z0-9]{1,80}$/;
 const providerPaymentId = /^pay_[A-Za-z0-9]{1,80}$/;
 const record = (value: unknown): Record<string, any> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : null;
 const providerInvalid = (): never => fail(502, 'PAYMENT_PROVIDER_MISMATCH', 'The payment provider response could not be confirmed.');
-const ledgerInvalid = (): never => fail(409, 'PAYMENT_STATE_MISMATCH', 'This payment does not match the current test checkout.');
+const ledgerInvalid = (): never => fail(409, 'PAYMENT_STATE_MISMATCH', 'This payment does not match the current checkout. Start a fresh order when changing payment mode.');
 class ProviderFailure extends ApiError {
   ambiguous: boolean;
   constructor(ambiguous: boolean) {
@@ -47,15 +48,23 @@ async function signatureValid(secret: string, body: Uint8Array, signature: unkno
   return crypto.subtle.verify('HMAC', key, digest, body as BufferSource);
 }
 
-/** Test-only provider boundary. The private ledger owns admission, leases and monotonic event recording. */
+/** Mode-bound provider boundary. The private ledger owns admission, leases and monotonic event recording. */
 export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
-  const keyId = env.RAZORPAY_KEY_ID ?? '', keySecret = env.RAZORPAY_KEY_SECRET ?? '';
-  const account = env.RAZORPAY_ACCOUNT_ID ?? '', webhookSecret = env.RAZORPAY_WEBHOOK_SECRET ?? '';
-  const enabled = env.FL_PAYMENTS_ENABLED === 'true' && env.RAZORPAY_MODE === 'test'
-    && /^rzp_test_[A-Za-z0-9]{1,120}$/.test(keyId) && /^[\x21-\x7e]{1,512}$/.test(keySecret)
+  const mode: PaymentMode = env.RAZORPAY_MODE === 'live' ? 'live' : 'test';
+  const prefix = `RAZORPAY_${mode.toUpperCase()}_`;
+  // Legacy credentials are retained for the mode their public key identifies.
+  // Never mix a new key with a legacy key secret or webhook signing secret.
+  const explicit = env[`${prefix}KEY_ID`] !== undefined;
+  const legacy = env.RAZORPAY_KEY_ID?.startsWith(`rzp_${mode}_`) === true;
+  const value = (name: string) => explicit ? env[`${prefix}${name}`] ?? '' : legacy ? env[`RAZORPAY_${name}`] ?? '' : '';
+  const keyId = value('KEY_ID'), keySecret = value('KEY_SECRET');
+  const account = value('ACCOUNT_ID'), webhookSecret = value('WEBHOOK_SECRET');
+  const credentialsReady = ['test', 'live'].includes(env.RAZORPAY_MODE ?? '')
+    && new RegExp(`^rzp_${mode}_[A-Za-z0-9]{1,120}$`).test(keyId) && /^[\x21-\x7e]{1,512}$/.test(keySecret)
     && /^acc_[A-Za-z0-9]{1,120}$/.test(account) && webhookSecret.trim().length > 0;
-  const binding = { _mode: 'test', _key_id: keyId, _account_id: account };
-  const configured = () => { if (!enabled) fail(503, 'PAYMENTS_DISABLED', 'Test payments are not configured.'); };
+  const enabled = env.FL_PAYMENTS_ENABLED === 'true' && credentialsReady;
+  const binding = { _mode: mode, _key_id: keyId, _account_id: account };
+  const configured = (receipt = false) => { if (!(receipt ? credentialsReady : enabled)) fail(503, 'PAYMENTS_DISABLED', 'Payments are not configured.'); };
   const call = (action: string, actor: string | null, payload: Payload) => rpc(action, actor, { ...payload, ...binding });
   function input(actor: string, payload: Payload, verification = false): string {
     configured();
@@ -63,7 +72,7 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
     const allowed = verification ? ['order_id', 'purpose', 'razorpay_order_id', 'razorpay_payment_id', 'razorpay_signature'] : ['order_id', 'purpose'];
     if (!uuid.test(actor)) fail(401, 'AUTH_REQUIRED', 'Sign in to continue to payment.');
     if (!p || Object.keys(p).some(key => !allowed.includes(key)) || typeof p.order_id !== 'string' || !uuid.test(p.order_id) || p.purpose !== undefined && p.purpose !== 'purchase') {
-      return fail(400, 'INVALID_PAYMENT_REQUEST', 'A standard order is required for test checkout.');
+      return fail(400, 'INVALID_PAYMENT_REQUEST', 'A standard order is required for checkout.');
     }
     if (verification && (!providerOrderId.test(String(p.razorpay_order_id)) || !providerPaymentId.test(String(p.razorpay_payment_id)) || typeof p.razorpay_signature !== 'string' || !/^[a-f0-9]{64}$/i.test(p.razorpay_signature))) {
       fail(400, 'INVALID_PAYMENT_REQUEST', 'The checkout confirmation is incomplete.');
@@ -74,12 +83,12 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
     const p = record(value);
     if (!p || typeof p.id !== 'string' || !uuid.test(p.id) || typeof p.order_id !== 'string' || !uuid.test(p.order_id)
       || expectedOrder !== undefined && p.order_id !== expectedOrder || p.purpose !== 'purchase'
-      || p.provider_mode !== 'test' || p.currency !== 'INR' || !Number.isSafeInteger(p.amount_minor) || p.amount_minor < 1
+      || p.provider_mode !== mode || p.currency !== 'INR' || !Number.isSafeInteger(p.amount_minor) || p.amount_minor < 1
       || !['creating', 'ready', 'unknown', 'failed'].includes(p.setup_state)
       || !['pending', 'created', 'authorized', 'failed', 'captured'].includes(p.status)
       || p.provider_order_id != null && (typeof p.provider_order_id !== 'string' || !providerOrderId.test(p.provider_order_id))
       || p.setup_state === 'ready' && !p.provider_order_id) return ledgerInvalid();
-    const safe: PaymentSummary = { id: p.id, order_id: p.order_id, purpose: 'purchase', status: p.status, amount_minor: p.amount_minor, currency: 'INR', provider_mode: 'test', setup_state: p.setup_state, provider_order_id: p.provider_order_id ?? null };
+    const safe: PaymentSummary = { id: p.id, order_id: p.order_id, purpose: 'purchase', status: p.status, amount_minor: p.amount_minor, currency: 'INR', provider_mode: mode, setup_state: p.setup_state, provider_order_id: p.provider_order_id ?? null };
     if (p.provider_payment_id != null && (typeof p.provider_payment_id !== 'string' || !providerPaymentId.test(p.provider_payment_id))) return ledgerInvalid();
     if (p.provider_payment_id !== undefined) safe.provider_payment_id = p.provider_payment_id;
     for (const key of ['paid_at', 'captured_at', 'created_at', 'updated_at'] as const) {
@@ -137,7 +146,7 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
   async function begin(actor: string, payload: Payload) {
     const orderId = input(actor, payload), result = await call('payment.begin', actor, { order_id: orderId });
     let payment = summary(result?.payment, orderId);
-    const response = (pending = false) => ({ payment, key_id: keyId, checkout_name: 'Forever Link', mode: 'test' as const, ...(pending ? { pending: true } : {}) });
+    const response = (pending = false) => ({ payment, key_id: keyId, checkout_name: 'Forever Link', mode, ...(pending ? { pending: true } : {}) });
     if (!result.claim_token || payment.provider_order_id || payment.status === 'captured') return response(payment.setup_state === 'creating' || payment.setup_state === 'unknown');
     if (typeof result.claim_token !== 'string' || !uuid.test(result.claim_token) || payment.setup_state !== 'creating') return ledgerInvalid();
     const claimPayload = { payment_id: payment.id, claim_token: result.claim_token };
@@ -168,19 +177,20 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
       fail(401, 'INVALID_PAYMENT_SIGNATURE', 'The checkout confirmation could not be verified.');
     }
     const facts = paymentFacts(await provider(`payments/${payload.razorpay_payment_id}`), payment, String(payload.razorpay_payment_id));
-    return { payment: facts ? await recordEvent(payment, facts, `verify:${facts.provider_payment_id}:${facts.status}`) : payment, mode: 'test' as const };
+    return { payment: facts ? await recordEvent(payment, facts, `verify:${facts.provider_payment_id}:${facts.status}`) : payment, mode };
   }
   async function status(actor: string, payload: Payload) {
     const orderId = input(actor, payload), result = await call('payment.read', actor, { order_id: orderId });
-    if (result?.payment === null) return { payment: null, mode: 'test' as const };
+    if (result?.payment === null) return { payment: null, mode };
     let payment = summary(result?.payment, orderId);
     if (payment.provider_order_id && payment.status !== 'captured') {
       for (const facts of await attempts(payment)) payment = await recordEvent(payment, facts, `status:${facts.provider_payment_id}:${facts.status}`);
     }
-    return { payment, mode: 'test' as const };
+    return { payment, mode };
   }
   async function webhook(request: Request): Promise<{ received: true; ignored?: true }> {
-    configured();
+    // Closing admission cannot discard captures from a checkout already opened.
+    configured(true);
     if (request.method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', 'Use POST for payment receipts.');
     const raw = await bytes(request.body);
     if (!await signatureValid(webhookSecret, raw, request.headers.get('x-razorpay-signature'))) fail(401, 'INVALID_WEBHOOK_SIGNATURE', 'Payment receipt verification failed.');
@@ -223,5 +233,5 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
     await recordEvent(payment, facts, `webhook:${id}`);
     return { received: true };
   }
-  return { enabled, begin, verify, status, webhook };
+  return { enabled, mode, begin, verify, status, webhook };
 }

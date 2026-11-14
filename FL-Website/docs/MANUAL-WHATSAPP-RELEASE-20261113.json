@@ -1,0 +1,25 @@
+{
+  "website_status": 200,
+  "index_matches": true,
+  "index_sha256": "cac7b8097a580fce0363beb6129609a15adb1a4f85263fe19c3e4b442c49496d",
+  "api_status": 200,
+  "capabilities": {
+    "payments_enabled": true,
+    "payments_mode": "live",
+    "guest_checkout_enabled": false,
+    "free_claims_enabled": true,
+    "artifacts_enabled": true,
+    "delivery_channels": {
+      "email": true,
+      "whatsapp": true
+    }
+  },
+  "api_version": 31,
+  "migration_version": "20261113075611",
+  "website_deployment_id": "47fd6dfc-4ed6-4da4-96fc-c1a8eb3ea457",
+  "website_url": "https://foreverlink.online",
+  "operator_inbox": "rudr137p@gmail.com",
+  "real_messages_sent_by_assistant": 0,
+  "manual_whatsapp_enabled": true,
+  "activation_verified_at": "2026-11-13T08:08:11.125Z"
+}

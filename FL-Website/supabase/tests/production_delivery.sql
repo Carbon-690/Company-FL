@@ -31,8 +31,10 @@ begin
  perform pg_temp.assert_delivery((select status='consumed' from foreverlink_private.free_reservations where order_id=oid),'free allowance still consumes on provider acceptance');
  p:=jsonb_build_object('event_id','synthetic-delivered-1','channel','email','provider_reference','synthetic-email-ref','event_type','delivered','occurred_at',to_char(event_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
  perform pg_temp.reject_delivery(format('select public.fl_delivery(''notification.receipt'',%L,%L::jsonb)',buyer,p::text),'customer actor cannot claim provider authority');
- perform pg_temp.reject_delivery(format('select public.fl_delivery(''notification.receipt'',null,%L::jsonb)',(p||'{"provider_reference":"unknown-reference"}'::jsonb)::text),'unmatched reference cannot claim an order');
- perform pg_temp.reject_delivery(format('select public.fl_delivery(''notification.receipt'',null,%L::jsonb)',(p||'{"channel":"whatsapp"}'::jsonb)::text),'provider reference is channel-bound');
+ r:=public.fl_delivery('notification.receipt',null,p||'{"event_id":"synthetic-unmatched-reference","provider_reference":"unknown-reference"}'::jsonb);
+ perform pg_temp.assert_delivery((r->>'buffered')::boolean and not r ? 'order_id' and (select delivered_at is null from foreverlink_private.orders where id=oid),'unmatched reference is retained without claiming an order');
+ r:=public.fl_delivery('notification.receipt',null,p||'{"event_id":"synthetic-wrong-channel","channel":"whatsapp"}'::jsonb);
+ perform pg_temp.assert_delivery((r->>'buffered')::boolean and not r ? 'order_id' and (select delivered_at is null from foreverlink_private.delivery_attempts where id=did),'provider reference remains channel-bound while unmatched receipt is retained');
  perform pg_temp.reject_delivery(format('select public.fl_delivery(''notification.receipt'',null,%L::jsonb)',(p||jsonb_build_object('occurred_at',to_char((accepted-interval '2 hours') at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')))::text),'receipt before notification preparation is rejected');
  r:=public.fl_delivery('notification.receipt',null,p);
  perform pg_temp.assert_delivery((r->>'recorded')::boolean and not (r->>'duplicate')::boolean,'valid signed receipt is recorded');

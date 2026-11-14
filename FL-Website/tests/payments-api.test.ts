@@ -45,9 +45,41 @@ async function webhook(event:Record<string,unknown>,options:{raw?:string;secret?
 }
 const capturedEvent={entity:'event',account_id:'acc_fixture',event:'payment.captured',payload:{payment:{entity:paymentEntity}},created_at:1};
 
-test('payment service fails closed for disabled, missing, live, and mismatched configuration',async()=>{
+test('payment service fails closed for disabled, missing, and mismatched configuration',async()=>{
   const changes=[{FL_PAYMENTS_ENABLED:'false'},{RAZORPAY_MODE:'live'},{RAZORPAY_KEY_ID:'rzp_live_fixture'},...Object.keys(env).map(key=>({[key]:undefined}))];
-  for(const change of changes){const x=setup({env:{...env,...change}});assert.equal(x.service.enabled,false);await assert.rejects(x.service.begin(actor,{order_id:orderId}),isError(503));await assert.rejects(x.service.verify(actor,callback()),isError(503));await assert.rejects(x.service.status(actor,{order_id:orderId}),isError(503));await assert.rejects(x.service.webhook(await webhook(capturedEvent)),isError(503));assert.equal(x.calls.length,0);assert.equal(x.requests.length,0);}
+  for(const change of changes){const x=setup({env:{...env,...change}});assert.equal(x.service.enabled,false);await assert.rejects(x.service.begin(actor,{order_id:orderId}),isError(503));await assert.rejects(x.service.verify(actor,callback()),isError(503));await assert.rejects(x.service.status(actor,{order_id:orderId}),isError(503));if(!Object.hasOwn(change,'FL_PAYMENTS_ENABLED'))await assert.rejects(x.service.webhook(await webhook(capturedEvent)),isError(503));assert.equal(x.calls.length,0);assert.equal(x.requests.length,0);}
+});
+
+const liveEnv={...env,RAZORPAY_MODE:'live',RAZORPAY_LIVE_KEY_ID:'rzp_live_fixture',RAZORPAY_LIVE_KEY_SECRET:'private-live-secret',RAZORPAY_LIVE_WEBHOOK_SECRET:'private-live-webhook',RAZORPAY_LIVE_ACCOUNT_ID:'acc_live'};
+const liveBinding={_mode:'live',_key_id:'rzp_live_fixture',_account_id:'acc_live'};
+test('live begin creates an exactly bound server-priced provider order without using retained test credentials',async()=>{
+  const x=setup({env:liveEnv,payment:{provider_mode:'live',provider_order_id:null,setup_state:'creating'},claim:true});
+  const result=await x.service.begin(actor,{order_id:orderId});
+  assert.equal(result.mode,'live');assert.equal(result.key_id,'rzp_live_fixture');assert.equal(result.payment.provider_mode,'live');
+  assert.equal(new Headers(x.requests[0].init?.headers).get('authorization'),`Basic ${Buffer.from('rzp_live_fixture:private-live-secret').toString('base64')}`);
+  for(const c of x.calls)for(const [key,value] of Object.entries(liveBinding))assert.equal(c.payload[key],value);
+});
+test('live callback capture needs live signature plus exact provider evidence and returns live facts',async()=>{
+  const x=setup({env:liveEnv,payment:{provider_mode:'live'}});
+  await assert.rejects(x.service.verify(actor,callback()),isError(401));assert.equal(x.requests.length,0);
+  const result=await x.service.verify(actor,callback({razorpay_signature:createHmac('sha256',liveEnv.RAZORPAY_LIVE_KEY_SECRET).update(`${providerOrder}|${providerPayment}`).digest('hex')}));
+  assert.equal(result.mode,'live');assert.equal(result.payment.status,'captured');assert.equal(x.calls.find(c=>c.action==='payment.event')?.payload._mode,'live');
+});
+test('live service refuses historical test ledger facts before provider access',async()=>{
+  const x=setup({env:liveEnv});await assert.rejects(x.service.status(actor,{order_id:orderId}),isError(409));assert.equal(x.requests.length,0);
+});
+test('live webhook rejects test signature and account and accepts exact live signed capture while checkout admission is paused',async()=>{
+  const x=setup({env:{...liveEnv,FL_PAYMENTS_ENABLED:'false'},payment:{provider_mode:'live'}});
+  const event={...capturedEvent,account_id:'acc_live'};
+  await assert.rejects(x.service.webhook(await webhook(event)),isError(401));
+  await assert.rejects(x.service.webhook(await webhook(capturedEvent,{secret:liveEnv.RAZORPAY_LIVE_WEBHOOK_SECRET})),isError(401));
+  assert.equal(x.calls.length,0);
+  assert.deepEqual(await x.service.webhook(await webhook(event,{secret:liveEnv.RAZORPAY_LIVE_WEBHOOK_SECRET})),{received:true});
+  assert.equal(x.calls.find(c=>c.action==='payment.event')?.payload._mode,'live');
+});
+test('test receipt reconciliation remains possible when new checkout admission is disabled',async()=>{
+  const x=setup({env:{...env,FL_PAYMENTS_ENABLED:'false'}});assert.equal(x.service.enabled,false);
+  assert.deepEqual(await x.service.webhook(await webhook(capturedEvent)),{received:true});
 });
 test('claimed begin creates one server-priced order, binds its receipt and publishes only safe checkout fields',async()=>{
   const x=setup({payment:{provider_order_id:null,setup_state:'creating',private_secret:'must-not-leak'},claim:true});

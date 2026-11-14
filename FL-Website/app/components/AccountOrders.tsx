@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { backendRequest, formatMoney, statusLabel, type AccountRecords, type CustomTicket, type GiftAccessLink, type GiftPreparation, type OrderSummary, type PaymentSummary } from '../lib/backend';
 import { PersonalizationEditor } from './PersonalizationEditor';
 import { OrderCheckout } from './OrderCheckout';
+import { GiftDelivery, giftDeliveryProgress } from './GiftDelivery';
 import { OrderTransfer, RedeemTransfer } from './OrderTransfer';
 import { useCatalog } from '../lib/useCatalog';
 import styles from '../styles/backend.module.css';
@@ -155,7 +156,7 @@ function AccountOrderCard({ order, payment, onChanged }: { order: OrderSummary; 
   }
   return <article className={`${styles.record} ${ui.detailRecord}`}>
     <span className={styles.reference}>Order {order.reference}</span><h2>{order.product_title}</h2>
-    <p><span className={styles.badge}>{statusLabel(progress)}</span></p>
+    <p><span className={styles.badge}>{giftDeliveryProgress(order) || statusLabel(progress)}</span></p>
     {order.role !== 'owner' && <p>{order.kind === 'free' ? 'Free gift' : formatMoney(order.amount_minor, order.currency)}</p>}
     <p className={styles.muted}>{order.released_at ? order.hosting_active ? `Hosting until ${order.expires_at ? new Date(order.expires_at).toLocaleString() : 'the saved deadline'}.` : 'Hosting has ended. Gift access is closed.' : 'Hosting has not started. It begins when your gift is released.'}</p>
     {order.content_deleted_at && <p className={styles.muted}>Gift content has been removed after its retention period. Your order reference remains for support.</p>}
@@ -163,6 +164,7 @@ function AccountOrderCard({ order, payment, onChanged }: { order: OrderSummary; 
     {currentOwner && integratedV2 && !order.content_deleted_at && !closed && <GiftAccessControls order={order} locked={locked} onChanged={onChanged} />}
     {currentOwner && !order.content_deleted_at && !closed && <details open={editing} onToggle={event => setEditing(event.currentTarget.open)}><summary>{progress.toLowerCase() === 'draft' ? 'Edit personalization' : 'View personalization'}</summary>{editing && <PersonalizationEditor orderId={order.id} onChanged={onChanged} onLocked={() => setContentLocked(true)} />}</details>}
     <OrderCheckout order={order} locked={locked} payment={payment} onChanged={onChanged} />
+    {currentOwner && order.source !== 'custom' && !order.content_deleted_at && !closed && <GiftDelivery order={order} onChanged={onChanged} />}
     {currentOwner && order.kind === 'paid' && order.released_at && order.hosting_active && !closed && !order.content_deleted_at && <OrderTransfer orderId={order.id} onChanged={onChanged} />}
     {currentOwner && order.product_id && progress.toLowerCase() === 'draft' && !closed && <details className={ui.management}><summary>Manage this order</summary>{canceling ? <div className={ui.confirmation}><p>Cancel this draft? You will no longer be able to continue this order.</p><div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => setCanceling(false)} disabled={pending}>Keep draft</button><button type="button" className={ui.dangerButton} onClick={() => void cancel()} disabled={pending}>{pending ? 'Cancelling…' : 'Confirm cancellation'}</button></div></div> : <div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => setCanceling(true)} disabled={pending}>Cancel draft</button></div>}</details>}
     {error && <p className={styles.error} role="alert">{error}</p>}

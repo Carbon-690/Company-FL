@@ -63,11 +63,7 @@ test('approved cards keep their artwork controls and stick just below the home h
   await expect(art).not.toHaveAttribute('src', originalImage!);
   await card.getByRole('button', { name: 'Show Melody Secret artwork 1', exact: true }).click();
   await expect(art).toHaveAttribute('src', originalImage!);
-  const save = card.getByRole('button', { name: 'Save Melody Secret', exact: true });
-  await save.click();
-  await expect(save).toHaveAttribute('aria-pressed', 'true');
-  await save.click();
-  await expect(save).toHaveAttribute('aria-pressed', 'false');
+  await expect(store.getByRole('button', { name: /^(Save|Unsave) / })).toHaveCount(0);
   await expect(card.getByText('₹69', { exact: true })).toHaveCSS('opacity', isMobile ? '1' : '0');
   await expect(card.getByText('Personalize', { exact: true })).toHaveCSS('opacity', isMobile ? '0' : '1');
   const columns = await store.locator('article').first().evaluate(el => getComputedStyle(el.parentElement!).gridTemplateColumns.split(' ').length);

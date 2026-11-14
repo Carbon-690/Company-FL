@@ -7,11 +7,10 @@ import { GiftPersonalizer } from './GiftPersonalizer';
 import { formatMoney } from '../lib/backend';
 import { useCatalog } from '../lib/useCatalog';
 import { ProductReviews } from './ProductReviews';
+import { ProductLabel } from './ProductLabel';
 import { useStorefrontMesh } from './useStorefrontMesh';
 import mesh from './Storefront.module.css';
 import styles from './GiftDetail.module.css';
-
-const views = ['Artwork', 'The experience', 'Your message'];
 
 function DetailIcon({ kind }: { kind: string }) {
   if (kind === 'Love') return <HeartIcon />;
@@ -42,23 +41,41 @@ export function GiftDetail({ gift: initialGift }: { gift: Gift }) {
     steps: (product.detail_steps || []).map(step => [step.title, step.description]),
   } : fallback;
   const sectionRef = useRef<HTMLElement>(null);
-  const [view, setView] = useState(0);
-  const [saved, setSaved] = useState(false);
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const thumbnailsRef = useRef<HTMLDivElement>(null);
+  const [selectedImage, setSelectedImage] = useState(0);
   const [personalizing, setPersonalizing] = useState(false);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const paid = product ? product.price_minor !== 0 : gift.price !== 'Free';
   const titleParts = gift.title.split(' ');
   const lastWord = titleParts.pop();
-  const artwork = product?.image_url || (fallback ? `/assets/store/playground/${fallback.artwork}` : gift.image);
+  const images = product?.gallery || [];
+  const descriptionCharacters = Array.from(detail.introduction);
+  const hasLongDescription = descriptionCharacters.length > 80;
+  const activeImage = Math.min(selectedImage, Math.max(0, images.length - 1));
   const features = (gift.featureBadges || gift.features.map(label => ({ label, icon: label }))).slice(0, 4);
   const hostingMonths = product?.hosting_months ?? 6;
   useStorefrontMesh(sectionRef);
 
-  function moveTab(event: KeyboardEvent<HTMLDivElement>) {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  function markImage(index: number) {
+    setSelectedImage(index);
+    const strip = thumbnailsRef.current;
+    const thumbnail = strip?.children[index] as HTMLElement | undefined;
+    if (strip && thumbnail) {
+      if (thumbnail.offsetLeft < strip.scrollLeft) strip.scrollTo({ left: thumbnail.offsetLeft });
+      else if (thumbnail.offsetLeft + thumbnail.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollTo({ left: thumbnail.offsetLeft + thumbnail.offsetWidth - strip.clientWidth });
+    }
+  }
+  function showImage(index: number) {
+    const next = Math.max(0, Math.min(index, images.length - 1));
+    markImage(next);
+    const gallery = galleryRef.current;
+    if (gallery) gallery.scrollTo({ left: next * gallery.clientWidth });
+  }
+  function moveImage(event: KeyboardEvent<HTMLDivElement>) {
+    if (images.length < 2 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? 2 : (view + (event.key === 'ArrowRight' ? 1 : -1) + 3) % 3;
-    setView(next);
-    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+    showImage(event.key === 'Home' ? 0 : event.key === 'End' ? images.length - 1 : activeImage + (event.key === 'ArrowRight' ? 1 : -1));
   }
 
   return <article ref={sectionRef} className={styles.page} data-aura-section="hero">
@@ -70,29 +87,30 @@ export function GiftDetail({ gift: initialGift }: { gift: Gift }) {
       <div className={styles.hero}>
         <section className={styles.gallery} aria-label={`${gift.title} preview`}>
           <div className={styles.artFrame}>
-            <div id="gift-gallery-panel" className={styles.galleryPanel} role="tabpanel" aria-labelledby={`gift-view-${view}`} tabIndex={0}>
-              {view === 0 ? <img className={styles.artwork} src={artwork} alt={`${gift.title} illustrated cover`} width="736" height="736" fetchPriority="high" /> : view === 1 ? <div className={styles.experience}>
-                <img src={artwork} width="220" height="220" alt="" />
-                <p>{gift.title}</p><h2>{gift.id === 'xxx2' ? 'Some songs feel like you.' : 'A little world, just for them.'}</h2>
-                <div className={styles.soundwave} aria-hidden="true">{Array.from({ length: 19 }, (_, index) => <i key={index} style={{ height: `${12 + ((index * 17) % 39)}px` }} />)}</div>
-                <a className={styles.experienceLink} href={gift.preview} target="_blank" rel="noreferrer"><PlayIcon /> Explore the live demo <DetailIcon kind="External" /></a>
-                <span className={styles.sampleLabel}>A glimpse of the mood · open the demo for the full gift</span>
-              </div> : <div className={styles.letterScene}><div className={styles.sampleLetter}><HeartIcon /><span>To my favourite person,</span><h2>Of all the little things,<br /><em>you are my favourite.</em></h2><p>Here’s to the songs, the stories, and all the moments still waiting for us.</p><span>Always, me</span></div><p className={styles.sampleLabel}>Sample words. Yours will make it personal.</p></div>}
+            <div ref={galleryRef} className={styles.galleryPanel} role="region" aria-label={`${gift.title} photos`} tabIndex={images.length > 1 ? 0 : undefined} onKeyDown={moveImage} onScroll={event => {
+              const gallery = event.currentTarget;
+              if (gallery.clientWidth) markImage(Math.round(gallery.scrollLeft / gallery.clientWidth));
+            }}>
+              {images.length ? images.map((image, index) => <div className={styles.gallerySlide} key={image.id} role="group" aria-label={`Photo ${index + 1} of ${images.length}`}>
+                <img className={styles.artwork} src={image.url} alt={image.alt || `${gift.title} photo ${index + 1}`} width="736" height="736" fetchPriority={index === 0 ? 'high' : undefined} loading={index === 0 ? 'eager' : 'lazy'} />
+              </div>) : <div className={`${styles.gallerySlide} ${mesh.artPlaceholder}`}><PhotoIcon /><span>Artwork coming soon</span></div>}
             </div>
-            <button className={styles.save} type="button" aria-label={`Save ${gift.title}`} aria-pressed={saved} onClick={() => setSaved(value => !value)}><HeartIcon /></button>
+            <ProductLabel label={gift.catalogLabel} />
           </div>
-          <div className={styles.thumbnails} role="tablist" aria-label="Gift preview views" onKeyDown={moveTab}>
-            {views.map((label, index) => <button key={label} id={`gift-view-${index}`} type="button" role="tab" aria-selected={view === index} aria-controls="gift-gallery-panel" tabIndex={view === index ? 0 : -1} onClick={() => setView(index)}>
-              <span className={`${styles.thumbnailArt} ${index === 1 ? styles.thumbnailMusic : index === 2 ? styles.thumbnailLetter : ''}`} aria-hidden="true">{index === 0 ? <img src={artwork} alt="" width="60" height="60" /> : index === 1 ? <PlayIcon /> : <DetailIcon kind="Letter" />}</span><span>{label}</span>
+          {images.length > 1 && <div ref={thumbnailsRef} className={styles.thumbnails} role="group" aria-label="Product thumbnails">
+            {images.map((image, index) => <button key={image.id} type="button" aria-label={`Show ${gift.title} photo ${index + 1}`} aria-pressed={activeImage === index} onClick={() => showImage(index)}>
+              <img src={image.url} alt="" width="76" height="76" loading="lazy" />
             </button>)}
-          </div>
-          <p className={styles.galleryCaption}>A little glimpse of their next favourite feeling.</p>
-          <span className="sr-only" role="status">{saved ? 'Saved for this visit.' : ''}</span>
+          </div>}
+          <p className={styles.galleryCaption}>{images.length > 1 ? 'Swipe or scroll sideways to see more.' : 'A little glimpse of their next favourite feeling.'}</p>
         </section>
         <section className={styles.summary} aria-labelledby="gift-title">
           <h1 id="gift-title">{titleParts.join(' ')} <em>{lastWord}</em></h1>
           <p className={styles.tagline}>{detail.tagline}</p>
-          <p className={styles.introduction}>{detail.introduction}</p>
+          <p className={styles.introduction}>
+            {descriptionExpanded || !hasLongDescription ? detail.introduction : <>{descriptionCharacters.slice(0, 80).join('')}…</>}
+            {hasLongDescription && <> <button type="button" className={styles.readMore} aria-expanded={descriptionExpanded} onClick={() => setDescriptionExpanded(expanded => !expanded)}>{descriptionExpanded ? 'Read less' : 'Read more'}</button></>}
+          </p>
           <ul className={styles.features} aria-label="Gift features">{features.map(feature => <li key={feature.label}><DetailIcon kind={feature.icon} /><span>{feature.label}</span></li>)}</ul>
           <div className={styles.price}><span>{product?.kind === 'paid' ? formatMoney(product.price_minor, product.currency) : gift.price}</span><small>{paid ? 'One-time gift price' : 'A little gift, on us'}</small></div>
           <ul className={styles.facts}>

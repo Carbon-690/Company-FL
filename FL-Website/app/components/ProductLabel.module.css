@@ -1,0 +1,25 @@
+.label {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  max-width: calc(100% - 16px);
+  padding: 7px 12px;
+  border: 1px solid rgb(255 255 255 / .8);
+  border-radius: 999px;
+  background: #fff5e8;
+  color: #591c29;
+  box-shadow: 0 3px 12px rgb(89 28 41 / .1);
+  font: 600 12px/1.2 var(--font-sans, sans-serif);
+  letter-spacing: .02em;
+  text-align: center;
+  pointer-events: none;
+}
+
+.label[data-product-label='Free'] { background: #eef5e9; color: #35533c; }
+.label[data-product-label='New'] { background: #fff2db; color: #77501e; }
+.label[data-product-label='Trending'] { background: #fce6df; color: #8b352e; }
+.label[data-product-label='Most popular'] { background: #f7e3e9; color: #741e3c; }
+
+@media (max-width: 600px) {
+  .label { top: 6px; right: 6px; max-width: calc(100% - 12px); padding: 6px 9px; font-size: 10px; }
+}

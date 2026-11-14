@@ -6,6 +6,10 @@ export class ApiError extends Error {
 export const fail=(status:number,code:string,message:string):never=>{throw new ApiError(status,code,message);};
 export const fields:Record<string,string[]>={
   'gifts.prepare':['order_id'],'gifts.preview':['order_id'],'gifts.link':['order_id'],
+  'delivery.update':['order_id','delivery','request_key'],'delivery.resend':['order_id','channel','request_key'],
+  'admin.delivery.consent':['order_id','evidence'],
+  'admin.delivery.mark_sent':['job_id'],
+  'admin.delivery.reconcile':['job_id','outcome','provider_reference','accepted_at','evidence'],
   'catalog.list':[], 'orders.list':[], 'orders.get':['order_id'], 'orders.draft':['product_id','request_key','personalization','delivery'], 'orders.cancel':['order_id'],
   'checkout.create':['product_id','request_key','personalization','delivery'], 'checkout.status':['order_id'],
   'personalizations.get':['order_id'],'personalizations.update':['order_id','data','schema_version','pin'],'personalizations.lock':['order_id'], 'personalizations.pin':['order_id','pin'],
@@ -17,7 +21,14 @@ export const fields:Record<string,string[]>={
   'custom.notifications.update':['ticket_id','channels','delivery'],
   'support.create':['request_key','subject','message','email','order_reference'],'support.list':[],
   'admin.status':[],'admin.overview':[],
-  'admin.catalog.update':['product_id','slug','title','price_minor','currency','published','template_key','tagline','head_description','sub_description','personalization_description','image_url','image_alt','demo_url','feature_badges','search_keywords','categories','detail_steps','hosting_months','template_version','position'],
+  'admin.catalog.create':['slug','title','price_minor','currency','published','template_key','tagline','head_description','sub_description','personalization_description','demo_url','feature_badges','search_keywords','categories','detail_steps','hosting_months','template_version','position','catalog_label'],
+  'admin.catalog.remove':['product_id'],
+  'admin.catalog.media.prepare':['product_id','filename','content_type','size_bytes'],
+  'admin.catalog.media.complete':['product_id','upload_id'],
+  'admin.catalog.media.update':['product_id','images'],
+  'admin.catalog.media.delete':['product_id','upload_id'],
+  'admin.catalog.media.pending':['product_id'],
+  'admin.catalog.update':['product_id','slug','title','price_minor','currency','published','template_key','tagline','head_description','sub_description','personalization_description','image_url','image_alt','demo_url','feature_badges','search_keywords','categories','detail_steps','hosting_months','template_version','position','catalog_label'],
   'admin.custom.quote':['ticket_id','scope','revision_terms','amount_minor','currency','hosting_months'],'admin.custom.start':['ticket_id'],'admin.custom.approve':['ticket_id','approval_note'],
   'admin.custom.attach':['ticket_id','artifact_url'],'admin.custom.release':['ticket_id'],'admin.custom.cancel':['ticket_id','reason'],
   'admin.support.update':['request_id','status'],'admin.members.list':[],'admin.members.lookup':['email'],'admin.members.add':['user_id'],
@@ -60,6 +71,26 @@ export function normalize(action:string,input:Payload):Payload {
     if(!Array.isArray(p.channels)||p.channels.length>2||new Set(p.channels).size!==p.channels.length||p.channels.some(c=>!['email','whatsapp'].includes(String(c)))) fail(400,'INVALID_REQUEST','Choose email, WhatsApp, or no notification.');
     const d=object(p.delivery); for(const channel of p.channels as string[]) if(!d[channel]) fail(400,'INVALID_REQUEST','Add a valid destination for every selected channel.');
   }
+  if(action==='delivery.update'||action==='delivery.resend') {
+    if(!p.order_id||!p.request_key)fail(400,'INVALID_REQUEST','An order and request key are required.');
+    if(action==='delivery.update'&&(!p.delivery||Object.keys(object(p.delivery)).length===0))fail(400,'INVALID_REQUEST','Choose at least one valid delivery contact.');
+    if(action==='delivery.resend'&&!['email','whatsapp'].includes(String(p.channel)))fail(400,'INVALID_REQUEST','Choose email or WhatsApp.');
+  }
+  if(action==='admin.delivery.consent'||action==='admin.delivery.reconcile') {
+    if(action==='admin.delivery.consent'&&!p.order_id)fail(400,'INVALID_REQUEST','Choose an order.');
+    p.evidence=text(p.evidence,'Evidence reference',500);
+    if(String(p.evidence).length<10)fail(400,'INVALID_REQUEST','Record a meaningful evidence reference.');
+    if(action==='admin.delivery.reconcile') {
+      if(!p.job_id||!['accepted','not_sent'].includes(String(p.outcome)))fail(400,'INVALID_REQUEST','Choose the job and a verified provider outcome.');
+      if(p.outcome==='accepted') {
+        p.provider_reference=text(p.provider_reference,'Provider reference',300);
+        const at=text(p.accepted_at,'Acceptance time',50);
+        if(!Number.isFinite(Date.parse(at))||Date.parse(at)>Date.now()+60000)fail(400,'INVALID_REQUEST','Enter a valid provider acceptance time.');
+        p.accepted_at=new Date(at).toISOString();
+      } else if(p.provider_reference!==undefined||p.accepted_at!==undefined)fail(400,'INVALID_REQUEST','An unsent outcome cannot include acceptance facts.');
+    }
+  }
+  if(action==='admin.delivery.mark_sent'&&!p.job_id)fail(400,'INVALID_REQUEST','Choose a manual WhatsApp request.');
   if(action==='custom.create') {
     if(p.accepted!==true) fail(400,'INVALID_REQUEST','Accept the custom request terms first.'); p.terms_version=text(p.terms_version,'Terms version',80); p.brief=text(p.brief,'Request brief',5000);
   }
@@ -74,11 +105,39 @@ export function normalize(action:string,input:Payload):Payload {
   if(p.pin!==undefined&&p.pin!==null&&!/^\d{6,12}$/.test(text(p.pin,'PIN',12))) fail(400,'INVALID_REQUEST','PIN must contain 6 to 12 digits.');
   if(action==='personalizations.update') {object(p.data);if(!Number.isInteger(p.schema_version)||Number(p.schema_version)<1)fail(400,'INVALID_REQUEST','A valid personalization version is required.');}
   if(action==='uploads.prepare') {p.filename=text(p.filename,'File name',160);const mime=String(p.content_type);if(!Object.hasOwn(uploadMimes,mime)||!Number.isInteger(p.size_bytes)||Number(p.size_bytes)<1||Number(p.size_bytes)>uploadMimes[mime])fail(400,'INVALID_REQUEST','Choose a supported file within its size limit.');}
+  if(action.startsWith('admin.catalog.media.')) {
+    p.product_id=text(p.product_id,'Product',80);
+    if(action.endsWith('.prepare')) {
+      p.filename=text(p.filename,'File name',160);
+      if(!['image/jpeg','image/png','image/webp'].includes(String(p.content_type))||!Number.isInteger(p.size_bytes)||Number(p.size_bytes)<1||Number(p.size_bytes)>5*1024*1024)fail(400,'INVALID_REQUEST','Choose a JPEG, PNG, or WebP image up to 5 MiB.');
+    } else if(action.endsWith('.update')) {
+      if(!Array.isArray(p.images)||p.images.length>10)fail(400,'INVALID_REQUEST','A product can have up to 10 gallery images.');
+      const seen=new Set<string>();
+      p.images=(p.images as unknown[]).map(value=>{
+        const item=object(value),id=String(item.id??'');
+        if(Object.keys(item).some(k=>!['id','alt'].includes(k))||!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)||seen.has(id.toLowerCase()))fail(400,'INVALID_REQUEST','Choose each current gallery image exactly once.');
+        if(typeof item.alt!=='string')fail(400,'INVALID_REQUEST','Image description must be text.');
+        seen.add(id.toLowerCase());return {id,alt:text(item.alt,'Image description',300,false)};
+      });
+    } else if(!action.endsWith('.pending')&&!p.upload_id)fail(400,'INVALID_REQUEST','Choose a gallery image.');
+  }
   if(action==='custom.accept_quote'&&(!Number.isInteger(p.quote_version)||Number(p.quote_version)<1))fail(400,'INVALID_REQUEST','Refresh the current quote before accepting it.');
   if(action==='transfers.redeem') {p.code=text(p.code,'Transfer code',64).toLowerCase();if(!/^[a-f0-9]{64}$/.test(String(p.code)))fail(400,'INVALID_REQUEST','Enter a complete transfer code.');}
   if(action==='admin.members.lookup')p.email=email(p.email,true);
   if(action==='reviews.create') {if(!Number.isInteger(p.rating)||Number(p.rating)<1||Number(p.rating)>5)fail(400,'INVALID_REQUEST','Choose a rating from 1 to 5.');p.body=text(p.body,'Review',2000);}
   if(action==='admin.reviews.feature'&&typeof p.is_featured!=='boolean')fail(400,'INVALID_REQUEST','Choose whether to feature this review.');
+  if(action==='admin.catalog.create') {
+    p.title=text(p.title,'Gift title',160); p.slug=text(p.slug,'URL slug',100); p.template_key=text(p.template_key,'Gift template',100);
+    if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(p.slug))||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(p.template_key)))fail(400,'INVALID_REQUEST','Use lowercase letters, numbers and single hyphens for the URL slug and template.');
+    for(const [key,max] of [['price_minor',1000000000],['hosting_months',120],['template_version',1000]] as const)if(p[key]!==undefined&&(!Number.isSafeInteger(p[key])||Number(p[key])<(key==='price_minor'?0:1)||Number(p[key])>max))fail(400,'INVALID_REQUEST','Enter a valid price, hosting period and template version.');
+    if(p.currency!==undefined&&p.currency!=='INR')fail(400,'INVALID_REQUEST','Catalogue gifts use INR.');
+    if(p.published!==undefined&&p.published!==false)fail(400,'INVALID_REQUEST','Create the gift as a draft before publishing it.');
+  }
+  if(action==='admin.catalog.remove') {
+    p.product_id=text(p.product_id,'Gift',80);
+    if(!/^[A-Za-z0-9_-]+$/.test(String(p.product_id)))fail(400,'INVALID_REQUEST','Choose a valid gift.');
+  }
+  if(['admin.catalog.update','admin.catalog.create'].includes(action)&&p.catalog_label!==undefined&&p.catalog_label!==null&&(typeof p.catalog_label!=='string'||!['Trending','Most popular','New','Featured','Free'].includes(p.catalog_label)))fail(400,'INVALID_REQUEST','Choose a valid catalogue label or no label.');
   for(const key of ['limit','offset'])if(p[key]!==undefined&&(!Number.isInteger(p[key])||Number(p[key])<0||Number(p[key])>(key==='limit'?100:10000)))fail(400,'INVALID_REQUEST','Invalid page size.');
   return p;
 }

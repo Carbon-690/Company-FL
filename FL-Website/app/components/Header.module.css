@@ -47,6 +47,7 @@
 .giftIcon { background-color: var(--accent); mask-image: url('/assets/icons/phosphor/gift-fill.svg'); -webkit-mask-image: url('/assets/icons/phosphor/gift-fill.svg'); }
 .wandIcon { mask-image: url('/assets/icons/phosphor/magic-wand-light.svg'); -webkit-mask-image: url('/assets/icons/phosphor/magic-wand-light.svg'); }
 .leafIcon { mask-image: url('/assets/icons/phosphor/leaf-light.svg'); -webkit-mask-image: url('/assets/icons/phosphor/leaf-light.svg'); }
+.supportIcon { opacity: .65; mask-image: url('/assets/icons/material/support-outlined.svg'); -webkit-mask-image: url('/assets/icons/material/support-outlined.svg'); }
 .unavailable { color: #756f6e; }
 .unavailable:not(:has(.menuIcon)) { padding-right: 46px; }
 .unavailable small { margin-left: auto; font-size: .7rem; font-weight: 400; white-space: nowrap; }

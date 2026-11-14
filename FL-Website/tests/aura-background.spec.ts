@@ -177,7 +177,7 @@ test('reloading and browser back restore a deep chapter with its matching aura',
     await storefront.click();
   } else {
     await page.getByRole('button', { name: 'Open menu', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Site menu' }).getByRole('link', { name: 'Storefront', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Site menu' }).getByRole('link', { name: 'Gift Store', exact: true }).click();
   }
   await expect(page).toHaveURL(/\/gifts$/);
   await expect(page.locator('main h1')).toBeVisible();

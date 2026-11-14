@@ -15,7 +15,7 @@ type Boundary = { calls: Command[]; pageErrors: string[]; unsupported: string[] 
 const boundaries = new WeakMap<Page, Boundary>();
 
 /** Mock only external Auth, PostgREST and Edge API boundaries; keep the real admin UI. */
-async function boundary(page: Page, { admin = true, failedSaves = 0 } = {}) {
+async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreates = 0, failedRemovals = 0 } = {}) {
   const result: Boundary = { calls: [], pageErrors: [], unsupported: [] };
   boundaries.set(page, result);
   page.on('pageerror', error => result.pageErrors.push(error.message));
@@ -76,8 +76,24 @@ async function boundary(page: Page, { admin = true, failedSaves = 0 } = {}) {
     result.calls.push(command);
     const { action, payload } = command;
     if (action === 'admin.status') return data({ is_admin: admin });
+    if (action === 'catalog.list') return data({ products: products.filter(product => product.published), capabilities: {} });
+    if (action === 'reviews.list') return data({ reviews: [] });
     if (!admin) return unsupported(`Unauthorized frontend call: ${action}`);
     if (action === 'admin.overview') return data({ products, orders, tickets, support_requests: support, jobs, payments, settings });
+    if (action === 'admin.catalog.media.pending') return data({ deletions: [] });
+    if (action === 'admin.catalog.create') {
+      if (failedCreates-- > 0) return json({ error: { code: 'DOMAIN_ERROR', message: 'This URL slug is already in use.' } }, 409);
+      const product: BackendProduct = { id: 'gift-new', slug: '', title: '', kind: Number(payload.price_minor) === 0 ? 'free' : 'paid', price_minor: 0, currency: 'INR', template_key: '', ...payload, published: false };
+      products.push(product);
+      return data({ product });
+    }
+    if (action === 'admin.catalog.remove') {
+      if (failedRemovals-- > 0) return json({ error: { code: 'DOMAIN_ERROR', message: 'The gift could not be removed. Please try again.' } }, 409);
+      const index = products.findIndex(product => product.id === payload.product_id);
+      if (index < 0) return unsupported(`${action}: unknown product`);
+      products.splice(index, 1);
+      return data({ removed: true, product_id: payload.product_id });
+    }
     if (action === 'admin.catalog.update') {
       if (failedSaves-- > 0) return json({ error: { code: 'DOMAIN_ERROR', message: 'The catalogue change could not be saved. Please try again.' } }, 409);
       const index = products.findIndex(product => product.id === payload.product_id);
@@ -224,6 +240,117 @@ test('catalogue selection keeps one editable gift and retries a failed INR save 
   expect(updates[1].payload).toMatchObject({ product_id: 'gift-valentine', title: 'Valentine Edition', slug: 'valentine-edition', template_key: 'valentine-edition', price_minor: 7950, currency: 'INR', published: false, hosting_months: 6, template_version: 2, categories: ['Love', 'Anniversary'], feature_badges: [{ label: 'Personalised', icon: 'heart' }], detail_steps: [{ title: 'Make it yours', description: 'Add memories and a message.' }] });
   await noDocumentOverflow(page);
   await screenshot(page, 'catalogue-editor', info);
+});
+
+test('admin adds a draft gift, edits it, and publishes it to the storefront', async ({ page }, info) => {
+  const state = await boundary(page);
+  await page.goto('/admin#catalogue');
+  await page.getByRole('searchbox', { name: 'Search catalogue' }).fill('Valentine');
+  await page.getByRole('button', { name: 'Add gift', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Add gift', exact: true });
+  await form.getByLabel('Gift title', { exact: true }).fill('Our Anniversary');
+  await expect(form.getByLabel('URL slug', { exact: true })).toHaveValue('our-anniversary');
+  await form.getByRole('combobox', { name: 'Personalization template', exact: true }).selectOption('valentine-edition');
+  await form.getByLabel('Price (INR; 0 means free)', { exact: true }).fill('125.50');
+  await form.getByLabel('Paid hosting (calendar months)', { exact: true }).fill('12');
+  await noDocumentOverflow(page);
+  await screenshot(page, 'add-gift', info);
+  await form.getByRole('button', { name: 'Create draft gift', exact: true }).click();
+  const editor = page.getByRole('article', { name: 'Our Anniversary', exact: true });
+  await expect(editor).toBeVisible();
+  await expect(editor.getByLabel('Published', { exact: true })).not.toBeChecked();
+  expect(state.calls.find(call => call.action === 'admin.catalog.create')?.payload).toMatchObject({ title: 'Our Anniversary', slug: 'our-anniversary', template_key: 'valentine-edition', template_version: 2, price_minor: 12550, currency: 'INR', hosting_months: 12 });
+  await editor.getByLabel('Published', { exact: true }).check();
+  await editor.getByRole('button', { name: 'Save product', exact: true }).click();
+  await expect(editor.getByRole('status')).toContainText(/saved/i);
+  await page.getByRole('button', { name: 'Back to catalogue', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit gift Our Anniversary', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Refresh records', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit gift Our Anniversary', exact: true })).toBeVisible();
+  await page.goto('/gifts/our-anniversary');
+  await expect(page.getByRole('heading', { name: 'Our Anniversary', level: 1, exact: true })).toBeVisible();
+});
+
+test('failed gift creation keeps entered details and can be retried or cancelled', async ({ page }) => {
+  const state = await boundary(page, { failedCreates: 1 });
+  await page.goto('/admin#catalogue');
+  await page.getByRole('button', { name: 'Add gift', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Add gift', exact: true });
+  await form.getByLabel('Gift title', { exact: true }).fill('A New Melody');
+  await form.getByLabel('URL slug', { exact: true }).fill('unique-melody');
+  await form.getByRole('combobox', { name: 'Personalization template', exact: true }).selectOption('melody-secret');
+  await form.getByLabel('Gift title', { exact: true }).fill('Our New Melody');
+  await expect(form.getByLabel('URL slug', { exact: true })).toHaveValue('unique-melody');
+  await form.getByRole('button', { name: 'Create draft gift', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('slug is already in use');
+  await expect(form.getByLabel('Gift title', { exact: true })).toHaveValue('Our New Melody');
+  await form.getByRole('button', { name: 'Create draft gift', exact: true }).click();
+  await expect(page.getByRole('article', { name: 'Our New Melody', exact: true })).toBeVisible();
+  expect(state.calls.filter(call => call.action === 'admin.catalog.create')).toHaveLength(2);
+  await page.getByRole('button', { name: 'Back to catalogue', exact: true }).click();
+  await page.getByRole('button', { name: 'Add gift', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit gift Our New Melody', exact: true })).toBeVisible();
+  expect(state.calls.filter(call => call.action === 'admin.catalog.create')).toHaveLength(2);
+});
+
+test('gift removal requires confirmation, recovers from failure and preserves existing orders', async ({ page }, info) => {
+  const state = await boundary(page, { failedRemovals: 1 });
+  await page.goto('/admin#catalogue');
+  await page.getByRole('button', { name: 'Edit gift Valentine Edition', exact: true }).click();
+  const editor = page.getByRole('article', { name: 'Valentine Edition', exact: true });
+  await editor.getByRole('button', { name: 'Remove gift', exact: true }).click();
+  await expect(editor.getByText(/Existing orders and delivered gifts will be preserved/)).toBeVisible();
+  await editor.getByRole('button', { name: 'Keep gift', exact: true }).click();
+  expect(state.calls.filter(call => call.action === 'admin.catalog.remove')).toHaveLength(0);
+  await editor.getByRole('button', { name: 'Remove gift', exact: true }).click();
+  await noDocumentOverflow(page);
+  await screenshot(page, 'remove-gift', info);
+  await editor.getByRole('button', { name: 'Confirm removal', exact: true }).click();
+  await expect(editor.getByRole('alert')).toContainText('could not be removed');
+  await expect(editor.getByRole('button', { name: 'Confirm removal', exact: true })).toBeEnabled();
+  await editor.getByRole('button', { name: 'Confirm removal', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit gift Valentine Edition', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('Gift removed');
+  await page.getByRole('button', { name: 'Refresh records', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit gift Valentine Edition', exact: true })).toHaveCount(0);
+  await section(page, 'Store Orders');
+  await page.getByRole('button', { name: 'View order FL-O-RELEASED101', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Valentine Edition', exact: true })).toBeVisible();
+  await page.goto('/gifts/valentine-edition');
+  await expect(page.getByRole('heading', { name: 'Gift not found.', exact: true })).toBeVisible();
+});
+
+test('catalogue labels can be saved, reopened and removed from the storefront', async ({ page }, info) => {
+  const state = await boundary(page);
+  await page.goto('/admin#catalogue');
+  const openGift = () => page.getByRole('button', { name: 'Edit gift Valentine Edition', exact: true }).click();
+  const editor = page.getByRole('article', { name: 'Valentine Edition', exact: true });
+  const label = editor.getByRole('combobox', { name: 'Gift label', exact: true });
+  const save = async () => {
+    await editor.getByRole('button', { name: 'Save product', exact: true }).click();
+    await expect(editor.getByRole('status')).toContainText(/saved/i);
+  };
+  await openGift();
+  await expect(label).toBeVisible();
+  await expect(label).toHaveValue('');
+  await label.selectOption('Trending');
+  await save();
+  await page.getByRole('button', { name: 'Back to catalogue', exact: true }).click();
+  await openGift();
+  await expect(label).toHaveValue('Trending');
+  await noDocumentOverflow(page);
+  await screenshot(page, 'gift-label', info);
+  await page.goto('/gifts');
+  await expect(page.locator('[data-product-label="Trending"]')).toBeVisible();
+  await page.goto('/admin#catalogue');
+  await openGift();
+  await expect(label).toHaveValue('Trending');
+  await label.selectOption('');
+  await save();
+  await page.goto('/gifts');
+  await expect(page.locator('[data-product-label]')).toHaveCount(0);
+  expect(state.calls.filter(call => call.action === 'admin.catalog.update').map(call => call.payload.catalog_label)).toEqual(['Trending', null]);
 });
 
 test('record lists open the selected lifecycle and support status updates preserve the request command', async ({ page }, info) => {

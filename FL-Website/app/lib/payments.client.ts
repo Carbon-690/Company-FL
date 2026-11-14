@@ -10,7 +10,8 @@ declare global {
   interface Window { Razorpay?: new (options: CheckoutOptions) => { open: () => void; on: (event: string, handler: () => void) => void } }
 }
 
-export type PaymentResult = { payment: PaymentSummary | null; mode: 'test'; pending?: boolean };
+export type PaymentMode = 'test' | 'live';
+export type PaymentResult = { payment: PaymentSummary | null; mode: PaymentMode; pending?: boolean };
 export type CheckoutSurfaceHandoff = () => (() => void) | void;
 type BeginResult = PaymentResult & { key_id?: string; checkout_name?: string };
 export class CheckoutInterrupted extends Error {
@@ -36,23 +37,25 @@ function loadCheckout() {
   return checkoutScript;
 }
 
-function testResult(result: PaymentResult, orderId: string) {
-  if (result.mode !== 'test' || (result.payment && (result.payment.provider_mode !== 'test' || result.payment.order_id !== orderId))) throw new Error('Test checkout is currently unavailable for this order.');
+function checkedResult(result: PaymentResult, orderId: string, mode: PaymentMode) {
+  if (!['test', 'live'].includes(result.mode) || result.mode !== mode || (result.payment && (result.payment.provider_mode !== mode || result.payment.order_id !== orderId))) {
+    throw new Error('Checkout could not be verified for this order. Refresh payment status before trying again.');
+  }
   return result;
 }
 
-export async function refreshPayment(orderId: string): Promise<PaymentResult> {
-  return testResult(await backendRequest<PaymentResult>('payments.status', { order_id: orderId }), orderId);
+export async function refreshPayment(orderId: string, mode: PaymentMode): Promise<PaymentResult> {
+  return checkedResult(await backendRequest<PaymentResult>('payments.status', { order_id: orderId }), orderId, mode);
 }
 
-export async function payForOrder(orderId: string, description: string, email?: string, onStage?: (stage: 'opening' | 'confirming') => void, handOffSurface?: CheckoutSurfaceHandoff): Promise<PaymentResult> {
+export async function payForOrder(orderId: string, mode: PaymentMode, description: string, email?: string, onStage?: (stage: 'opening' | 'confirming') => void, handOffSurface?: CheckoutSurfaceHandoff): Promise<PaymentResult> {
   const begin = await backendRequest<BeginResult>('payments.begin', { order_id: orderId });
-  testResult(begin, orderId);
+  checkedResult(begin, orderId, mode);
   const { payment, key_id, checkout_name } = begin;
   if (!payment) throw new Error('Checkout is not available for this order.');
   if (payment.status === 'captured') return begin;
   if (begin.pending || payment.status === 'authorized' || ['creating', 'unknown'].includes(payment.setup_state || '')) return { ...begin, pending: true };
-  if (payment.setup_state !== 'ready' || !payment.provider_order_id || !key_id?.startsWith('rzp_test_')) throw new Error('Checkout is not available for this order. Refresh payment status before trying again.');
+  if (payment.setup_state !== 'ready' || !payment.provider_order_id || !key_id || !new RegExp(`^rzp_${mode}_[A-Za-z0-9]+$`).test(key_id)) throw new Error('Checkout could not be verified for this order. Refresh payment status before trying again.');
   onStage?.('opening');
   await loadCheckout();
   let restoreSurface: (() => void) | undefined;
@@ -65,7 +68,7 @@ export async function payForOrder(orderId: string, description: string, email?: 
         if (confirming) return;
         confirming = true; onStage?.('confirming');
         void backendRequest<PaymentResult>('payments.verify', { order_id: orderId, ...result })
-          .then(verified => resolve(testResult(verified, orderId))).catch(reject);
+          .then(verified => resolve(checkedResult(verified, orderId, mode))).catch(reject);
       },
       modal: { ondismiss: () => { if (!confirming) reject(new CheckoutInterrupted(failedAttempt ? 'attempt_failed' : 'dismissed')); } },
     });

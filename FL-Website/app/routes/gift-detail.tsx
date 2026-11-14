@@ -5,17 +5,20 @@ import { GiftDetail } from '../components/GiftDetail';
 import styles from '../styles/Pages.module.css';
 import type { Route } from './+types/gift-detail';
 
-export function loader({ params }: Route.LoaderArgs) {
-  return { slug: params.slug, fallback: gifts.find(item => giftSlug(item) === params.slug) || null };
-}
-export const meta: Route.MetaFunction = ({ data }) => [
-  { title: data?.fallback ? `${data.fallback.title} — Forever Link` : 'Gift — Forever Link' },
-  ...(data?.fallback ? [{ name: 'description', content: data.fallback.description }] : []),
-];
-export default function GiftDetailRoute({ loaderData }: Route.ComponentProps) {
+export const meta: Route.MetaFunction = ({ params }) => {
+  const fallback = gifts.find(item => giftSlug(item) === params.slug);
+  return [
+    { title: fallback ? `${fallback.title} — Forever Link` : 'Gift — Forever Link' },
+    ...(fallback ? [{ name: 'description', content: fallback.description }] : []),
+  ];
+};
+export default function GiftDetailRoute({ params }: Route.ComponentProps) {
   const { catalog, loading, error } = useCatalog();
-  const product = catalog?.products.find(item => item.slug === loaderData.slug);
-  const gift = product ? giftFromProduct(product) : !catalog ? loaderData.fallback : null;
+  // Route params and static metadata need no server loader. New catalogue slugs
+  // can therefore open directly on the static Pages host as well as during SSR.
+  const product = catalog?.products.find(item => item.slug === params.slug);
+  const fallback = gifts.find(item => giftSlug(item) === params.slug);
+  const gift = product ? giftFromProduct(product) : !catalog ? fallback : null;
   if (gift) return <GiftDetail key={gift.id} gift={gift} />;
   return <section className={styles.pageHero} data-aura-section="hero"><div className={styles.inner}>
     <h1 className={styles.heading}>{loading ? 'Loading gift…' : error ? 'Gift unavailable.' : 'Gift not found.'}</h1>

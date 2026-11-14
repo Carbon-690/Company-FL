@@ -57,7 +57,7 @@ export function Hero({ cinematic = false }: { cinematic?: boolean }) {
       <p className={styles.description}>Turn your words, memories and moments into{' '}<span className={styles.descriptionTail}>a personalized digital gift they’ll always cherish.</span></p>
       <div className={styles.buttons}>
         <Link className={styles.primary} to="/gifts">CREATE A GIFT <ArrowIcon /></Link>
-        <Link className={styles.secondary} to="/how-it-works"><span className={styles.playCircle}><PlayIcon /></span><span className={styles.secondaryLabel}>SEE HOW IT WORKS</span></Link>
+        <Link className={styles.secondary} to="/#discover"><span className={styles.playCircle}><PlayIcon /></span><span className={styles.secondaryLabel}>SEE HOW IT WORKS</span></Link>
       </div>
     </div>
     <ul ref={featuresRef} className={styles.features} data-hero-features aria-label="The Forever Link experience">

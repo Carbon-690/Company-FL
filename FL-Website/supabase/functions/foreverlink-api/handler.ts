@@ -1,6 +1,6 @@
 import { ApiError, fail, fields, normalize, object, publicActions, type Payload } from './validation.ts';
 import { storageService } from './storage.ts';
-import { NotificationError, sendNotification } from './notifications.ts';
+import { NotificationError, notificationChannels, notificationTemplate, sendNotification } from './notifications.ts';
 import { notificationWebhook } from './notification-webhooks.ts';
 import { paymentService } from './payments.ts';
 import { giftHash, giftSecret, giftService, supportedGiftTemplate } from './gifts.ts';
@@ -21,7 +21,7 @@ async function pinHash(value:unknown) {
 export function createHandler({env,fetch:fetcher=fetch}:Deps) {
   const setting=(name:string)=>env[name]||fail(503,'NOT_CONFIGURED','This service is not configured yet.');
   const base=()=>setting('SUPABASE_URL').replace(/\/$/,'');
-  const origins=new Set(['http://localhost:5173','http://127.0.0.1:5173','http://localhost:5174','http://127.0.0.1:5174','http://localhost:4173','http://127.0.0.1:4173',...(env.FL_ALLOWED_ORIGINS??'').split(',').map(x=>x.trim()).filter(Boolean)]);
+  const origins=new Set(['https://foreverlink.online','https://forever-dot-link.pages.dev','http://localhost:5173','http://127.0.0.1:5173','http://localhost:5174','http://127.0.0.1:5174','http://localhost:4173','http://127.0.0.1:4173',...(env.FL_ALLOWED_ORIGINS??'').split(',').map(x=>x.trim()).filter(Boolean)]);
   async function rpc(action:string,actor:string|null,payload:Payload={},name='fl_production') {
     const service=setting('SUPABASE_SERVICE_ROLE_KEY');
     const response=await fetcher(`${base()}/rest/v1/rpc/${name}`,{method:'POST',headers:{apikey:service,authorization:`Bearer ${service}`,'content-type':'application/json'},body:JSON.stringify({p_action:action,p_actor:actor,p_payload:payload}),signal:AbortSignal.timeout(25000)});
@@ -44,18 +44,28 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
     if(!response.ok||!user?.id||!user.email||!user.email_confirmed_at||user.is_anonymous)fail(401,'INVALID_SESSION','Please sign in with a verified account.');return user.id as string;
   }
   const payments=paymentService({env,rpc:(action,user,payload)=>rpc(action,user,payload,'fl_payment'),fetcher});
+  const paymentReceipts=(mode:'test'|'live')=>paymentService({env:{...env,RAZORPAY_MODE:mode},rpc:(action,user,payload)=>rpc(action,user,payload,'fl_payment'),fetcher});
+  const paymentsEnabled=payments.enabled&&(payments.mode!=='live'||notificationChannels(env).includes('email'));
   const storage=()=>storageService(base(),setting('SUPABASE_SERVICE_ROLE_KEY'),fetcher);
   async function worker(request:Request) {
     const bearer=request.headers.get('authorization')??'';
     if(!/^Bearer \S+$/.test(bearer))fail(401,'INVALID_WORKER_SECRET','Worker authentication failed.');
     if(!env.FL_WORKER_SECRET||!same(bearer,`Bearer ${env.FL_WORKER_SECRET}`)) {const authorized=await rpc('worker.authorize',null,{_worker_hash:await sha256(bearer.slice(7))},'fl_worker_authorize');if(authorized?.authorized!==true)fail(401,'INVALID_WORKER_SECRET','Worker authentication failed.');}
     await rpc('jobs.schedule',null);
-    const claimed=await rpc('jobs.claim',null,{limit:5});const results=[];
+    // A receipt may arrive before provider acceptance was stored. Recovery is
+    // independent of dispatch: a transient replay error must never resend mail.
+    try {await rpc('notification.sweep',null,{},'fl_delivery');} catch { /* Next scheduled run retries the durable inbox. */ }
+    const channels=notificationChannels(env);
+    const claimed=await rpc('jobs.claim',null,{limit:5,_notification_channels:channels});const results=[];
     for(const job of claimed.jobs??[]) {
+      // Also fence dispatch during a schema/API rolling deployment. The SQL
+      // filter normally leaves these jobs entirely untouched.
+      if(job.kind.startsWith('notification.')&&(!channels.includes(job.payload?.channel??'email')||(job.payload?.channel==='whatsapp'&&job.kind!=='notification.gift_ready'))) {results.push({id:job.id,paused:true});continue;}
       const lease={job_id:job.id,lease_token:job.lease_token};let dispatched=false;
       try {
-        const prepared=await rpc('jobs.prepare',null,lease);
+        const prepared=await rpc('jobs.prepare',null,{...lease,...(job.kind.startsWith('notification.')?{_message_template:notificationTemplate(env,job.kind,job.payload?.channel)}:{})});
         if(prepared.skip||prepared.cancelled){results.push({id:job.id,skipped:true});continue;}
+        if(job.payload?.channel==='whatsapp'&&(prepared.delivery?.channel!=='email'||prepared.delivery?.message_template?.version!=='manual-whatsapp-v1'))throw new NotificationError('A manual WhatsApp request email must be prepared before dispatch.');
         if(['content.delete','upload.delete','content.cleanup','upload.cleanup'].includes(job.kind)) {
           await storage().remove(prepared.paths??[]);
           await rpc('jobs.finish',null,{...lease,success:true});results.push({id:job.id,completed:true});
@@ -64,10 +74,13 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
           if(gift?.prepared!==true||gift?.released!==true)throw new Error('Gift preparation has not met its release requirements.');
           await rpc('jobs.finish',null,{...lease,success:true});results.push({id:job.id,completed:true});
         } else if(job.kind.startsWith('notification.')||job.kind==='delivery.send') {
-          const accepted=await sendNotification(env,fetcher,prepared,async()=>{await rpc('jobs.dispatch',null,lease);dispatched=true;});await rpc('jobs.finish',null,{...lease,success:true,...accepted});results.push({id:job.id,accepted:true});
+          const accepted=await sendNotification(env,fetcher,prepared,async()=>{await rpc('jobs.dispatch',null,lease);dispatched=true;});
+          await rpc('jobs.finish',null,{...lease,success:true,...accepted});
+          try {await rpc('notification.replay',null,{channel:prepared.delivery.channel,provider_reference:accepted.provider_reference},'fl_delivery');} catch { /* Durable inbox is retried by notification.sweep. */ }
+          results.push({id:job.id,accepted:true});
         } else throw new Error('The artifact renderer is not integrated.');
       } catch(error) {
-        const message=error instanceof ApiError?error.message:error instanceof Error?error.message:'The operation failed.';
+        const message=error instanceof ApiError||error instanceof NotificationError?error.message:'The operation could not be completed.';
         await rpc('jobs.finish',null,{...lease,success:false,error:message.slice(0,240),_uncertain:error instanceof NotificationError?error.uncertain:dispatched});results.push({id:job.id,completed:false});
       }
     }
@@ -87,7 +100,10 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
       }
       if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'access-control-allow-methods':'POST, GET, HEAD, OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, range, x-fl-guest-token, x-client-info','access-control-max-age':'600'}});
       if(isGift)return await giftService({rpc:(a,u,p)=>rpc(a,u,p,'fl_gift'),storageBase:base(),serviceKey:setting('SUPABASE_SERVICE_ROLE_KEY'),fetcher})(request,path,headers);
-      if(path.endsWith('/webhooks/razorpay'))return Response.json({data:await payments.webhook(request)},{headers});
+      // The original endpoint remains Test Mode forever, including after the
+      // checkout default changes. Live receipts have their own signing boundary.
+      if(path.endsWith('/webhooks/razorpay')||path.endsWith('/webhooks/razorpay/test'))return Response.json({data:await paymentReceipts('test').webhook(request)},{headers});
+      if(path.endsWith('/webhooks/razorpay/live'))return Response.json({data:await paymentReceipts('live').webhook(request)},{headers});
       if(path.endsWith('/webhooks/resend')||path.endsWith('/webhooks/whatsapp')) {
         const receipt=await notificationWebhook(request,env,p=>rpc('notification.receipt',null,p,'fl_delivery'));
         if(receipt.challenge!==undefined)return new Response(receipt.challenge,{headers:{...headers,'content-type':'text/plain'}});
@@ -105,10 +121,10 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         const raw=request.method==='GET'?{action:url.searchParams.get('action'),payload:{}}:(()=>{try{return JSON.parse(body);}catch{return fail(400,'INVALID_REQUEST','Invalid JSON request.');}})();
         const envelope=object(raw);if(Object.keys(envelope).some(k=>!['action','payload'].includes(k)))fail(400,'INVALID_REQUEST','Unexpected request fields.');
         const action=String(envelope.action??'');if(!Object.hasOwn(fields,action)||(request.method==='GET'&&action!=='catalog.list'&&action!=='reviews.featured'))fail(400,'UNKNOWN_ACTION','Unknown API action.');
-        // Existing provider flags cannot activate a deferred integration.
-        if(action.startsWith('payments.')&&!payments.enabled)fail(503,'PAYMENTS_UNAVAILABLE','Test payments are not configured yet.');
+        if(action.startsWith('payments.')&&!paymentsEnabled)fail(503,'PAYMENTS_UNAVAILABLE','Payments are currently unavailable. Your saved order is unchanged.');
         const p=normalize(action,object(envelope.payload??{}));const user=await actor(request);
         if(!user&&!publicActions.has(action))fail(401,'SIGN_IN_REQUIRED','Please sign in to continue.');
+        if(action==='admin.settings.update'&&p.registered_free_enabled===true&&!notificationChannels(env).includes('email'))fail(503,'EMAIL_NOT_READY','Configure and enable email delivery before opening free gift claims.');
         const guest=request.headers.get('x-fl-guest-token');
         if(guest&&!/^[a-f0-9]{64}$/i.test(guest))fail(400,'INVALID_GUEST_TOKEN','Invalid order capability.');
         if(guest&&action==='checkout.status')p._guest_hash=await sha256(guest);
@@ -123,14 +139,35 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
           if(action==='gifts.preview'){previewSession=giftSecret();p._session_hash=await giftHash(previewSession);}
           result=await rpc(action,user,p,'fl_gift');
           if(previewSession)result={...result,url:`${result.url.replace(/#.*$/,'')}#preview=${previewSession}`};
+        } else if(action.startsWith('admin.catalog.media.')) {
+          if(action.endsWith('.prepare')) {
+            const prepared=await rpc(action,user,{...p,_public_base:base()},'fl_catalog_media');
+            if(prepared.upload?.bucket!=='foreverlink-catalog')fail(502,'INVALID_UPLOAD','The catalogue upload destination is not available.');
+            result=await storage().signUpload(prepared.upload);
+          } else if(action.endsWith('.complete')) {
+            const inspected=await rpc('admin.catalog.media.inspect',user,p,'fl_catalog_media');
+            await storage().verifyCatalog(inspected.upload);result=await rpc(action,user,p,'fl_catalog_media');
+          } else if(action.endsWith('.delete')) {
+            // Hide first. A failed storage call leaves a retryable deleting record.
+            const prepared=await rpc(action,user,p,'fl_catalog_media');
+            try {await storage().remove(prepared.paths??[]);}
+            catch {fail(502,'STORAGE_UNAVAILABLE','The image was hidden, but its stored file could not be removed. Please retry deletion.');}
+            result=await rpc('admin.catalog.media.deleted',user,p,'fl_catalog_media');
+          } else result=await rpc(action,user,p,'fl_catalog_media');
         } else if(action==='uploads.complete') {
           const inspected=await rpc('uploads.inspect',user,p);await storage().verify(inspected.upload);result=await rpc(action,user,p);
         } else if(action==='uploads.prepare') {const prepared=await rpc(action,user,p);result=await storage().signUpload(prepared.upload);}
         else if(action==='uploads.read') {const prepared=await rpc(action,user,p);result=await storage().signRead(prepared.upload);}
         else if(['admin.operations','admin.settings.update'].includes(action))result=await rpc(action,user,p,'fl_operations');
         else result=await rpc(action==='checkout.create'?'orders.draft':action==='personalizations.pin'?'orders.pin.update':action,user,p);
+        if(action==='admin.delivery.reconcile'&&p.outcome==='accepted'&&result?.channel&&p.provider_reference) {
+          try {await rpc('notification.replay',null,{channel:result.channel,provider_reference:p.provider_reference},'fl_delivery');} catch { /* Scheduled inbox sweep retries correlation. */ }
+        }
         if(code)result={...result,code};
-        if(action==='catalog.list')result={...result,capabilities:{payments_enabled:payments.enabled,...(payments.enabled?{payments_mode:'test'}:{}),guest_checkout_enabled:false,free_claims_enabled:false,artifacts_enabled:false}};
+        if(action==='catalog.list') {
+          const channels=notificationChannels(env);
+          result={...result,capabilities:{payments_enabled:paymentsEnabled,...(paymentsEnabled?{payments_mode:payments.mode}:{}),guest_checkout_enabled:false,free_claims_enabled:result.capabilities?.free_claims_enabled===true&&channels.includes('email'),artifacts_enabled:result.capabilities?.artifacts_enabled===true,delivery_channels:{email:channels.includes('email'),whatsapp:channels.includes('whatsapp')}}};
+        }
       }
       return Response.json({data:result},{headers});
     } catch(error) {

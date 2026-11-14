@@ -2,7 +2,8 @@ import { useEffect, type RefObject } from 'react';
 
 const palettes = new Map<string, string[]>();
 
-function artworkColors(image: HTMLImageElement): string[] {
+function artworkColors(image: HTMLImageElement | null): string[] {
+  if (!image) return [];
   const cached = palettes.get(image.src);
   if (cached) return cached;
   if (!image.complete || !image.naturalWidth) return [];
@@ -10,8 +11,15 @@ function artworkColors(image: HTMLImageElement): string[] {
   canvas.width = canvas.height = 32;
   const context = canvas.getContext('2d');
   if (!context) return [];
-  context.drawImage(image, 0, 0, 32, 32);
-  const pixels = context.getImageData(0, 0, 32, 32).data;
+  let pixels: Uint8ClampedArray;
+  try {
+    context.drawImage(image, 0, 0, 32, 32);
+    pixels = context.getImageData(0, 0, 32, 32).data;
+  } catch {
+    // Artwork stays usable if a remote image does not permit canvas sampling.
+    palettes.set(image.src, []);
+    return [];
+  }
   const buckets = new Map<string, { count: number; rgb: number[] }>();
   for (let i = 0; i < pixels.length; i += 4) {
     const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]];
@@ -87,7 +95,7 @@ export function useCardDissolve(
         contributions[index] = Math.abs(difference) < .001 ? target : contributions[index] + difference * follow;
         settling ||= Math.abs(difference) >= .001;
         if (contributions[index] > .001) {
-          const colors = artworkColors(card.querySelector('img')!);
+          const colors = artworkColors(card.querySelector('img'));
           if (colors.length) segments.push({ colors, weight: contributions[index] });
         }
       });

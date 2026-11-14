@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const primary = ['Home', 'Gift Store', 'Custom Orders', 'About Us'];
-const drawerPrimary = ['Home', 'Storefront', 'Custom Artefact', 'About Us'];
+const drawerPrimary = ['Home', 'Gift Store', 'Custom Order', 'About Us'];
 const groups = (menu: import('@playwright/test').Locator) => menu.getByRole('navigation', { name: 'Menu navigation' }).evaluate(nav =>
   Array.from(nav.children, group => Array.from(group.children, item => item.textContent!.replace('Coming soon', '').trim())));
 
@@ -56,7 +56,7 @@ test('the menu coordinates with the space available in the header', async ({ pag
   await expect(main.getByRole('link', { name: 'How it works', exact: true })).toHaveCount(0);
   await header.getByRole('button', { name: 'Open menu' }).click();
   const menu = page.getByRole('dialog', { name: 'Site menu' });
-  for (const label of primary) await expect(menu.getByRole('navigation', { name: 'Menu navigation' }).getByRole('link', { name: label, exact: true })).toHaveCount(0);
+  for (const label of drawerPrimary) await expect(menu.getByRole('navigation', { name: 'Menu navigation' }).getByRole('link', { name: label, exact: true })).toHaveCount(0);
   await expect(menu.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(menu.getByText('FL Ecosystem')).toBeVisible();
   await expect(menu.getByText('Help & Support')).toBeVisible();
@@ -65,9 +65,9 @@ test('the menu coordinates with the space available in the header', async ({ pag
   const menuNav = menu.getByRole('navigation', { name: 'Menu navigation' });
   for (const label of drawerPrimary) await expect(menuNav.getByRole('link', { name: label, exact: true })).toBeVisible();
   await expect(menuNav.getByRole('link', { name: 'How it works', exact: true })).toBeVisible();
-  await expect(menuNav.getByRole('link', { name: 'Custom Artefact' })).toHaveAttribute('href', '/custom');
+  await expect(menuNav.getByRole('link', { name: 'Custom Order' })).toHaveAttribute('href', '/custom');
   await expect(page.getByRole('button', { name: 'Close menu' })).toBeVisible();
-  expect(await groups(menu)).toEqual([['Home', 'Storefront', 'Custom Artefact', 'FL Ecosystem'], ['Sign in'], ['How it works', 'About Us', 'Help & Support']]);
+  expect(await groups(menu)).toEqual([['Home', 'Gift Store', 'Custom Order'], ['Sign in'], ['FL Ecosystem', 'How it works', 'About Us', 'Help & Support']]);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
   await page.goto('/about');
@@ -123,10 +123,11 @@ test('signed-in menu presents the requested account entries at each width', asyn
   const menu = container.getByRole('dialog', { name: 'Site menu' });
   await expect(menu.getByText('My Dashboard')).toBeVisible();
   await expect(menu.getByText('Manage Account')).toHaveCount(0);
+  expect(await groups(menu)).toEqual([['My Dashboard', 'FL Ecosystem', 'Help & Support']]);
   await expect(menu.getByRole('button', { name: 'Sign in', exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(menu.getByText('Manage Account')).toBeVisible();
-  expect(await groups(menu)).toEqual([['Home', 'Storefront', 'Custom Artefact', 'FL Ecosystem'], ['My Dashboard', 'Manage Account'], ['How it works', 'About Us', 'Help & Support']]);
+  expect(await groups(menu)).toEqual([['Home', 'Gift Store', 'Custom Order'], ['My Dashboard', 'Manage Account'], ['FL Ecosystem', 'How it works', 'About Us', 'Help & Support']]);
   await fixture.evaluate(({ root, container }) => { root.unmount(); container.remove(); });
   await fixture.dispose();
 });

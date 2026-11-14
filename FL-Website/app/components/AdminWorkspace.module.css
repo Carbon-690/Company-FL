@@ -84,6 +84,17 @@
 .search input { width: 100%; min-width: 0; min-height: 42px; padding: 8px 0; border: 0; background: none; color: #48333d; font-size: 13px; outline-offset: 2px; }
 .search button { border: 0; padding: 8px; background: none; color: #7b2c40; }
 .contextNote { margin: 0 0 22px; color: #8b7880; font-size: 12px; line-height: 1.65; }
+.catalogueToolbar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.catalogueToolbar .search { flex: 1 1 200px; margin-bottom: 0; }
+.catalogueNotice { margin: 0 0 22px; padding: 12px 16px; border-radius: 7px; background: #e7efe4; color: #42623c; font-size: 13px; line-height: 1.65; }
+.formActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.removal { max-width: 800px; margin-top: 32px; padding-top: 20px; border-top: 1px solid #e5c7cd; }
+.removal h3 { color: #94344b; }
+.removal p { color: #796a70; }
+.removal .formActions { justify-content: flex-start; }
+.dangerButton { min-height: 44px; padding: 10px 16px; border: 1px solid #94344b; border-radius: 7px; background: #94344b; color: #fffaf6; font-size: 12px; cursor: pointer; }
+.dangerButton:hover { background: #7c283e; }
+.dangerButton:disabled { opacity: .55; cursor: not-allowed; }
 .catalogueRow { display: grid; grid-template-columns: minmax(0, 1fr) 85px 90px auto; align-items: center; gap: 20px; padding: 19px 0; border-block-start: 1px solid #e4dcd6; }
 .catalogueRow:last-child { border-bottom: 1px solid #e4dcd6; }
 .catalogueIdentity { display: flex; align-items: center; gap: 16px; min-width: 0; }

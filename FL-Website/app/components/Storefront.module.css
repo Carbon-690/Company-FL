@@ -135,10 +135,9 @@
 .art { position: relative; display: block; aspect-ratio: 1; overflow: hidden; border-radius: 17px; }
 .art::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, transparent 89%, var(--card-paper)); }
 .art img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.favorite { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: clamp(44px, 14cqw, 58px); height: clamp(44px, 14cqw, 58px); padding: 0; border: 1px solid rgb(255 255 255 / .75); border-radius: 50%; background: rgb(255 250 245 / .94); color: var(--card-wine); box-shadow: 0 5px 20px rgb(161 70 76 / .2); cursor: pointer; transition: background .2s, transform .2s; }
-.favorite svg { width: 48%; height: 48%; stroke-width: 1.8; }
-.favorite[aria-pressed='true'] svg { fill: currentColor; }
-.favorite:hover { background: #f9e7e4; transform: translateY(-1px); }
+.art { background: #f5e9df; touch-action: pan-y; }
+.artPlaceholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; color: #79575a; font-size: 15px; }
+.artPlaceholder svg { width: 48px; height: 48px; opacity: .65; }
 .imageDots { display: flex; justify-content: center; margin-top: 9px; }
 .imageDots button { display: grid; place-items: center; width: 24px; height: 28px; padding: 0; border: 0; background: transparent; color: #cda8a7; cursor: pointer; border-radius: 999px; }
 .imageDots span { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
@@ -207,8 +206,6 @@
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   .card { padding: 8px 8px 12px; border-radius: 18px; }
   .art { border-radius: 12px; }
-  .favorite { top: 2px; right: 2px; width: 36px; height: 36px; }
-  .favorite::before { content: ''; position: absolute; inset: -4px; border-radius: inherit; }
   .imageDots { margin-top: 4px; }
   .imageDots button { width: 23px; height: 24px; }
   .imageDots span { width: 6px; height: 6px; }
@@ -252,5 +249,5 @@
   .card:hover { transform: none; }
   .meshOrb { animation: none; }
   .meshOrb { transform: none; will-change: auto; }
-  .filters button, .filters a, .filters button::after, .filters a::after, .card, .favorite, .tagFace, .search, .searchSubmit { transition: none; }
+  .filters button, .filters a, .filters button::after, .filters a::after, .card, .tagFace, .search, .searchSubmit { transition: none; }
 }

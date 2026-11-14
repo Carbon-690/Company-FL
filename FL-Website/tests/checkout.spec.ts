@@ -6,7 +6,7 @@ const orderId = '9ec568f1-1971-4eba-8ae1-e1ea4b2501f8';
 const now = '2026-11-10T12:00:00.000Z';
 type Flow = 'captured' | 'authorized' | 'dismissed' | 'failed' | 'overlay';
 type Payment = { id: string; order_id: string; amount_minor: number; currency: string; status: string; purpose: string; provider_order_id: string | null; provider_mode: string; setup_state: string };
-const readyPayment = (): Payment => ({ id: '9a2463c7-2134-4bfa-b479-d9fc3487bb49', order_id: orderId, amount_minor: 6900, currency: 'INR', status: 'created', purpose: 'purchase', provider_order_id: 'order_fixture', provider_mode: 'test', setup_state: 'ready' });
+const readyPayment = (mode = 'test'): Payment => ({ id: '9a2463c7-2134-4bfa-b479-d9fc3487bb49', order_id: orderId, amount_minor: 6900, currency: 'INR', status: 'created', purpose: 'purchase', provider_order_id: 'order_fixture', provider_mode: mode, setup_state: 'ready' });
 const checkoutScript = `window.checkoutOpens=0; window.Razorpay=class {
   constructor(options){this.options=options;this.failed=()=>{};window.checkoutOptions=options;}
   on(event,handler){if(event==='payment.failed')this.failed=handler;}
@@ -34,10 +34,11 @@ async function selectOrder(page: Page, reference = 'FL-O-CHECKOUT') {
   return card;
 }
 
-async function setup(page: Page, options: { flow?: Flow; locked?: boolean; initialPayment?: Payment; setupState?: string; scriptFailsOnce?: boolean; verifyFails?: boolean; enabled?: boolean; mode?: string; orderMode?: 'test' | 'live'; orders?: Record<string, unknown>[] } = {}) {
+async function setup(page: Page, options: { flow?: Flow; locked?: boolean; initialPayment?: Payment; setupState?: string; scriptFailsOnce?: boolean; verifyFails?: boolean; enabled?: boolean; mode?: string; orderMode?: 'test' | 'live'; orders?: Record<string, unknown>[]; beginMode?: string; beginPaymentMode?: string; keyId?: string; statusMode?: string; verifyMode?: string; verifyPaymentMode?: string; markPaid?: boolean } = {}) {
   await setupBackendBoundary(page, { signedIn: true });
   await page.addInitScript(flow => { (window as unknown as { checkoutFlow: Flow }).checkoutFlow = flow; }, options.flow || 'captured');
-  const order = { id: orderId, reference: 'FL-O-CHECKOUT', product_id: 'xxx2', product_title: 'Melody Secret', source: 'standard', template_key: 'melody-secret', template_version: 2, kind: 'paid', status: 'PAYMENT_PENDING', fulfilment_status: options.locked === false ? 'draft' : 'submitted', role: 'purchaser_owner', payment_mode: options.orderMode || 'test', amount_minor: 6900, currency: 'INR', hosting_value: 12, hosting_unit: 'months', delivery: { email: 'buyer@example.com' }, created_at: now, personalization_locked_at: options.locked === false ? null : now, paid_at: null, released_at: null, ready_at: null, delivered_at: null, expires_at: null };
+  const order = { id: orderId, reference: 'FL-O-CHECKOUT', product_id: 'xxx2', product_title: 'Melody Secret', source: 'standard', template_key: 'melody-secret', template_version: 2, kind: 'paid', status: 'PAYMENT_PENDING', fulfilment_status: options.locked === false ? 'draft' : 'submitted', role: 'purchaser_owner', payment_mode: options.orderMode || 'test', amount_minor: 6900, currency: 'INR', hosting_value: 12, hosting_unit: 'months', delivery: { email: 'buyer@example.com' }, created_at: now, personalization_locked_at: options.locked === false ? null : now, paid_at: null as string | null, released_at: null, ready_at: null, delivered_at: null, expires_at: null };
+  const responseMode = options.mode || 'test';
   let locked = options.locked !== false, payment: Payment | null = options.initialPayment || null, scriptRequests = 0;
   const commands: { action: string; payload: Record<string, unknown> }[] = [], errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -52,12 +53,12 @@ async function setup(page: Page, options: { flow?: Flow; locked?: boolean; initi
     if (command.action === 'personalizations.get') return json({ template_key: 'melody-secret', template_version: 2, personalization: { data: { recipient: 'Alex', message: 'This is our song.' }, schema_version: 2, locked_at: locked ? now : null, submitted_at: locked ? now : null }, uploads: [] });
     if (command.action === 'personalizations.update') return json({ saved: true });
     if (command.action === 'personalizations.lock') { locked = true; order.personalization_locked_at = now; order.fulfilment_status = 'submitted'; return json({ locked: true }); }
-    if (command.action === 'payments.begin') { payment ??= readyPayment(); if (options.setupState) { payment.setup_state = options.setupState; payment.provider_order_id = null; } return json({ payment, mode: 'test', key_id: 'rzp_test_fixture', checkout_name: 'Forever Link', pending: Boolean(options.setupState) }); }
+    if (command.action === 'payments.begin') { payment ??= readyPayment(options.beginPaymentMode || responseMode); if (options.setupState) { payment.setup_state = options.setupState; payment.provider_order_id = null; } return json({ payment, mode: options.beginMode || responseMode, key_id: options.keyId || `rzp_${responseMode}_fixture`, checkout_name: 'Forever Link', pending: Boolean(options.setupState) }); }
     if (command.action === 'payments.verify') {
       if (options.verifyFails) return route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ error: { message: 'Payment confirmation is temporarily unavailable. Refresh its status.' } }) });
-      payment = { ...readyPayment(), status: options.flow === 'authorized' ? 'authorized' : 'captured' }; return json({ payment, mode: 'test' });
+      payment = { ...readyPayment(options.verifyPaymentMode || responseMode), status: options.flow === 'authorized' ? 'authorized' : 'captured' }; if (options.markPaid && payment.status === 'captured') order.paid_at = now; return json({ payment, mode: options.verifyMode || responseMode });
     }
-    if (command.action === 'payments.status') return json({ payment, mode: 'test' });
+    if (command.action === 'payments.status') return json({ payment, mode: options.statusMode || responseMode });
     if (command.action === 'reviews.eligibility') return json({ reviews: [], orders: [] });
     return route.fallback();
   });
@@ -245,14 +246,93 @@ test('fresh drafts with the default live tag can begin Test Mode without an exis
 
 test('an existing bound live payment cannot be opened through Test Mode checkout', async ({ page }) => {
   const state = await setup(page, { orderMode: 'live', initialPayment: { ...readyPayment(), provider_mode: 'live' } }), card = await state.account();
+  await expect(card.getByRole('region', { name: 'Review and payment' })).toContainText('Checkout is currently unavailable');
+  await expect(card.getByRole('button', { name: 'Pay in test mode' })).toHaveCount(0);
+  expect(state.commands.some(command => command.action.startsWith('payments.'))).toBe(false);
+});
+
+for (const options of [{ enabled: false }, { mode: 'invalid' }]) test(`checkout stays unavailable when capability is ${JSON.stringify(options)}`, async ({ page }) => {
+  const state = await setup(page, options), card = await state.account();
   await expect(card.getByRole('region', { name: 'Review and payment' })).toContainText('Test checkout is currently unavailable');
   await expect(card.getByRole('button', { name: 'Pay in test mode' })).toHaveCount(0);
   expect(state.commands.some(command => command.action.startsWith('payments.'))).toBe(false);
 });
 
-for (const options of [{ enabled: false }, { mode: 'live' }]) test(`checkout stays unavailable when capability is ${JSON.stringify(options)}`, async ({ page }) => {
-  const state = await setup(page, options), card = await state.account();
-  await expect(card.getByRole('region', { name: 'Review and payment' })).toContainText('Test checkout is currently unavailable');
-  await expect(card.getByRole('button', { name: 'Pay in test mode' })).toHaveCount(0);
+
+test('live checkout confirms capture separately from gift preparation and email delivery', async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+  const state = await setup(page, { mode: 'live', orderMode: 'live', markPaid: true }), card = await state.account();
+  const checkout = card.getByRole('region', { name: 'Review and payment' });
+  await expect(page).toHaveURL(/\/account#orders$/);
+  await expect(page).toHaveTitle('Your account — Forever Link');
+  await expect(page.locator('vite-error-overlay')).toHaveCount(0);
+  await expect(checkout).toContainText('Live payment');
+  await expect(checkout).not.toContainText('No real money');
+  await checkout.getByRole('button', { name: 'Pay securely', exact: true }).click();
+  await expect(checkout).toContainText('Payment confirmed');
+  await expect(checkout).toContainText('Your gift is being prepared');
+  await expect(checkout).toContainText('Gift release and email delivery have separate statuses');
+  await expect(checkout.getByRole('button', { name: 'Pay securely', exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { checkoutOptions: { key: string } }).checkoutOptions.key)).toBe('rzp_live_fixture');
+  expect(state.commands.filter(command => command.action === 'payments.verify')).toHaveLength(1);
+  expect(state.commands.some(command => command.action === 'gifts.prepare')).toBe(false);
+  expect(state.errors).toEqual([]);
+  expect(consoleErrors).toEqual([]);
+  await checkout.screenshot({ path: `/tmp/checkout-live-confirmed-${test.info().project.name}.png` });
+});
+
+test('live authorization stays pending until the server confirms capture', async ({ page }) => {
+  const state = await setup(page, { mode: 'live', orderMode: 'live', flow: 'authorized' }), card = await state.account();
+  const checkout = card.getByRole('region', { name: 'Review and payment' });
+  await checkout.getByRole('button', { name: 'Pay securely', exact: true }).click();
+  await expect(checkout).toContainText('Payment awaiting confirmation');
+  await expect(checkout).not.toContainText('Payment confirmed');
+  await expect(checkout.getByRole('button', { name: 'Pay securely', exact: true })).toBeDisabled();
+  state.setPayment({ ...readyPayment('live'), status: 'captured' });
+  await checkout.getByRole('button', { name: 'Refresh payment status' }).click();
+  await expect(checkout).toContainText('Payment confirmed');
+  expect(state.commands.filter(command => command.action === 'payments.begin')).toHaveLength(1);
+});
+
+test('historical Test Mode orders remain isolated when live checkout is enabled', async ({ page }) => {
+  const state = await setup(page, { mode: 'live', orderMode: 'test' }), card = await state.account();
+  const checkout = card.getByRole('region', { name: 'Review and payment' });
+  await expect(checkout).toContainText('Test mode');
+  await expect(checkout).toContainText('Start a new gift order for live checkout');
+  await expect(checkout.getByRole('button', { name: 'Pay securely', exact: true })).toHaveCount(0);
   expect(state.commands.some(command => command.action.startsWith('payments.'))).toBe(false);
+  state.setPayment({ ...readyPayment(), status: 'captured' });
+  await page.reload(); await selectOrder(page);
+  await expect(checkout).toContainText('Test payment confirmed');
+  await expect(checkout).toContainText('Your gift has not been released');
+});
+
+for (const mismatch of [
+  { mode: 'test', keyId: 'rzp_live_fixture' },
+  { mode: 'live', keyId: 'rzp_test_fixture' },
+  { mode: 'live', keyId: 'rzp_live_' },
+  { mode: 'live', beginMode: 'test', beginPaymentMode: 'test' },
+  { mode: 'live', beginMode: 'invalid' },
+  { mode: 'live', beginPaymentMode: 'test' },
+  { mode: 'live', statusMode: 'test' },
+]) test(`checkout rejects mismatched server mode or key before loading Razorpay: ${JSON.stringify(mismatch)}`, async ({ page }) => {
+  const state = await setup(page, { ...mismatch, orderMode: 'live' }), card = await state.account();
+  const checkout = card.getByRole('region', { name: 'Review and payment' });
+  const pay = checkout.getByRole('button', { name: mismatch.mode === 'test' ? 'Pay in test mode' : 'Pay securely', exact: true });
+  await pay.click();
+  await expect(checkout).toContainText('Checkout could not be verified');
+  await expect(checkout.locator('button:not([disabled])').filter({ hasText: /^(Pay securely|Pay in test mode)$/ })).toHaveCount(0);
+  expect(state.scriptRequests()).toBe(0);
+  expect(state.commands.some(command => command.action === 'payments.verify')).toBe(false);
+});
+
+for (const mismatch of [{ verifyMode: 'test', verifyPaymentMode: 'test' }, { verifyPaymentMode: 'test' }]) test(`live callback cannot confirm a payment from another mode: ${JSON.stringify(mismatch)}`, async ({ page }) => {
+  const state = await setup(page, { ...mismatch, mode: 'live', orderMode: 'live' }), card = await state.account();
+  const checkout = card.getByRole('region', { name: 'Review and payment' });
+  await checkout.getByRole('button', { name: 'Pay securely', exact: true }).click();
+  await expect(checkout).toContainText('Checkout could not be verified');
+  await expect(checkout).not.toContainText('Payment confirmed');
+  await expect(checkout.getByRole('button', { name: 'Pay securely', exact: true })).toBeDisabled();
+  expect(state.commands.filter(command => command.action === 'payments.verify')).toHaveLength(1);
 });

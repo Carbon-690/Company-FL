@@ -6,9 +6,9 @@ import { useAuth } from '../auth/AuthProvider';
 import styles from './Header.module.css';
 
 const links = [
-  { to: '/gifts', label: 'Storefront' },
-  { to: '/custom', label: 'Custom Artefact' },
-  { to: '/how-it-works', label: 'How it works' },
+  { to: '/gifts', label: 'Gift Store' },
+  { to: '/custom', label: 'Custom Order' },
+  { to: '/#discover', label: 'How it works' },
   { to: '/about', label: 'About Us' },
   { to: '/help', label: 'Help & Support' },
 ];
@@ -233,7 +233,6 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
           {!navFits && <div className={styles.menuGroup}>
             <Link to="/" onClick={closeMenu}>Home</Link>
             {links.slice(0, 2).map(({ to, label }) => <Link to={to} key={label} onClick={closeMenu}>{label}<i aria-hidden="true" className={`${styles.menuIcon} ${to === '/gifts' ? styles.giftIcon : styles.wandIcon}`} /></Link>)}
-            <span className={styles.unavailable}>FL Ecosystem<small>Coming soon</small><i aria-hidden="true" className={`${styles.menuIcon} ${styles.leafIcon}`} /></span>
           </div>}
           <div className={styles.menuGroup}>
             {signedIn ? <>
@@ -242,11 +241,12 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
             </> : <button type="button" onClick={() => { setMenuOpen(false); setMenuExiting(false); setAccountOrigin('menu'); setAccountOpen(true); }}>Sign in</button>}
             {navFits && <>
               <span className={styles.unavailable}>FL Ecosystem<small>Coming soon</small><i aria-hidden="true" className={`${styles.menuIcon} ${styles.leafIcon}`} /></span>
-              <Link to="/help" onClick={closeMenu}>Help &amp; Support</Link>
+              <Link to="/help" onClick={closeMenu}>Help &amp; Support<i aria-hidden="true" className={`${styles.menuIcon} ${styles.supportIcon}`} /></Link>
             </>}
           </div>
           {!navFits && <div className={styles.menuGroup}>
-            {links.slice(2).map(({ to, label }) => <Link to={to} key={label} onClick={closeMenu}>{label}</Link>)}
+            <span className={styles.unavailable}>FL Ecosystem<small>Coming soon</small><i aria-hidden="true" className={`${styles.menuIcon} ${styles.leafIcon}`} /></span>
+            {links.slice(2).map(({ to, label }) => <Link to={to} key={label} onClick={closeMenu}>{label}{to === '/help' && <i aria-hidden="true" className={`${styles.menuIcon} ${styles.supportIcon}`} />}</Link>)}
           </div>}
         </nav>
       </aside>

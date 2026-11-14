@@ -15,9 +15,13 @@
   "include": [
     "foreverlink-api/handler.ts",
     "../../tests/backend-api.test.ts",
+    "../../tests/catalog-media-api.test.ts",
+    "../../tests/catalog-lifecycle-api.test.ts",
     "../../tests/gift-api.test.ts",
     "../../tests/product-gift-api.test.ts",
     "../../tests/payments-api.test.ts",
-    "../../tests/payment-handler.test.ts"
+    "../../tests/payment-handler.test.ts",
+    "../../tests/gift-delivery-messages.test.ts",
+    "../../tests/gift-delivery-worker.test.ts"
   ]
 }

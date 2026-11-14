@@ -22,6 +22,7 @@ async function boundary(page:Page,{admin=true,failSave=false}={}) {
       const command=request.postDataJSON(); calls.push(command);
       if(command.action==='admin.status') return json({data:{is_admin:admin}});
       if(command.action==='admin.overview') return json({data:{products:[product],orders:[],tickets:[],support_requests:[],jobs:[],payments:[],settings:{}}});
+      if(command.action==='admin.catalog.media.pending') return json({data:{deletions:[]}});
       if(command.action==='admin.catalog.update') {
         if(failSave) return json({error:{code:'DOMAIN_ERROR',message:'The catalogue change could not be saved.'}},409);
         product={...product,...command.payload}; return json({data:{product}});

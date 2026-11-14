@@ -1,19 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { setupBackendBoundary } from './helpers/backend-fixtures';
 
-test('gift gallery and favorites work while guest message preview requires sign-in before checkout', async ({ page }) => {
+test('gift gallery works without saving while guest message preview requires sign-in before checkout', async ({ page }) => {
   const { commands } = await setupBackendBoundary(page);
   await page.goto('/gifts/melody-secret');
   await expect.poll(() => commands.some(call => call.action === 'catalog.list')).toBe(true);
-  const tabs = page.getByRole('tablist', { name: 'Gift preview views' });
-  await tabs.getByRole('tab', { name: 'Artwork', exact: true }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(tabs.getByRole('tab', { name: 'The experience', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('End');
-  await expect(tabs.getByRole('tab', { name: 'Your message', exact: true })).toHaveAttribute('aria-selected', 'true');
-  const save = page.getByRole('button', { name: 'Save Melody Secret', exact: true });
-  await save.click();
-  await expect(save).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'Melody Secret photos', exact: true })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Gift preview views' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save Melody Secret', exact: true })).toHaveCount(0);
   const trigger = page.getByRole('button', { name: 'Personalize this gift', exact: true });
   await trigger.click();
   const dialog = page.getByRole('dialog');

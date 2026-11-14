@@ -1,11 +1,14 @@
 // Static route metadata supports pre-rendering. Public catalogue content and availability
 // are fetched from the backend; checkout always snapshots authoritative server values.
-import { formatMoney } from '../lib/backend';
+import { formatMoney, type ProductImage } from '../lib/backend';
 import type { ProductPresentation } from '../lib/community';
+import { productLabels, type ProductLabel } from './product-labels';
 export type Gift = {
   id: string; title: string; description: string; price: string; image: string;
   preview: string; categories: string[]; search: string; features: string[];
   slug?: string; imageAlt?: string; featureBadges?: { label: string; icon: string }[];
+  catalogLabel?: ProductLabel | null;
+  gallery?: ProductImage[];
 };
 
 export function giftSlug(gift: Gift) {
@@ -18,11 +21,13 @@ export const gifts: Gift[] = [
   { id: 'xxx4', title: 'Warm of Kiss', description: 'A playful, interactive digital kiss that they can literally feel.', price: 'Free', image: '/assets/store/gift-4.webp', preview: 'https://warm-of-kiss.foreverlink.online/?orderId=DemoUrl4', categories: ['love', 'anniversary'], search: "Bridge the distance with a passionate, gamified gesture wrapped in stunning modern design. 'Warm of Kiss' transforms a simple greeting into an unforgettable sensory experience. Your partner begins by rapidly tapping their screen to 'charge up' a glowing neon kiss meter, triggering bursts of emojis with every touch. Once fully charged, a beautiful frosted-glass envelope is unlocked, revealing a swipeable deck of your favorite shared photo memories. The journey culminates in a sweet, glowing finale complete with continuous particle bursts, a custom GIF, and your heartfelt final message. Built with breathtaking glassmorphism visuals and synchronized audio, it's the ultimate modern romance package. husband wife partner fiance boyfriend girlfriend long distance kiss day valentines anniversary just because miss you playful passionate romantic modern affectionate digital kiss tap game glassmorphism photo deck interactive envelope long distance virtual care package free", features: ['Love', 'Interactive', 'Letter', 'Photos', 'Reveal'] },
   { id: 'xxx3', title: 'Hold Me Close', description: 'A digital hug to give them the warmth they need.', price: 'Free', image: '/assets/store/gift-3.webp', preview: 'https://hold-me-close.foreverlink.online/?orderId=DemoUrl3', categories: ['care'], search: "Send a warm hug across any distance with this delightful interactive experience. The journey begins with an adorable cinematic sequence: two bear rushing into a joyful, confetti-filled hug. As the dust settles, your personalized greeting drops onto the screen. The experience continues with an interactive digital envelope containing your private letter, followed by a premium, swipeable 'glass-card' photo gallery showcasing your favorite memories. Perfectly synchronized with playful sound effects and wrapped in a charming pastel aesthetic, it’s the ultimate digital gesture to make someone smile and feel instantly loved. partner long distance bestie girlfriend boyfriend friend miss you hug day just because cheer up valentines playful cute affectionate heartwarming sweet digital hug cute animation swipeable gallery digital envelope long distance kawaii care package free", features: ['Love', 'Letter', 'Photos', 'Playful'] },
   { id: 'xxx5', title: 'Promises I made', description: 'A playful deck that unlocks a customized collection of your sweetest promises.', price: 'Free', image: '/assets/store/gift-5.webp', preview: 'https://promises-i-made.foreverlink.online/?orderId=DemoUrl5', categories: ['love', 'anniversary', 'sorry'], search: "Make them smile before they even read your words. 'Promises I Made' is a highly interactive digital experience that begins with a fun, teasing mini-game—challenging your partner to 'catch the cat' to unlock their surprise. Once completed, a beautifully animated digital envelope bursts open with magical sprinkles, revealing a 3D deck of interactive cards. Each card flips to showcase a custom photo or inside-joke meme alongside a personal promise you've written, before being playfully tossed aside to reveal the next. Wrapped in a vibrant, color-shifting aesthetic, it’s the perfect way to share your humor, affection, and deepest commitments. boyfriend girlfriend partner crush long distance husband wife just because apology anniversary valentines promise day playful teasing sweet gamified humorous mini-game catch the cat promise cards interactive envelope photo deck gamified gift memes free", features: ['Playful', 'Interactive', 'Photos', 'Letter'] },
-];
+].map(gift => ({ ...gift, catalogLabel: productLabels[gift.id] ?? null }));
 
 export function giftFromProduct(product: ProductPresentation): Gift {
   return {
     id: product.id, slug: product.slug, title: product.title, description: product.tagline || '',
+    catalogLabel: product.catalog_label ?? null,
+    gallery: product.gallery,
     price: product.price_minor === 0 ? 'Free' : formatMoney(product.price_minor, product.currency),
     image: product.image_url || '', imageAlt: product.image_alt || product.title, preview: product.demo_url || '',
     categories: product.categories || [], search: `${product.sub_description || ''} ${product.search_keywords || ''}`,
