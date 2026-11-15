@@ -1,0 +1,47 @@
+.panel {
+  display: grid;
+  gap: 17px;
+  min-width: 0;
+  color: #38242d;
+  overflow-wrap: anywhere;
+}
+
+.panel p { margin: 0; }
+.state { display: flex; align-items: flex-start; gap: 14px; }
+.stateText { min-width: 0; }
+.statusIcon { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; border: 1px solid #d9c2b9; border-radius: 50%; background: #ede0d5; color: #76354a; }
+.statusIcon svg { width: 23px; height: 23px; }
+.ready { border-color: #ced6bf; background: #e8ecdf; color: #506541; }
+.delayed { border-color: #dfbcc0; background: #f1e0df; color: #8c2c41; }
+.archived { border-color: #d6cec6; background: #eae4dd; color: #73665e; }
+.draft, .progress { color: #76354a; }
+.panel .label { margin: -2px 0 5px; color: #642b3e; font: 400 clamp(27px, 3.5vw, 33px)/1.16 var(--serif); letter-spacing: -.02em; }
+.helper { max-width: 58ch; color: #705e62; font-size: 13px; line-height: 1.65; }
+.channels { display: grid; margin: 0; padding: 0; border-top: 1px solid #e3d7cc; list-style: none; }
+.channel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 12px 20px; min-width: 0; padding: 15px 0; border-bottom: 1px solid #e3d7cc; font-size: 13px; line-height: 1.55; }
+.destination { display: grid; gap: 4px; min-width: 0; }
+.destination strong { color: #463039; font-size: 12px; font-weight: 600; }
+.destination > span { color: #77636a; }
+.channelOutcome { display: grid; gap: 4px; min-width: 0; color: #5e3d4a; text-align: right; }
+.channelOutcome time { color: #7b6b6e; font-size: 11px; }
+.receipt, .note { color: #78676b; font-size: 12px; line-height: 1.65; }
+.support { display: inline-flex; align-items: center; justify-self: start; gap: 9px; min-height: 44px; color: #752d43; font-size: 13px; font-weight: 600; text-underline-offset: 4px; }
+.panel button { box-sizing: border-box; max-width: 100%; min-height: 44px; white-space: normal; }
+.panel .contacts { margin: 0; padding-top: 18px; border-top: 1px solid #e3d7cc; }
+.contacts > h3 { margin: 0; color: #6d3145; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.contactForm { margin-top: 12px; gap: 13px; }
+.contactForm > p { font-size: 12px; }
+.contactForm > button { justify-self: start; }
+.allowance { display: grid; gap: 5px; padding: 12px 14px; border: 1px solid #e3d7cc; border-radius: 8px; color: #705e62; font-size: 12px; line-height: 1.65; }
+.allowance > p:first-child { color: #5e3d4a; font-weight: 600; }
+.panel :is(a, summary):focus-visible { outline: 2px solid #a9344e; outline-offset: 4px; }
+
+@media (max-width: 540px) {
+  .panel { gap: 15px; }
+  .state { gap: 11px; }
+  .statusIcon { flex-basis: 36px; width: 36px; height: 36px; }
+  .statusIcon svg { width: 21px; height: 21px; }
+  .panel .label { font-size: 27px; }
+  .channel { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 13px 0; }
+  .channelOutcome { text-align: left; }
+}

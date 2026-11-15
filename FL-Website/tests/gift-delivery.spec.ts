@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { setupBackendBoundary } from './helpers/backend-fixtures';
 import { sendNotification } from '../supabase/functions/foreverlink-api/notifications';
+import type { DeliveryResend } from '../app/lib/backend';
 
 const host='https://wbmymigalgpaictdhxhq.supabase.co';
 const id='11111111-1111-4111-8111-111111111111',jobId='22222222-2222-4222-8222-222222222222';
@@ -14,14 +15,14 @@ test('manual request email renders its recipient chat button without overflow',a
   expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
   await page.screenshot({path:`/tmp/fl-manual-email-${info.project.name}.png`,fullPage:true});
 });
-async function setup(page:Page,admin=false,emailReady?:boolean,manual=false) {
+async function setup(page:Page,admin=false,emailReady?:boolean,manual=false,resend?:DeliveryResend) {
   await setupBackendBoundary(page,{signedIn:true});
   const errors:string[]=[],calls:{action:string;payload:any}[]=[];page.on('pageerror',e=>errors.push(e.message));
   let freeEnabled=false;
   let manuallySent=false;
   let statuses=[{channel:'email',status:'delivered',destination_masked:'r***@example.invalid',job_id:jobId,accepted_at:'2026-11-11T00:00:00Z',delivered_at:'2026-11-11T00:00:01Z'}, {channel:'whatsapp',status:'awaiting_consent',destination_masked:'+91******3210',job_id:jobId,accepted_at:null,delivered_at:null}];
   if(manual)statuses=statuses.map(s=>s.channel==='whatsapp'?{...s,status:'awaiting_manual_delivery'}:s);
-  const order=()=>({id,reference:'100001',product_id:'xxx3',product_title:'Hold Me Close',kind:'paid',status:'DELIVERED',fulfilment_status:'delivered',amount_minor:6900,currency:'INR',created_at:'2026-11-11T00:00:00Z',paid_at:'2026-11-11T00:00:00Z',ready_at:'2026-11-11T00:00:00Z',released_at:'2026-11-11T00:00:00Z',delivered_at:'2026-11-11T00:00:01Z',expires_at:'2099-11-11T00:00:00Z',hosting_active:true,artifact_available:true,role:'purchaser_owner',can_manage:true,payment_mode:'live',source:'standard',template_key:'hold-me-close',template_version:2,personalization_locked_at:'2026-11-11T00:00:00Z',delivery:{email:'recipient@example.invalid',whatsapp:'+919876543210'},delivery_status:statuses});
+  const order=()=>({id,reference:'100001',product_id:'xxx3',product_title:'Hold Me Close',kind:'paid',status:'DELIVERED',fulfilment_status:'delivered',amount_minor:6900,currency:'INR',created_at:'2026-11-11T00:00:00Z',paid_at:'2026-11-11T00:00:00Z',ready_at:'2026-11-11T00:00:00Z',released_at:'2026-11-11T00:00:00Z',delivered_at:'2026-11-11T00:00:01Z',expires_at:'2099-11-11T00:00:00Z',hosting_active:true,artifact_available:true,role:'purchaser_owner',can_manage:true,payment_mode:'live',source:'standard',template_key:'hold-me-close',template_version:2,personalization_locked_at:'2026-11-11T00:00:00Z',delivery:{email:'recipient@example.invalid',whatsapp:'+919876543210'},delivery_status:statuses,...(resend?{delivery_resend:resend}:{})});
   await page.route(`${host}/functions/v1/foreverlink-api`,async route=>{
     if(route.request().method()==='OPTIONS')return route.fallback();
     const cmd=route.request().postDataJSON();calls.push(cmd);
@@ -31,7 +32,13 @@ async function setup(page:Page,admin=false,emailReady?:boolean,manual=false) {
     if(cmd.action==='catalog.list')return json({products:[{id:'xxx3',slug:'hold-me-close',title:'Hold Me Close',published:true,kind:'paid',template_key:'hold-me-close',template_version:2,price_minor:6900,currency:'INR'}],capabilities:{payments_enabled:false,artifacts_enabled:true,...(emailReady===undefined?{}:{delivery_channels:{email:emailReady,whatsapp:manual}})}});
     if(cmd.action==='reviews.eligibility')return json({orders:[],reviews:[]});
     if(cmd.action==='delivery.resend'){statuses=statuses.map(s=>s.channel===cmd.payload.channel?{...s,status:'queued',accepted_at:null,delivered_at:null}:s);return json({queued:true});}
-    if(cmd.action==='delivery.update')return json({queued:true});
+    if(cmd.action==='delivery.update') {
+      if(!resend)return json({queued:true});
+      if(resend.remaining===0)return json({queued:false,reason:'daily_limit',order:order()});
+      const serverNow=new Date(resend.server_now).getTime(),cooldown=new Date(serverNow+600_000).toISOString();
+      resend={...resend,used:resend.used+1,remaining:resend.remaining-1,cooldown_until:cooldown,available_at:resend.remaining===1?resend.reset_at:cooldown};
+      return json({queued:true,order:order()});
+    }
     if(cmd.action==='admin.overview')return json({products:[],orders:[order()],tickets:[],support_requests:[],payments:[],jobs:[],settings:{}});
     if(cmd.action==='admin.operations')return json({jobs:[{id:jobId,order_id:id,channel:'whatsapp',kind:'notification.gift_ready',status:manual?'succeeded':'failed',attempts:1,last_error:manual?null:'Recipient opt-in is required.',...(manual?{delivery_mode:'manual_whatsapp',order_reference:'100001',can_mark_sent:!manuallySent,manual_sent_at:manuallySent?'2026-11-13T00:00:00Z':null}:{})}],delivery_attempts:[{id:jobId,job_id:jobId,order_id:id,channel:manual?'email':'whatsapp',purpose:'notification.gift_ready',status:manual?'delivered':'uncertain',created_at:'2026-11-11T00:00:00Z',accepted_at:manual?'2026-11-11T00:00:01Z':null,...(manual?{delivery_mode:'manual_whatsapp',delivered_at:'2026-11-11T00:00:02Z'}:{})}],counters:{failed:manual?0:1},settings:{registered_free_enabled:freeEnabled}});
     if(cmd.action==='admin.delivery.mark_sent'){manuallySent=true;return json({marked_sent:true});}
@@ -39,17 +46,53 @@ async function setup(page:Page,admin=false,emailReady?:boolean,manual=false) {
     if(cmd.action==='admin.delivery.consent'||cmd.action==='admin.delivery.reconcile')return json({recorded:true});
     return route.fallback();
   });
-  return {calls,errors,markManualSent:()=>{statuses=statuses.map(s=>s.channel==='whatsapp'?{...s,status:'manually_sent'}:s);}};
+  return {calls,errors,setResend:(value:DeliveryResend)=>{resend=value;},markManualSent:()=>{statuses=statuses.map(s=>s.channel==='whatsapp'?{...s,status:'manually_sent'}:s);}};
 }
+
+const resendAllowance=(server_now='2026-11-15T18:20:00Z',used=0):DeliveryResend=>({limit:3,used,remaining:3-used,timezone:'Asia/Kolkata',reset_at:'2026-11-15T18:30:00Z',cooldown_until:null,available_at:used===3?'2026-11-15T18:30:00Z':server_now,server_now});
+
+test('resend response and reload keep the shared allowance and cooldown authoritative',async({page},info)=>{
+  await page.clock.install({time:new Date('2026-11-15T18:10:00Z')});
+  const x=await setup(page,false,true,false,resendAllowance('2026-11-15T18:10:00Z'));
+  await page.goto('/account#orders');await page.getByRole('button',{name:/^View order/}).click();await page.getByRole('button',{name:'View status',exact:true}).click();
+  const delivery=page.getByRole('dialog',{name:'Delivery status',exact:true}),button=delivery.getByRole('button',{name:'Resend delivery',exact:true});
+  await button.click();
+  await expect(delivery).toContainText('2 of 3 resend requests remaining today');await expect(button).toBeDisabled();
+  await expect(delivery).toContainText('Asia/Kolkata');await expect(delivery.getByText(/Available again/)).toBeVisible();
+  await page.reload();await page.getByRole('button',{name:/^View order/}).click();await page.getByRole('button',{name:'View status',exact:true}).click();
+  await expect(delivery).toContainText('2 of 3 resend requests remaining today');await expect(button).toBeDisabled();
+  await button.scrollIntoViewIfNeeded();expect(await delivery.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+  await page.screenshot({path:`/tmp/fl-resend-cooldown-${info.project.name}.png`});
+  x.setResend({...resendAllowance('2026-11-15T18:20:00Z',1),cooldown_until:'2026-11-15T18:20:00Z',available_at:'2026-11-15T18:20:00Z'});
+  await page.clock.fastForward(600_000);await expect(button).toBeEnabled();
+  await expect(delivery).toContainText('2 of 3 resend requests remaining today');
+  expect(x.calls.filter(c=>c.action==='delivery.update')).toHaveLength(1);expect(x.errors).toEqual([]);
+});
+
+test('authoritative daily rejection also blocks contact correction and resets at the calendar boundary',async({page})=>{
+  await page.clock.install({time:new Date('2026-11-15T18:29:50Z')});
+  const x=await setup(page,false,true,false,resendAllowance('2026-11-15T18:29:50Z'));
+  await page.goto('/account#orders');await page.getByRole('button',{name:/^View order/}).click();await page.getByRole('button',{name:'View status',exact:true}).click();
+  const delivery=page.getByRole('dialog',{name:'Delivery status',exact:true}),button=delivery.getByRole('button',{name:'Resend delivery',exact:true});
+  await delivery.getByLabel('Delivery email',{exact:true}).fill('corrected@example.invalid');
+  x.setResend(resendAllowance('2026-11-15T18:29:50Z',3));await button.click();
+  await expect(button).toBeDisabled();await expect(delivery).toContainText('Try again tomorrow');
+  await expect(delivery).not.toContainText('Delivery queued for the listed contacts.');
+  const callsBefore=x.calls.filter(c=>c.action==='orders.list').length;
+  x.setResend({...resendAllowance('2026-11-15T18:30:00Z'),reset_at:'2026-11-16T18:30:00Z'});
+  await page.clock.fastForward(11_000);
+  await expect(button).toBeEnabled();await expect(delivery).toContainText('3 of 3 resend requests remaining today');
+  expect(x.calls.filter(c=>c.action==='orders.list').length).toBeGreaterThan(callsBefore);
+  expect(x.calls.filter(c=>c.action==='delivery.update')).toHaveLength(1);expect(x.errors).toEqual([]);
+});
 test('manual WhatsApp remains pending until sent and never claims a provider delivery receipt',async({page})=>{
   const x=await setup(page,false,true,true);await page.goto('/account#orders');await page.getByRole('button',{name:/^View order/}).click();
-  const delivery=page.getByRole('region',{name:'Gift delivery'});
+  await page.getByRole('button',{name:'View status',exact:true}).click();
+  const delivery=page.getByRole('dialog',{name:'Delivery status',exact:true});
   await expect(delivery).toContainText('Awaiting manual WhatsApp delivery');
-  await expect(delivery.getByRole('button',{name:'Resend WhatsApp',exact:true})).toBeDisabled();
-  await delivery.getByText('Change delivery contacts',{exact:true}).click();
   await expect(delivery).toContainText('Our team sends WhatsApp gifts manually');
   await expect(delivery).not.toContainText('opt-in');
-  x.markManualSent();await page.reload();await page.getByRole('button',{name:/^View order/}).click();
+  x.markManualSent();await page.reload();await page.getByRole('button',{name:/^View order/}).click();await page.getByRole('button',{name:'View status',exact:true}).click();
   await expect(delivery).toContainText('Sent manually');
   await expect(delivery).not.toContainText('All selected channels delivered');
   await expect(delivery).not.toContainText('Status unavailable');expect(x.errors).toEqual([]);
@@ -67,27 +110,30 @@ test('admin marks a manual WhatsApp request sent with one explicit action',async
   await page.screenshot({path:`/tmp/fl-manual-whatsapp-${info.project.name}.png`,fullPage:true});
   expect(x.errors).toEqual([]);
 });
-test('customer sees mixed channel outcomes and explicitly resends the selected channel',async({page},info)=>{
+test('customer sees mixed channel outcomes and resends to existing contacts',async({page},info)=>{
   const x=await setup(page);await page.goto('/account#orders');
   await page.getByRole('button',{name:/^View order/}).click();
-  const delivery=page.getByRole('region',{name:'Gift delivery'});
-  await expect(page.getByText('Gift ready; delivery pending',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'View status',exact:true}).click();
+  const delivery=page.getByRole('dialog',{name:'Delivery status',exact:true});
+  await expect(delivery.getByText('Delivery delayed',{exact:true})).toBeVisible();
   await expect(delivery).toContainText('Email');await expect(delivery).toContainText('Delivered');
   await expect(delivery).toContainText('Recipient opt-in needed');
+  await expect(delivery).not.toContainText('Message delivery and opening the gift are separate events.');
+  await expect(delivery).not.toContainText('To open your gift, use the link in your delivered email or WhatsApp message.');
   await expect(delivery).not.toContainText('All selected channels delivered');
-  await delivery.getByRole('button',{name:'Resend email',exact:true}).click();
-  await expect(delivery).toContainText('Email delivery queued');
-  expect(x.calls.find(c=>c.action==='delivery.resend')?.payload).toMatchObject({order_id:id,channel:'email'});
+  await delivery.getByRole('button',{name:'Resend delivery',exact:true}).click();
+  await expect(delivery).toContainText('Delivery queued for the listed contacts.');
+  expect(x.calls.find(c=>c.action==='delivery.update')?.payload).toMatchObject({order_id:id,delivery:{email:'recipient@example.invalid',whatsapp:'+919876543210'}});
   await page.screenshot({path:`/tmp/fl-gift-delivery-${info.project.name}.png`,fullPage:true});
   expect(x.errors).toEqual([]);
 });
 test('contact correction accepts a recipient contact and communicates an explicit new send',async({page})=>{
   const x=await setup(page);await page.goto('/account#orders');await page.getByRole('button',{name:/^View order/}).click();
-  const delivery=page.getByRole('region',{name:'Gift delivery'});
-  await delivery.getByText('Change delivery contacts',{exact:true}).click();
+  await page.getByRole('button',{name:'View status',exact:true}).click();
+  const delivery=page.getByRole('dialog',{name:'Delivery status',exact:true});
   await delivery.getByLabel('Delivery email',{exact:true}).fill('another-recipient@example.invalid');
-  await delivery.getByRole('button',{name:'Update contacts and send',exact:true}).click();
-  await expect(delivery).toContainText('Delivery contacts updated');
+  await delivery.getByRole('button',{name:'Resend delivery',exact:true}).click();
+  await expect(delivery).toContainText('Delivery queued for the listed contacts.');
   expect(x.calls.find(c=>c.action==='delivery.update')?.payload.delivery.email).toBe('another-recipient@example.invalid');
   expect(x.errors).toEqual([]);
 });
@@ -110,8 +156,8 @@ test('admin records verified opt-in evidence and reconciles an ambiguous provide
 test('email-first contact editing offers only the active channel',async({page})=>{
   const x=await setup(page,false,true);await page.goto('/account#orders');
   await page.getByRole('button',{name:/^View order/}).click();
-  const delivery=page.getByRole('region',{name:'Gift delivery'});
-  await delivery.getByText('Change delivery contacts',{exact:true}).click();
+  await page.getByRole('button',{name:'View status',exact:true}).click();
+  const delivery=page.getByRole('dialog',{name:'Delivery status',exact:true});
   await expect(delivery.getByLabel('Delivery email',{exact:true})).toBeVisible();
   await expect(delivery.getByLabel('Delivery WhatsApp number',{exact:true})).toHaveCount(0);
   expect(x.errors).toEqual([]);

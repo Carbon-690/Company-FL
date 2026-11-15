@@ -122,3 +122,40 @@
   .identity h3 { font-size: 20px; }
   .orderRow > button { min-width: 87px; padding-inline: 10px; }
 }
+
+.settingRow { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 16px; min-width: 0; padding: 20px 0; }
+.settingIcon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #f1e4e3; color: #79384c; }
+.settingIcon svg { width: 20px; height: 20px; }
+.settingCopy { min-width: 0; }
+.settingCopy :is(h3, h4) { margin: 0; color: #4f343f; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.settingCopy p { margin: 4px 0 0; color: #786b6f; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.settingAction { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 10px 17px; border: 1px solid #ba929e; border-radius: 99px; background: transparent; color: #752d43; font: 500 12px/1.4 'DM Sans', var(--sans, sans-serif); white-space: nowrap; cursor: pointer; }
+.settingAction svg { width: 15px; height: 15px; }
+.settingAction:hover { background: #f4e8e6; }
+.settingDialog { box-sizing: border-box; width: min(500px, calc(100% - 40px)); max-height: min(82dvh, 780px); margin: auto; padding: 0; overflow-y: auto; overscroll-behavior: contain; border: 1px solid #e3d4ce; border-radius: 16px; background: #fdfbf7; color: #38272e; font-family: 'DM Sans', var(--sans, sans-serif); box-shadow: 0 20px 90px #30222933; }
+.settingDialogWide { width: min(760px, calc(100% - 40px)); }
+.settingDialog::backdrop { background: #30222980; }
+.settingDialogHeader { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 16px; border-bottom: 1px solid #e6dcd7; background: #fdfbf7; }
+.settingDialogHeader h2 { min-width: 0; margin: 0; color: #4a2e39; font: 400 28px/1.2 'Times New Roman', serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.settingDialogClose { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid #dac6cb; border-radius: 50%; background: transparent; color: #752d43; cursor: pointer; }
+.settingDialogClose svg { width: 18px; height: 18px; }
+.settingDialogClose:hover { background: #f4e8e6; }
+.settingDialogClose:disabled { opacity: .5; cursor: not-allowed; }
+.settingDialogBody { padding: 20px 24px 26px; }
+.settingDialogBody > form, .settingDialogBody > div > p:first-child { margin-top: 0; }
+.settingDialogBody > form > p, .settingDialogBody > div > p { font-size: 13px; line-height: 1.65; }
+.settingDialogBody > form > div { margin-top: 0; }
+.settingDialogBody > p { font-size: 13px; line-height: 1.65; }
+.settingDialogBody > form > label { max-width: 400px; }
+
+@media (max-width: 600px) {
+  .settingRow { grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 10px 12px; padding: 18px 0; }
+  .settingIcon { width: 34px; height: 34px; border-radius: 9px; }
+  .settingIcon svg { width: 18px; height: 18px; }
+  .settingAction { grid-column: 2; justify-self: start; }
+  .settingDialog, .settingDialogWide { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: 88dvh; margin: 0; border-radius: 20px 20px 0 0; border-bottom: 0; }
+  .settingDialogHeader { padding: 16px 20px 12px; }
+  .settingDialogHeader h2 { font-size: 26px; }
+  .settingDialogBody { padding: 18px 20px max(24px, env(safe-area-inset-bottom)); }
+  .settingDialogBody input:not([type=checkbox]), .settingDialogBody textarea { font-size: 16px; }
+}

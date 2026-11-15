@@ -1,0 +1,31 @@
+import type { OrderSummary } from './backend';
+
+export type OrderDeliveryStage = 'draft' | 'preparing' | 'delivering' | 'delivered' | 'delayed' | 'closed' | 'test';
+export type OrderDeliveryState = { stage: OrderDeliveryStage; label: string; helper: string; tone: 'draft' | 'progress' | 'ready' | 'archived' | 'delayed' };
+
+export function orderDeliveryState(order: OrderSummary, now = Date.now(), paymentCaptured = false): OrderDeliveryState {
+  const lifecycle = `${order.status} ${order.fulfilment_status || ''}`.toLowerCase();
+  if (/cancel|refund/.test(lifecycle)) return { stage: 'closed', label: /refund/.test(lifecycle) ? 'Refunded' : 'Cancelled', helper: 'Open your order for details.', tone: 'archived' };
+  const captured = Boolean(order.paid_at || paymentCaptured);
+  if (order.payment_mode === 'test' && captured) return { stage: 'test', label: 'Test payment confirmed', helper: 'No real money was charged. Gift delivery has not started.', tone: 'progress' };
+  const channels = order.delivery_status || [];
+  const selected = (['email', 'whatsapp'] as const).filter(channel => order.delivery?.[channel]);
+  const completed = channels.length ? selected.length ? selected.every(channel => channels.some(item => item.channel === channel && ['delivered', 'manually_sent'].includes(item.status)))
+    : channels.every(item => ['delivered', 'manually_sent'].includes(item.status)) : Boolean(order.delivered_at);
+  if (completed) return channels.some(item => item.status === 'manually_sent')
+    ? { stage: 'delivered', label: 'Sent', helper: 'Your gift has been sent to all selected contacts. WhatsApp was marked as sent manually.', tone: 'ready' }
+    : { stage: 'delivered', label: 'Delivered', helper: 'Your gift has been delivered.', tone: 'ready' };
+  if (order.content_deleted_at || order.released_at && order.hosting_active === false || /expired|archived/.test(lifecycle)) {
+    return { stage: 'closed', label: 'Hosting ended', helper: 'Gift viewing has ended. Your order reference remains available for support.', tone: 'archived' };
+  }
+  if (!captured && !order.released_at && (order.kind !== 'free' || !order.personalization_locked_at)) {
+    return { stage: 'draft', label: 'Draft', helper: 'Your gift is saved. Continue when you’re ready.', tone: 'draft' };
+  }
+  const delayed = { stage: 'delayed', label: 'Delivery delayed', helper: 'Delivery is delayed due to a technical problem on our side.', tone: 'delayed' } as const;
+  if (channels.some(item => ['failed', 'uncertain', 'blocked', 'awaiting_configuration'].includes(item.status))) return delayed;
+  const start = Date.parse(order.paid_at || order.released_at || order.personalization_locked_at || order.created_at);
+  const elapsed = Number.isFinite(start) ? Math.max(0, now - start) : 0;
+  if (elapsed < 180000) return { stage: 'preparing', label: 'Preparing', helper: 'We’re preparing your gift for delivery.', tone: 'progress' };
+  if (elapsed < 300000) return { stage: 'delivering', label: 'Delivering', helper: 'Your gift is scheduled for delivery five minutes after payment confirmation.', tone: 'progress' };
+  return delayed;
+}

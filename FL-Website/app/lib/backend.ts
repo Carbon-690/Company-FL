@@ -16,6 +16,10 @@ export type DeliveryStatus = {
   job_id?: string; accepted_at?: string | null; delivered_at?: string | null; failed_at?: string | null;
   delivery_mode?: 'manual_whatsapp'; manual_sent_at?: string | null;
 };
+export type DeliveryResend = {
+  limit: number; used: number; remaining: number; timezone: string;
+  reset_at: string; cooldown_until: string | null; available_at: string; server_now: string;
+};
 export type OrderSummary = {
   id: string; reference: string; product_id: string | null; product_title: string;
   kind: string; status: string; amount_minor: number | null; currency: string | null;
@@ -28,6 +32,7 @@ export type OrderSummary = {
   source?: 'standard' | 'custom'; payment_mode?: 'test' | 'live';
   delivery?: { email?: string; whatsapp?: string };
   delivery_revision?: number; delivery_status?: DeliveryStatus[];
+  delivery_resend?: DeliveryResend;
 };
 export type PersonalizationData = {
   recipient?: string; sender?: string; message?: string; final_message?: string;
