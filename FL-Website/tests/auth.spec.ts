@@ -240,3 +240,28 @@ test('Google sign-in uses PKCE and a local callback while callback errors keep p
   await page.goto('/auth/callback');
   await expect(page.getByRole('alert')).toContainText('Google sign-in couldn’t be completed.');
 });
+
+test('Google sign-in from a custom request returns directly to its illustrated journey', async ({ page }) => {
+  await interceptSupabase(page);
+  await page.goto('/custom');
+  await page.getByRole('button', { name: 'Start a custom order', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Start a custom order', exact: true });
+  await expect(dialog.getByRole('button', { name: 'Continue with Google', exact: true })).toBeVisible();
+  const authorize = page.waitForURL(url => url.pathname === '/auth/v1/authorize');
+  await dialog.getByRole('button', { name: 'Continue with Google', exact: true }).click();
+  await authorize;
+  await page.goto('/auth/callback?code=custom-journey-test-code');
+  await expect(page).toHaveURL('http://127.0.0.1:5173/custom#request');
+  await expect(dialog.getByRole('heading', { name: 'Your idea, brought to life.', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Continue with Google', exact: true })).toHaveCount(0);
+});
+
+test('blocked session storage does not prevent Google sign-in from starting', async ({ page }) => {
+  await interceptSupabase(page);
+  await page.goto('/custom');
+  await page.getByRole('button', { name: 'Start a custom order', exact: true }).first().click();
+  await page.evaluate(() => Object.defineProperty(window, 'sessionStorage', { configurable: true, get() { throw new DOMException('Storage denied', 'SecurityError'); } }));
+  const authorize = page.waitForRequest(request => request.url().startsWith(`${backend}/auth/v1/authorize`));
+  await page.getByRole('dialog', { name: 'Start a custom order', exact: true }).getByRole('button', { name: 'Continue with Google', exact: true }).click();
+  expect(new URL((await authorize).url()).searchParams.get('provider')).toBe('google');
+});

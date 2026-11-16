@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useCatalog } from '../lib/useCatalog';
 import { giftFromProduct, giftSlug, type Gift } from '../data/gifts';
@@ -9,6 +9,38 @@ import { useStorefrontMesh } from './useStorefrontMesh';
 import { ProductLabel } from './ProductLabel';
 
 const filters = [ ['all', 'All'], ['love', 'Love'], ['birthday', 'Birthday'], ['anniversary', 'Anniversary'], ['party', 'Party'], ['sorry', 'Sorry'] ] as const;
+const searchPrompts = ['Find a gift they’ll love...', 'Make their birthday special...', 'Turn memories into gifts...'];
+
+function SearchPrompt() {
+  const [prompt, setPrompt] = useState(0);
+  const [fading, setFading] = useState(false);
+
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let fadeTimer: ReturnType<typeof setTimeout>;
+    let nextTimer: ReturnType<typeof setTimeout>;
+    function play() {
+      clearTimeout(fadeTimer);
+      clearTimeout(nextTimer);
+      setFading(false);
+      if (motion.matches) return;
+      fadeTimer = setTimeout(() => setFading(true), searchPrompts[prompt].split(' ').length * 180 + 2400);
+      nextTimer = setTimeout(() => { setPrompt(value => (value + 1) % searchPrompts.length); }, searchPrompts[prompt].split(' ').length * 180 + 2850);
+    }
+    play();
+    motion.addEventListener('change', play);
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(nextTimer);
+      motion.removeEventListener('change', play);
+    };
+  }, [prompt]);
+
+  return <span className={styles.searchPrompt} aria-hidden="true" data-fading={fading}>
+    <span className={styles.mistWords} key={prompt}>{searchPrompts[prompt].split(' ').map((word, index) => <span className={styles.mistWord} style={{ animationDelay: `${index * 180}ms` }} key={index}>{word}{' '}</span>)}</span>
+    <span className={styles.mistDot} />
+  </span>;
+}
 
 function FilterIcon({ category }: { category: string }) {
   if (category === 'love') return <HeartIcon />;
@@ -67,7 +99,10 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
   const introRef = useRef<HTMLElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const cardLineRef = useRef<HTMLSpanElement>(null);
+  const customDialogRef = useRef<HTMLDialogElement>(null);
+  const customDialogId = useId();
   const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [category, setCategory] = useState<string>('all');
   useStorefrontMesh(sectionRef);
   useEffect(() => {
@@ -167,21 +202,23 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
         <form className={styles.search} role="search" onSubmit={event => { event.preventDefault(); event.currentTarget.querySelector('input')?.focus(); }}>
           <div className={styles.searchInterior}>
             <div className={styles.searchField}>
+              <span className={styles.searchSparkle} aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.2 9.8 22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z" /></svg></span>
               <label className="sr-only" htmlFor="store-search">Search gifts</label>
-              <input id="store-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search for a gift they’ll remember..." />
+              <input id="store-search" type="search" value={query} onChange={event => setQuery(event.target.value)} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} placeholder="Search for a gift they’ll remember..." />
+              {!query && !searchFocused && <SearchPrompt />}
               {query && <button className={styles.clearSearch} type="button" aria-label="Clear search" onClick={() => setQuery('')}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm3.5 12.1-1.4 1.4-2.1-2.1-2.1 2.1-1.4-1.4 2.1-2.1-2.1-2.1 1.4-1.4 2.1 2.1 2.1-2.1 1.4 1.4-2.1 2.1 2.1 2.1Z" /></svg></button>}
             </div>
             <button className={styles.searchSubmit} type="submit" aria-label="Search gifts"><SearchIcon /></button>
           </div>
         </form>
         <div className={styles.filterScroll}><div className={styles.filters} aria-label="Gift categories">
-          {filters.map(([value, label], index) => <span key={value} className={styles.filterItem}><button type="button" aria-pressed={category === value} className={category === value ? styles.active : undefined} onClick={() => setCategory(value)}><FilterIcon category={value} /><span>{label}</span></button>{index === 0 && <Link to="/custom"><PencilIcon /><span>Custom order</span></Link>}</span>)}
+          {filters.map(([value, label], index) => <span key={value} className={styles.filterItem}><button type="button" aria-pressed={category === value} className={category === value ? styles.active : undefined} onClick={() => setCategory(value)}><FilterIcon category={value} /><span>{label}</span></button>{index === 0 && <Link to="/custom" aria-haspopup="dialog" onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); customDialogRef.current?.showModal(); } }}><PencilIcon /><span>Custom order</span></Link>}</span>)}
         </div></div>
         <span className={styles.cardColorLine} ref={cardLineRef} aria-hidden="true" />
       </div>
       <p className="sr-only" aria-live="polite">{visible.length} {visible.length === 1 ? 'gift' : 'gifts'} shown.</p>
       <div className={styles.results}>
-        {visible.length ? <div className={styles.grid}>{visible.map(gift => <GiftCard gift={gift} key={gift.id} />)}</div> : <div className={styles.empty}>
+        {visible.length ? <div className={styles.grid}>{visible.map(gift => <GiftCard gift={gift} key={gift.id} />)}</div> : <div className={styles.empty} data-store-empty>
           <img className={styles.emptyIcon} src="/assets/storefront-custom-gift.webp" alt="" aria-hidden="true" width="112" height="112" />
           <h3>{loading ? 'Loading gifts…' : error ? 'The gift store is temporarily unavailable.' : 'Couldn’t find the right gift?'}</h3>
           <p>If you have something more personal in mind, we can create it for you through a custom order.</p>
@@ -190,5 +227,15 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
         </div>}
       </div>
     </div>
+    <dialog ref={customDialogRef} className={styles.customDialog} aria-labelledby={`${customDialogId}-title`} aria-describedby={`${customDialogId}-description`} onClick={event => { if (event.target === event.currentTarget) { const bounds = event.currentTarget.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) event.currentTarget.close(); } }}>
+      <div className={styles.customDialogIcon} aria-hidden="true"><PencilIcon /></div>
+      <p className={styles.customDialogEyebrow}>MADE FOR YOUR MOMENT</p>
+      <h2 id={`${customDialogId}-title`}>Create something <em>personal?</em></h2>
+      <p id={`${customDialogId}-description`} className={styles.customDialogDescription}>Have an idea in mind? Explore custom orders and let’s bring it to life together.</p>
+      <div className={styles.customDialogActions}>
+        <button type="button" onClick={() => customDialogRef.current?.close()}>Keep browsing</button>
+        <Link to="/custom">Continue to custom orders <span aria-hidden="true">→</span></Link>
+      </div>
+    </dialog>
   </section>;
 }

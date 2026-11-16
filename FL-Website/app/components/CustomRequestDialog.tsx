@@ -1,184 +1,220 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
-import { ArrowIcon, CloseIcon, GiftIcon } from './icons';
+import { CloseIcon, GiftIcon } from './icons';
 import { SignInForm } from './SignInForm';
-import { backendRequest, type CustomTicket } from '../lib/backend';
+import { ProcessIllustration, TicketArtwork } from './CustomRequestArtwork';
 import { getWhatsAppSupportUrl } from '../config/support';
+import { clearCustomRequestSession, getCustomRequestSession, pendingCustomRequest, saveCustomRequest, type CustomRequestSession } from '../lib/custom-request-session.client';
 import styles from './CustomRequestDialog.module.css';
 
-type RequestStep = 'account' | 'terms' | 'ticket' | 'handoff';
-const steps: RequestStep[] = ['account', 'terms', 'ticket', 'handoff'];
-const stepLabels = ['Account', 'Process', 'Ticket', 'Handoff'];
-
+type View = 'process' | 'fading' | 'ticket' | 'confirmation' | 'error';
+const process = [
+  { kind: 'conversation', title: 'Share your idea.', detail: 'Tell us what you have in mind on WhatsApp.' },
+  { kind: 'plan', title: 'Agree the details.', detail: 'We confirm the scope, price, timing, and revisions together.' },
+  { kind: 'create', title: 'Create and review.', detail: 'We make your gift, and you review and approve it.' },
+  { kind: 'gift', title: 'Receive and share.', detail: 'Your finished gift is delivered, ready to share.' },
+] as const;
+function preparedMessage(session: CustomRequestSession) {
+  return `Hi Forever Link! I’d like to discuss a custom gift.\nRequest: ${session.reference}${session.username ? `\nUsername: @${session.username}` : ''}`;
+}
+function WhatsAppIcon() {
+  return <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm.029 18.88c-1.161 0-2.305-.292-3.318-.844l-3.677.964.984-3.595c-.607-1.052-.927-2.246-.926-3.468.001-3.825 3.113-6.937 6.937-6.937 1.856.001 3.598.723 4.907 2.034 1.31 1.311 2.031 3.054 2.03 4.908-.001 3.825-3.113 6.938-6.937 6.938z" /></svg>;
+}
+function TermsSheet({ onClose, onAccept, trigger }: { onClose: () => void; onAccept: () => void; trigger: HTMLButtonElement | null }) {
+  const sheet = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const element = sheet.current!; element.showModal(); return () => { element.close(); trigger?.focus(); }; }, [trigger]);
+  return <dialog ref={sheet} className={styles.termsSheet} aria-label="Terms and Conditions" onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }} onKeyDown={event => {
+    event.stopPropagation();
+    if (event.key !== 'Tab') return;
+    const controls = event.currentTarget.querySelectorAll<HTMLElement>('button, a[href]');
+    const first = controls[0], last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  }}>
+    <div className={styles.termsHeading}><h2>Terms &amp; <em>Conditions</em></h2><button className={styles.close} type="button" aria-label="Close terms" onClick={onClose}><CloseIcon /></button></div>
+    <div className={styles.termsCopy}>
+      <p><strong>1. No upfront payment:</strong> Creating a custom gift request ticket is free. Scope, price, timing, and payment are agreed before design begins.</p>
+      <p><strong>2. Collaborative review:</strong> We agree the included revisions and approval process with you before creating your gift.</p>
+      <p><strong>3. WhatsApp consultation:</strong> Continue to WhatsApp with your saved reference to discuss your idea. You choose when to send the prepared message.</p>
+      <Link to="/terms-and-conditions.html" target="_blank" rel="noreferrer">Read full Terms and Conditions</Link>
+    </div>
+    <div className={styles.termsActions}><button className={styles.primary} type="button" onClick={onAccept}>Agree &amp; Close</button><button className={styles.outline} type="button" onClick={onClose}>Close</button></div>
+  </dialog>;
+}
 export function CustomRequestDialog({ onClose, trigger }: { onClose: () => void; trigger: HTMLButtonElement | null }) {
-  const { user, loading } = useAuth();
+  const { user, profile, loading } = useAuth();
+  const userId = user?.id;
+  const activeUser = useRef(userId);
+  activeUser.current = userId;
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const message = useRef<HTMLTextAreaElement>(null);
-  const [step, setStep] = useState<RequestStep>('account');
+  const viewport = useRef<HTMLDivElement>(null);
+  const referenceInput = useRef<HTMLInputElement>(null);
+  const termsButton = useRef<HTMLButtonElement>(null);
+  const [owner, setOwner] = useState<string>();
+  const [view, setView] = useState<View>('process');
   const [accepted, setAccepted] = useState(false);
-  const [brief, setBrief] = useState('');
-  const [ticket, setTicket] = useState<CustomTicket | null>(null);
-  const [username, setUsername] = useState('');
-  const [creating, setCreating] = useState(false);
-  const requestKey = useRef<string | null>(null);
-  const handoffMessage = ticket ? `${username ? `Username : ${username}\n` : ''}Request : ${ticket.reference}` : '';
-  const whatsAppUrl = getWhatsAppSupportUrl(import.meta.env.VITE_WHATSAPP_BUSINESS_NUMBER, handoffMessage);
+  const [termsOpen, setTermsOpen] = useState(false);
+  const [session, setSession] = useState<CustomRequestSession | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [slowSave, setSlowSave] = useState(false);
+  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState(false);
-  const [direction, setDirection] = useState<'forward' | 'back'>('forward');
+  const [copyFallback, setCopyFallback] = useState(false);
+  const run = useRef(0);
+  const busy = useRef(false);
+  const timers = useRef<Set<number>>(new Set());
   const exitAnimation = useRef<Animation | null>(null);
-  const previousStep = useRef(step);
-  const stepIndex = steps.indexOf(step);
-
+  const dismissed = useRef(false);
+  const account = loading || !user;
+  const currentView = owner === userId ? view : 'process';
+  const ticketView = currentView === 'ticket' || currentView === 'error';
+  const labels = account ? ['Account', 'Process', 'Ticket', 'Handoff'] : ['Process', 'Ticket', 'Handoff'];
+  const currentIndex = account ? 0 : currentView === 'confirmation' ? 2 : ticketView ? 1 : 0;
+  const whatsAppUrl = session?.reference ? getWhatsAppSupportUrl(import.meta.env.VITE_WHATSAPP_BUSINESS_NUMBER, preparedMessage(session)) : null;
+  function cancelTransition() {
+    run.current++;
+    busy.current = false;
+    timers.current.forEach(window.clearTimeout);
+    timers.current.clear();
+  }
+  function schedule(callback: () => void, delay: number) {
+    const timer = window.setTimeout(() => { timers.current.delete(timer); callback(); }, delay);
+    timers.current.add(timer);
+  }
   useEffect(() => {
     const element = dialog.current!;
     const previousOverflow = document.body.style.overflow;
+    dismissed.current = false;
     element.showModal();
     document.body.style.overflow = 'hidden';
     close.current?.focus();
     return () => {
-      exitAnimation.current?.cancel();
-      element.close();
-      document.body.style.overflow = previousOverflow;
-      trigger?.focus({ preventScroll: true });
+      dismissed.current = true; cancelTransition(); exitAnimation.current?.cancel(); element.close();
+      document.body.style.overflow = previousOverflow; trigger?.focus({ preventScroll: true });
     };
   }, [trigger]);
-
   useEffect(() => {
-    if (previousStep.current === step) return;
-    previousStep.current = step;
-    heading.current?.focus();
-    dialog.current?.scrollTo({ top: 0 });
-  }, [step]);
-
-  function goTo(next: RequestStep) {
-    setDirection(steps.indexOf(next) < stepIndex ? 'back' : 'forward');
-    setNotice('');
-    setCopied(false);
-    setStep(next);
-  }
-
+    cancelTransition();
+    setOwner(userId); setAccepted(false); setTermsOpen(false); setError(''); setNotice(''); setCopied(false); setCopyFallback(false); setRevealed(false); setSlowSave(false);
+    if (!userId) { setSession(null); setView('process'); return; }
+    const saved = getCustomRequestSession(userId);
+    setSession(saved); setView(saved?.reference ? 'confirmation' : 'process');
+    // Recover pending saves without restarting automatic navigation after a dismissal.
+    const pending = pendingCustomRequest(userId);
+    if (!pending) return;
+    let active = true;
+    setAccepted(true); setView('ticket');
+    pending.then(value => { if (active) { setSession(value); setView('confirmation'); } }).catch(failure => {
+      if (active) { setError(failure instanceof Error ? failure.message : 'Please try saving again.'); setView('error'); }
+    });
+    return () => { active = false; };
+  }, [userId]);
+  const previousScreen = useRef(account ? 'account' : currentView);
+  useEffect(() => {
+    const screen = account ? 'account' : currentView;
+    if (screen === previousScreen.current) return;
+    previousScreen.current = screen;
+    if (screen !== 'fading') { heading.current?.focus({ preventScroll: true }); viewport.current?.scrollTo({ top: 0 }); }
+  }, [account, currentView]);
   function requestClose() {
-    if (exitAnimation.current) return;
+    if (dismissed.current) return;
+    dismissed.current = true; cancelTransition();
     const element = dialog.current;
-    if (!element || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      onClose();
-      return;
-    }
+    if (!element || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { onClose(); return; }
     element.dataset.closing = 'true';
-    const animation = element.animate([
-      { opacity: 1, transform: 'translateY(0) scale(1)' },
-      { opacity: 0, transform: 'translateY(8px) scale(.99)' },
-    ], { duration: 180, easing: 'ease-in', fill: 'forwards' });
-    exitAnimation.current = animation;
-    animation.onfinish = onClose;
+    const animation = element.animate([{ opacity: 1, transform: 'translateY(0) scale(1)' }, { opacity: 0, transform: 'translateY(8px) scale(.99)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
+    exitAnimation.current = animation; animation.onfinish = onClose;
   }
-
   async function createTicket() {
-    if (!accepted || !brief.trim() || !user || creating) return;
-    setCreating(true); setNotice('');
+    if (!userId || !accepted || busy.current || dismissed.current) return;
+    cancelTransition(); busy.current = true;
+    const attempt = run.current;
+    const started = performance.now();
+    const valid = () => run.current === attempt && !dismissed.current && activeUser.current === userId;
+    setView('fading'); setRevealed(false); setSlowSave(false); setError(''); setNotice('');
+    schedule(() => { if (valid()) setView('ticket'); }, 500);
+    schedule(() => { if (valid()) setSlowSave(true); }, 3000);
     try {
-      requestKey.current ??= crypto.randomUUID();
-      const result = await backendRequest<{ ticket: CustomTicket; username: string | null }>('custom.create', { request_key: requestKey.current, terms_version: '2026-11-09', accepted: true, brief: brief.trim() });
-      setTicket(result.ticket); setUsername(result.username || ''); goTo('ticket');
-    } catch (failure) { setNotice(failure instanceof Error ? failure.message : 'Your request could not be saved. Please try again.'); }
-    finally { setCreating(false); }
+      const saved = await saveCustomRequest(userId);
+      if (!valid()) return;
+      setSession(saved);
+      schedule(() => {
+        if (!valid()) return;
+        setRevealed(true); setSlowSave(false);
+        schedule(() => {
+          if (!valid()) return;
+          busy.current = false; setView('confirmation');
+          const url = getWhatsAppSupportUrl(import.meta.env.VITE_WHATSAPP_BUSINESS_NUMBER, preparedMessage(saved));
+          if (url && document.visibilityState === 'visible') {
+            try { window.location.assign(url); } catch { setNotice('Your ticket is saved. Use Open WhatsApp to continue.'); }
+          }
+        }, Math.max(1000, 4000 - (performance.now() - started)));
+      }, Math.max(0, 3000 - (performance.now() - started)));
+    } catch (failure) {
+      if (!valid()) return;
+      cancelTransition(); setError(failure instanceof Error ? failure.message : 'Please try saving again.'); setView('error');
+    }
   }
-
-  async function copyMessage() {
-    setNotice('');
-    setCopied(false);
+  async function copyReference() {
+    if (!session?.reference) return;
+    setNotice(''); setCopied(false);
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
-      await navigator.clipboard.writeText(handoffMessage);
-      setCopied(true);
-      setNotice('Message copied. It has not been sent.');
-    } catch {
-      setNotice('Couldn’t copy automatically. Select and copy the message below.');
-      message.current?.focus();
-      message.current?.select();
-    }
+      await navigator.clipboard.writeText(session.reference);
+      setCopied(true); setCopyFallback(false); setNotice('Ticket reference copied.');
+    } catch { setCopyFallback(true); setNotice('Couldn’t copy automatically. Select and copy your reference below.'); }
   }
-
-  return <dialog ref={dialog} className={styles.dialog} aria-label="Start a custom order" aria-describedby={`${id}-preview-note`}
+  useEffect(() => { if (copyFallback) { referenceInput.current?.focus(); referenceInput.current?.select(); } }, [copyFallback]);
+  function closeTerms() { setTermsOpen(false); }
+  return <dialog ref={dialog} className={styles.dialog} aria-label="Start a custom order" aria-describedby={`${id}-description`}
     onCancel={event => { event.preventDefault(); requestClose(); }}
     onClick={event => {
       if (event.target !== event.currentTarget) return;
-      const bounds = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) requestClose();
+      const box = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) requestClose();
     }}
     onKeyDown={event => {
-      if (event.key !== 'Tab') return;
-      const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href]');
+      if (event.key !== 'Tab' || termsOpen) return;
+      const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href], textarea:not(:disabled)')].filter(element => element.getClientRects().length && !element.closest('[inert]'));
       const first = controls[0], last = controls[controls.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }}>
-    <div className={styles.top}>
-      <span className={styles.previewLabel}><span aria-hidden="true" />CUSTOM REQUEST</span>
-      <button ref={close} className={styles.close} type="button" aria-label="Close custom order request" onClick={requestClose}><CloseIcon /></button>
-    </div>
-    <p id={`${id}-preview-note`} className={styles.previewNote}>Your request is saved to your account after you accept the terms and create a ticket.</p>
-    <ol className={styles.progress} aria-label="Request progress">
-      {steps.map((item, index) => <li key={item} aria-current={step === item ? 'step' : undefined} data-complete={index < stepIndex}>
-        <span className={styles.stepNumber} aria-hidden="true">{index < stepIndex ? '✓' : index + 1}</span><span>{stepLabels[index]}</span>
-      </li>)}
-    </ol>
-    <div key={step} className={styles.content} data-direction={direction}>
-      {step !== 'account' && <button className={styles.back} type="button" onClick={() => goTo(steps[stepIndex - 1])}><ArrowIcon />Back</button>}
-      {step === 'account' ? <>
-        <span className={styles.illustration} aria-hidden="true"><GiftIcon /></span>
-        <p className={styles.eyebrow}>MADE JUST FOR YOU</p>
+    <header className={styles.header}>
+      <div className={styles.top}><div><span className={styles.eyebrowLabel}><span aria-hidden="true" />CUSTOM REQUEST</span><p id={`${id}-description`} className={styles.headerNote}>Your request is saved to your account after you accept the terms and create a ticket.</p></div><button ref={close} className={styles.close} type="button" aria-label="Close custom order request" onClick={requestClose}><CloseIcon /></button></div>
+      <ol className={styles.progress} aria-label="Request progress">{labels.map((label, index) => <li key={label} aria-current={index === currentIndex ? 'step' : undefined} data-complete={index < currentIndex}><span className={styles.stepNumber} aria-hidden="true">{index < currentIndex ? '✓' : index + 1}</span><span>{label}</span></li>)}</ol>
+    </header>
+    <div ref={viewport} className={styles.viewport}>
+      {account ? <section className={styles.account}>
+        <span className={styles.badge} aria-hidden="true"><GiftIcon /></span><p className={styles.eyebrow}>MADE JUST FOR YOU</p>
         <h2 ref={heading} tabIndex={-1}>A little closer<br /><em>to your idea.</em></h2>
         <p className={styles.description}>Custom orders begin with an account, so your request and its progress have a home.</p>
-        <div className={styles.accountActions}>
-          {loading ? <p role="status">Checking your account…</p> : user ? <>
-            <p className={styles.description}>Signed in as <strong>{user.email}</strong>.</p>
-            <Link className={styles.accountButton} to="/account" onClick={requestClose}>Manage your account<ArrowIcon /></Link>
-          </> : <SignInForm />}
-        </div>
-        <p className={styles.localExplanation}>Sign in to keep your request, agreed scope, payments, and progress together.</p>
-      </> : step === 'terms' ? <>
-        <p className={styles.eyebrow}>BEFORE YOUR IDEA TAKES SHAPE</p>
-        <h2 ref={heading} tabIndex={-1}>A few things,<br /><em>before we begin.</em></h2>
-        <p className={styles.description}>Here’s how a custom creation comes together.</p>
-        <p className={styles.summaryLabel}>Read the process below and the linked terms before creating your ticket.</p>
-        <ul className={styles.process}>
-          <li><strong>First, a conversation.</strong><span>Discuss your idea on WhatsApp. Scope, price, timing and revisions are agreed for your ticket.</span></li>
-          <li><strong>Then, an agreed scope.</strong><span>Review and accept your quote and revision terms in your account. Payment collection and gift creation are being prepared; a request does not purchase or create a gift.</span></li>
-          <li><strong>Your approval comes first.</strong><span>When a real design is ready, record your approval in your account before it can be released.</span></li>
-          <li><strong>A little time, together.</strong><span>Hosting starts when your finished gift is released, for the period agreed in your order.</span></li>
-        </ul>
-        <label className={styles.brief}>Tell us about your idea<textarea maxLength={3000} rows={4} required value={brief} onChange={event => setBrief(event.target.value)} placeholder="The occasion, recipient, feeling and anything you would like included…" /></label>
-        <label className={styles.acceptance}><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} /><span>I agree to the process above and the <Link to="/terms-and-conditions.html" target="_blank" rel="noreferrer">Terms and Conditions</Link>.</span></label>
-      </> : step === 'ticket' ? <>
-        <span className={styles.ticketMark} aria-hidden="true">✓</span>
-        <p className={styles.eyebrow}>YOUR REQUEST IS SAVED</p>
-        <h2 ref={heading} tabIndex={-1}>Your idea has<br /><em>a little reference.</em></h2>
-        <p className={styles.description}>Your ticket connects this request with your WhatsApp conversation. You can return to it from your account.</p>
-        <div className={styles.ticket}><span>YOUR TICKET</span><strong>{ticket?.reference}</strong>{username && <small>Username: {username}</small>}</div>
-        <p className={styles.messageIntro}>Use this message to begin your consultation.</p>
-      </> : <>
-        <p className={styles.eyebrow}>FROM AN IDEA TO A CONVERSATION</p>
-        <h2 ref={heading} tabIndex={-1}>Your conversation<br /><em>starts here.</em></h2>
-        <p className={styles.description}>Continue to the official Forever Link WhatsApp chat with your username and ticket ready to send.</p>
-        <p className={styles.handoffNote}>{whatsAppUrl ? 'Opening WhatsApp prepares the message. You choose when to send it.' : 'The WhatsApp contact is being configured. Your ticket is saved in your account.'}</p>{whatsAppUrl && <a className={styles.accountButton} href={whatsAppUrl} target="_blank" rel="noopener noreferrer">Open WhatsApp<ArrowIcon /></a>}<Link className={styles.accountButton} to="/account#custom-requests" onClick={requestClose}>View my requests<ArrowIcon /></Link>
-      </>}
-      {(step === 'ticket' || step === 'handoff') && <div className={styles.messageArea}>
-        <label htmlFor={`${id}-message`}>WhatsApp message</label>
-        <textarea ref={message} id={`${id}-message`} value={handoffMessage} readOnly spellCheck={false} rows={3} />
-        <button className={styles.copyButton} type="button" onClick={copyMessage} data-copied={copied}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">{copied ? <path d="m5 12 4 4L19 6" /> : <><rect x="8" y="8" width="12" height="13" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></>}</svg>{copied ? 'Copied' : 'Copy message'}</button>
-      </div>}
-      <p className={styles.notice} role="status">{notice}</p>
-      {step === 'account' ? <button className={styles.primary} type="button" disabled={!user || loading} onClick={() => { if (user) goTo('terms'); }}>Continue to process<ArrowIcon /></button>
-        : step === 'terms' ? <button className={styles.primary} type="button" disabled={!accepted || !brief.trim() || creating || !user} onClick={() => void createTicket()}>{creating ? 'Saving your request…' : 'Create my ticket'}<ArrowIcon /></button>
-        : step === 'ticket' ? <button className={styles.primary} type="button" onClick={() => goTo('handoff')}>Continue on WhatsApp<ArrowIcon /></button>
-        : <button className={styles.primary} type="button" onClick={requestClose}>Back to custom gifts<ArrowIcon /></button>}
-      <p className={styles.footnote}>{ticket ? 'Your ticket stays in your account when you close this window.' : 'No payment is required to create a consultation ticket.'}</p>
+        <div className={styles.signIn}>{loading ? <p role="status">Checking your account…</p> : <SignInForm />}</div>
+        <p className={styles.footnote}>Sign in to keep your request, agreed scope, payments, and progress together.</p><p className={styles.footnote}>No payment is collected at this step.</p>
+      </section> : currentView === 'process' || currentView === 'fading' ? <section className={styles.processView} data-exiting={currentView === 'fading'} inert={currentView === 'fading'}>
+        <p className={styles.eyebrow}>HOW IT WORKS</p><h2 ref={heading} tabIndex={-1}>Your idea, <em>brought to life.</em></h2>
+        <ol className={styles.process} aria-label="How your custom gift is made">{process.map(item => <li key={item.kind}><span className={styles.processArt}><ProcessIllustration kind={item.kind} /></span><div><h3>{item.title}</h3><p>{item.detail}</p></div></li>)}</ol>
+        <div className={styles.acceptance}><input id={`${id}-terms`} type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} /><span><label htmlFor={`${id}-terms`}>I agree to the </label><button ref={termsButton} type="button" onClick={() => setTermsOpen(true)}>Terms and Conditions</button>.</span></div>
+        <button className={styles.primary} type="button" disabled={!accepted || currentView === 'fading'} onClick={() => void createTicket()}><WhatsAppIcon />Continue on WhatsApp</button><p className={styles.footnote}>No payment is collected at this step.</p>
+      </section> : ticketView ? <section className={styles.ticketView} aria-busy={currentView === 'ticket'}>
+        <TicketArtwork username={session?.username || profile?.username || ''} reference={session?.reference || null} revealed={revealed} saving={currentView === 'ticket' && !revealed} />
+        <div className={styles.ticketStatus} role="status"><h2 ref={heading} tabIndex={-1}>{currentView === 'error' ? 'Ticket creation paused' : revealed ? whatsAppUrl ? 'Opening WhatsApp…' : 'Your ticket is saved.' : 'Creating your request ticket…'}</h2><p>{currentView === 'error' ? 'WhatsApp handoff was not started.' : revealed ? `Reference ${session?.reference} saved to your account` : slowSave ? 'Still saving your reference, just a moment…' : 'Saving your custom request to your account'}</p></div>
+        {currentView === 'error' && <div className={styles.errorCard} role="alert"><strong>Couldn’t save your request ticket</strong><p>{error}</p><p>Please try again before opening WhatsApp so your reference is saved.</p><button className={styles.primary} type="button" onClick={() => void createTicket()}>Try Again</button></div>}
+      </section> : <section className={styles.confirmation}>
+        <span className={styles.badge} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 13 4 4L19 7" /></svg></span><p className={styles.eyebrow}>TICKET SAVED</p><h2 ref={heading} tabIndex={-1}>Ready to <em>chat with us.</em></h2><p className={styles.description}>Your custom gift request is saved. Continue in WhatsApp to share your idea—your reference is pre-filled.</p>
+        <div className={styles.savedReference}><div><span>Saved Reference</span><strong>{session?.reference}</strong></div><button className={styles.copy} type="button" aria-label="Copy ticket reference" onClick={() => void copyReference()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>{copied ? 'Copied' : 'Copy'}</button></div>
+        {whatsAppUrl ? <a className={styles.primary} href={whatsAppUrl} referrerPolicy="no-referrer"><WhatsAppIcon />Open WhatsApp</a> : <p className={styles.contactNotice}>The WhatsApp contact is being configured. Your ticket is saved in your account.</p>}
+        <p className={styles.footnote}>Returning or retrying reuses <span className={styles.inlineReference}>{session?.reference}</span>.</p>
+        {copyFallback && <label className={styles.fallbackReference}>Saved reference<input ref={referenceInput} value={session?.reference || ''} readOnly /></label>}
+        <p className={styles.notice} role="status">{notice}</p>
+        <div className={styles.confirmationLinks}><Link to="/account#custom-requests" onClick={requestClose}>View my requests</Link><button type="button" onClick={() => { if (userId) clearCustomRequestSession(userId); setSession(null); setAccepted(false); setRevealed(false); setCopied(false); setCopyFallback(false); setNotice(''); setView('process'); }}>Start a new request</button></div>
+      </section>}
     </div>
+    {termsOpen && <TermsSheet trigger={termsButton.current} onClose={closeTerms} onAccept={() => { setAccepted(true); closeTerms(); }} />}
   </dialog>;
 }

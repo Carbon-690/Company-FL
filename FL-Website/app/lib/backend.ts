@@ -28,6 +28,7 @@ export type OrderSummary = {
   fulfilment_status?: string; hosting_active?: boolean; artifact_available?: boolean; released_at?: string | null;
   retention_until?: string | null; content_deleted_at?: string | null; can_manage?: boolean;
   personalization_locked_at?: string | null; hosting_value?: number; hosting_unit?: 'hours' | 'months';
+  hosting_months?: number | null; hosting_hours?: number | null;
   template_key?: string; template_version?: number;
   source?: 'standard' | 'custom'; payment_mode?: 'test' | 'live';
   delivery?: { email?: string; whatsapp?: string };
@@ -48,6 +49,8 @@ export type PaymentSummary = {
   id: string; order_id: string; amount_minor: number; currency: string;
   status: string; purpose: string; created_at?: string; provider_order_id?: string | null;
   provider_mode?: 'test' | 'live'; setup_state?: 'creating' | 'ready' | 'unknown' | 'failed';
+  paid_at?: string | null; captured_at?: string | null;
+  receipt_reference?: string | null; provider_payment_id?: string | null;
 };
 export type CustomTicket = {
   id: string; reference: string; status: string; created_at: string;
@@ -88,16 +91,21 @@ function guestCapability() {
   return value;
 }
 
-export async function backendRequest<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
+export type BackendRequestOptions = { guestToken?: string; expectedUserId?: string };
+export async function backendRequest<T>(action: string, payload: Record<string, unknown> = {}, options: BackendRequestOptions = {}): Promise<T> {
   const url = import.meta.env.VITE_SUPABASE_URL;
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key || typeof window === 'undefined') throw new Error('This service is being set up. Please try again later.');
   const { supabase } = await getClient();
   const { data, error } = await supabase.auth.getSession();
   if (error) throw new Error('Your session could not be checked. Please sign in again.');
+  if (options.expectedUserId && data.session?.user.id !== options.expectedUserId) throw new Error('Your account changed. Please start the request again.');
   const headers: Record<string, string> = { apikey: key, 'content-type': 'application/json' };
   if (data.session?.access_token) headers.authorization = `Bearer ${data.session.access_token}`;
-  if (['checkout.create', 'checkout.status', 'support.create'].includes(action)) {
+  if (options.guestToken) {
+    if (!/^[a-f0-9]{64}$/.test(options.guestToken)) throw new Error('This private order access key is invalid.');
+    headers['x-fl-guest-token'] = options.guestToken;
+  } else if (['checkout.create', 'checkout.status', 'support.create'].includes(action)) {
     try { headers['x-fl-guest-token'] = guestCapability(); }
     catch { throw new Error('Allow storage for this site before continuing.'); }
   }

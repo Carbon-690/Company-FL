@@ -110,6 +110,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = useCallback(async () => {
     const client = await getClient();
+    try {
+      if (/^\/personalise\/[^/?#]+$/.test(window.location.pathname)) {
+        window.sessionStorage.setItem('foreverlink:auth-return', window.location.pathname);
+      } else if (window.location.pathname === '/custom' && window.location.hash === '#request') {
+        window.sessionStorage.setItem('foreverlink:auth-return', '/custom#request');
+      } else window.sessionStorage.removeItem('foreverlink:auth-return');
+    } catch { /* Sign-in can still proceed to the account when session storage is unavailable. */ }
     const { error: failure } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/auth/callback` } });
     if (failure) throw authFailure(failure, 'Google sign-in couldn’t start. Please try again.');
   }, []);

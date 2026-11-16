@@ -12,6 +12,7 @@ export const fields:Record<string,string[]>={
   'admin.delivery.reconcile':['job_id','outcome','provider_reference','accepted_at','evidence'],
   'catalog.list':[], 'orders.list':[], 'orders.get':['order_id'], 'orders.draft':['product_id','request_key','personalization','delivery'], 'orders.cancel':['order_id'],
   'checkout.create':['product_id','request_key','personalization','delivery'], 'checkout.status':['order_id'],
+  'checkout.resume':['order_id'], 'checkout.claim':['order_id'], 'checkout.delivery':['order_id','delivery','request_key'],
   'personalizations.get':['order_id'],'personalizations.update':['order_id','data','schema_version','pin'],'personalizations.lock':['order_id'], 'personalizations.pin':['order_id','pin'],
   'uploads.prepare':['order_id','filename','content_type','size_bytes'],'uploads.complete':['order_id','upload_id'],'uploads.read':['order_id','upload_id'],'uploads.delete':['order_id','upload_id'],
   'transfers.create':['order_id'],'transfers.redeem':['code'],'transfers.revoke':['order_id'],
@@ -37,6 +38,9 @@ export const fields:Record<string,string[]>={
   'payments.status':['order_id'],'payments.begin':['order_id','purpose'],'payments.verify':['order_id','purpose','razorpay_order_id','razorpay_payment_id','razorpay_signature'],
 };
 export const publicActions=new Set(['catalog.list','reviews.list','reviews.featured','checkout.status']);
+// These actions still require either a verified account or an order capability.
+// SQL authorizes the exact order; a guest token never grants account/admin access.
+export const guestActions=new Set(['checkout.create','checkout.resume','checkout.delivery','orders.cancel','personalizations.get','personalizations.update','personalizations.lock','uploads.prepare','uploads.complete','uploads.read','uploads.delete','delivery.update','delivery.resend','payments.begin','payments.status','payments.verify','gifts.prepare','gifts.link']);
 export function object(value:unknown):Payload {
   if(!value||typeof value!=='object'||Array.isArray(value)) fail(400,'INVALID_REQUEST','A JSON object is required.'); return value as Payload;
 }
@@ -72,9 +76,9 @@ export function normalize(action:string,input:Payload):Payload {
     if(!Array.isArray(p.channels)||p.channels.length>2||new Set(p.channels).size!==p.channels.length||p.channels.some(c=>!['email','whatsapp'].includes(String(c)))) fail(400,'INVALID_REQUEST','Choose email, WhatsApp, or no notification.');
     const d=object(p.delivery); for(const channel of p.channels as string[]) if(!d[channel]) fail(400,'INVALID_REQUEST','Add a valid destination for every selected channel.');
   }
-  if(action==='delivery.update'||action==='delivery.resend') {
-    if(!p.order_id||!p.request_key)fail(400,'INVALID_REQUEST','An order and request key are required.');
-    if(action==='delivery.update'&&(!p.delivery||Object.keys(object(p.delivery)).length===0))fail(400,'INVALID_REQUEST','Choose at least one valid delivery contact.');
+  if(action==='delivery.update'||action==='delivery.resend'||action==='checkout.delivery') {
+    if(!p.order_id||(action!=='checkout.delivery'&&!p.request_key))fail(400,'INVALID_REQUEST','An order and request key are required.');
+    if(action!=='delivery.resend'&&(!p.delivery||Object.keys(object(p.delivery)).length===0))fail(400,'INVALID_REQUEST','Choose at least one valid delivery contact.');
     if(action==='delivery.resend'&&!['email','whatsapp'].includes(String(p.channel)))fail(400,'INVALID_REQUEST','Choose email or WhatsApp.');
   }
   if(action==='admin.delivery.consent'||action==='admin.delivery.reconcile') {

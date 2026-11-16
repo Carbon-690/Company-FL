@@ -11,7 +11,7 @@
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc --noEmit",
     "test:e2e": "playwright test",
-    "test:backend": "node --test --test-isolation=none tests/backend-api.test.ts tests/catalog-media-api.test.ts tests/catalog-lifecycle-api.test.ts tests/catalog-artwork-import.test.ts tests/gift-api.test.ts tests/product-gift-api.test.ts tests/payments-api.test.ts tests/payment-handler.test.ts tests/gift-delivery-messages.test.ts tests/gift-delivery-worker.test.ts tests/product-reviews-api.test.ts tests/legacy-reviews-import.test.ts",
+    "test:backend": "node --test --test-isolation=none tests/backend-api.test.ts tests/catalog-media-api.test.ts tests/catalog-lifecycle-api.test.ts tests/catalog-artwork-import.test.ts tests/gift-api.test.ts tests/product-gift-api.test.ts tests/payments-api.test.ts tests/payment-handler.test.ts tests/gift-delivery-messages.test.ts tests/gift-delivery-worker.test.ts tests/product-reviews-api.test.ts tests/legacy-reviews-import.test.ts tests/guest-journey-api.test.ts tests/order-delivery-state.test.ts",
     "typecheck:backend": "tsc -p supabase/functions/tsconfig.json",
     "gifts:local": "node local-gifts/manage.mjs up",
     "gifts:local:setup": "node local-gifts/manage.mjs setup",
@@ -25,6 +25,7 @@
     "@supabase/supabase-js": "^2.119.0",
     "gsap": "3.12.2",
     "isbot": "^5.1.31",
+    "jspdf": "^4.2.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router": "^7.9.5"

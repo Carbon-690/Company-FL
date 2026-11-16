@@ -66,16 +66,14 @@ async function setup(page: Page, options: { flow?: Flow; locked?: boolean; initi
   return { account, commands, errors, setPayment: (next: Payment) => { payment = next; }, scriptRequests: () => scriptRequests };
 }
 
-test('locked personalization continues to a clear final summary and server-confirmed test checkout', async ({ page }) => {
-  const { commands, errors } = await setup(page, { locked: false });
-  await page.goto('/gifts/melody-secret');
-  await page.getByRole('button', { name: 'Personalize this gift', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Start my personalization' }).click();
-  await expect(dialog.getByRole('button', { name: 'Pay in test mode' })).toHaveCount(0);
-  await dialog.getByRole('checkbox').check();
-  await dialog.getByRole('button', { name: 'Lock reviewed content' }).click();
-  const checkout = dialog.getByRole('region', { name: 'Review and payment' });
+test('account locking opens the final summary and server-confirmed test checkout', async ({ page }) => {
+  const { account, commands, errors } = await setup(page, { locked: false });
+  const card = await account();
+  await expect(card.getByRole('button', { name: 'Pay in test mode' })).toHaveCount(0);
+  await card.getByText('Edit personalization', { exact: true }).click();
+  await card.getByRole('checkbox').check();
+  await card.getByRole('button', { name: 'Lock reviewed content' }).click();
+  const checkout = card.getByRole('region', { name: 'Review and payment' });
   await expect(checkout).toContainText('FL-O-CHECKOUT');
   await expect(checkout).toContainText('₹69');
   await expect(checkout).toContainText('12 months');
@@ -90,64 +88,46 @@ test('locked personalization continues to a clear final summary and server-confi
   await checkout.screenshot({ path: `/tmp/checkout-confirmed-${test.info().project.name}.png` });
 });
 
-test('native dialog yields to an external checkout overlay and restores after dismissal and confirmation', async ({ page }) => {
-  const state = await setup(page, { flow: 'overlay' });
-  await page.goto('/gifts/melody-secret');
-  await page.getByRole('button', { name: 'Personalize this gift', exact: true }).click();
-  const dialog = page.locator('dialog'), checkout = dialog.getByRole('region', { name: 'Review and payment' });
-  await dialog.getByRole('button', { name: 'Start my personalization' }).click();
+test('account checkout overlay accepts pointer dismissal and a subsequent confirmed payment', async ({ page }) => {
+  const state = await setup(page, { flow: 'overlay' }), card = await state.account();
+  const checkout = card.getByRole('region', { name: 'Review and payment' });
   await checkout.getByRole('button', { name: 'Pay in test mode' }).click();
   const overlay = page.locator('#razorpay-fixture-overlay');
   await expect(overlay).toBeVisible();
-  await expect(overlay).toHaveJSProperty('parentElement', await page.locator('body').elementHandle());
-  // Use a real pointer click: z-index cannot bypass a native modal's inert
-  // siblings. An immediate provider callback would miss this browser boundary.
-  await overlay.locator('button').filter({ hasText: 'Close test checkout' }).click({ timeout: 5000 });
-  await expect(dialog).toBeVisible();
-  await expect(page.locator('dialog:modal')).toHaveCount(1);
+  await overlay.getByRole('button', { name: 'Close test checkout', exact: true }).click();
   await expect(checkout).toContainText('Checkout closed');
   await checkout.getByRole('button', { name: 'Refresh payment status' }).click();
   await checkout.getByRole('button', { name: 'Pay in test mode' }).click();
   await expect(overlay).toBeVisible();
-  await overlay.locator('button').filter({ hasText: 'Complete test payment' }).click({ timeout: 5000 });
-  await expect(page.locator('dialog:modal')).toHaveCount(1);
+  await overlay.getByRole('button', { name: 'Complete test payment', exact: true }).click();
   await expect(checkout).toContainText('Test payment confirmed');
   expect(state.commands.filter(command => command.action === 'payments.verify')).toHaveLength(1);
   expect(state.errors).toEqual([]);
 });
 
-test('native dialog restores when confirmation fails after the external checkout overlay', async ({ page }) => {
-  const state = await setup(page, { flow: 'overlay', verifyFails: true });
-  await page.goto('/gifts/melody-secret');
-  await page.getByRole('button', { name: 'Personalize this gift', exact: true }).click();
-  const dialog = page.locator('dialog'), checkout = dialog.getByRole('region', { name: 'Review and payment' });
-  await dialog.getByRole('button', { name: 'Start my personalization' }).click();
+test('account checkout preserves recovery when confirmation fails after the provider overlay', async ({ page }) => {
+  const state = await setup(page, { flow: 'overlay', verifyFails: true }), card = await state.account();
+  const checkout = card.getByRole('region', { name: 'Review and payment' });
   await checkout.getByRole('button', { name: 'Pay in test mode' }).click();
-  await page.locator('#razorpay-fixture-overlay button').filter({ hasText: 'Complete test payment' }).click({ timeout: 5000 });
-  await expect(page.locator('dialog:modal')).toHaveCount(1);
+  await page.locator('#razorpay-fixture-overlay').getByRole('button', { name: 'Complete test payment', exact: true }).click();
   await expect(checkout).toContainText('Payment confirmation is temporarily unavailable');
   await expect(checkout.getByRole('button', { name: 'Pay in test mode' })).toBeDisabled();
+  await expect(checkout.getByRole('button', { name: 'Refresh payment status' })).toBeEnabled();
   expect(state.errors).toEqual([]);
 });
 
-test('native dialog does not reopen after leaving personalization while external checkout is active', async ({ page }) => {
-  const state = await setup(page, { flow: 'overlay' });
-  await page.goto('/gifts/melody-secret');
-  await page.getByRole('button', { name: 'Personalize this gift', exact: true }).click();
-  const dialog = page.locator('dialog');
-  await dialog.getByRole('button', { name: 'Start my personalization' }).click();
-  await dialog.getByRole('button', { name: 'Pay in test mode' }).click();
+test('a late account checkout callback remains recoverable after leaving the order', async ({ page }) => {
+  const state = await setup(page, { flow: 'overlay' }), card = await state.account();
+  await card.getByRole('button', { name: 'Pay in test mode' }).click();
   await expect(page.locator('#razorpay-fixture-overlay')).toBeVisible();
-  await page.evaluate(() => document.querySelector<HTMLAnchorElement>('dialog a[href="/account"]')!.click());
-  await expect(page).toHaveURL(/\/account$/);
-  await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('article').filter({ hasText: 'FL-O-CHECKOUT' })).toBeVisible();
-  await page.locator('#razorpay-fixture-overlay button').filter({ hasText: 'Complete test payment' }).click({ timeout: 5000 });
+  // Route changes may arrive while the external provider surface is active.
+  await page.getByRole('navigation', { name: 'Account sections' }).getByRole('link', { name: 'Account settings', exact: true }).evaluate(element => (element as HTMLAnchorElement).click());
+  await expect(page).toHaveURL(/\/account#account-settings$/);
+  await page.locator('#razorpay-fixture-overlay').getByRole('button', { name: 'Complete test payment', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Account sections' }).getByRole('link', { name: 'My orders', exact: true }).click();
   await selectOrder(page);
-  const checkout = page.getByRole('article').filter({ hasText: 'FL-O-CHECKOUT' }).getByRole('region', { name: 'Review and payment' });
-  await checkout.getByRole('button', { name: 'Refresh payment status' }).click();
-  await expect(checkout).toContainText('Test payment confirmed');
-  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Review and payment' })).toContainText('Test payment confirmed');
+  expect(state.commands.filter(command => command.action === 'payments.verify')).toHaveLength(1);
   expect(state.errors).toEqual([]);
 });
 

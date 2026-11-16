@@ -29,7 +29,7 @@
 /* Establish identical geometry before hydration, including when a visitor
    follows a link before the motion bundle has loaded. Scripting-disabled
    browsers keep the ordinary, clear document flow. */
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .sequence[data-spatial-motion='pending'] .spacer { display: block; height: var(--spatial-travel); }
   .sequence[data-spatial-motion='pending'] .arrivalPin {
     position: sticky;
@@ -72,23 +72,13 @@
   .focal { width: 80vw; }
   .focal strong { font-size: clamp(39px, 11vw, 58px); }
 }
-/* Touch scrolling stays in document flow: only this small decorative surface
-   separates reviews and the store. Never transform or blur the whole catalogue. */
+/* Touch uses the same in-place arrival, with lighter decorative layers. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   @media (hover: none), (pointer: coarse) {
-    .sequence .transition {
-      display: block;
-      position: relative;
-      height: clamp(240px, 38svh, 420px);
-    }
-    .sequence .spacer { display: none; }
-    .sequence .arrivalPin { position: static; perspective: none; }
-    .stage { position: relative; height: 100%; perspective: none; transform-style: flat; }
-    .word { display: none; }
-    .picture, .focal { transform: none; transform-style: flat; will-change: auto; }
-    .picture { width: clamp(54px, 10vw, 110px); opacity: .35; }
+    .item, .focal { will-change: transform, opacity; }
+    .picture { width: clamp(74px, 20vw, 140px); }
     .picture img { filter: none; }
-    .focal { top: 50%; width: min(74vw, 600px); opacity: 1; }
+    .focal { top: 50%; width: min(74vw, 600px); }
     .focal strong { font-size: clamp(38px, 6vw, 64px); }
   }
 }

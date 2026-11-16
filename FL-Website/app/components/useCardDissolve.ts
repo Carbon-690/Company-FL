@@ -52,19 +52,19 @@ export function useCardDissolve(
     const line = lineRef.current;
     const section = controls?.closest<HTMLElement>('#store');
     if (!controls || !line || !section) return;
-    const cards = [...section.querySelectorAll<HTMLElement>('[data-gift]')];
+    const panels = [...section.querySelectorAll<HTMLElement>('[data-gift], [data-store-empty]')];
     const sequence = section.closest<HTMLElement>('[data-spatial-sequence]');
     const spacer = sequence?.querySelector<HTMLElement>('[data-spatial-spacer]');
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
     let previousTime = 0;
     let cleared = false;
-    const contributions = cards.map(() => 0);
+    const contributions = panels.map(() => 0);
     const clamp = (value: number) => Math.max(0, Math.min(1, value));
     const smooth = (value: number) => value * value * (3 - 2 * value);
     const clear = () => {
       if (!cleared) {
-        cards.forEach(card => card.style.removeProperty('--card-absorb-edge'));
+        panels.forEach(panel => panel.style.removeProperty('--card-absorb-edge'));
         line.style.opacity = '0';
         contributions.fill(0);
         cleared = true;
@@ -79,23 +79,23 @@ export function useCardDissolve(
       if (!arrived) { clear(); return; }
       cleared = false;
       const boundary = controls.getBoundingClientRect().bottom;
-      const geometry = cards.map(card => card.getBoundingClientRect());
+      const geometry = panels.map(panel => panel.getBoundingClientRect());
       const follow = motion.matches ? 1 : 1 - Math.exp(-Math.min(previousTime ? time - previousTime : 16, 64) / 85);
       previousTime = time;
       let settling = false;
       const segments: { colors: string[]; weight: number }[] = [];
-      cards.forEach((card, index) => {
+      panels.forEach((panel, index) => {
         const edge = Math.max(0, boundary - geometry[index].top);
-        // Clip immediately at the collision edge, then feather the visible card
+        // Clip immediately at the collision edge, then feather the visible panel
         // below it. The controls never need an opaque backing panel.
-        if (edge > 0) card.style.setProperty('--card-absorb-edge', `${edge}px`);
-        else card.style.removeProperty('--card-absorb-edge');
+        if (edge > 0) panel.style.setProperty('--card-absorb-edge', `${edge}px`);
+        else panel.style.removeProperty('--card-absorb-edge');
         const target = smooth(clamp(edge / geometry[index].height));
         const difference = target - contributions[index];
         contributions[index] = Math.abs(difference) < .001 ? target : contributions[index] + difference * follow;
         settling ||= Math.abs(difference) >= .001;
-        if (contributions[index] > .001) {
-          const colors = artworkColors(card.querySelector('img'));
+        if (panel.hasAttribute('data-gift') && contributions[index] > .001) {
+          const colors = artworkColors(panel.querySelector('img'));
           if (colors.length) segments.push({ colors, weight: contributions[index] });
         }
       });
@@ -116,7 +116,7 @@ export function useCardDissolve(
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
     const revealFocusedCard = (event: FocusEvent) => {
       const target = event.target as HTMLElement;
-      const card = target.closest<HTMLElement>('[data-gift]');
+      const card = target.closest<HTMLElement>('[data-gift], [data-store-empty]');
       if (card && target.matches(':focus-visible') && card.getBoundingClientRect().top < controls.getBoundingClientRect().bottom) {
         window.scrollBy({ top: card.getBoundingClientRect().top - controls.getBoundingClientRect().bottom - 20, behavior: 'instant' });
       }

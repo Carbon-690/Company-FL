@@ -1,4 +1,4 @@
-import { backendRequest, type PaymentSummary } from './backend';
+import { backendRequest, type BackendRequestOptions, type PaymentSummary } from './backend';
 
 type RazorpayResult = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 type CheckoutOptions = {
@@ -44,12 +44,12 @@ function checkedResult(result: PaymentResult, orderId: string, mode: PaymentMode
   return result;
 }
 
-export async function refreshPayment(orderId: string, mode: PaymentMode): Promise<PaymentResult> {
-  return checkedResult(await backendRequest<PaymentResult>('payments.status', { order_id: orderId }), orderId, mode);
+export async function refreshPayment(orderId: string, mode: PaymentMode, requestOptions?: BackendRequestOptions): Promise<PaymentResult> {
+  return checkedResult(await backendRequest<PaymentResult>('payments.status', { order_id: orderId }, requestOptions), orderId, mode);
 }
 
-export async function payForOrder(orderId: string, mode: PaymentMode, description: string, email?: string, onStage?: (stage: 'opening' | 'confirming') => void, handOffSurface?: CheckoutSurfaceHandoff): Promise<PaymentResult> {
-  const begin = await backendRequest<BeginResult>('payments.begin', { order_id: orderId });
+export async function payForOrder(orderId: string, mode: PaymentMode, description: string, email?: string, onStage?: (stage: 'opening' | 'confirming') => void, handOffSurface?: CheckoutSurfaceHandoff, requestOptions?: BackendRequestOptions): Promise<PaymentResult> {
+  const begin = await backendRequest<BeginResult>('payments.begin', { order_id: orderId }, requestOptions);
   checkedResult(begin, orderId, mode);
   const { payment, key_id, checkout_name } = begin;
   if (!payment) throw new Error('Checkout is not available for this order.');
@@ -67,7 +67,7 @@ export async function payForOrder(orderId: string, mode: PaymentMode, descriptio
       handler: result => {
         if (confirming) return;
         confirming = true; onStage?.('confirming');
-        void backendRequest<PaymentResult>('payments.verify', { order_id: orderId, ...result })
+        void backendRequest<PaymentResult>('payments.verify', { order_id: orderId, ...result }, requestOptions)
           .then(verified => resolve(checkedResult(verified, orderId, mode))).catch(reject);
       },
       modal: { ondismiss: () => { if (!confirming) reject(new CheckoutInterrupted(failedAttempt ? 'attempt_failed' : 'dismissed')); } },

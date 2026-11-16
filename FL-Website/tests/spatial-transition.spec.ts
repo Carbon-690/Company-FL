@@ -1,9 +1,68 @@
 import { expect, test } from '@playwright/test';
 
-test('the real store approaches and clears focus during the zoom, then scrolls without a jump', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'Touch devices use an unpinned transition in normal document flow.');
+test('touch scrolling morphs the store into place behind the depth tiles, then releases normally', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'This checks the lightweight touch transition.');
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-snap-ready', 'true');
+  await expect(page.getByText('Loading customer stories…')).toBeHidden();
+  await expect(page.locator('#store article').first()).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+  const transition = page.locator('[data-spatial-transition]');
+  const geometry = await transition.evaluate(el => ({
+    top: el.getBoundingClientRect().top + scrollY,
+    height: (el as HTMLElement).offsetHeight,
+    viewport: innerHeight,
+  }));
+  const move = async (fraction: number) => {
+    const target = geometry.top - geometry.viewport + fraction * geometry.height;
+    await page.evaluate(top => scrollTo({ top, behavior: 'instant' }), target);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(target, 0);
+  };
+  const appearance = () => transition.locator('[data-spatial-item]').evaluateAll(items => items.map(el => {
+    const style = getComputedStyle(el);
+    return { z: new DOMMatrixReadOnly(style.transform).m43, opacity: Number(style.opacity) };
+  }));
+
+  await move(.5);
+  await expect.poll(async () => (await appearance()).some(item => item.opacity > .3 && Math.abs(item.z) > 1)).toBe(true);
+  const approaching = await appearance();
+  const store = page.locator('#store');
+  const arrival = page.locator('[data-spatial-arrival]');
+  expect(await arrival.evaluate(el => Number(getComputedStyle(el).opacity))).toBe(0);
+  await move(.62);
+  await expect.poll(() => arrival.evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0);
+  await expect(page.locator('#store-heading')).toBeInViewport();
+  const faded = await arrival.evaluate(el => Number(getComputedStyle(el).opacity));
+  expect(faded).toBeGreaterThan(0);
+  expect(faded).toBeLessThan(.8);
+  const approachingWidth = await store.evaluate(el => el.getBoundingClientRect().width);
+  expect(approachingWidth).toBeLessThan(page.viewportSize()!.width * .9);
+  await move(.7);
+  await expect.poll(appearance).not.toEqual(approaching);
+  expect(await arrival.evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(faded);
+  expect(await store.evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(approachingWidth);
+  await move(.5);
+  await expect.poll(appearance).toEqual(approaching);
+  await expect(arrival).toHaveCSS('opacity', '0');
+
+  const storeTop = await page.locator('[data-spatial-sequence]').evaluate(el =>
+    Math.ceil(el.getBoundingClientRect().top + scrollY + (el.querySelector('[data-spatial-spacer]') as HTMLElement).offsetHeight));
+  await page.evaluate(top => scrollTo({ top, behavior: 'instant' }), storeTop);
+  await expect(page.locator('#store-heading')).toBeInViewport();
+  await expect(arrival).toHaveCSS('opacity', '1');
+  expect(await arrival.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).isIdentity)).toBe(true);
+  await expect(arrival).toHaveCSS('filter', 'none');
+  await page.evaluate(() => scrollBy({ top: 100, behavior: 'instant' }));
+  await expect.poll(() => store.evaluate(el => el.getBoundingClientRect().top)).toBeCloseTo(-100, 0);
+  await page.getByRole('searchbox', { name: 'Search gifts' }).fill('melody');
+  await expect(page.locator('#store article')).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
+
+test('the real store approaches and clears focus during the zoom, then scrolls without a jump', async ({ page, isMobile }) => {
+  await page.goto('/');
+  await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-snap-ready', 'true');
+  await expect(page.getByText('Loading customer stories…')).toBeHidden();
   await page.evaluate(() => document.fonts.ready);
   const transition = page.locator('[data-spatial-transition]');
   const store = page.locator('#store');
@@ -35,17 +94,18 @@ test('the real store approaches and clears focus during the zoom, then scrolls w
   await expect.poll(async () => (await appearance()).opacity).toBeGreaterThan(.15);
   const approaching = await appearance();
   expect(approaching.headingTop).toBeGreaterThan(0);
-  expect(approaching.blur).toBeGreaterThan(2);
+  if (isMobile) expect(approaching.blur).toBe(0);
+  else expect(approaching.blur).toBeGreaterThan(2);
   expect(approaching.opacity).toBeGreaterThan(.15);
   expect(approaching.width).toBeLessThan(page.viewportSize()!.width * .9);
   expect(await transition.locator('[data-spatial-item]').evaluateAll(items => items.some(el => Number(getComputedStyle(el).opacity) > .1))).toBe(true);
 
   await move(.85);
-  await expect.poll(async () => (await appearance()).blur).toBeLessThan(approaching.blur);
-  expect((await appearance()).width).toBeGreaterThan(approaching.width);
+  if (!isMobile) await expect.poll(async () => (await appearance()).blur).toBeLessThan(approaching.blur);
+  await expect.poll(async () => (await appearance()).width).toBeGreaterThan(approaching.width);
   await move(1);
   await expect.poll(async () => (await appearance()).blur).toBe(0);
-  expect((await appearance()).opacity).toBe(1);
+  await expect.poll(async () => (await appearance()).opacity).toBe(1);
   expect((await appearance()).width).toBeCloseTo(page.viewportSize()!.width, 0);
   // The heading has its own approved dissolve/translate effect after arrival.
   // Measure the section to verify that document scrolling releases normally.
@@ -58,11 +118,12 @@ test('the real store approaches and clears focus during the zoom, then scrolls w
 });
 
 test('a decorative 3D transition moves with scrolling between reviews and the store', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'Depth animation is reserved for a fine pointer.');
+  test.skip(isMobile, 'The touch depth transition has its own scroll check.');
   await page.goto('/');
   const transition = page.locator('[data-spatial-transition]');
   await expect(transition).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-snap-ready', 'true');
+  await expect(page.getByText('Loading customer stories…')).toBeHidden();
   await page.evaluate(() => document.fonts.ready);
   const order = await transition.evaluate(el => ({
     afterReviews: Boolean(document.querySelector('[data-reviews]')!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -120,7 +181,7 @@ test('a direct store link lands on clear content and survives returning from a g
   await page.goto('/#store');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-snap-ready', 'true');
   const arrival = page.locator('[data-spatial-arrival]');
-  await expect(page.locator('[data-spatial-sequence]')).toHaveAttribute('data-spatial-motion', isMobile ? 'native' : 'animated');
+  await expect(page.locator('[data-spatial-sequence]')).toHaveAttribute('data-spatial-motion', 'animated');
   await expect(arrival).toHaveCSS('opacity', '1');
   await expect(arrival).toHaveCSS('filter', isMobile ? 'none' : 'blur(0px)');
   await expect(page.locator('#store-heading')).toBeInViewport();
@@ -139,7 +200,6 @@ test('a direct store link lands on clear content and survives returning from a g
 });
 
 test('resizing during the approach preserves the clear arrival and normal scroll release', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'Touch scrolling does not pin or transform the arrival.');
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-snap-ready', 'true');
   await expect(page.locator('[data-spatial-sequence]')).toHaveAttribute('data-spatial-motion', 'animated');
@@ -152,7 +212,7 @@ test('resizing during the approach preserves the clear arrival and normal scroll
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const end = await page.locator('[data-spatial-transition]').evaluate(el => el.getBoundingClientRect().bottom + scrollY - innerHeight);
   await page.evaluate(top => window.scrollTo({ top: Math.ceil(top), behavior: 'instant' }), end);
-  await expect(page.locator('[data-spatial-arrival]')).toHaveCSS('filter', 'blur(0px)');
+  await expect(page.locator('[data-spatial-arrival]')).toHaveCSS('filter', isMobile ? 'none' : 'blur(0px)');
   await expect(page.locator('[data-spatial-arrival]')).toHaveCSS('opacity', '1');
   await expect(page.locator('#store-heading')).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
@@ -170,7 +230,6 @@ test('without JavaScript the real store remains clear in normal document flow', 
 });
 
 test('a shorter small viewport does not finish focus before the sticky store releases', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'Touch scrolling has no sticky arrival to release.');
   await page.addInitScript(() => {
     const install = () => {
       if (!document.head) return false;
@@ -189,6 +248,8 @@ test('a shorter small viewport does not finish focus before the sticky store rel
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-snap-ready', 'true');
   await expect(page.locator('[data-spatial-sequence]')).toHaveAttribute('data-spatial-motion', 'animated');
+  await expect(page.getByText('Loading customer stories…')).toBeHidden();
+  await page.evaluate(() => document.fonts.ready);
   const release = await page.locator('[data-spatial-sequence]').evaluate(el => {
     const pin = el.querySelector('[data-spatial-arrival]')!.parentElement!;
     return el.getBoundingClientRect().bottom + scrollY - pin.getBoundingClientRect().height;
@@ -198,7 +259,7 @@ test('a shorter small viewport does not finish focus before the sticky store rel
   await expect.poll(() => arrival.evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(.9);
   expect(await arrival.evaluate(el => Number(getComputedStyle(el).opacity))).toBeLessThan(1);
   await page.evaluate(top => window.scrollTo({ top: Math.ceil(top), behavior: 'instant' }), release);
-  await expect(arrival).toHaveCSS('filter', 'blur(0px)');
+  await expect(arrival).toHaveCSS('filter', isMobile ? 'none' : 'blur(0px)');
   const top = await page.locator('#store').evaluate(el => el.getBoundingClientRect().top);
   await page.evaluate(() => window.scrollBy({ top: 30, behavior: 'instant' }));
   await expect.poll(() => page.locator('#store').evaluate(el => el.getBoundingClientRect().top)).toBeCloseTo(top - 30, 0);

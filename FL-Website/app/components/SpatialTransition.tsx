@@ -30,7 +30,7 @@ const items: SpatialItem[] = [
   { x: 88, y: 88, start: .08, text: 'Love' },
 ];
 
-const depthMotion = '(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)';
+const depthMotion = '(prefers-reduced-motion: no-preference)';
 
 export function SpatialTransition({ children }: { children: ReactNode }) {
   const sequence = useRef<HTMLDivElement>(null);
@@ -49,31 +49,13 @@ export function SpatialTransition({ children }: { children: ReactNode }) {
       if (disposed) return;
       gsap.registerPlugin(ScrollTrigger);
       const media = gsap.matchMedia();
-      media.add('(prefers-reduced-motion: no-preference) and (hover: none), (prefers-reduced-motion: no-preference) and (pointer: coarse)', () => {
-        const decoration = root.querySelector<HTMLElement>('[data-spatial-transition]')!;
-        // Keep touch scrolling native. Animate only the small decorative area;
-        // blurring or transforming the full catalogue is costly on phones.
-        const timeline = gsap.timeline({
-          scrollTrigger: {
-            trigger: decoration,
-            start: 'top bottom',
-            end: 'bottom top',
-            scrub: true,
-          },
-        });
-        decoration.querySelectorAll<HTMLElement>('[data-spatial-item] img').forEach(image => {
-          const item = image.parentElement!;
-          const stagger = Number(item.dataset.spatialStart) * .18;
-          timeline.fromTo(item, { y: 26, opacity: 0 },
-            { y: 0, opacity: .35, duration: .25, ease: 'none' }, .08 + stagger);
-          timeline.to(item, { y: -26, opacity: 0, duration: .3, ease: 'none' }, .6 + stagger);
-        });
-        const focal = decoration.querySelector<HTMLElement>('[data-spatial-focal]');
-        timeline.fromTo(focal, { y: 24, opacity: 0 },
-          { y: 0, opacity: 1, duration: .25, ease: 'none' }, .1);
-        timeline.to(focal, { y: -18, opacity: 0, duration: .35, ease: 'none' }, .65);
-      });
-      media.add(depthMotion, () => {
+      media.add({ motion: depthMotion, touch: '(hover: none), (pointer: coarse)' }, context => {
+        if (!context.conditions?.motion) return;
+        const touch = Boolean(context.conditions.touch);
+        // Share the desktop fade/depth arrival, without painting large blur
+        // layers on touch devices.
+        const itemBlur = touch ? 'none' : 'blur(5px)';
+        const clearBlur = touch ? 'none' : 'blur(0px)';
         const decoration = root.querySelector<HTMLElement>('[data-spatial-transition]')!;
         const arrival = root.querySelector<HTMLElement>('[data-spatial-arrival]')!;
         const spacer = root.querySelector<HTMLElement>('[data-spatial-spacer]')!;
@@ -91,18 +73,18 @@ export function SpatialTransition({ children }: { children: ReactNode }) {
         });
         root.querySelectorAll<HTMLElement>('[data-spatial-item]').forEach(item => {
           const start = Number(item.dataset.spatialStart);
-          timeline.fromTo(item, { z: -850, opacity: 0, filter: 'blur(5px)' },
-            { z: 0, opacity: 1, filter: 'blur(0px)', duration: .22, ease: 'none' }, start);
-          timeline.to(item, { z: 650, opacity: 0, filter: 'blur(5px)', duration: .22, ease: 'none' }, start + .22);
+          timeline.fromTo(item, { z: touch ? -700 : -850, opacity: 0, filter: itemBlur },
+            { z: 0, opacity: 1, filter: clearBlur, duration: .22, ease: 'none' }, start);
+          timeline.to(item, { z: touch ? 500 : 650, opacity: 0, filter: itemBlur, duration: .22, ease: 'none' }, start + .22);
         });
         const focal = root.querySelector<HTMLElement>('[data-spatial-focal]');
         if (focal) {
-          timeline.fromTo(focal, { z: -650, opacity: 0, filter: 'blur(5px)' },
-            { z: 0, opacity: 1, filter: 'blur(0px)', duration: .3, ease: 'none' }, .16);
-          timeline.to(focal, { z: 430, opacity: 0, filter: 'blur(5px)', duration: .3, ease: 'none' }, .46);
+          timeline.fromTo(focal, { z: touch ? -450 : -650, opacity: 0, filter: itemBlur },
+            { z: 0, opacity: 1, filter: clearBlur, duration: .3, ease: 'none' }, .16);
+          timeline.to(focal, { z: touch ? 300 : 430, opacity: 0, filter: itemBlur, duration: .3, ease: 'none' }, .46);
         }
-        timeline.fromTo(arrival, { z: -1400, opacity: 0, filter: 'blur(14px)' },
-          { z: 0, opacity: 1, filter: 'blur(0px)', duration: .7, ease: 'none' }, .3);
+        timeline.fromTo(arrival, { z: touch ? -600 : -1400, opacity: 0, filter: touch ? 'none' : 'blur(14px)' },
+          { z: 0, opacity: 1, filter: clearBlur, duration: touch ? .45 : .7, ease: 'none' }, touch ? .55 : .3);
 
         // Keyboard navigation and direct links should land on clear, usable
         // content even when they skip the decorative approach.
@@ -132,7 +114,20 @@ export function SpatialTransition({ children }: { children: ReactNode }) {
           root.dataset.spatialMotion = 'native';
         };
       });
-      cleanup = () => media.revert();
+      // Reviews and catalogue content arrive asynchronously. Their changing
+      // heights must not leave the scroll range at its loading-state position.
+      let refreshFrame = 0;
+      const resize = new ResizeObserver(() => {
+        cancelAnimationFrame(refreshFrame);
+        refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh());
+      });
+      resize.observe(root);
+      if (root.previousElementSibling) resize.observe(root.previousElementSibling);
+      cleanup = () => {
+        resize.disconnect();
+        cancelAnimationFrame(refreshFrame);
+        media.revert();
+      };
     }, () => { delete root.dataset.spatialMotion; });
     return () => { disposed = true; cleanup?.(); delete root.dataset.spatialMotion; };
   }, []);

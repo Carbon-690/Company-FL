@@ -27,7 +27,15 @@ export default function AuthCallbackPage() {
         : Promise.reject(new Error('Sign-in was not completed. Please try again.'));
     }
     exchange.current.then(() => {
-      if (active) navigate('/account', { replace: true });
+      if (active) {
+        let returnTo = '/account';
+        try {
+          const saved = window.sessionStorage.getItem('foreverlink:auth-return');
+          window.sessionStorage.removeItem('foreverlink:auth-return');
+          if (saved && (/^\/personalise\/[a-z0-9-]+$/.test(saved) || saved === '/custom#request')) returnTo = saved;
+        } catch { /* Account is a safe fallback if storage is unavailable. */ }
+        navigate(returnTo, { replace: true });
+      }
     }).catch(() => {
       if (active) setError('Google sign-in couldn’t be completed. Please start again from your account.');
     });

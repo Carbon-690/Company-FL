@@ -34,8 +34,9 @@ export function useStackedTransition(experience: RefObject<HTMLDivElement | null
         };
 
         const context = gsap.context(() => {
-          gsap.fromTo(stage, { scale: 1, transformOrigin: '50% 50%' }, {
+          gsap.fromTo(stage, { scale: 1, filter: 'blur(0px)', transformOrigin: '50% 50%' }, {
             scale: 0.75,
+            filter: 'blur(12px)',
             ease: 'none',
             scrollTrigger: {
               trigger: reviews,

@@ -183,7 +183,7 @@ test('closed free admission explains availability before draft creation',async({
   });
   await page.goto('/gifts/hold-me-close');
   await page.getByRole('button',{name:'Personalize this gift',exact:true}).click();
-  await expect(page.getByRole('dialog')).toContainText('Free gifts are temporarily unavailable');
-  await expect(page.getByRole('button',{name:'Start my personalization',exact:true})).toBeDisabled();
+  await expect(page).toHaveURL(/\/personalise\/hold-me-close$/);
+  await expect(page.getByText('Free gifts are temporarily unavailable. Your draft can still be saved.',{exact:true})).toBeVisible();
   expect(x.calls.some(c=>c.action==='orders.draft')).toBe(false);expect(x.errors).toEqual([]);
 });

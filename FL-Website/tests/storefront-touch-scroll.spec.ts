@@ -4,21 +4,23 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
   test.describe(`touch storefront ${viewport.width}px`, () => {
     test.use({ viewport, hasTouch: true, isMobile: true });
 
-    test('slow and fast scrolling move the clear storefront with the document', async ({ page }) => {
+    test('slow and fast scrolling move the clear storefront after its arrival releases', async ({ page }) => {
       await page.goto('/');
+      await expect(page.getByText('Loading customer stories…')).toBeHidden();
       await page.evaluate(() => document.fonts.ready);
       await expect(page.locator('[data-spatial-sequence]')).not.toHaveAttribute('data-spatial-motion', 'pending');
       const store = page.locator('#store');
-      const top = await store.evaluate(el => el.getBoundingClientRect().top + scrollY);
-      await page.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), top - 200);
-      await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(top - 200, 0);
+      const top = await page.locator('[data-spatial-sequence]').evaluate(el =>
+        Math.ceil(el.getBoundingClientRect().top + scrollY + (el.querySelector('[data-spatial-spacer]') as HTMLElement).offsetHeight));
+      await page.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), top);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(top, 0);
       await expect.poll(() => store.evaluate(el => el.getBoundingClientRect().width)).toBeCloseTo(viewport.width, 0);
       await expect(page.locator('[data-spatial-arrival]')).toHaveCSS('opacity', '1');
       await expect(page.locator('#store-heading')).toBeInViewport();
 
       // Both small drags and larger movements must move content one-for-one,
-      // including reversing out of the store toward reviews.
-      for (const offset of [-160, -120, 120, 400, 100, -200]) {
+      // including reversing toward its entrance after the fade/zoom finishes.
+      for (const offset of [40, 80, 120, 400, 100, 0]) {
         const beforeY = await page.evaluate(() => scrollY);
         const beforeTop = await store.evaluate(el => el.getBoundingClientRect().top);
         await page.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), top + offset);
@@ -42,6 +44,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
 
     test('mobile browser chrome changing height does not move the storefront', async ({ page }) => {
       await page.goto('/#store');
+      await expect(page.getByText('Loading customer stories…')).toBeHidden();
       await page.evaluate(() => document.fonts.ready);
       await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-snap-ready', 'true');
       const store = page.locator('#store');

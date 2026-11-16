@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router';
 import { ArrowIcon, HeartIcon } from './icons';
 import { CustomRequestDialog } from './CustomRequestDialog';
@@ -43,8 +43,23 @@ export function CustomOrder() {
   const page = useRef<HTMLDivElement>(null);
   useCustomStudioMotion(page);
   useDeferredArtwork(page, '[data-studio-hero] img');
-  const [request, setRequest] = useState<{ trigger: HTMLButtonElement } | null>(null);
-  function openRequest(event: MouseEvent<HTMLButtonElement>) { setRequest({ trigger: event.currentTarget }); }
+  const [request, setRequest] = useState<{ trigger: HTMLButtonElement | null } | null>(null);
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => {
+    setInteractive(true);
+    const restoreRequest = () => { if (window.location.hash === '#request') setRequest(current => current ?? { trigger: null }); };
+    restoreRequest();
+    window.addEventListener('hashchange', restoreRequest);
+    return () => window.removeEventListener('hashchange', restoreRequest);
+  }, []);
+  function openRequest(event: MouseEvent<HTMLButtonElement>) {
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#request`);
+    setRequest({ trigger: event.currentTarget });
+  }
+  function closeRequest() {
+    if (window.location.hash === '#request') window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
+    setRequest(null);
+  }
 
   return <div ref={page} className={styles.page} data-custom-studio>
     <div className={styles.atmosphere} aria-hidden="true"><span /><span /></div>
@@ -55,7 +70,7 @@ export function CustomOrder() {
           <h1 id="custom-title"><span className={styles.headlineLine} data-studio-reveal="title">Some feelings deserve</span><em className={styles.headlineLine} data-studio-reveal="subtitle">their own little world.</em></h1>
           <p className={styles.heroDescription} data-studio-reveal="description">A digital gift imagined by you, made with Forever Link.<br className={styles.desktopBreak} /> Tell us your idea. We’ll help turn it into something only they could receive.</p>
           <div className={styles.actions} data-studio-reveal="actions">
-            <button className={styles.primary} onClick={openRequest} type="button" aria-haspopup="dialog">Start a custom order <ArrowIcon /></button>
+            <button className={styles.primary} onClick={openRequest} type="button" aria-haspopup="dialog" disabled={!interactive}>Start a custom order <ArrowIcon /></button>
             <a className={styles.textLink} href="#custom-process">See how it works</a>
           </div>
         </div>
@@ -106,8 +121,8 @@ export function CustomOrder() {
 
     <section className={styles.invitation} data-studio-reveal="invitation" aria-labelledby="custom-invitation-title" data-aura-section="custom-invitation">
       <svg className={styles.invitationThread} viewBox="0 0 1440 190" preserveAspectRatio="none" fill="none" aria-hidden="true"><path pathLength="1" d="M-10 80c100-85 155 130 270 35S405 50 485 99m470-3c75 61 119-89 142-64 20 22-16 65-16 65s-28-48-46-35c-30 26 53 88 104 60s117-72 179-46 90 14 132-14" stroke="currentColor" strokeWidth="1.2" /></svg>
-      <div><h2 id="custom-invitation-title">Have a feeling in mind?<br /><em>Let’s make something of it.</em></h2><div className={styles.actions} data-studio-reveal="actions"><button type="button" className={styles.primary} onClick={openRequest} aria-haspopup="dialog">Start a custom order <ArrowIcon /></button><Link to="/gifts" className={styles.textLink}>Browse our storefront</Link></div></div>
+      <div><h2 id="custom-invitation-title">Have a feeling in mind?<br /><em>Let’s make something of it.</em></h2><div className={styles.actions} data-studio-reveal="actions"><button type="button" className={styles.primary} onClick={openRequest} aria-haspopup="dialog" disabled={!interactive}>Start a custom order <ArrowIcon /></button><Link to="/gifts" className={styles.textLink}>Browse our storefront</Link></div></div>
     </section>
-    {request ? <CustomRequestDialog trigger={request.trigger} onClose={() => setRequest(null)} /> : null}
+    {request ? <CustomRequestDialog trigger={request.trigger} onClose={closeRequest} /> : null}
   </div>;
 }

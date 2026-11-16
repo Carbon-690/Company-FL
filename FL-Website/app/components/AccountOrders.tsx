@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
-import { backendRequest, formatMoney, statusLabel, type AccountRecords, type CustomTicket, type GiftAccessLink, type GiftPreparation, type OrderSummary, type PaymentSummary } from '../lib/backend';
+import { backendRequest, formatMoney, statusLabel, type AccountRecords, type CustomTicket, type GiftPreparation, type OrderSummary, type PaymentSummary } from '../lib/backend';
 import { PersonalizationEditor } from './PersonalizationEditor';
 import { OrderCheckout } from './OrderCheckout';
-import { GiftDelivery, giftDeliveryProgress } from './GiftDelivery';
+import { GiftDelivery } from './GiftDelivery';
 import { OrderTransfer, RedeemTransfer } from './OrderTransfer';
+import { OrderSettingRow, OrderSettingsDialog } from './OrderSettingsDialog';
 import { useCatalog } from '../lib/useCatalog';
+import { orderDeliveryState } from '../lib/order-delivery-state';
+import { deleteJourneySession, listJourneyDrafts, type SavedJourneyDraft } from './personalisation/draft-store';
 import styles from '../styles/backend.module.css';
 import ui from './AccountOrders.module.css';
 
@@ -67,7 +70,7 @@ function CustomTicketCard({ ticket, onChanged }: { ticket: CustomTicket; onChang
     {ticket.design_started_at && !ticket.approval_recorded_at && !cancelled && <form className={styles.form} onSubmit={event => { event.preventDefault(); if (confirmed) void command('custom.approve', { approval_note: approval.trim() }, 'Your design approval has been recorded.'); }}><label>Design approval note<textarea rows={2} maxLength={2000} required value={approval} onChange={event => setApproval(event.target.value)} disabled={Boolean(busy)} /></label><label className={styles.check}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required disabled={Boolean(busy)} /><span>I have reviewed the actual design and approve it for release.</span></label><button className={styles.secondary} disabled={Boolean(busy) || !confirmed}>Record my design approval</button></form>}
     {ticket.approval_recorded_at && <p className={styles.muted}>Design approval was recorded {new Date(ticket.approval_recorded_at).toLocaleString()}.</p>}
     {!ticket.released_at && !cancelled && <p className={styles.notice}>Payment collection and gift creation are not available yet. This request has not released a gift.</p>}
-    {ticket.released_at && <p className={styles.muted}>Released {new Date(ticket.released_at).toLocaleString()}. Open the linked order for hosting and gift access.</p>}
+    {ticket.released_at && <p className={styles.muted}>Released {new Date(ticket.released_at).toLocaleString()}. Open the linked order for hosting and delivery details.</p>}
     {cancelled ? <p className={styles.notice}>Cancellation requested or recorded. Any refund requires a verified payment and processing.</p> : !ticket.released_at && <>
       <TicketNotifications ticket={ticket} onChanged={onChanged} />
       <details className={ui.management}><summary>Manage this request</summary>
@@ -78,74 +81,62 @@ function CustomTicketCard({ ticket, onChanged }: { ticket: CustomTicket; onChang
     {error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}
   </article>;
 }
-function GiftAccessControls({ order, locked, onChanged }: { order: OrderSummary; locked: boolean; onChanged: () => void }) {
-  const [preparedLocally, setPrepared] = useState(false), [pending, setPending] = useState('');
-  // Release requires a prepared artifact; keep preview available after a reload.
-  const prepared = preparedLocally || Boolean(order.released_at);
-  const [preview, setPreview] = useState<GiftAccessLink | null>(null), [shareUrl, setShareUrl] = useState('');
+function GiftManagementControls({ order, locked, onChanged }: { order: OrderSummary; locked: boolean; onChanged: () => void }) {
+  const [pending, setPending] = useState('');
+  const [active, setActive] = useState<'prepare' | 'pin' | null>(null);
   const [pin, setPin] = useState(''), [notice, setNotice] = useState(''), [error, setError] = useState('');
-  const publicAccess = Boolean(order.released_at && order.hosting_active && order.artifact_available === true);
   const canManagePin = Boolean(order.released_at && (order.retention_until ? Date.parse(order.retention_until) > Date.now() : order.hosting_active));
-  const canPreview = !order.released_at || Boolean(order.hosting_active);
-  async function command(action: 'prepare' | 'preview' | 'link' | 'copy' | 'pin' | 'remove-pin') {
+  const canPrepare = order.payment_mode !== 'test' && locked && Boolean(order.kind === 'free' || order.paid_at) && (!order.released_at || order.hosting_active && order.artifact_available !== true);
+  async function command(action: 'prepare' | 'pin' | 'remove-pin') {
     if (pending) return;
     setPending(action); setError(''); setNotice('');
     try {
       if (action === 'prepare') {
         const result = await backendRequest<GiftPreparation>('gifts.prepare', { order_id: order.id });
-        if (!result.prepared) throw new Error('Your gift is not ready to preview. Review your locked content and try again.');
-        setPrepared(true);
-        setNotice(result.released ? order.released_at ? 'Gift prepared. Your release and hosting dates are unchanged.' : 'Gift prepared and released. Hosting has started. Check your order status for sharing availability.' : 'Gift prepared privately. Hosting has not started.');
+        if (!result.prepared) throw new Error('Your gift is not ready for delivery. Review your locked content and try again.');
+        setNotice(result.released ? order.released_at ? 'Gift prepared. Your release and hosting dates are unchanged.' : 'Gift prepared and released. Hosting has started. Check your order status for delivery updates.' : 'Gift prepared privately. Hosting has not started.');
         onChanged();
-      } else if (action === 'preview') {
-        const result = await backendRequest<GiftAccessLink>('gifts.preview', { order_id: order.id });
-        if (!result.preview || !result.url) throw new Error('A private preview is not available yet. Please try again.');
-        setPreview(result);
-      } else if (action === 'pin' || action === 'remove-pin') {
-        await backendRequest('personalizations.pin', { order_id: order.id, pin: action === 'pin' ? pin : null });
-        setPin(''); setPreview(null);
-        setNotice(action === 'pin' ? 'Gift PIN saved. Existing viewing sessions have been closed. The gift link stays the same.' : 'Gift PIN removed. Existing viewing sessions have been closed. The gift link stays the same.');
       } else {
-        const result = shareUrl ? { url: shareUrl } : await backendRequest<GiftAccessLink>('gifts.link', { order_id: order.id });
-        if (!result.url) throw new Error('Your gift share link is not available yet.');
-        setShareUrl(result.url);
-        if (action === 'copy') { await navigator.clipboard.writeText(result.url); setNotice('Share link copied. Anyone with this link and your gift PIN, if set, can open the gift while hosting is active.'); }
-        else setNotice('Your gift link is ready. Select Open gift to view it, or copy the share link.');
+        await backendRequest('personalizations.pin', { order_id: order.id, pin: action === 'pin' ? pin : null });
+        setPin('');
+        setNotice(action === 'pin' ? 'Gift PIN saved. Existing viewing sessions have been closed. The gift link stays the same.' : 'Gift PIN removed. Existing viewing sessions have been closed. The gift link stays the same.');
       }
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'This gift action could not be completed. Please try again.'); }
     finally { setPending(''); }
   }
-  return <section className={styles.form} aria-label="Gift access">
-    <h4>Your gift</h4>
-    {!order.released_at && <p className={styles.muted}>Prepare your locked content, then review a private preview. For an eligible paid or free order, preparation can release the gift and start hosting. Sharing opens when your gift is ready.</p>}
-    <div className={styles.actions}>
-      {!publicAccess && <button className={styles.secondary} type="button" disabled={!locked || !canPreview || Boolean(pending)} onClick={() => void command('prepare')}>{pending === 'prepare' ? 'Preparing…' : 'Prepare gift'}</button>}
-      <button className={styles.secondary} type="button" disabled={!prepared || !canPreview || Boolean(pending)} onClick={() => void command('preview')}>{pending === 'preview' ? 'Preparing preview…' : 'Preview private gift'}</button>
-      {publicAccess && <>
-        {!prepared && <button className={styles.secondary} type="button" disabled={Boolean(pending)} onClick={() => void command('prepare')}>{pending === 'prepare' ? 'Preparing…' : 'Prepare gift'}</button>}
-        {shareUrl ? <a className={styles.button} href={shareUrl} target="_blank" rel="noreferrer">Open gift</a> : <button className={styles.button} type="button" disabled={Boolean(pending)} onClick={() => void command('link')}>{pending === 'link' ? 'Getting gift link…' : 'Open gift'}</button>}
-        <button className={styles.secondary} type="button" disabled={Boolean(pending)} onClick={() => void command('copy')}>{pending === 'copy' ? 'Copying…' : 'Copy share link'}</button>
-      </>}
-    </div>
-    {!locked && <p className={styles.muted}>Review and lock your personalization before preparing the gift.</p>}
-    {preview && <div className={styles.notice}><a className={styles.secondary} href={preview.url} target="_blank" rel="noreferrer">Open private preview</a><p>Private preview does not start hosting. This temporary link is for your review and should not be shared.{preview.expires_at ? ` It expires ${new Date(preview.expires_at).toLocaleString()}.` : ''}</p></div>}
-    {canManagePin && <form className={styles.form} onSubmit={event => { event.preventDefault(); if (/^[0-9]{6,12}$/.test(pin)) void command('pin'); }}>
-      {!order.hosting_active && <p className={styles.muted}>Your gift is in private grace. PIN changes do not reopen viewing or sharing.</p>}
+  return <>
+    {canPrepare && <OrderSettingRow icon="prepare" title="Gift preparation" description="Restart preparation if your gift needs attention." action="Review options" headingLevel={3} onClick={() => { setActive('prepare'); setError(''); setNotice(''); }} />}
+    {(canPrepare || active === 'prepare') && <OrderSettingsDialog title="Gift preparation" open={active === 'prepare'} onClose={() => setActive(null)} busy={Boolean(pending)}><div>
+      <p className={styles.muted}>Your saved content is ready. If preparation needs to be started again, you can request it here. Preparing an eligible gift starts its hosting period.</p>
+      <button className={styles.secondary} type="button" disabled={!canPrepare || Boolean(pending)} onClick={() => void command('prepare')}>{pending === 'prepare' ? 'Preparing…' : 'Prepare gift'}</button>
+      {error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}
+    </div></OrderSettingsDialog>}
+    {canManagePin && <><OrderSettingRow icon="pin" title="Gift PIN" description="Manage the PIN used to open your gift." action="Manage PIN" headingLevel={3} onClick={() => { setActive('pin'); setError(''); setNotice(''); }} />
+    <OrderSettingsDialog title="Manage gift PIN" open={active === 'pin'} onClose={() => setActive(null)} busy={Boolean(pending)}><form className={styles.form} onSubmit={event => { event.preventDefault(); if (/^[0-9]{6,12}$/.test(pin)) void command('pin'); }}>
+      <p className={styles.muted}>Add or change the PIN needed to open your delivered gift.</p>
+      {!order.hosting_active && <p className={styles.muted}>Gift viewing has ended. You can update the PIN during the remaining retention period, but this will not reopen the gift.</p>}
       <label>New gift PIN<input aria-label="New gift PIN" type="password" autoComplete="new-password" inputMode="numeric" pattern="[0-9]{6,12}" minLength={6} maxLength={12} value={pin} onChange={event => setPin(event.target.value)} disabled={Boolean(pending)} placeholder="6–12 digits" /></label>
       <div className={styles.actions}><button className={styles.secondary} disabled={Boolean(pending) || !/^[0-9]{6,12}$/.test(pin)}>Save gift PIN</button><button className={styles.secondary} type="button" disabled={Boolean(pending)} onClick={() => void command('remove-pin')}>Remove gift PIN</button></div>
       <p className={styles.muted}>Changing or removing the PIN closes existing viewing sessions. The gift link stays the same.</p>
-    </form>}
-    {error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}
-  </section>;
+    </form>{error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}</OrderSettingsDialog></>}
+  </>;
 }
-function AccountOrderCard({ order, payment, onChanged }: { order: OrderSummary; payment?: PaymentSummary; onChanged: () => void }) {
+function AccountOrderCard({ order, payment, imageUrl, now, onChanged }: { order: OrderSummary; payment?: PaymentSummary; imageUrl?: string; now: number; onChanged: () => void }) {
   const [editing, setEditing] = useState(false), [pending, setPending] = useState(false), [error, setError] = useState('');
   const [canceling, setCanceling] = useState(false);
+  const [hostingOpen, setHostingOpen] = useState(false);
+  const [personalisationLoaded, setPersonalisationLoaded] = useState(false), [transferring, setTransferring] = useState(false);
   const currentOwner = ['owner', 'purchaser_owner'].includes(order.role || '') && order.can_manage !== false;
   const [contentLocked, setContentLocked] = useState(Boolean(order.personalization_locked_at));
   const integratedV2 = order.template_version === 2 && ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition'].includes(order.template_key || '');
   const progress = order.fulfilment_status || order.status;
+  const deliveryState = orderDeliveryState(order, now, payment?.status === 'captured');
   const closed = isClosedOrder(order);
+  const canManageSettings = currentOwner && !order.content_deleted_at && !closed;
+  const hostingStatus = order.content_deleted_at ? 'Content removed' : order.released_at ? order.hosting_active ? 'Active' : 'Ended' : closed ? 'Not active' : 'Not started';
+  const hostingEndDate = displayDate(order.expires_at);
+  const hostingPack = order.hosting_hours ? `${order.hosting_hours} ${order.hosting_hours === 1 ? 'hour' : 'hours'}` : order.hosting_months ? `${order.hosting_months} ${order.hosting_months === 1 ? 'month' : 'months'}` : 'Pack unavailable';
+  const hostingDescription = hostingStatus === 'Active' && hostingEndDate ? `Active until ${hostingEndDate}` : hostingStatus === 'Not started' ? 'Starts when your gift is ready' : hostingStatus;
   // The order projection supplies lifecycle state, not a personalization timestamp.
   const locked = contentLocked || Boolean(order.personalization_locked_at) || ['submitted', 'preparing', 'ready', 'released', 'delivered'].includes(progress.toLowerCase());
   async function cancel() {
@@ -154,28 +145,48 @@ function AccountOrderCard({ order, payment, onChanged }: { order: OrderSummary; 
     catch (failure) { setError(failure instanceof Error ? failure.message : 'This draft could not be cancelled.'); }
     finally { setPending(false); }
   }
-  return <article className={`${styles.record} ${ui.detailRecord}`}>
-    <span className={styles.reference}>Order {order.reference}</span><h2>{order.product_title}</h2>
-    <p><span className={styles.badge}>{giftDeliveryProgress(order) || statusLabel(progress)}</span></p>
-    {order.role !== 'owner' && <p>{order.kind === 'free' ? 'Free gift' : formatMoney(order.amount_minor, order.currency)}</p>}
-    <p className={styles.muted}>{order.released_at ? order.hosting_active ? `Hosting until ${order.expires_at ? new Date(order.expires_at).toLocaleString() : 'the saved deadline'}.` : 'Hosting has ended. Gift access is closed.' : 'Hosting has not started. It begins when your gift is released.'}</p>
-    {order.content_deleted_at && <p className={styles.muted}>Gift content has been removed after its retention period. Your order reference remains for support.</p>}
-    {!integratedV2 && order.artifact_url && order.hosting_active && !closed && !order.content_deleted_at && <a className={styles.button} href={order.artifact_url} target="_blank" rel="noreferrer">Open my gift</a>}
-    {currentOwner && integratedV2 && !order.content_deleted_at && !closed && <GiftAccessControls order={order} locked={locked} onChanged={onChanged} />}
-    {currentOwner && !order.content_deleted_at && !closed && <details open={editing} onToggle={event => setEditing(event.currentTarget.open)}><summary>{progress.toLowerCase() === 'draft' ? 'Edit personalization' : 'View personalization'}</summary>{editing && <PersonalizationEditor orderId={order.id} onChanged={onChanged} onLocked={() => setContentLocked(true)} />}</details>}
+  return <article className={ui.orderDetail}>
+    <section className={ui.orderSummary} aria-label="Order summary">
+      <div className={ui.summaryIdentity}>
+        {imageUrl ? <img className={ui.summaryImage} src={imageUrl} width={80} height={80} alt="" /> : <span className={ui.summaryPlaceholder} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8.5a2.5 2.5 0 1 1 2.4-3.2L12 8Zm0 0h3.5a2.5 2.5 0 1 0-2.4-3.2L12 8Z" /></svg></span>}
+        <div><h2>{order.product_title}</h2><p className={ui.reference}>Order reference: {order.reference}</p><p className={ui.reference}>Order placed: {displayDate(order.created_at) || 'Date unavailable'}</p></div>
+      </div>
+      <div className={ui.summaryAmount}><span>{order.role === 'owner' ? 'Gift ownership' : order.paid_at || payment?.status === 'captured' ? payment?.provider_mode === 'test' ? 'Test payment' : 'Amount paid' : 'Order total'}</span><strong>{order.role === 'owner' && order.amount_minor == null ? 'Transferred gift' : order.kind === 'free' ? 'Free gift' : formatMoney(order.amount_minor, order.currency)}</strong></div>
+    </section>
+    {!(canManageSettings && order.source !== 'custom') && <section className={ui.orderStatusPanel} aria-label="Order status"><h3>{deliveryState.label}</h3><p>{deliveryState.helper}</p>{order.content_deleted_at && <p>Gift content has been removed after its retention period. Your order reference remains for support.</p>}{!currentOwner && <p>Gift settings are available to the current owner.</p>}</section>}
     <OrderCheckout order={order} locked={locked} payment={payment} onChanged={onChanged} />
-    {currentOwner && order.source !== 'custom' && !order.content_deleted_at && !closed && <GiftDelivery order={order} onChanged={onChanged} />}
-    {currentOwner && order.kind === 'paid' && order.released_at && order.hosting_active && !closed && !order.content_deleted_at && <OrderTransfer orderId={order.id} onChanged={onChanged} />}
-    {currentOwner && order.product_id && progress.toLowerCase() === 'draft' && !closed && <details className={ui.management}><summary>Manage this order</summary>{canceling ? <div className={ui.confirmation}><p>Cancel this draft? You will no longer be able to continue this order.</p><div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => setCanceling(false)} disabled={pending}>Keep draft</button><button type="button" className={ui.dangerButton} onClick={() => void cancel()} disabled={pending}>{pending ? 'Cancelling…' : 'Confirm cancellation'}</button></div></div> : <div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => setCanceling(true)} disabled={pending}>Cancel draft</button></div>}</details>}
+    <section className={ui.orderSettings} aria-label="Order settings" tabIndex={-1}>
+    {canManageSettings && <>
+      <OrderSettingRow icon="personalisation" title="Personalisation" description="Review your saved words and memories." action={progress.toLowerCase() === 'draft' ? 'Edit details' : 'View details'} headingLevel={3} onClick={() => { setPersonalisationLoaded(true); setEditing(true); }} />
+      <OrderSettingsDialog title="Your personalisation" wide open={editing} onClose={() => setEditing(false)}>{personalisationLoaded && <PersonalizationEditor orderId={order.id} onChanged={onChanged} onLocked={() => setContentLocked(true)} />}</OrderSettingsDialog>
+    </>}
+    {canManageSettings && order.source !== 'custom' && <GiftDelivery order={order} state={deliveryState} onChanged={onChanged} />}
+    <section aria-label="Hosting">
+      <OrderSettingRow icon="hosting" title="Hosting" description={hostingDescription} action="View hosting" headingLevel={3} onClick={() => setHostingOpen(true)} />
+      <OrderSettingsDialog title="Hosting" open={hostingOpen} onClose={() => setHostingOpen(false)}>
+        <div className={ui.hostingPanel}>
+          <dl className={ui.hostingFacts}>
+            <div><dt>Hosting status</dt><dd>{hostingStatus}</dd></div>
+            <div><dt>Pack</dt><dd>{hostingPack}</dd></div>
+            <div><dt>End date</dt><dd>{hostingEndDate || (order.released_at ? 'Date unavailable' : closed ? 'Not applicable' : 'Set when your gift is ready')}</dd></div>
+          </dl>
+          <div className={ui.hostingExtension}><button type="button" className={ui.outlineButton} disabled>Extend hosting</button><span>Coming soon</span></div>
+        </div>
+      </OrderSettingsDialog>
+    </section>
+    {canManageSettings && <>
+      {integratedV2 && <GiftManagementControls order={order} locked={locked} onChanged={onChanged} />}
+      {order.kind === 'paid' && order.released_at && order.hosting_active && <><OrderSettingRow icon="ownership" title="Gift ownership" description="Pass management of this gift to its recipient." action="Transfer" headingLevel={3} onClick={() => setTransferring(true)} /><OrderSettingsDialog title="Transfer gift ownership" open={transferring} onClose={() => setTransferring(false)}><OrderTransfer orderId={order.id} onChanged={onChanged} /></OrderSettingsDialog></>}
+      {order.product_id && progress.toLowerCase() === 'draft' && <><OrderSettingRow icon="cancel" title="Cancel this draft" description="Remove this unfinished gift from your orders." action="Review cancellation" headingLevel={3} onClick={() => setCanceling(true)} /><OrderSettingsDialog title="Cancel this draft" open={canceling} onClose={() => setCanceling(false)} busy={pending}><div className={ui.confirmation}><p>Cancel this draft? You will no longer be able to continue this order.</p><div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => setCanceling(false)} disabled={pending}>Keep draft</button><button type="button" className={ui.dangerButton} onClick={() => void cancel()} disabled={pending}>{pending ? 'Cancelling…' : 'Confirm cancellation'}</button></div></div>{error && <p role="alert" className={styles.error}>{error}</p>}</OrderSettingsDialog></>}
+    </>}
+    </section>
     {error && <p className={styles.error} role="alert">{error}</p>}
   </article>;
 }
 type AccountSection = 'orders' | 'custom-requests' | 'payments';
-type OrderFilter = 'all' | 'progress' | 'ready' | 'archived';
-type OrderPresentation = { label: string; helper: string; tone: 'draft' | 'progress' | 'ready' | 'archived'; archived: boolean; ready: boolean };
+type OrderFilter = 'all' | 'delivered' | 'draft';
 const orderFilters: { value: OrderFilter; label: string }[] = [
-  { value: 'all', label: 'All orders' }, { value: 'progress', label: 'In progress' },
-  { value: 'ready', label: 'Ready to share' }, { value: 'archived', label: 'Archived' },
+  { value: 'all', label: 'All Orders' }, { value: 'delivered', label: 'Delivered' }, { value: 'draft', label: 'Draft' },
 ];
 
 function isClosedOrder(order: OrderSummary) {
@@ -187,27 +198,6 @@ function displayDate(value?: string | null) {
   return new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function orderPresentation(order: OrderSummary): OrderPresentation {
-  const progress = (order.fulfilment_status || order.status).toLowerCase();
-  if (order.content_deleted_at) return { label: 'Content removed', helper: 'Your order reference is saved for support.', tone: 'archived', archived: true, ready: false };
-  if (isClosedOrder(order)) {
-    const status = [order.status, order.fulfilment_status || ''].find(value => /cancel|fail|refund|delet/i.test(value)) || progress;
-    return { label: statusLabel(status), helper: /cancel/i.test(status) ? 'Open your order for cancellation details.' : 'Open your order for details.', tone: 'archived', archived: true, ready: false };
-  }
-  if (order.role === 'purchaser' || order.role === 'history') {
-    return { label: order.role === 'purchaser' ? 'Purchase history' : 'Past ownership', helper: 'Gift access belongs to its current owner.', tone: 'archived', archived: true, ready: false };
-  }
-  if (order.released_at && order.hosting_active === false) return { label: 'Hosting ended', helper: 'Gift viewing and sharing are closed.', tone: 'archived', archived: true, ready: false };
-  if (order.released_at && order.hosting_active && order.artifact_available === true) {
-    return { label: 'Ready to share', helper: order.expires_at ? `Hosting until ${displayDate(order.expires_at) || 'the saved deadline'}` : 'Your gift is ready to open and share.', tone: 'ready', archived: false, ready: true };
-  }
-  if (order.released_at) return { label: 'Preparing', helper: 'Your gift is released. Sharing is being prepared.', tone: 'progress', archived: false, ready: false };
-  if (/expired|archived/i.test(progress)) return { label: statusLabel(progress), helper: 'Open your order for hosting details.', tone: 'archived', archived: true, ready: false };
-  if (progress === 'draft') return { label: 'Draft', helper: 'Personalization in progress', tone: 'draft', archived: false, ready: false };
-  if (order.payment_mode === 'test') return { label: statusLabel(progress), helper: 'Test mode · your gift has not been released.', tone: 'progress', archived: false, ready: false };
-  return { label: statusLabel(progress), helper: order.personalization_locked_at ? 'Your content is saved. Open your order for the next step.' : 'Your gift has not been released yet.', tone: 'progress', archived: false, ready: false };
-}
-
 function orderPrice(order: OrderSummary) {
   if (order.kind === 'free') return 'Free';
   if (order.role === 'owner' && order.amount_minor == null) return 'Gift ownership';
@@ -216,7 +206,7 @@ function orderPrice(order: OrderSummary) {
 
 function ticketHelper(ticket: CustomTicket) {
   if (ticket.cancellation_requested_at || /cancel/i.test(ticket.status)) return 'Open your request for cancellation details.';
-  if (ticket.released_at) return 'Your gift is released. Open its linked order for access.';
+  if (ticket.released_at) return 'Your gift is released. Open its linked order for delivery details.';
   if (ticket.approval_recorded_at) return 'Your design approval is recorded.';
   if (ticket.design_started_at) return 'Your custom design is in progress.';
   if (ticket.quote_accepted_at) return 'Your quote and scope are accepted.';
@@ -224,7 +214,47 @@ function ticketHelper(ticket: CustomTicket) {
   return 'Your idea is saved. We’ll discuss the details with you.';
 }
 
-export function AccountOrders({ section = 'orders' }: { section?: AccountSection }) {
+function DraftActions({ title, price, imageUrl, to, onContinue, onDelete }: { title: string; price: string; imageUrl?: string; to?: string; onContinue?: () => void; onDelete: () => Promise<void> }) {
+  const [confirming, setConfirming] = useState(false), [pending, setPending] = useState(false), [error, setError] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  async function remove() {
+    if (pending) return;
+    setPending(true); setError('');
+    try { await onDelete(); dialog.current?.close(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'Your draft could not be deleted.'); }
+    finally { setPending(false); }
+  }
+  return <>
+    <button type="button" className={ui.outlineButton} aria-label={`View draft ${title}`} onClick={() => dialog.current?.showModal()}>View draft</button>
+    <dialog ref={dialog} className={ui.draftDialog} aria-labelledby={titleId} onClose={() => { setConfirming(false); setError(''); }}
+      onCancel={event => { if (pending) event.preventDefault(); }}
+      onClick={event => {
+        if (pending || event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) event.currentTarget.close();
+      }}>
+    <div className={ui.draftDialogHeader}><span>Your draft</span><button type="button" className={ui.draftClose} aria-label="Close draft" disabled={pending} onClick={() => dialog.current?.close()}><span aria-hidden="true">×</span></button></div>
+    <div className={ui.draftProduct}>
+      {imageUrl ? <img className={ui.draftImage} src={imageUrl} alt="" width={96} height={96} /> : <span className={ui.draftImagePlaceholder} aria-hidden="true">Gift</span>}
+      <div><h2 id={titleId}>{title}</h2><p>{price}</p></div>
+    </div>
+    <div className={ui.draftActions}>
+    {confirming ? <>
+      <p>Delete this saved draft?</p>
+      <button type="button" className={ui.outlineButton} disabled={pending} onClick={() => setConfirming(false)}>Keep draft</button>
+      <button type="button" className={ui.dangerButton} disabled={pending} onClick={() => void remove()}>{pending ? 'Deleting…' : 'Confirm delete'}</button>
+    </> : <>
+      {to ? <Link className={ui.primaryButton} to={to}>Continue personalising</Link> : <button className={ui.primaryButton} type="button" onClick={() => { dialog.current?.close(); onContinue?.(); }}>Continue personalising</button>}
+      <button type="button" className={ui.outlineButton} onClick={() => setConfirming(true)}>Delete draft</button>
+    </>}
+    {error && <p className={ui.draftError} role="alert">{error}</p>}
+    </div>
+    </dialog>
+  </>;
+}
+
+export function AccountOrders({ section = 'orders', onOrderViewChange }: { section?: AccountSection; onOrderViewChange?: (open: boolean) => void }) {
   const { user } = useAuth();
   const { catalog } = useCatalog();
   const [records, setRecords] = useState<{ userId: string; data: AccountRecords } | null>(null);
@@ -232,9 +262,13 @@ export function AccountOrders({ section = 'orders' }: { section?: AccountSection
   const [filter, setFilter] = useState<OrderFilter>('all');
   const [selection, setSelection] = useState<{ section: 'orders' | 'custom-requests'; id: string } | null>(null);
   const [claiming, setClaiming] = useState(false);
+  const [localDrafts, setLocalDrafts] = useState<SavedJourneyDraft[]>([]);
+  const [draftError, setDraftError] = useState('');
+  const [now, setNow] = useState(Date.now());
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   const userId = user?.id;
   const data = userId && records?.userId === userId ? records.data : null;
+  useEffect(() => { setSelection(null); }, [section]);
   useEffect(() => {
     let active = true;
     setLoading(true); setError('');
@@ -245,34 +279,76 @@ export function AccountOrders({ section = 'orders' }: { section?: AccountSection
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [userId, revision]);
-  if (!user) return null;
+  useEffect(() => {
+    if (!userId || section !== 'orders') return;
+    let active = true;
+    setDraftError('');
+    void listJourneyDrafts(userId).then(result => { if (active) setLocalDrafts(result); })
+      .catch(() => { if (active) setDraftError('Saved drafts on this device could not be loaded.'); });
+    return () => { active = false; };
+  }, [userId, section, revision]);
+  useEffect(() => {
+    if (section !== 'orders' || !userId) return;
+    let active = true;
+    let ticks = 0;
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+      if (++ticks % 15 === 0 && document.visibilityState === 'visible') void backendRequest<AccountRecords>('orders.list')
+        .then(result => { if (active) setRecords({ userId, data: result }); }).catch(() => {});
+    }, 1000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [section, userId]);
   const selectedOrder = section === 'orders' && selection?.section === 'orders' ? data?.orders.find(order => order.id === selection.id) : undefined;
+  const viewingOrder = Boolean(selectedOrder);
+  useEffect(() => {
+    onOrderViewChange?.(viewingOrder);
+    return () => onOrderViewChange?.(false);
+  }, [onOrderViewChange, viewingOrder]);
+  if (!user) return null;
   const selectedTicket = section === 'custom-requests' && selection?.section === 'custom-requests' ? data?.tickets.find(ticket => ticket.id === selection.id) : undefined;
+  const presentation = (order: OrderSummary) => orderDeliveryState(order, now, data?.payments.some(payment => payment.order_id === order.id && payment.purpose === 'purchase' && payment.status === 'captured'));
   const orders = data?.orders.filter(order => {
-    const state = orderPresentation(order);
-    return filter === 'all' || (filter === 'ready' && state.ready) || (filter === 'archived' && state.archived) || (filter === 'progress' && !state.archived && !state.ready);
+    if (!order.paid_at && /cancel/i.test(`${order.status} ${order.fulfilment_status || ''}`)) return false;
+    return filter === 'all' || presentation(order).stage === filter;
   }) || [];
+  const deviceDrafts = localDrafts.filter(item => (!item.session.order || !data?.orders.some(order => order.id === item.session.order!.id)) && catalog?.products.some(product => product.slug === item.slug));
+  const visibleDrafts = filter === 'delivered' ? [] : deviceDrafts;
+  async function deleteDraft(order?: OrderSummary | null, local?: SavedJourneyDraft) {
+    const saved = local || localDrafts.find(item => item.session.order?.id === order?.id);
+    if (order) await backendRequest('orders.cancel', { order_id: order.id }, { guestToken: saved?.session.guestToken });
+    if (saved) await deleteJourneySession(saved.key);
+    refresh();
+  }
   return <div className={ui.views}>
     {loading && <p role="status" className={ui.loading}>{data ? 'Updating your records…' : 'Loading your account records…'}</p>}
     {error && <div className={ui.loadError}><p role="alert">{error}</p><button className={ui.outlineButton} type="button" onClick={refresh}>Try again</button></div>}
+    {section === 'orders' && draftError && <p role="alert" className={ui.draftError}>{draftError}</p>}
     {data && section === 'orders' && (selectedOrder ? <section className={ui.selected} aria-label="Selected order">
       <button type="button" className={ui.backButton} onClick={() => setSelection(null)}><span aria-hidden="true">←</span> Back to my orders</button>
-      <AccountOrderCard key={selectedOrder.id} order={selectedOrder} payment={data.payments.find(payment => payment.order_id === selectedOrder.id && payment.purpose === 'purchase')} onChanged={refresh} />
+      <AccountOrderCard key={selectedOrder.id} order={selectedOrder} payment={data.payments.find(payment => payment.order_id === selectedOrder.id && payment.purpose === 'purchase')} imageUrl={catalog?.products.find(product => product.id === selectedOrder.product_id || product.template_key === selectedOrder.template_key)?.image_url} now={now} onChanged={refresh} />
     </section> : <section aria-label="Your orders">
       <div className={ui.filters} role="group" aria-label="Filter orders">{orderFilters.map(item => <button key={item.value} type="button" aria-pressed={filter === item.value} className={`${ui.filter} ${filter === item.value ? ui.activeFilter : ''}`} onClick={() => setFilter(item.value)}>{item.label}</button>)}</div>
-      {orders.length ? <>
+      {orders.length + visibleDrafts.length ? <>
         <div className={ui.columnHead} aria-hidden="true"><span>Gift</span><span>Status</span><span>Next step</span></div>
         <div className={ui.orderList}>{orders.map(order => {
-          const state = orderPresentation(order);
+          const state = presentation(order);
           const product = catalog?.products.find(product => product.id === order.product_id || (order.template_key && product.template_key === order.template_key));
-          const canContinue = !state.archived && (order.fulfilment_status || order.status).toLowerCase() === 'draft' && ['owner', 'purchaser_owner'].includes(order.role || '') && order.can_manage !== false;
+          const saved = localDrafts.find(item => item.session.order?.id === order.id);
+          const canContinue = state.stage === 'draft' && ['owner', 'purchaser_owner'].includes(order.role || '') && order.can_manage !== false;
           return <article className={ui.orderRow} key={order.id}>
-            <div className={ui.identity}>{product?.image_url && <img className={ui.thumbnail} src={product.image_url} alt="" loading="lazy" width={84} height={84} />}<div className={ui.productText}><h3>{order.product_title}</h3><p className={ui.reference}>{order.reference}</p><p className={ui.price}>{orderPrice(order)}</p></div></div>
+            <div className={ui.identity}>{product?.image_url && <img className={ui.thumbnail} src={product.image_url} alt="" loading="lazy" width={84} height={84} />}<div className={ui.productText}><h3>{order.product_title}</h3><p className={ui.reference}>Order reference: {order.reference}</p><p className={ui.price}>{orderPrice(order)}</p></div></div>
             <div className={ui.orderStatus}><span className={`${ui.statusDot} ${ui[state.tone]}`} aria-hidden="true" /><div><p className={ui.statusLabel}>{state.label}</p><p className={ui.statusHelper}>{state.helper}</p></div></div>
-            <button type="button" className={canContinue ? ui.primaryButton : ui.outlineButton} onClick={() => setSelection({ section: 'orders', id: order.id })} aria-label={`${canContinue ? 'Continue' : 'View order'} ${order.reference}`}>{canContinue ? 'Continue' : 'View order'}<span aria-hidden="true" className={ui.actionArrow}> →</span></button>
+            {canContinue ? <DraftActions title={order.product_title} price={orderPrice(order)} imageUrl={product?.image_url} to={product?.template_version === 2 ? `/personalise/${product.slug}?order=${encodeURIComponent(order.id)}${saved ? `&draft=${encodeURIComponent(saved.key)}` : ''}#personalisation` : undefined} onContinue={() => setSelection({ section: 'orders', id: order.id })} onDelete={() => deleteDraft(order)} /> : <button type="button" className={ui.outlineButton} onClick={() => setSelection({ section: 'orders', id: order.id })} aria-label={`View order ${order.reference}`}>View order<span aria-hidden="true" className={ui.actionArrow}> →</span></button>}
+          </article>;
+        })}{visibleDrafts.map(item => {
+          const product = catalog!.products.find(product => product.slug === item.slug)!;
+          return <article className={ui.orderRow} key={`device:${item.key}`}>
+            <div className={ui.identity}>{product.image_url && <img className={ui.thumbnail} src={product.image_url} alt="" loading="lazy" width={84} height={84} />}<div className={ui.productText}><h3>{product.title}</h3><p className={ui.reference}>{item.session.order ? `Order reference: ${item.session.order.reference}` : 'Saved on this device'}</p><p className={ui.price}>{product.kind === 'free' ? 'Free' : formatMoney(product.price_minor, product.currency)}</p></div></div>
+            <div className={ui.orderStatus}><span className={`${ui.statusDot} ${ui.draft}`} aria-hidden="true" /><div><p className={ui.statusLabel}>Draft</p><p className={ui.statusHelper}>Your gift is saved. Continue when you’re ready.</p></div></div>
+            <DraftActions title={product.title} price={product.kind === 'free' ? 'Free' : formatMoney(product.price_minor, product.currency)} imageUrl={product.image_url} to={`/personalise/${item.slug}?draft=${encodeURIComponent(item.key)}#personalisation`} onDelete={() => deleteDraft(item.session.order, item)} />
           </article>;
         })}</div>
-      </> : <div className={ui.emptyState}><h2>{data.orders.length ? 'No orders in this view' : 'Your next little gesture starts here.'}</h2><p>{data.orders.length ? 'Choose another filter to find your gifts.' : 'Your saved drafts and purchased gifts will appear here.'}</p>{!data.orders.length && <Link className={ui.outlineButton} to="/gifts">Explore gifts <span aria-hidden="true"> →</span></Link>}</div>}
+      </> : <div className={ui.emptyState}><h2>{data.orders.length || deviceDrafts.length ? 'No orders in this view' : 'Your next little gesture starts here.'}</h2><p>{data.orders.length || deviceDrafts.length ? 'Choose another filter to find your gifts.' : 'Your saved drafts and purchased gifts will appear here.'}</p>{!data.orders.length && !deviceDrafts.length && <Link className={ui.outlineButton} to="/gifts">Explore gifts <span aria-hidden="true"> →</span></Link>}</div>}
       <details className={ui.claim} open={claiming} onToggle={event => setClaiming(event.currentTarget.open)}><summary><span>Received an ownership code?</span> <span className={ui.claimAction}>Claim your gift <span aria-hidden="true">→</span></span></summary>{claiming && <div className={ui.claimForm}><RedeemTransfer onChanged={refresh} /></div>}</details>
     </section>)}
     {data && section === 'custom-requests' && (selectedTicket ? <section className={ui.selected} aria-label="Selected custom request">

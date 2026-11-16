@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { giftFromProduct, type Gift } from '../data/gifts';
 import { giftDetails } from '../data/gift-details';
 import { ArrowIcon, HeartIcon, PhotoIcon, PlayIcon } from './icons';
-import { GiftPersonalizer } from './GiftPersonalizer';
 import { formatMoney } from '../lib/backend';
 import { useCatalog } from '../lib/useCatalog';
 import { ProductReviews } from './ProductReviews';
@@ -59,7 +58,7 @@ export function GiftDetail({ gift: initialGift }: { gift: Gift }) {
   } : fallback;
   const sectionRef = useRef<HTMLElement>(null);
   const [selectedPreview, setSelectedPreview] = useState('artwork');
-  const [personalizing, setPersonalizing] = useState(false);
+  const navigate = useNavigate();
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const paid = product ? product.price_minor !== 0 : gift.price !== 'Free';
   const titleParts = gift.title.split(' ');
@@ -143,7 +142,7 @@ export function GiftDetail({ gift: initialGift }: { gift: Gift }) {
             <li><DetailIcon kind="Calendar" />{paid ? `${hostingMonths} months of hosting included` : '24 hours of hosting included'}</li>
             <li><DetailIcon kind="Clock" />{catalog?.capabilities.artifacts_enabled ? (paid ? 'Preparation begins after payment' : 'Subject to the daily free-gift allowance') : 'Gift creation is not available yet'}</li>
           </ul>
-          <button type="button" className={styles.primary} disabled={!product || loading || Boolean(error)} onClick={() => setPersonalizing(true)}>{loading ? 'Loading gift…' : !product ? 'Currently unavailable' : 'Personalize this gift'} <ArrowIcon /></button>
+          <button type="button" className={styles.primary} disabled={!product || loading || Boolean(error)} onClick={() => navigate(`/personalise/${product!.slug}`)}>{loading ? 'Loading gift…' : !product ? 'Currently unavailable' : 'Personalize this gift'} <ArrowIcon /></button>
           <a className={styles.previewButton} href={gift.preview} target="_blank" rel="noreferrer"><PlayIcon /> Open live preview <DetailIcon kind="External" /><span className="sr-only"> (opens in a new tab)</span></a>
           <p className={styles.previewNote}>Try the experience before you make it yours.</p>
         </section>
@@ -164,6 +163,5 @@ export function GiftDetail({ gift: initialGift }: { gift: Gift }) {
       </section>
     </div>
     <aside className={styles.customInvitation}><p>Some feelings deserve<br className={styles.mobileBreak} /> their own little world.</p><Link to="/custom">Explore custom gifts <ArrowIcon /></Link></aside>
-    {personalizing ? <GiftPersonalizer title={gift.title} giftId={gift.id} onClose={() => setPersonalizing(false)} /> : null}
   </article>;
 }

@@ -25,6 +25,7 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
   const [downloads, setDownloads] = useState<Record<string, string>>({});
   const [photoSlots, setPhotoSlots] = useState<string[]>([]);
   const [musicSlots, setMusicSlots] = useState<string[]>([]);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     setPending('load'); setError(''); setRecord(null); setData({}); setPhotoSlots([]); setMusicSlots([]); setPin(''); setNotice(''); setConfirmed(false); setDownloads({});
@@ -38,7 +39,7 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
       }
     }).catch(failure => { if (active) setError(failureMessage(failure)); }).finally(() => { if (active) setPending(''); });
     return () => { active = false; };
-  }, [orderId]);
+  }, [orderId, loadAttempt]);
   const locked = Boolean(record?.personalization.locked_at);
   const template = personalizationTemplate(record);
   const holdV2 = template === 'hold-me-close';
@@ -207,6 +208,7 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
     </>}
     <div className={styles.feedback}>
       {error && <p role="alert" className={styles.error}>{error}</p>}
+      {!record && error && <button className={styles.secondary} type="button" onClick={() => setLoadAttempt(value => value + 1)}>Try again</button>}
       {notice && <p role="status" className={styles.success}>{notice}</p>}
       {pending && pending !== 'load' && <p className={styles.muted} role="status">{pending === 'upload' ? 'Uploading your private file…' : 'Saving your changes…'}</p>}
     </div>

@@ -21,6 +21,7 @@
     "../../tests/product-gift-api.test.ts",
     "../../tests/payments-api.test.ts",
     "../../tests/payment-handler.test.ts",
+    "../../tests/guest-journey-api.test.ts",
     "../../tests/gift-delivery-messages.test.ts",
     "../../tests/gift-delivery-worker.test.ts"
   ]

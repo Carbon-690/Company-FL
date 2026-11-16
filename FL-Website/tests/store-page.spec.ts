@@ -21,6 +21,7 @@ test('Gift Store navigation opens at the top instead of animating from the old s
 
   await page.evaluate(() => window.scrollTo({ top: 450, behavior: 'instant' }));
   await page.locator('#store').getByRole('link', { name: 'Custom order', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Create something personal?' }).getByRole('link', { name: 'Continue to custom orders' }).click();
   await expect(page).toHaveURL('/custom');
   await page.goBack();
   await expect(page).toHaveURL('/gifts');
@@ -38,6 +39,25 @@ test('Gift Store navigation opens at the top instead of animating from the old s
   await expect(page).toHaveTitle('Digital Gift Storefront — Forever Link');
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test('custom order pill asks before leaving the store', async ({ page }, testInfo) => {
+  await page.goto('/gifts');
+  const pill = page.locator('#store').getByRole('link', { name: 'Custom order', exact: true });
+  await pill.click();
+  const dialog = page.getByRole('dialog', { name: 'Create something personal?' });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL('/gifts');
+  await dialog.screenshot({ path: testInfo.outputPath('custom-order-confirmation.png') });
+  await dialog.getByRole('button', { name: 'Keep browsing' }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(pill).toBeFocused();
+  await pill.click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await pill.click();
+  await dialog.getByRole('link', { name: 'Continue to custom orders' }).click();
+  await expect(page).toHaveURL('/custom');
 });
 
 test('the storefront page uses the approved catalogue and filters', async ({ page }, testInfo) => {

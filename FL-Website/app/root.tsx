@@ -32,13 +32,14 @@ export default function App() {
   const { pathname, key, hash } = useLocation();
   const navigationType = useNavigationType();
   const legalPage = ['/privacy-policy.html', '/terms-and-conditions.html', '/refund-policy.html'].includes(pathname);
+  const personalising = pathname.startsWith('/personalise/');
   useEffect(() => {
     // Leave history restoration and links to specific sections to the router.
     if (navigationType !== 'POP' && !hash) {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
   }, [key, hash, navigationType]);
-  return <AuthProvider>{pathname !== '/custom' && <AuraBackground/>}{pathname !== '/' && <Header/>}<main id="main-content"><Outlet/></main><AccountAwareFooter pathname={pathname} legalPage={legalPage} /></AuthProvider>;
+  return <AuthProvider>{pathname !== '/custom' && !personalising && <AuraBackground/>}{pathname !== '/' && !personalising && <Header/>}<main id="main-content"><Outlet/></main>{!personalising && <AccountAwareFooter pathname={pathname} legalPage={legalPage} />}</AuthProvider>;
 }
 
 export function ErrorBoundary() {

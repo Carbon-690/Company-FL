@@ -4,6 +4,7 @@ export default [
   index('routes/home.tsx'),
   route('gifts', 'routes/gifts.tsx'),
   route('gifts/:slug', 'routes/gift-detail.tsx'),
+  route('personalise/:slug', 'routes/personalise.tsx'),
   route('custom', 'routes/custom.tsx'),
   route('how-it-works', 'routes/how-it-works.tsx'),
   route('about', 'routes/about.tsx'),

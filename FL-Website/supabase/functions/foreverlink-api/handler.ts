@@ -1,4 +1,4 @@
-import { ApiError, fail, fields, normalize, object, publicActions, type Payload } from './validation.ts';
+import { ApiError, fail, fields, guestActions, normalize, object, publicActions, type Payload } from './validation.ts';
 import { storageService } from './storage.ts';
 import { NotificationError, notificationChannels, notificationTemplate, sendNotification } from './notifications.ts';
 import { notificationWebhook } from './notification-webhooks.ts';
@@ -123,17 +123,22 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         const action=String(envelope.action??'');if(!Object.hasOwn(fields,action)||(request.method==='GET'&&action!=='catalog.list'&&action!=='reviews.featured'))fail(400,'UNKNOWN_ACTION','Unknown API action.');
         if(action.startsWith('payments.')&&!paymentsEnabled)fail(503,'PAYMENTS_UNAVAILABLE','Payments are currently unavailable. Your saved order is unchanged.');
         const p=normalize(action,object(envelope.payload??{}));const user=await actor(request);
-        if(!user&&!publicActions.has(action))fail(401,'SIGN_IN_REQUIRED','Please sign in to continue.');
-        if(action==='admin.settings.update'&&p.registered_free_enabled===true&&!notificationChannels(env).includes('email'))fail(503,'EMAIL_NOT_READY','Configure and enable email delivery before opening free gift claims.');
         const guest=request.headers.get('x-fl-guest-token');
         if(guest&&!/^[a-f0-9]{64}$/i.test(guest))fail(400,'INVALID_GUEST_TOKEN','Invalid order capability.');
-        if(guest&&action==='checkout.status')p._guest_hash=await sha256(guest);
+        if(!user&&!publicActions.has(action)&&!(guest&&guestActions.has(action)))fail(401,'SIGN_IN_REQUIRED','Please sign in to continue.');
+        if(action==='admin.settings.update'&&p.registered_free_enabled===true&&!notificationChannels(env).includes('email'))fail(503,'EMAIL_NOT_READY','Configure and enable email delivery before opening free gift claims.');
+        if(guest&&(guestActions.has(action)||['checkout.status','checkout.claim'].includes(action)))p._guest_hash=await sha256(guest.toLowerCase());
+        if(!user&&action==='checkout.create') {
+          const client=request.headers.get('cf-connecting-ip')||request.headers.get('x-forwarded-for')?.split(',')[0]||'unavailable';
+          p._client_hash=await sha256(client);
+        }
+        if(action==='checkout.delivery'&&!p.request_key)p.request_key=secret();
         if(p.pin!==undefined){p._pin_hash=await pinHash(p.pin);delete p.pin;}
         let code:string|undefined;
         if(action==='transfers.create'){code=secret();p._code_hash=await sha256(code);}
         if(action==='transfers.redeem'){p._code_hash=await sha256(String(p.code));delete p.code;}
         if(action.startsWith('payments.')) {
-          result=action==='payments.begin'?await payments.begin(user!,p):action==='payments.verify'?await payments.verify(user!,p):await payments.status(user!,p);
+          result=action==='payments.begin'?await payments.begin(user,p):action==='payments.verify'?await payments.verify(user,p):await payments.status(user,p);
         } else if(action.startsWith('gifts.')) {
           let previewSession:string|undefined;
           if(action==='gifts.preview'){previewSession=giftSecret();p._session_hash=await giftHash(previewSession);}
@@ -178,7 +183,7 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         if(code)result={...result,code};
         if(action==='catalog.list') {
           const channels=notificationChannels(env);
-          result={...result,capabilities:{payments_enabled:paymentsEnabled,...(paymentsEnabled?{payments_mode:payments.mode}:{}),guest_checkout_enabled:false,free_claims_enabled:result.capabilities?.free_claims_enabled===true&&channels.includes('email'),artifacts_enabled:result.capabilities?.artifacts_enabled===true,delivery_channels:{email:channels.includes('email'),whatsapp:channels.includes('whatsapp')}}};
+          result={...result,capabilities:{payments_enabled:paymentsEnabled,...(paymentsEnabled?{payments_mode:payments.mode}:{}),guest_checkout_enabled:paymentsEnabled&&result.capabilities?.guest_checkout_enabled===true,free_claims_enabled:result.capabilities?.free_claims_enabled===true&&channels.includes('email'),artifacts_enabled:result.capabilities?.artifacts_enabled===true,delivery_channels:{email:channels.includes('email'),whatsapp:false}}};
         }
       }
       return Response.json({data:result},{headers});

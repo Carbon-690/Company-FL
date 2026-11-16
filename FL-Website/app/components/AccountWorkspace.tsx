@@ -32,6 +32,9 @@ export function AccountWorkspace() {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const [admin, setAdmin] = useState(false);
+  const [viewingOrder, setViewingOrder] = useState(false);
+  const orderDetail = section.id === 'orders' && viewingOrder;
+  const previousOrderDetail = useRef(false);
   const providerName = user?.user_metadata?.full_name ?? user?.user_metadata?.name;
   const name = profile?.display_name?.trim() || (typeof providerName === 'string' ? providerName.trim() : '') || 'there';
 
@@ -50,6 +53,14 @@ export function AccountWorkspace() {
     }
     mobileNav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [section.id]);
+
+  useEffect(() => {
+    if (previousOrderDetail.current !== orderDetail) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      heading.current?.focus({ preventScroll: true });
+      previousOrderDetail.current = orderDetail;
+    }
+  }, [orderDetail]);
 
   async function leave() {
     if (signingOut) return;
@@ -86,12 +97,12 @@ export function AccountWorkspace() {
         <nav ref={mobileNav} className={styles.capsules} aria-label="Account sections">{navigation}</nav>
       </div>
       <div className={styles.content}>
-        <Link className={styles.returnLink} to="/gifts"><ArrowIcon />Back to the gift store</Link>
-        <header className={styles.sectionHeader}>
-          <div><h1 ref={heading} tabIndex={-1}>{section.label}</h1><p>{section.description}</p></div>
-          {section.id === 'orders' && <Link className={styles.explore} to="/gifts">Explore gifts<ArrowIcon /></Link>}
+        {!orderDetail && <Link className={styles.returnLink} to="/gifts"><ArrowIcon />Back to the gift store</Link>}
+        <header className={`${styles.sectionHeader} ${orderDetail ? styles.orderDetailHeader : ''}`}>
+          <div><h1 ref={heading} tabIndex={-1}>{orderDetail ? 'Order details' : section.label}</h1>{!orderDetail && <p>{section.description}</p>}</div>
+          {section.id === 'orders' && !orderDetail && <Link className={styles.explore} to="/gifts">Explore gifts<ArrowIcon /></Link>}
         </header>
-        {section.id === 'account-settings' ? <section className={styles.settingsPanel} aria-label="Personal details"><ProfileForm showSignOut={false} /></section> : section.id === 'reviews' ? <div className={styles.reviewPanel}><AccountReviews /></div> : <AccountOrders key={user?.id} section={section.id} />}
+        {section.id === 'account-settings' ? <section className={styles.settingsPanel} aria-label="Personal details"><ProfileForm showSignOut={false} /></section> : section.id === 'reviews' ? <div className={styles.reviewPanel}><AccountReviews /></div> : <AccountOrders key={user?.id} section={section.id} onOrderViewChange={setViewingOrder} />}
         <footer className={styles.footer}>
           <p>Your gifts. Your details. Your own little corner.</p>
           <div className={styles.mobileUtilities}><Link to="/help">Help &amp; Support</Link>{admin && <Link to="/admin">Admin workspace</Link>}{signOutButton}</div>
