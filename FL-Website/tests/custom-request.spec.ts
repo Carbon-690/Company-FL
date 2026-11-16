@@ -8,7 +8,7 @@ const confirmation = (dialog: Locator) => dialog.getByRole('heading', { name: 'R
 
 async function openRequest(page: Page) {
   await page.goto('/custom');
-  await expect(page).toHaveTitle('Custom Artefact — Forever Link');
+  await expect(page).toHaveTitle('Custom Personalized Digital Gifts | Forever Link');
   await page.getByRole('button', { name: 'Start a custom order', exact: true }).first().click();
   return requestDialog(page);
 }

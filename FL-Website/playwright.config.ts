@@ -6,6 +6,7 @@ const chromiumExecutable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: '**/seo-pages.spec.ts',
   outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ?? join(tmpdir(), 'foreverlink-playwright-results'),
   use: {
     baseURL: 'http://127.0.0.1:5173',

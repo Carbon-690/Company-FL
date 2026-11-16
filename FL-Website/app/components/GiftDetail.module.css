@@ -58,6 +58,7 @@
 .summary h1 { margin: -8px 0 20px; font: 400 clamp(54px, 6vw, 86px)/.94 'Times New Roman', var(--serif); letter-spacing: -.055em; color: #37151d; }
 .summary h1 em { display: block; font-weight: 400; color: #8a1c38; }
 .introduction { margin: 0; max-width: 50ch; font-size: 14px; line-height: 1.65; color: #705956; text-wrap: pretty; }
+.descriptionCollapsed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .readMore { padding: 0; border: 0; background: none; color: #8a1c38; opacity: .65; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 .features { display: flex; align-items: center; justify-content: space-between; list-style: none; padding: 0; margin: 22px 0 20px; color: var(--gift-wine); gap: 10px; }
 .features li { display: flex; align-items: center; gap: 8px; font-size: 12px; }

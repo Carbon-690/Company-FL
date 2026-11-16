@@ -221,7 +221,7 @@ test('storefront keeps one cover and detail has icon-only preview tabs', async (
   state.products[0].head_description = 'This page introduction should no longer appear.';
   state.products[0].sub_description = 'Your full gift description, with all the details that help you make it personal.';
   await page.goto('/gifts');
-  await expect(page).toHaveTitle('Digital Gift Storefront — Forever Link');
+  await expect(page).toHaveTitle('Personalized Digital Gift Store | Forever Link');
   const card = page.locator('[data-gift="xxx1"]');
   const artwork = card.getByRole('link', { name: 'View Valentine Edition', exact: true });
   await expect(artwork.locator('img')).toHaveAttribute('src', imageUrl('valentine-cover'));

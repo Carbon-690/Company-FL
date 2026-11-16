@@ -1,3 +1,4 @@
+import { organizationWebsiteData, seoMeta } from '../lib/seo';
 import { CinematicExperience } from '../components/CinematicExperience';
 import { UserReviews } from '../components/UserReviews';
 import { SpatialTransition } from '../components/SpatialTransition';
@@ -14,10 +15,12 @@ export const links = () => [
   { rel: 'preload', as: 'font', href: '/assets/fonts/cormorant-garamond/medium-italic-latin.woff2', type: 'font/woff2', crossOrigin: 'anonymous' },
 ];
 
-export const meta = () => [
-  { title: 'Forever Link — Make a moment last forever' },
-  { name: 'description', content: 'Turn your words, memories and moments into a personalized digital gift they’ll always cherish.' },
-];
+export const meta = () => seoMeta({
+  title: 'Personalized Digital Gifts Online | Forever Link',
+  description: 'Create thoughtful personalized digital gifts with your words, photos, music and memories. Discover interactive gifts for someone special at Forever Link.',
+  path: '/',
+  structuredData: organizationWebsiteData(),
+});
 
 export default function Home() {
   return <>

@@ -1,3 +1,4 @@
+import { breadcrumbs, seoMeta } from '../lib/seo';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
@@ -6,10 +7,12 @@ import { backendRequest } from '../lib/backend';
 import { getWhatsAppSupportUrl } from '../config/support';
 import styles from './help.module.css';
 
-export const meta = () => [
-  { title: 'Help & Support — Forever Link' },
-  { name: 'description', content: 'Find answers about your Forever Link orders, custom gifts, payments and account, or get in touch with support.' },
-];
+export const meta = () => seoMeta({
+  title: 'Digital Gift Help & Support | Forever Link',
+  description: 'Find answers about your Forever Link orders, custom gifts, payments and account, or get in touch with support.',
+  path: '/help',
+  structuredData: [breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Help & Support', path: '/help' }])],
+});
 
 const categories = [
   { id: 'orders', icon: 'package', title: 'Orders & Delivery', description: 'Track orders, delivery times, sharing, and more.' },

@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
+import { test } from 'node:test';
+
+// Run after `npm run build:pages`; point SEO_PACKAGE_DIR at the directory
+// produced by `package:website` to verify the exact upload payload as well.
+const build = resolve(process.env.SEO_BUILD_DIR || 'build/client');
+const origin = 'https://foreverlink.online';
+const staticPaths = ['/', '/gifts', '/custom', '/about', '/help', '/privacy-policy.html', '/terms-and-conditions.html', '/refund-policy.html'];
+const privatePaths = ['/account', '/admin', '/auth/callback', '/personalise/melody-secret'];
+const read = (path, directory = build) => readFile(join(directory, path), 'utf8');
+const decode = value => value.replace(/&#(x[\da-f]+|\d+);/gi, (_, code) => String.fromCodePoint(code[0].toLowerCase() === 'x' ? parseInt(code.slice(1), 16) : Number(code)))
+  .replace(/&quot;/g, '"').replace(/&#x27;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
+const text = html => decode(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+const attrs = tag => Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(match => [match[1].toLowerCase(), decode(match[2] ?? match[3])]));
+const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'gi'))].map(match => attrs(match[0]));
+const meta = (html, key) => tags(html, 'meta').filter(tag => tag.name === key || tag.property === key).map(tag => tag.content);
+const canonical = html => tags(html, 'link').filter(tag => tag.rel === 'canonical').map(tag => tag.href);
+
+async function htmlFor(path, directory = build) {
+  if (path === '/') return read('index.html', directory);
+  // React Router emits directories; the Pages build can flatten those to HTML
+  // files so Cloudflare's clean-URL behavior serves the canonical no-slash URL.
+  const names = [`${path.slice(1)}/index.html`, `${path.slice(1)}.html`, path.slice(1)];
+  if (path.endsWith('.html')) names.push(`_seo-policies/${path.slice(1)}`);
+  for (const name of names) {
+    try { return await read(name, directory); }
+    catch (error) { if (!['ENOENT', 'ENOTDIR', 'EISDIR'].includes(error.code)) throw error; }
+  }
+  throw new Error(`Missing prerendered HTML for ${path} in ${directory}`);
+}
+
+async function sitemapPaths(directory = build) {
+  const xml = await read('sitemap.xml', directory);
+  assert.match(xml, /<urlset\b[^>]*xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
+  const urls = [...xml.matchAll(/<loc>([\s\S]*?)<\/loc>/g)].map(match => decode(match[1].trim()));
+  assert.ok(urls.length >= staticPaths.length, 'sitemap should include the public marketing pages');
+  assert.equal(new Set(urls).size, urls.length, 'sitemap URLs must be unique');
+  return urls.map(value => {
+    const url = new URL(value);
+    assert.equal(url.origin, origin);
+    assert.equal(url.search, '');
+    assert.equal(url.hash, '');
+    assert.ok(url.pathname === '/' || !url.pathname.endsWith('/'), `noncanonical trailing slash: ${value}`);
+    return url.pathname;
+  });
+}
+
+function jsonLd(html) {
+  return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].flatMap(match => {
+    if (attrs(match[1]).type !== 'application/ld+json') return [];
+    const parsed = JSON.parse(match[2]);
+    assert.ok(!match[2].includes('<'), 'JSON-LD must escape HTML-significant characters');
+    const values = Array.isArray(parsed) ? parsed : parsed['@graph'] || [parsed];
+    assert.ok(values.length, 'empty JSON-LD');
+    return values;
+  });
+}
+
+test('sitemap and robots expose only canonical public routes', async () => {
+  const paths = await sitemapPaths();
+  for (const path of staticPaths) assert.ok(paths.includes(path), `missing sitemap route: ${path}`);
+  assert.ok(paths.some(path => /^\/gifts\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path)), 'published product URLs must be included');
+  for (const path of paths) assert.ok(staticPaths.includes(path) || /^\/gifts\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path), `unexpected indexable route: ${path}`);
+  assert.ok(!paths.includes('/how-it-works'), 'redirect aliases must not be in the sitemap');
+  const robots = await read('robots.txt');
+  assert.match(robots, /^User-agent:\s*\*\s*$/im);
+  assert.match(robots, /^Sitemap:\s*https:\/\/foreverlink\.online\/sitemap\.xml\s*$/im);
+  assert.doesNotMatch(robots, /^Disallow:\s*\/\s*$/im, 'public crawling must remain allowed');
+});
+
+test('public production HTML contains unique metadata and primary content without JavaScript', async () => {
+  const paths = await sitemapPaths();
+  const titles = new Set(), descriptions = new Set();
+  for (const path of paths) {
+    const html = await htmlFor(path);
+    const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] || '';
+    assert.match(html, /<html\b[^>]*lang="en"/i, path);
+    const titleTags = [...head.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)];
+    assert.equal(titleTags.length, 1, `${path}: exactly one title`);
+    const title = text(titleTags[0][1]);
+    assert.ok(title.length > 10 && /Forever Link/.test(title), `${path}: descriptive branded title`);
+    assert.ok(!titles.has(title), `${path}: duplicate title ${title}`);
+    titles.add(title);
+    const description = meta(head, 'description');
+    assert.equal(description.length, 1, `${path}: exactly one description`);
+    assert.ok(description[0].length >= 40, `${path}: useful description`);
+    assert.ok(!descriptions.has(description[0]), `${path}: duplicate description`);
+    descriptions.add(description[0]);
+    assert.deepEqual(canonical(head), [`${origin}${path}`], `${path}: canonical URL`);
+    assert.deepEqual(meta(head, 'og:url'), [`${origin}${path}`]);
+    assert.deepEqual(meta(head, 'og:title'), [title]);
+    assert.deepEqual(meta(head, 'og:description'), description);
+    assert.equal(meta(head, 'og:type').length, 1, `${path}: OG type`);
+    assert.deepEqual(meta(head, 'og:site_name'), ['Forever Link']);
+    assert.equal(meta(head, 'og:image').length, 1, `${path}: social image`);
+    const socialImage = new URL(meta(head, 'og:image')[0]);
+    assert.equal(socialImage.protocol, 'https:');
+    assert.deepEqual(meta(head, 'twitter:card'), ['summary_large_image']);
+    assert.deepEqual(meta(head, 'twitter:title'), [title]);
+    assert.deepEqual(meta(head, 'twitter:description'), description);
+    assert.deepEqual(meta(head, 'twitter:image'), meta(head, 'og:image'));
+    assert.equal(meta(head, 'robots').length, 1, `${path}: explicit indexing policy`);
+    assert.doesNotMatch(meta(head, 'robots')[0], /noindex/i, path);
+    const headings = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)].map(match => text(match[1]));
+    assert.equal(headings.length, 1, `${path}: one primary H1 in initial HTML`);
+    assert.ok(headings[0].length >= 5, `${path}: meaningful H1`);
+    assert.ok(text(html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] || '').length > 200, `${path}: initial page content`);
+    assert.doesNotMatch(html, /class="loading-page"/, `${path}: prerender must not stop at the loading shell`);
+  }
+});
+
+test('structured data describes the real public products and visible prices', async () => {
+  const paths = await sitemapPaths();
+  const home = jsonLd(await htmlFor('/'));
+  assert.ok(home.some(value => value['@type'] === 'Organization'));
+  assert.ok(home.some(value => value['@type'] === 'WebSite'));
+  for (const path of paths) {
+    const html = await htmlFor(path);
+    const values = jsonLd(html);
+    if (path !== '/') assert.ok(values.some(value => value['@type'] === 'BreadcrumbList'), `${path}: breadcrumbs`);
+    if (!path.startsWith('/gifts/')) continue;
+    const products = values.filter(value => value['@type'] === 'Product');
+    assert.equal(products.length, 1, `${path}: single Product`);
+    const product = products[0];
+    assert.ok(product.name && product.description && product.image, `${path}: real product details`);
+    const h1 = text(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || '');
+    assert.equal(h1, product.name, `${path}: schema title matches visible product`);
+    assert.ok(text(html).includes(text(product.description)), `${path}: schema description must be visible`);
+    assert.ok(!product.aggregateRating && !product.review, `${path}: no unverified rating claims`);
+    for (const image of [product.image].flat()) assert.equal(new URL(typeof image === 'string' ? image : image.url).protocol, 'https:');
+    if (!product.offers) continue; // A missing/undetermined price must not become a false offer.
+    for (const offer of [product.offers].flat()) {
+      assert.equal(offer['@type'], 'Offer');
+      assert.equal(offer.url, `${origin}${path}`);
+      assert.match(offer.priceCurrency, /^[A-Z]{3}$/);
+      assert.ok(Number.isFinite(Number(offer.price)) && Number(offer.price) >= 0, `${path}: valid nonnegative price`);
+      const formatted = Number(offer.price) === 0 ? 'Free' : new Intl.NumberFormat('en-IN', { style: 'currency', currency: offer.priceCurrency, maximumFractionDigits: Number(offer.price) % 1 ? 2 : 0 }).format(Number(offer.price));
+      assert.ok(text(html).includes(formatted), `${path}: schema price ${formatted} must match visible price`);
+      assert.ok(!('priceValidUntil' in offer), `${path}: no invented price expiry`);
+    }
+    assert.ok(tags(html, 'a').some(tag => tag.href === '/gifts'), `${path}: crawlable catalogue navigation`);
+  }
+});
+
+test('private fallback and unknown-page artifacts prevent indexing without replacing public pages', async () => {
+  for (const filename of ['__spa-fallback.html', '404.html']) {
+    const html = await read(filename);
+    assert.ok(meta(html, 'robots').some(value => /noindex/i.test(value)), `${filename}: noindex metadata`);
+    assert.equal(canonical(html).length, 0, `${filename}: no public canonical claim`);
+    assert.equal(jsonLd(html).length, 0, `${filename}: no product/customer structured data`);
+  }
+  const headers = await read('_headers');
+  const rules = headers.split(/\r?\n/).reduce((groups, line) => {
+    if (line && !/^\s|#/.test(line)) groups.push({ path: line.trim(), values: [] });
+    else if (line.trim() && groups.length) groups.at(-1).values.push(line.trim());
+    return groups;
+  }, []);
+  for (const path of ['/account', '/admin', '/auth/callback', '/personalise/*']) {
+    assert.ok(rules.some(rule => rule.path === path && rule.values.some(value => /^X-Robots-Tag:.*noindex/i.test(value))), `${path}: private response header`);
+  }
+  const redirects = (await read('_redirects')).split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#')).map(line => line.split(/\s+/));
+  assert.ok(!redirects.some(([from]) => from === '/*' || from === '/gifts/*'), 'catch-all rewrites must not hide static HTML or unknown product 404s');
+  for (const path of ['/account', '/admin', '/auth/callback', '/personalise/*']) {
+    assert.ok(redirects.some(([from, to, status]) => from === path && to === '/__spa-fallback' && status === '200'), `${path}: scoped application fallback without an external clean-URL redirect`);
+  }
+  assert.ok(redirects.some(([from, to, status]) => from === '/how-it-works' && to === '/#discover' && ['301', '302', '308'].includes(status)), 'preserve the existing journey redirect');
+});
+
+test('website upload package retains all public SEO HTML, data, routing, and resources', { skip: !process.env.SEO_PACKAGE_DIR && 'Set SEO_PACKAGE_DIR to the package:website output directory.' }, async () => {
+  const directory = resolve(process.env.SEO_PACKAGE_DIR);
+  const paths = await sitemapPaths(directory);
+  assert.deepEqual(paths, await sitemapPaths());
+  for (const path of paths) assert.equal(await htmlFor(path, directory), await htmlFor(path), `${path}: packaged HTML`);
+  for (const path of ['sitemap.xml', 'robots.txt', '__spa-fallback.html', '404.html', '_headers', '_redirects']) assert.equal(await read(path, directory), await read(path), `${path}: packaged resource`);
+  const walk = async root => (await Promise.all((await readdir(root, { withFileTypes: true })).map(async entry => entry.isDirectory() ? (await walk(join(root, entry.name))).map(path => `${entry.name}/${path}`) : [entry.name]))).flat();
+  const packagedFiles = await walk(directory);
+  const dataFiles = (await walk(build)).filter(path => path.endsWith('.data'));
+  assert.ok(dataFiles.length, 'route loader data is required for native prerender navigation');
+  for (const path of dataFiles) assert.equal(await read(path, directory), await read(path), `${path}: packaged route data`);
+  for (const path of packagedFiles) assert.doesNotMatch(path, /(^|\/)(?:\.env[^/]*|\.git|server|supabase|node_modules|app|scripts)(?:\/|$)|\.map$/, `non-public package file: ${path}`);
+});
+
+test('Pages HTTP responses serve public HTML, scoped private routes, and genuine unknown-product 404s', { skip: !process.env.SEO_BASE_URL && 'Set SEO_BASE_URL to a local Pages preview of the packaged build.' }, async () => {
+  const base = process.env.SEO_BASE_URL;
+  for (const path of [...staticPaths, ...(await sitemapPaths()).filter(path => path.startsWith('/gifts/')).slice(0, 1)]) {
+    const response = await fetch(new URL(path, base), { redirect: 'manual' });
+    assert.equal(response.status, 200, path);
+    assert.equal(new URL(response.url).pathname, path, `${path}: internal rewrite must preserve the requested URL`);
+    assert.deepEqual(canonical(await response.text()), [`${origin}${path}`], path);
+  }
+  for (const path of privatePaths) {
+    const response = await fetch(new URL(path, base), { redirect: 'manual' });
+    assert.equal(response.status, 200, path);
+    assert.equal(new URL(response.url).pathname, path, `${path}: private application route must preserve its URL`);
+    assert.match(response.headers.get('x-robots-tag') || '', /noindex/i, path);
+    assert.ok(meta(await response.text(), 'robots').some(value => /noindex/.test(value)), path);
+  }
+  const callback = await fetch(new URL('/auth/callback?code=seo-read-only-check&next=%2Faccount', base), { redirect: 'manual' });
+  assert.equal(callback.status, 200, 'OAuth callback query must not redirect to the fallback asset');
+  assert.equal(new URL(callback.url).pathname, '/auth/callback');
+  assert.equal(new URL(callback.url).searchParams.get('code'), 'seo-read-only-check');
+  assert.ok(meta(await callback.text(), 'robots').some(value => /noindex/.test(value)));
+  for (const path of ['/gifts/seo-regression-does-not-exist', '/seo-regression-does-not-exist']) {
+    const response = await fetch(new URL(path, base));
+    assert.equal(response.status, 404, path);
+    assert.ok(meta(await response.text(), 'robots').some(value => /noindex/.test(value)), path);
+  }
+  const redirect = await fetch(new URL('/how-it-works', base), { redirect: 'manual' });
+  assert.ok([301, 302, 308].includes(redirect.status));
+  assert.equal(new URL(redirect.headers.get('location'), base).pathname, '/');
+});

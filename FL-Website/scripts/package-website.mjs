@@ -16,7 +16,8 @@ const positional = args.filter(value => value !== '--skip-build');
 if (positional.length > 1 || positional.some(value => value.startsWith('--'))) throw new Error('Usage: npm run package:website -- [OUTPUT_DIRECTORY] [--skip-build]');
 const output = resolve(positional[0] || '/tmp/foreverlink-website-pages');
 const zip = `${output}.zip`, manifest = `${output}.manifest.json`;
-const publicExtensions = new Set(['.html', '.js', '.css', '.json', '.svg', '.ico', '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.mp4', '.webm']);
+const publicExtensions = new Set(['.data', '.xml', '.html', '.js', '.css', '.json', '.svg', '.ico', '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.mp4', '.webm']);
+const publishedProductDocuments = new Set();
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const run = (command, argv, options = {}) => new Promise((resolveRun, reject) => {
   const child = spawn(command, argv, { cwd: root, stdio: 'inherit', ...options });
@@ -34,9 +35,10 @@ async function collect(directory, prefix = '') {
   const files = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = prefix + entry.name;
+    if (path === 'loading-preview.html') continue;
     if (entry.isSymbolicLink() || entry.name.startsWith('.') || /^(?:server|local-gifts|supabase|node_modules|app|scripts)$/i.test(entry.name)) throw new Error(`Non-public client entry: ${path}`);
     if (entry.isDirectory()) files.push(...await collect(join(directory, entry.name), `${path}/`));
-    else if (!entry.isFile() || (!publicExtensions.has(extname(entry.name).toLowerCase()) && entry.name !== 'LICENSE') || /(?:^|[._-])(?:config|secret|credentials)(?:[._-]|$)/i.test(entry.name)) throw new Error(`Unexpected public file: ${path}`);
+    else if (!entry.isFile() || (!publicExtensions.has(extname(entry.name).toLowerCase()) && !['LICENSE', '_headers', '_redirects'].includes(entry.name)) || (/(?:^|[._-])(?:config|secret|credentials)(?:[._-]|$)/i.test(entry.name) && !publishedProductDocuments.has(path))) throw new Error(`Unexpected public file: ${path}`);
     else files.push(path);
   }
   return files.sort();
@@ -51,10 +53,19 @@ if (Object.entries(env).some(([name, value]) => value && !allowed.has(name))) th
 let backend;
 try { backend = new URL(env.VITE_SUPABASE_URL); } catch { throw new Error('Configure the public production Supabase URL before packaging.'); }
 if (backend.protocol !== 'https:' || backend.username || backend.password || ['localhost', '127.0.0.1', '[::1]'].includes(backend.hostname) || !env.VITE_SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')) throw new Error('Packaging requires a hosted HTTPS Supabase URL and public publishable key.');
-if (!skipBuild) await run(process.execPath, [join(root, 'node_modules/@react-router/dev/bin.js'), 'build'], { env: { ...process.env, FL_PAGES_BUILD: '1' } });
+if (!skipBuild) await run(process.execPath, [join(root, 'scripts/build-pages.mjs')]);
+// Real catalogue names such as Melody Secret may contain a protected filename
+// word. Permit only generated HTML/data for exact published sitemap products.
+const sitemap = await readFile(join(client, 'sitemap.xml'), 'utf8');
+for (const match of sitemap.matchAll(/<loc>https:\/\/foreverlink\.online\/gifts\/([a-z0-9]+(?:-[a-z0-9]+)*)<\/loc>/g)) {
+  for (const extension of ['html', 'data']) publishedProductDocuments.add(`gifts/${match[1]}.${extension}`);
+}
 const files = await collect(client);
 const index = await readFile(join(client, 'index.html'), 'utf8');
-if (!index.includes('"ssr":false') || files.includes('404.html') || files.includes('_worker.js')) throw new Error('Expected a Pages SPA build without a server or top-level 404 page.');
+if (!index.includes('\"ssr\":false') || !/<h1[\s>]/.test(index) || files.includes('_worker.js')) throw new Error('Expected a prerendered Pages build with public content and no server.');
+for (const path of ['sitemap.xml', 'robots.txt', '_headers', '_redirects', '404.html', '__spa-fallback.html', 'gifts.html']) if (!files.includes(path)) throw new Error(`Missing required Pages SEO resource: ${path}`);
+const redirects = await readFile(join(client, '_redirects'), 'utf8');
+if (/^\/\*\s/m.test(redirects)) throw new Error('A global SPA rewrite would override prerendered public pages.');
 const hashes = {};
 await mkdir(output, { recursive: false });
 try {
@@ -64,10 +75,6 @@ try {
     await copyFile(join(client, path), target);
     hashes[path] = hash(await readFile(target));
   }
-  // Explicit fallback also documents direct navigation for account/auth/dynamic
-  // catalogue routes. Pages preserves matching static assets before this rule.
-  await writeFile(join(output, '_redirects'), '/* /index.html 200\n', { flag: 'wx' });
-  hashes._redirects = hash(await readFile(join(output, '_redirects')));
   const names = Object.keys(hashes).sort();
   const ordered = Object.fromEntries(names.map(path => [path, hashes[path]]));
   await writeFile(manifest, `${JSON.stringify({ files: ordered, release_identity: hash(JSON.stringify(ordered)) }, null, 2)}\n`, { flag: 'wx' });

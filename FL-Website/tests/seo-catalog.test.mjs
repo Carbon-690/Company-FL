@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { sanitizeCatalog } from '../scripts/build-pages.mjs';
+
+const capabilities = { payments_enabled: true, guest_checkout_enabled: true, free_claims_enabled: true, artifacts_enabled: true, private_service_secret: 'excluded' };
+const product = { id: 'public-product', slug: 'thoughtful-gift', title: 'Thoughtful Gift', kind: 'paid', price_minor: 6900, currency: 'INR', published: true, template_key: 'public-template', image_url: '/assets/store/gift-1.webp' };
+
+test('snapshot includes only published products and explicit public fields', () => {
+  const catalog = sanitizeCatalog({ products: [{ ...product, customer_email: 'private@example.test', share_token: 'excluded', feature_badges: [{ label: 'Photos', icon: 'Photos', private_note: 'excluded' }], detail_steps: [{ title: 'Personalize', description: 'Add your words.', order_id: 'excluded' }] }, { ...product, id: 'private', slug: 'draft', published: false }], capabilities, orders: [{ id: 'excluded' }] });
+  assert.equal(catalog.products.length, 1);
+  assert.equal(catalog.products[0].slug, product.slug);
+  assert.equal(catalog.products[0].customer_email, undefined);
+  assert.equal(catalog.products[0].share_token, undefined);
+  assert.deepEqual(catalog.products[0].feature_badges, [{ label: 'Photos', icon: 'Photos' }]);
+  assert.deepEqual(catalog.products[0].detail_steps, [{ title: 'Personalize', description: 'Add your words.' }]);
+  assert.equal(catalog.capabilities.private_service_secret, undefined);
+  assert.equal(catalog.orders, undefined);
+});
+
+test('snapshot rejects duplicate or malformed published URL slugs', () => {
+  assert.throws(() => sanitizeCatalog({ products: [product, { ...product, id: 'second' }], capabilities }), /unique/);
+  for (const slug of ['../account', 'draft?gift=private', 'Mixed-Case', 'a/b', '', 123, '-gift', 'gift-']) {
+    assert.throws(() => sanitizeCatalog({ products: [{ ...product, slug }], capabilities }), /slugs/);
+  }
+});
+
+test('an explicitly empty valid public catalogue stays empty', () => {
+  assert.deepEqual(sanitizeCatalog({ products: [], capabilities }).products, []);
+  assert.deepEqual(sanitizeCatalog({ products: [{ ...product, published: false }], capabilities }).products, []);
+  assert.throws(() => sanitizeCatalog({ capabilities }), /invalid/);
+});
+
+test('unknown prices cannot turn into free offers and nested cover data stays public', () => {
+  const catalog = sanitizeCatalog({ products: [{ ...product, price_minor: -1, currency: 'unknown', cover_image: { id: 'cover', url: product.image_url, alt: 'Gift cover', private_path: 'excluded' } }], capabilities });
+  assert.equal(catalog.products[0].price_minor, null);
+  assert.equal(catalog.products[0].currency, null);
+  assert.deepEqual(catalog.products[0].cover_image, { id: 'cover', url: product.image_url, alt: 'Gift cover' });
+});

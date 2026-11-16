@@ -1,3 +1,4 @@
+import { breadcrumbs, seoMeta } from '../lib/seo';
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import styles from './about.module.css';
@@ -7,10 +8,12 @@ export const links = () => [
   { rel: 'preload', as: 'font', href: '/assets/fonts/eb-garamond/italic-latin.woff2', type: 'font/woff2', crossOrigin: 'anonymous' },
 ];
 
-export const meta = () => [
-  { title: 'About Us — Forever Link' },
-  { name: 'description', content: 'Thoughtful, personalized digital gifts that turn your words, memories and feelings into a lasting connection. Discover the story behind Forever Link.' },
-];
+export const meta = () => seoMeta({
+  title: 'About Forever Link | Thoughtful Digital Gifts',
+  description: 'Thoughtful, personalized digital gifts that turn your words, memories and feelings into a lasting connection. Discover the story behind Forever Link.',
+  path: '/about',
+  structuredData: [breadcrumbs([{ name: 'Home', path: '/' }, { name: 'About Forever Link', path: '/about' }])],
+});
 
 function AboutIcon({ name, className = '' }: { name: string; className?: string }) {
   return <span aria-hidden="true" className={`${styles.icon} ${className}`} style={{ maskImage: `url('/assets/icons/phosphor/${name}-light.svg')` }} />;

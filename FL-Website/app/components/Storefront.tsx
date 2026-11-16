@@ -67,19 +67,20 @@ function FeatureIcon({ feature }: { feature: string }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[feature]} /></svg>;
 }
 
-function GiftCard({ gift }: { gift: Gift }) {
+function GiftCard({ gift, primary = false, position = 0 }: { gift: Gift; primary?: boolean; position?: number }) {
+  const Heading = primary ? 'h2' : 'h3';
   const features = gift.featureBadges || gift.features.map(label => ({ label, icon: label }));
   const description = gift.description;
   const productUrl = `/gifts/${giftSlug(gift)}`;
   return <article className={styles.card} data-gift={gift.id}>
     <div className={styles.media}>
       <Link className={styles.art} to={productUrl} aria-label={`View ${gift.title}`}>
-        {gift.image ? <img crossOrigin="anonymous" src={gift.image} alt={gift.imageAlt || gift.title} width={736} height={736} loading="lazy" /> : <span className={styles.artPlaceholder}><PhotoIcon /><span>Artwork coming soon</span></span>}
+        {gift.image ? <img crossOrigin="anonymous" src={gift.image} alt={gift.imageAlt || gift.title} width={736} height={736} loading={primary && position < 2 ? 'eager' : 'lazy'} fetchPriority={primary && position === 0 ? 'high' : undefined} /> : <span className={styles.artPlaceholder}><PhotoIcon /><span>Artwork coming soon</span></span>}
       </Link>
       <ProductLabel label={gift.catalogLabel} />
     </div>
     <div className={styles.cardBody}>
-      <h3><Link to={productUrl}>{gift.title}</Link></h3>
+      <Heading><Link to={productUrl}>{gift.title}</Link></Heading>
       <p className={styles.description}>{description}</p>
       <ul className={styles.features} aria-label={`${gift.title} features`}>{features.map(feature => <li key={feature.label} title={feature.label}><FeatureIcon feature={feature.icon} /><span className="sr-only">{feature.label}</span></li>)}</ul>
       <Link className={styles.personalize} to={productUrl} aria-label={`Personalize ${gift.title} — ${gift.price}`}>
@@ -195,7 +196,7 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
     <div className={styles.inner}>
       <header className={styles.header} ref={introRef}>
         <p className={styles.eyebrow}>The store</p>
-        <h2 id="store-heading">Gifts for every <em>feeling.</em></h2>
+        {entrance ? <h1 id="store-heading">Gifts for every <em>feeling.</em></h1> : <h2 id="store-heading">Gifts for every <em>feeling.</em></h2>}
         <p className={styles.lead}>Discover digital gifts that turn your moments into something unforgettable.</p>
       </header>
       <div className={styles.controls} ref={controlsRef} data-store-controls>
@@ -218,7 +219,7 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
       </div>
       <p className="sr-only" aria-live="polite">{visible.length} {visible.length === 1 ? 'gift' : 'gifts'} shown.</p>
       <div className={styles.results}>
-        {visible.length ? <div className={styles.grid}>{visible.map(gift => <GiftCard gift={gift} key={gift.id} />)}</div> : <div className={styles.empty} data-store-empty>
+        {visible.length ? <div className={styles.grid}>{visible.map((gift, position) => <GiftCard gift={gift} primary={entrance} position={position} key={gift.id} />)}</div> : <div className={styles.empty} data-store-empty>
           <img className={styles.emptyIcon} src="/assets/storefront-custom-gift.webp" alt="" aria-hidden="true" width="112" height="112" />
           <h3>{loading ? 'Loading gifts…' : error ? 'The gift store is temporarily unavailable.' : 'Couldn’t find the right gift?'}</h3>
           <p>If you have something more personal in mind, we can create it for you through a custom order.</p>

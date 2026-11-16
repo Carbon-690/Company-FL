@@ -1,3 +1,4 @@
+import { breadcrumbs, seoMeta } from '../lib/seo';
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 import privacy from '../legal/privacy-policy.html?raw';
@@ -5,14 +6,20 @@ import terms from '../legal/terms-and-conditions.html?raw';
 import refund from '../legal/refund-policy.html?raw';
 import './legal.css';
 
-const pages: Record<string, { title: string; html: string }> = {
-  '/privacy-policy.html': { title: 'Privacy Policy', html: privacy },
-  '/terms-and-conditions.html': { title: 'Terms & Conditions', html: terms },
-  '/refund-policy.html': { title: 'Refund Policy', html: refund },
+const pages: Record<string, { title: string; description: string; html: string }> = {
+  '/privacy-policy.html': { title: 'Privacy Policy', description: 'Learn how Forever Link handles account information, gift personalisation, recipient details, payments and privacy requests.', html: privacy },
+  '/terms-and-conditions.html': { title: 'Terms & Conditions', description: 'Read the terms for Forever Link accounts, personalised digital gifts, hosting, payments and custom-gift services.', html: terms },
+  '/refund-policy.html': { title: 'Refund Policy', description: 'Understand Forever Link’s cancellation and refund policy for paid digital gifts and custom-gift services, including how to request help.', html: refund },
 };
 
 export function meta({ location }: { location: { pathname: string } }) {
-  return [{ title: `${pages[location.pathname]?.title ?? 'Policy'} | Forever Link` }];
+  const page = pages[location.pathname];
+  return seoMeta({
+    title: `${page?.title ?? 'Policy'} | Forever Link`,
+    description: page?.description ?? 'Forever Link policies for personalised digital gifts.',
+    path: location.pathname,
+    structuredData: [breadcrumbs([{ name: 'Home', path: '/' }, { name: page?.title ?? 'Policy', path: location.pathname }])],
+  });
 }
 
 export default function LegalPage() {

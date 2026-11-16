@@ -1,11 +1,54 @@
 import { useEffect, type ReactNode } from 'react';
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useNavigationType } from 'react-router';
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useRouteError, useLocation, useNavigationType } from 'react-router';
+import type { Route } from './+types/root';
+import type { ShouldRevalidateFunction } from 'react-router';
+import type { Catalog } from './lib/backend';
+import { serverCatalog } from './lib/catalog.server';
+import { cachedCatalog, requestCatalog } from './lib/useCatalog';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { AuraBackground } from './components/AuraBackground';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import tokens from './styles/tokens.css?url';
 import global from './styles/global.css?url';
+
+const catalogPage = (pathname: string) => pathname === '/' || pathname === '/gifts' || pathname.startsWith('/gifts/');
+function catalogData(catalog: Catalog | null, pathname: string) {
+  const slug = /^\/gifts\/([^/]+)\/?$/.exec(pathname)?.[1];
+  if (catalog && slug && !catalog.products.some(product => product.slug === decodeURIComponent(slug))) {
+    throw new Response('Gift not found', { status: 404 });
+  }
+  return { catalog };
+}
+
+export async function loader({ request }: Route.LoaderArgs) {
+  const { pathname } = new URL(request.url);
+  if (!catalogPage(pathname)) return { catalog: null };
+  let catalog: Catalog;
+  try { catalog = await serverCatalog(); }
+  catch { throw new Response('The catalogue is temporarily unavailable.', { status: 503 }); }
+  return catalogData(catalog, pathname);
+}
+
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  const { pathname } = new URL(request.url);
+  if (!catalogPage(pathname)) return { catalog: null };
+  let catalog: Catalog | null;
+  try { catalog = await requestCatalog(); }
+  catch {
+    // Keep the prerendered public content readable during an API outage.
+    catalog = cachedCatalog();
+    if (!catalog) return serverLoader();
+  }
+  return catalogData(catalog, pathname);
+}
+
+export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl, defaultShouldRevalidate }) =>
+  currentUrl.pathname !== nextUrl.pathname || defaultShouldRevalidate;
+
+// Each public route supplies its complete metadata. The unmatched/private shell
+// and error boundaries default to noindex even before application hydration.
+export const meta = () => [{ title: 'Forever Link' }, { name: 'robots', content: 'noindex, nofollow' }];
 
 export const links = () => [
   { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
@@ -43,5 +86,8 @@ export default function App() {
 }
 
 export function ErrorBoundary() {
-  return <div style={{padding:'8rem 7.5vw',minHeight:'65vh'}}><h1>Something went wrong.</h1><p>This page could not be displayed.</p><a href="/">Return to Forever Link</a></div>;
+  const error = useRouteError();
+  const missing = isRouteErrorResponse(error) && error.status === 404;
+  const unavailable = isRouteErrorResponse(error) && error.status === 503;
+  return <div style={{padding:'8rem 7.5vw',minHeight:'65vh'}}><h1>{missing ? 'Gift not found.' : unavailable ? 'Catalogue temporarily unavailable.' : 'Something went wrong.'}</h1><p>{missing ? 'This gift may no longer be available. Explore the current collection.' : unavailable ? 'Please try again shortly.' : 'This page could not be displayed.'}</p><a href="/gifts">Explore digital gifts</a></div>;
 }

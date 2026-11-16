@@ -4,6 +4,7 @@ import { giftFromProduct, type Gift } from '../data/gifts';
 import { giftDetails } from '../data/gift-details';
 import { ArrowIcon, HeartIcon, PhotoIcon, PlayIcon } from './icons';
 import { formatMoney } from '../lib/backend';
+import { productDescription } from '../lib/seo';
 import { useCatalog } from '../lib/useCatalog';
 import { ProductReviews } from './ProductReviews';
 import { ProductLabel } from './ProductLabel';
@@ -53,9 +54,9 @@ export function GiftDetail({ gift: initialGift }: { gift: Gift }) {
   // Keyed by the route wrapper so drafts reset between gifts.
   const fallback = giftDetails[gift.id];
   const detail = product ? {
-    introduction: product.sub_description || '', personal: product.personalization_description || '',
+    introduction: productDescription(product), personal: product.personalization_description || '',
     steps: (product.detail_steps || []).map(step => [step.title, step.description]),
-  } : fallback;
+  } : fallback || { introduction: gift.description, personal: '', steps: [] };
   const sectionRef = useRef<HTMLElement>(null);
   const [selectedPreview, setSelectedPreview] = useState('artwork');
   const navigate = useNavigate();
@@ -133,7 +134,7 @@ export function GiftDetail({ gift: initialGift }: { gift: Gift }) {
         <section className={styles.summary} aria-labelledby="gift-title">
           <h1 id="gift-title">{titleParts.join(' ')} <em>{lastWord}</em></h1>
           <p className={styles.introduction}>
-            {descriptionExpanded || !hasLongDescription ? detail.introduction : <>{descriptionCharacters.slice(0, 80).join('')}…</>}
+            <span className={!descriptionExpanded && hasLongDescription ? styles.descriptionCollapsed : undefined}>{detail.introduction}</span>
             {hasLongDescription && <> <button type="button" className={styles.readMore} aria-expanded={descriptionExpanded} onClick={() => setDescriptionExpanded(expanded => !expanded)}>{descriptionExpanded ? 'Read less' : 'Read more'}</button></>}
           </p>
           <ul className={styles.features} aria-label="Gift features">{features.map(feature => <li key={feature.label}><DetailIcon kind={feature.icon} /><span>{feature.label}</span></li>)}</ul>

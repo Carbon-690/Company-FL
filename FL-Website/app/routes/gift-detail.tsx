@@ -1,24 +1,23 @@
 import { Link } from 'react-router';
-import { gifts, giftSlug, giftFromProduct } from '../data/gifts';
+import { giftFromProduct } from '../data/gifts';
+import type { Catalog } from '../lib/backend';
+import { productDescription, productStructuredData, seoMeta } from '../lib/seo';
 import { useCatalog } from '../lib/useCatalog';
 import { GiftDetail } from '../components/GiftDetail';
 import styles from '../styles/Pages.module.css';
 import type { Route } from './+types/gift-detail';
 
-export const meta: Route.MetaFunction = ({ params }) => {
-  const fallback = gifts.find(item => giftSlug(item) === params.slug);
-  return [
-    { title: fallback ? `${fallback.title} — Forever Link` : 'Gift — Forever Link' },
-    ...(fallback ? [{ name: 'description', content: fallback.description }] : []),
-  ];
+export const meta: Route.MetaFunction = ({ params, matches, error }) => {
+  const catalog = (matches.find(match => match?.id === 'root')?.data as { catalog?: Catalog } | undefined)?.catalog;
+  const product = catalog?.products.find(item => item.published && item.slug === params.slug);
+  if (!product || error) return [{ title: 'Gift unavailable | Forever Link' }, { name: 'robots', content: 'noindex, nofollow' }];
+  const description = product.tagline?.trim() || productDescription(product);
+  return seoMeta({ title: `${product.title} Personalized Digital Gift | Forever Link`, description, path: `/gifts/${product.slug}`, image: product.image_url, imageAlt: product.image_alt || product.title, structuredData: productStructuredData(product) });
 };
 export default function GiftDetailRoute({ params }: Route.ComponentProps) {
   const { catalog, loading, error } = useCatalog();
-  // Route params and static metadata need no server loader. New catalogue slugs
-  // can therefore open directly on the static Pages host as well as during SSR.
   const product = catalog?.products.find(item => item.slug === params.slug);
-  const fallback = gifts.find(item => giftSlug(item) === params.slug);
-  const gift = product ? giftFromProduct(product) : !catalog ? fallback : null;
+  const gift = product ? giftFromProduct(product) : null;
   if (gift) return <GiftDetail key={gift.id} gift={gift} />;
   return <section className={styles.pageHero} data-aura-section="hero"><div className={styles.inner}>
     <h1 className={styles.heading}>{loading ? 'Loading gift…' : error ? 'Gift unavailable.' : 'Gift not found.'}</h1>
