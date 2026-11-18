@@ -8,7 +8,7 @@ const groups = (menu: import('@playwright/test').Locator) => menu.getByRole('nav
 test('homepage navigation is shared across the website', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   let baseline: { logoFont: string; logoSize: string; navFont: string; height: number } | undefined;
-  for (const path of ['/', '/gifts', '/gifts/melody-secret', '/custom', '/how-it-works', '/about', '/help']) {
+  for (const path of ['/', '/gifts', '/gifts/melody-secret', '/custom', '/about', '/help']) {
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
     const header = page.locator('[data-forever-header] > header');

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingSkeleton';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { ArrowIcon } from './icons';
@@ -76,22 +77,22 @@ export function SignInForm() {
         <label htmlFor={`${id}-code`}>Your email code</label>
         <input ref={codeInput} id={`${id}-code`} name="code" type="text" inputMode="numeric" pattern="[0-9]{6,10}" minLength={6} maxLength={10} autoComplete="one-time-code" required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} aria-describedby={`${id}-code-help`} disabled={!!pending} />
         <p id={`${id}-code-help`}>Enter the one-time code sent to <strong>{email}</strong>.</p>
-        <button className={styles.primary} type="submit" disabled={disabled}>{pending === 'verify' ? 'Verifying…' : 'Verify and sign in'}<ArrowIcon /></button>
+        <button className={styles.primary} type="submit" disabled={disabled}>{pending === 'verify' ? <LoadingIndicator>Verifying…</LoadingIndicator> : 'Verify and sign in'}<ArrowIcon /></button>
       </form>
       <div className={styles.formActions}>
-        <button type="button" className={styles.textButton} disabled={disabled || secondsLeft > 0} onClick={() => void sendCode()}>{pending === 'email' ? 'Sending…' : secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : 'Resend code'}</button>
+        <button type="button" className={styles.textButton} disabled={disabled || secondsLeft > 0} onClick={() => void sendCode()}>{pending === 'email' ? <LoadingIndicator>Sending…</LoadingIndicator> : secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : 'Resend code'}</button>
         <button type="button" className={styles.textButton} disabled={!!pending} onClick={() => { setCodeSent(false); setCode(''); setNotice(''); setError(''); }}>Use a different email</button>
       </div>
     </> : <>
       <button type="button" className={styles.google} onClick={() => void continueWithGoogle()} disabled={disabled}>
-        <span className={styles.googleMark} aria-hidden="true">G</span>{pending === 'google' ? 'Opening Google…' : 'Continue with Google'}
+        <span className={styles.googleMark} aria-hidden="true">G</span>{pending === 'google' ? <LoadingIndicator>Opening Google…</LoadingIndicator> : 'Continue with Google'}
       </button>
       <div className={styles.divider}><span>or</span></div>
       {emailOpen ? <form className={styles.emailForm} onSubmit={sendCode}>
         <label htmlFor={`${id}-email`}>Your email address</label>
         <input ref={emailInput} id={`${id}-email`} name="email" type="email" required maxLength={254} autoComplete="email" placeholder="you@example.com" value={email} onChange={event => setEmail(event.target.value)} disabled={!!pending} />
         <p>Use a one-time code. No password to remember.</p>
-        <button type="submit" className={styles.primary} disabled={disabled}>{pending === 'email' ? 'Sending code…' : 'Send sign-in code'}<ArrowIcon /></button>
+        <button type="submit" className={styles.primary} disabled={disabled}>{pending === 'email' ? <LoadingIndicator>Sending code…</LoadingIndicator> : 'Send sign-in code'}<ArrowIcon /></button>
       </form> : <button type="button" className={styles.emailButton} disabled={disabled} onClick={() => setEmailOpen(true)}>Continue with email<ArrowIcon /></button>}
     </>}
     {error && <p className={styles.notice} role="alert">{error}</p>}

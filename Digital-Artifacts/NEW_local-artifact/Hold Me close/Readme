@@ -1,0 +1,8 @@
+Messages that can be personalised : 
+    receiverName: 'Jiya',
+    senderName: 'Aaryan',
+    message: 'Distance means so little when someone means so much. Until I can hold you in person, let this carry all my warmth to you.',
+    body: 'In a world that moves way too fast, you are my favorite place to slow down.\n\nWhenever the days feel heavy or quiet, close your eyes and remember that my arms are always open for you—today, tomorrow, and every day after.',
+    img: 'assets/meme1.jpg',
+    img: 'assets/meme2.jpg',
+    img: 'assets/meme3.jpg',

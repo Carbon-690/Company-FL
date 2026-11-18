@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingSkeleton';
 import { useState } from 'react';
 import { formatMoney, type OrderSummary } from '../lib/backend';
 import styles from '../styles/backend.module.css';
@@ -48,7 +49,7 @@ export function LocalGiftCheckout({ order, delivery, onChanged }: {
     {contacts?.email && <p className={styles.muted}>Delivery email: {contacts.email}</p>}
     {contacts?.whatsapp && <p className={styles.muted}>Delivery WhatsApp: {contacts.whatsapp}</p>}
     <p className={styles.notice}>This confirms a synthetic payment in the isolated local database. No real money is charged and no external messages are sent. Your locked gift will be prepared locally; email appears in the local inbox and WhatsApp is simulated.</p>
-    {confirmed ? <p className={styles.success} role="status"><strong>Simulated local payment confirmed.</strong> Open your account to follow gift preparation and readiness, then read the gift message in the local inbox.</p> : <button className={styles.button} type="button" disabled={busy} onClick={() => void confirm()}>{busy ? 'Confirming simulated payment…' : 'Confirm simulated local payment'}</button>}
+    {confirmed ? <p className={styles.success} role="status"><strong>Simulated local payment confirmed.</strong> Open your account to follow gift preparation and readiness, then read the gift message in the local inbox.</p> : <button className={styles.button} type="button" disabled={busy} onClick={() => void confirm()}>{busy ? <LoadingIndicator>Confirming simulated payment…</LoadingIndicator> : 'Confirm simulated local payment'}</button>}
     {error && <p className={styles.notice} role="alert">{error}</p>}
     <div className={styles.actions}>
       <a className={styles.secondary} href="/account">View gift status in my account</a>

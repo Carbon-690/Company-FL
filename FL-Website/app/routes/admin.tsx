@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
@@ -24,7 +25,7 @@ export default function AdminPage() {
   if (user && !loading && checked && access?.allowed) return <AdminWorkspace key={user.id} />;
   return <div className={styles.gate}>
     <Link className={styles.back} to="/account">← Back to your account</Link>
-    {loading || (user && !checked && !error) ? <p role="status" className={styles.muted}>Checking administration access…</p> : <section className={styles.accessPanel}>
+    {loading || (user && !checked && !error) ? <LoadingSkeleton variant="section" label="Checking administration access…" /> : <section className={styles.accessPanel}>
       <h1>Admin access required</h1>
       {!user ? <><p className={styles.muted}>Sign in with your authorized Forever Link account.</p><SignInForm /></> : error ? <><p role="alert" className={styles.muted}>{error}</p><button className={styles.retry} type="button" onClick={() => setRevision(value => value + 1)}>Try again</button></> : <p className={styles.muted}>Your account does not have administration access.</p>}
     </section>}

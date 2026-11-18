@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingSkeleton';
 import { useState, type FormEvent } from 'react';
 import { backendRequest, type BackendProduct } from '../lib/backend';
 import { invalidateCatalog } from '../lib/useCatalog';
@@ -63,7 +64,7 @@ export function AdminProductCreator({ onCreate, onCancel }: { onCreate: (product
         <label>Paid hosting (calendar months)<input type="number" min={1} max={120} required value={hosting} onChange={event => setHosting(event.target.value)} /></label>
       </div><p className={styles.muted}>Free gifts have exactly 24 hours of hosting from release.</p></fieldset>
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      <div className={ui.formActions}><button className={ui.secondary} type="button" disabled={pending} onClick={onCancel}>Cancel</button><button className={styles.button} type="submit" disabled={pending}>{pending ? 'Creating…' : 'Create draft gift'}</button></div>
+      <div className={ui.formActions}><button className={ui.secondary} type="button" disabled={pending} onClick={onCancel}>Cancel</button><button className={styles.button} type="submit" disabled={pending}>{pending ? <LoadingIndicator>Creating…</LoadingIndicator> : 'Create draft gift'}</button></div>
     </form>
   </article>;
 }

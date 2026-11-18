@@ -1,3 +1,4 @@
+import { LoadingSkeleton, LoadingIndicator } from './LoadingSkeleton';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
@@ -39,7 +40,7 @@ function TicketNotifications({ ticket, onChanged }: { ticket: CustomTicket; onCh
       {(choice === 'email' || choice === 'both') && <label>Your delivery email<input type="email" value={email} maxLength={254} required onChange={event => setEmail(event.target.value)} /></label>}
       {(choice === 'whatsapp' || choice === 'both') && <label>Your WhatsApp number<input type="tel" value={whatsapp} maxLength={32} required placeholder="+919876543210" onChange={event => setWhatsapp(event.target.value)} /></label>}
       <p className={styles.muted}>Use contacts you control. Your gift is released to your account independently of this optional notification.</p>
-      <button className={styles.secondary} type="submit" disabled={!choice || busy}>{busy ? 'Saving…' : 'Save preference'}</button>
+      <button className={styles.secondary} type="submit" disabled={!choice || busy}>{busy ? <LoadingIndicator>Saving…</LoadingIndicator> : 'Save preference'}</button>
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
     </form>
   </details>;
@@ -65,9 +66,9 @@ function CustomTicketCard({ ticket, onChanged }: { ticket: CustomTicket; onChang
     {ticket.scope && <p>{ticket.scope}</p>}
     {ticket.revision_terms && <p className={styles.muted}>Revisions: {ticket.revision_terms}</p>}
     {ticket.amount_minor != null && <p>Quote{ticket.quote_version ? ` revision ${ticket.quote_version}` : ''}: {formatMoney(ticket.amount_minor, ticket.currency)}{ticket.hosting_months ? ` · ${ticket.hosting_months} calendar months from release` : ''}</p>}
-    {quoted && !ticket.quote_accepted_at && !cancelled && <div className={styles.form}><p className={styles.muted}>Accepting records your agreement to the scope, quote and revision terms above. It does not take a payment.</p><button className={styles.secondary} type="button" disabled={Boolean(busy)} onClick={() => void command('custom.accept_quote', { quote_version: ticket.quote_version }, 'Your agreement to this quote is recorded.')}>Accept this quote and scope</button></div>}
+    {quoted && !ticket.quote_accepted_at && !cancelled && <div className={styles.form}><p className={styles.muted}>Accepting records your agreement to the scope, quote and revision terms above. It does not take a payment.</p><button className={styles.secondary} type="button" disabled={Boolean(busy)} onClick={() => void command('custom.accept_quote', { quote_version: ticket.quote_version }, 'Your agreement to this quote is recorded.')}>{busy === 'custom.accept_quote' ? <LoadingIndicator>Accepting quote…</LoadingIndicator> : 'Accept this quote and scope'}</button></div>}
     {ticket.quote_accepted_at && <p className={styles.muted}>Quote accepted {new Date(ticket.quote_accepted_at).toLocaleString()}.</p>}
-    {ticket.design_started_at && !ticket.approval_recorded_at && !cancelled && <form className={styles.form} onSubmit={event => { event.preventDefault(); if (confirmed) void command('custom.approve', { approval_note: approval.trim() }, 'Your design approval has been recorded.'); }}><label>Design approval note<textarea rows={2} maxLength={2000} required value={approval} onChange={event => setApproval(event.target.value)} disabled={Boolean(busy)} /></label><label className={styles.check}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required disabled={Boolean(busy)} /><span>I have reviewed the actual design and approve it for release.</span></label><button className={styles.secondary} disabled={Boolean(busy) || !confirmed}>Record my design approval</button></form>}
+    {ticket.design_started_at && !ticket.approval_recorded_at && !cancelled && <form className={styles.form} onSubmit={event => { event.preventDefault(); if (confirmed) void command('custom.approve', { approval_note: approval.trim() }, 'Your design approval has been recorded.'); }}><label>Design approval note<textarea rows={2} maxLength={2000} required value={approval} onChange={event => setApproval(event.target.value)} disabled={Boolean(busy)} /></label><label className={styles.check}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required disabled={Boolean(busy)} /><span>I have reviewed the actual design and approve it for release.</span></label><button className={styles.secondary} disabled={Boolean(busy) || !confirmed}>{busy === 'custom.approve' ? <LoadingIndicator>Recording approval…</LoadingIndicator> : 'Record my design approval'}</button></form>}
     {ticket.approval_recorded_at && <p className={styles.muted}>Design approval was recorded {new Date(ticket.approval_recorded_at).toLocaleString()}.</p>}
     {!ticket.released_at && !cancelled && <p className={styles.notice}>Payment collection and gift creation are not available yet. This request has not released a gift.</p>}
     {ticket.released_at && <p className={styles.muted}>Released {new Date(ticket.released_at).toLocaleString()}. Open the linked order for hosting and delivery details.</p>}
@@ -75,7 +76,7 @@ function CustomTicketCard({ ticket, onChanged }: { ticket: CustomTicket; onChang
       <TicketNotifications ticket={ticket} onChanged={onChanged} />
       <details className={ui.management}><summary>Manage this request</summary>
         <div className={styles.actions}>{ticket.design_started_at ? <Link className={styles.secondary} to="/help">Discuss cancellation with support</Link> : <button type="button" className={styles.secondary} onClick={() => { setCanceling(value => !value); setCancelConfirmed(false); }} disabled={Boolean(busy)}>Request cancellation</button>}</div>
-        {canceling && <form className={styles.form} onSubmit={event => { event.preventDefault(); if (cancelConfirmed) void command('custom.cancel', { reason: reason.trim() }, 'Your cancellation request is recorded.'); }}><label>Reason<textarea rows={3} maxLength={2000} required value={reason} onChange={event => setReason(event.target.value)} disabled={Boolean(busy)} /></label><label className={styles.check}><input type="checkbox" checked={cancelConfirmed} onChange={event => setCancelConfirmed(event.target.checked)} required disabled={Boolean(busy)} /><span>I want to request cancellation of this custom gift.</span></label><button className={styles.secondary} disabled={Boolean(busy) || !cancelConfirmed}>Submit cancellation request</button></form>}
+        {canceling && <form className={styles.form} onSubmit={event => { event.preventDefault(); if (cancelConfirmed) void command('custom.cancel', { reason: reason.trim() }, 'Your cancellation request is recorded.'); }}><label>Reason<textarea rows={3} maxLength={2000} required value={reason} onChange={event => setReason(event.target.value)} disabled={Boolean(busy)} /></label><label className={styles.check}><input type="checkbox" checked={cancelConfirmed} onChange={event => setCancelConfirmed(event.target.checked)} required disabled={Boolean(busy)} /><span>I want to request cancellation of this custom gift.</span></label><button className={styles.secondary} disabled={Boolean(busy) || !cancelConfirmed}>{busy === 'custom.cancel' ? <LoadingIndicator>Submitting cancellation…</LoadingIndicator> : 'Submit cancellation request'}</button></form>}
       </details>
     </>}
     {error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}
@@ -108,7 +109,7 @@ function GiftManagementControls({ order, locked, onChanged }: { order: OrderSumm
     {canPrepare && <OrderSettingRow icon="prepare" title="Gift preparation" description="Restart preparation if your gift needs attention." action="Review options" headingLevel={3} onClick={() => { setActive('prepare'); setError(''); setNotice(''); }} />}
     {(canPrepare || active === 'prepare') && <OrderSettingsDialog title="Gift preparation" open={active === 'prepare'} onClose={() => setActive(null)} busy={Boolean(pending)}><div>
       <p className={styles.muted}>Your saved content is ready. If preparation needs to be started again, you can request it here. Preparing an eligible gift starts its hosting period.</p>
-      <button className={styles.secondary} type="button" disabled={!canPrepare || Boolean(pending)} onClick={() => void command('prepare')}>{pending === 'prepare' ? 'Preparing…' : 'Prepare gift'}</button>
+      <button className={styles.secondary} type="button" disabled={!canPrepare || Boolean(pending)} onClick={() => void command('prepare')}>{pending === 'prepare' ? <LoadingIndicator>Preparing…</LoadingIndicator> : 'Prepare gift'}</button>
       {error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}
     </div></OrderSettingsDialog>}
     {canManagePin && <><OrderSettingRow icon="pin" title="Gift PIN" description="Manage the PIN used to open your gift." action="Manage PIN" headingLevel={3} onClick={() => { setActive('pin'); setError(''); setNotice(''); }} />
@@ -116,7 +117,7 @@ function GiftManagementControls({ order, locked, onChanged }: { order: OrderSumm
       <p className={styles.muted}>Add or change the PIN needed to open your delivered gift.</p>
       {!order.hosting_active && <p className={styles.muted}>Gift viewing has ended. You can update the PIN during the remaining retention period, but this will not reopen the gift.</p>}
       <label>New gift PIN<input aria-label="New gift PIN" type="password" autoComplete="new-password" inputMode="numeric" pattern="[0-9]{6,12}" minLength={6} maxLength={12} value={pin} onChange={event => setPin(event.target.value)} disabled={Boolean(pending)} placeholder="6–12 digits" /></label>
-      <div className={styles.actions}><button className={styles.secondary} disabled={Boolean(pending) || !/^[0-9]{6,12}$/.test(pin)}>Save gift PIN</button><button className={styles.secondary} type="button" disabled={Boolean(pending)} onClick={() => void command('remove-pin')}>Remove gift PIN</button></div>
+      <div className={styles.actions}><button className={styles.secondary} disabled={Boolean(pending) || !/^[0-9]{6,12}$/.test(pin)}>{pending === 'pin' ? <LoadingIndicator>Saving gift PIN…</LoadingIndicator> : 'Save gift PIN'}</button><button className={styles.secondary} type="button" disabled={Boolean(pending)} onClick={() => void command('remove-pin')}>{pending === 'remove-pin' ? <LoadingIndicator>Removing gift PIN…</LoadingIndicator> : 'Remove gift PIN'}</button></div>
       <p className={styles.muted}>Changing or removing the PIN closes existing viewing sessions. The gift link stays the same.</p>
     </form>{error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}</OrderSettingsDialog></>}
   </>;
@@ -177,7 +178,7 @@ function AccountOrderCard({ order, payment, imageUrl, now, onChanged }: { order:
     {canManageSettings && <>
       {integratedV2 && <GiftManagementControls order={order} locked={locked} onChanged={onChanged} />}
       {order.kind === 'paid' && order.released_at && order.hosting_active && <><OrderSettingRow icon="ownership" title="Gift ownership" description="Pass management of this gift to its recipient." action="Transfer" headingLevel={3} onClick={() => setTransferring(true)} /><OrderSettingsDialog title="Transfer gift ownership" open={transferring} onClose={() => setTransferring(false)}><OrderTransfer orderId={order.id} onChanged={onChanged} /></OrderSettingsDialog></>}
-      {order.product_id && progress.toLowerCase() === 'draft' && <><OrderSettingRow icon="cancel" title="Cancel this draft" description="Remove this unfinished gift from your orders." action="Review cancellation" headingLevel={3} onClick={() => setCanceling(true)} /><OrderSettingsDialog title="Cancel this draft" open={canceling} onClose={() => setCanceling(false)} busy={pending}><div className={ui.confirmation}><p>Cancel this draft? You will no longer be able to continue this order.</p><div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => setCanceling(false)} disabled={pending}>Keep draft</button><button type="button" className={ui.dangerButton} onClick={() => void cancel()} disabled={pending}>{pending ? 'Cancelling…' : 'Confirm cancellation'}</button></div></div>{error && <p role="alert" className={styles.error}>{error}</p>}</OrderSettingsDialog></>}
+      {order.product_id && progress.toLowerCase() === 'draft' && <><OrderSettingRow icon="cancel" title="Cancel this draft" description="Remove this unfinished gift from your orders." action="Review cancellation" headingLevel={3} onClick={() => setCanceling(true)} /><OrderSettingsDialog title="Cancel this draft" open={canceling} onClose={() => setCanceling(false)} busy={pending}><div className={ui.confirmation}><p>Cancel this draft? You will no longer be able to continue this order.</p><div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => setCanceling(false)} disabled={pending}>Keep draft</button><button type="button" className={ui.dangerButton} onClick={() => void cancel()} disabled={pending}>{pending ? <LoadingIndicator>Cancelling…</LoadingIndicator> : 'Confirm cancellation'}</button></div></div>{error && <p role="alert" className={styles.error}>{error}</p>}</OrderSettingsDialog></>}
     </>}
     </section>
     {error && <p className={styles.error} role="alert">{error}</p>}
@@ -243,7 +244,7 @@ function DraftActions({ title, price, imageUrl, to, onContinue, onDelete }: { ti
     {confirming ? <>
       <p>Delete this saved draft?</p>
       <button type="button" className={ui.outlineButton} disabled={pending} onClick={() => setConfirming(false)}>Keep draft</button>
-      <button type="button" className={ui.dangerButton} disabled={pending} onClick={() => void remove()}>{pending ? 'Deleting…' : 'Confirm delete'}</button>
+      <button type="button" className={ui.dangerButton} disabled={pending} onClick={() => void remove()}>{pending ? <LoadingIndicator>Deleting…</LoadingIndicator> : 'Confirm delete'}</button>
     </> : <>
       {to ? <Link className={ui.primaryButton} to={to}>Continue personalising</Link> : <button className={ui.primaryButton} type="button" onClick={() => { dialog.current?.close(); onContinue?.(); }}>Continue personalising</button>}
       <button type="button" className={ui.outlineButton} onClick={() => setConfirming(true)}>Delete draft</button>
@@ -320,7 +321,7 @@ export function AccountOrders({ section = 'orders', onOrderViewChange }: { secti
     refresh();
   }
   return <div className={ui.views}>
-    {loading && <p role="status" className={ui.loading}>{data ? 'Updating your records…' : 'Loading your account records…'}</p>}
+    {loading && <>{data ? <LoadingIndicator>Updating your records…</LoadingIndicator> : <LoadingSkeleton variant="list" label="Loading your account records…" />}</>}
     {error && <div className={ui.loadError}><p role="alert">{error}</p><button className={ui.outlineButton} type="button" onClick={refresh}>Try again</button></div>}
     {section === 'orders' && draftError && <p role="alert" className={ui.draftError}>{draftError}</p>}
     {data && section === 'orders' && (selectedOrder ? <section className={ui.selected} aria-label="Selected order">

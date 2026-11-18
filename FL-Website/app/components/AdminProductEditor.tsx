@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingSkeleton';
 import { useState, type FormEvent } from 'react';
 import { backendRequest, formatMoney, type BackendProduct } from '../lib/backend';
 import { invalidateCatalog } from '../lib/useCatalog';
@@ -74,13 +75,13 @@ export function AdminProductEditor({ product, onSave, onRemove }: { product: Bac
         <label>Feature badges (JSON array of label and icon)<textarea rows={5} value={badges} onChange={event => setBadges(event.target.value)} disabled={pending} spellCheck={false} /></label>
         <label>Detail steps (JSON array of title and description)<textarea rows={5} value={steps} onChange={event => setSteps(event.target.value)} disabled={pending} spellCheck={false} /></label>
       </div></details>
-      <div className={ui.saveBar}><label className={styles.check}><input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)} disabled={pending} />Published</label><button className={styles.button} type="submit" disabled={pending || mediaPending}>{saving ? 'Saving…' : 'Save product'}</button></div>
+      <div className={ui.saveBar}><label className={styles.check}><input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)} disabled={pending} />Published</label><button className={styles.button} type="submit" disabled={pending || mediaPending}>{saving ? <LoadingIndicator>Saving…</LoadingIndicator> : 'Save product'}</button></div>
     </form>{error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}
     <section className={ui.removal} aria-labelledby="remove-gift-title"><h3 id="remove-gift-title">Remove this gift</h3>
       {confirmRemoval ? <>
         <p>Remove “{product.title}” from the catalogue and storefront? Existing orders and delivered gifts will be preserved. Unsaved changes will be discarded.</p>
         {removeError && <p role="alert" className={styles.error}>{removeError}</p>}
-        <div className={ui.formActions}><button className={ui.secondary} type="button" disabled={pending} onClick={() => { setConfirmRemoval(false); setRemoveError(''); }}>Keep gift</button><button className={ui.dangerButton} type="button" disabled={pending || mediaPending} onClick={remove}>{removing ? 'Removing…' : 'Confirm removal'}</button></div>
+        <div className={ui.formActions}><button className={ui.secondary} type="button" disabled={pending} onClick={() => { setConfirmRemoval(false); setRemoveError(''); }}>Keep gift</button><button className={ui.dangerButton} type="button" disabled={pending || mediaPending} onClick={remove}>{removing ? <LoadingIndicator>Removing…</LoadingIndicator> : 'Confirm removal'}</button></div>
       </> : <><p>Take this gift out of the catalogue and stop new purchases.</p><button className={ui.dangerButton} type="button" disabled={pending || mediaPending} onClick={() => setConfirmRemoval(true)}>Remove gift</button></>}
     </section>
   </article>;

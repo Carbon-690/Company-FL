@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useRouteError, useLocation, useNavigationType } from 'react-router';
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useRouteError, useLocation, useNavigation, useNavigationType } from 'react-router';
 import type { Route } from './+types/root';
 import type { ShouldRevalidateFunction } from 'react-router';
 import type { Catalog } from './lib/backend';
@@ -9,8 +9,10 @@ import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { AuraBackground } from './components/AuraBackground';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
+import { LoadingIndicator } from './components/LoadingSkeleton';
 import tokens from './styles/tokens.css?url';
 import global from './styles/global.css?url';
+import loading from './styles/loading.css?url';
 
 const catalogPage = (pathname: string) => pathname === '/' || pathname === '/gifts' || pathname.startsWith('/gifts/');
 function catalogData(catalog: Catalog | null, pathname: string) {
@@ -55,6 +57,7 @@ export const links = () => [
   { rel: 'preload', href: '/assets/fonts/dm-sans/variable-latin.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
   { rel: 'stylesheet', href: tokens },
   { rel: 'stylesheet', href: global },
+  { rel: 'stylesheet', href: loading },
 ];
 
 export function Layout({ children }: {children: ReactNode}) {
@@ -62,7 +65,28 @@ export function Layout({ children }: {children: ReactNode}) {
 }
 
 export function HydrateFallback() {
-  return <main id="main-content" style={{ padding: '4rem 7.5vw' }}><p role="status">Loading Forever Link…</p></main>;
+  return <main id="main-content" className="loading-page" aria-busy="true">
+    <span className="loading-status" role="status">Loading Forever Link…</span>
+    <div className="loading-wireframe" aria-hidden="true">
+      <div className="loading-header">
+        <span className="loading-shape loading-logo" />
+        <div className="loading-nav"><span className="loading-shape" /><span className="loading-shape" /><span className="loading-shape" /><span className="loading-shape" /></div>
+        <span className="loading-shape loading-icon" />
+      </div>
+      <div className="loading-hero">
+        <div className="loading-copy">
+          <span className="loading-shape loading-eyebrow" />
+          <span className="loading-shape loading-title" />
+          <span className="loading-shape loading-title loading-title-short" />
+          <span className="loading-shape loading-line" />
+          <span className="loading-shape loading-line loading-line-short" />
+          <div className="loading-actions"><span className="loading-shape" /><span className="loading-shape" /></div>
+        </div>
+        <div className="loading-shape loading-art" />
+      </div>
+      <div className="loading-features"><span className="loading-shape" /><span className="loading-shape" /><span className="loading-shape" /><span className="loading-shape" /></div>
+    </div>
+  </main>;
 }
 
 function AccountAwareFooter({ pathname, legalPage }: { pathname: string; legalPage: boolean }) {
@@ -74,6 +98,7 @@ function AccountAwareFooter({ pathname, legalPage }: { pathname: string; legalPa
 export default function App() {
   const { pathname, key, hash } = useLocation();
   const navigationType = useNavigationType();
+  const navigation = useNavigation();
   const legalPage = ['/privacy-policy.html', '/terms-and-conditions.html', '/refund-policy.html'].includes(pathname);
   const personalising = pathname.startsWith('/personalise/');
   useEffect(() => {
@@ -82,7 +107,7 @@ export default function App() {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
   }, [key, hash, navigationType]);
-  return <AuthProvider>{pathname !== '/custom' && !personalising && <AuraBackground/>}{pathname !== '/' && !personalising && <Header/>}<main id="main-content"><Outlet/></main>{!personalising && <AccountAwareFooter pathname={pathname} legalPage={legalPage} />}</AuthProvider>;
+  return <AuthProvider>{navigation.state !== 'idle' && <div className="route-loading"><LoadingIndicator>Loading page…</LoadingIndicator></div>}{pathname !== '/custom' && !personalising && <AuraBackground/>}{pathname !== '/' && !personalising && <Header/>}<main id="main-content" aria-busy={navigation.state !== 'idle'}><Outlet/></main>{!personalising && <AccountAwareFooter pathname={pathname} legalPage={legalPage} />}</AuthProvider>;
 }
 
 export function ErrorBoundary() {

@@ -117,7 +117,7 @@ test('saving starts once and a real reference precedes the four-second WhatsApp 
   await expect(confirmation(dialog)).toBeVisible({ timeout: 6_000 });
   expect(Date.now() - started).toBeGreaterThanOrEqual(3_850);
   const saves = commands.filter(call => call.action === 'custom.create'); expect(saves).toHaveLength(1);
-  expect(saves[0].payload).toMatchObject({ accepted: true, terms_version: '2026-11-09' });
+  expect(saves[0].payload).toMatchObject({ accepted: true, terms_version: '2026-11-16' });
   expect(saves[0].payload.request_key).toEqual(expect.any(String)); expect(saves[0].payload.brief).toEqual(expect.any(String));
   const whatsapp = dialog.getByRole('link', { name: 'Open WhatsApp', exact: true });
   if (await whatsapp.count()) {

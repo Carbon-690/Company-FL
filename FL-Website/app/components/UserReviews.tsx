@@ -3,6 +3,7 @@ import { backendRequest } from '../lib/backend';
 import type { PublicReview } from '../lib/community';
 import { ArrowIcon } from './icons';
 import { ReviewAuraBackdrop } from './AuraBackground';
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { useReviewCarousel } from './useReviewCarousel';
 import styles from './UserReviews.module.css';
 
@@ -69,7 +70,7 @@ export function UserReviews() {
           <p>Real stories. Real feelings.<br /><span>Words shared by people who made their moments special.</span></p>
         </div>
       </div>
-      {reviews.length ? <div className={styles.carousel}>
+      {loading ? <LoadingSkeleton variant="cards" count={3} label="Loading customer stories…" /> : reviews.length ? <div className={styles.carousel}>
         {arrow(-1)}
         <div ref={viewport} className={styles.viewport} data-overflow={carousel.canMove} tabIndex={carousel.canMove ? 0 : undefined} role="group" aria-label="Review cards; use left and right arrow keys"
           style={{ '--review-count': reviews.length } as CSSProperties}
@@ -124,7 +125,7 @@ export function UserReviews() {
           </ol>
         </div>
         {arrow(1)}
-      </div> : <div className={styles.empty}><p>Words are on their way.</p><span>{loading ? 'Loading customer stories…' : unavailable ? 'Customer stories are temporarily unavailable.' : 'Featured customer reviews will appear here when customers share their experiences.'}</span></div>}
+      </div> : <div className={styles.empty}><p>Words are on their way.</p><span>{unavailable ? 'Customer stories are temporarily unavailable.' : 'Featured customer reviews will appear here when customers share their experiences.'}</span></div>}
       <p className="sr-only" aria-live="polite" aria-atomic="true">{carousel.announcement}</p>
     </div>
   </section>;

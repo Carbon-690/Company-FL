@@ -1,3 +1,4 @@
+import { LoadingSkeleton, LoadingIndicator } from './LoadingSkeleton';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useCatalog } from '../lib/useCatalog';
 import { backendRequest, statusLabel } from '../lib/backend';
@@ -101,11 +102,11 @@ export function AdminOperations() {
   return <div className={styles.panel}>
     <div className={styles.toolbar}>
       <p className={styles.intro}>Monitor background work, delivery receipts, and free-gift admission.</p>
-      <button type="button" className={styles.secondary} disabled={disabled} onClick={() => void refresh()}>{loading ? 'Refreshing…' : 'Refresh operations'}</button>
+      <button type="button" className={styles.secondary} disabled={disabled} onClick={() => void refresh()}>{loading ? <LoadingIndicator>Refreshing…</LoadingIndicator> : 'Refresh operations'}</button>
     </div>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {notice && <p role="status" className={styles.success}>{notice}</p>}
-    {loading && !data && <div className={styles.empty} role="status">Loading operations…</div>}
+    {loading && !data && <LoadingSkeleton variant="list" label="Loading operations…" />}
     {!loading && !data && <div className={styles.empty}><h2>Operations are unavailable</h2><p>Refresh operations to try loading the latest records again.</p></div>}
     {data && <>
       <dl className={styles.counterBand} aria-label="Background job counters">
@@ -121,7 +122,7 @@ export function AdminOperations() {
         <form className={styles.settingForm} onSubmit={saveSettings}>
           <label className={styles.checkboxRow}><input type="checkbox" aria-label="Busy period" checked={busyPeriod} onChange={event => setBusyPeriod(event.target.checked)} disabled={disabled} /><span><strong>Busy period</strong><span>Applies the reduced free-gift allowance when admission is available.</span></span></label>
           <label className={styles.checkboxRow}><input type="checkbox" aria-label="Allow registered free gifts" checked={freeEnabled} onChange={event => setFreeEnabled(event.target.checked)} disabled={disabled || (!emailReady && !freeEnabled)} /><span><strong>Allow registered free gifts</strong><span>Open free claims with the existing daily allowance.</span></span></label>
-          <button className={styles.button} disabled={disabled}>{pending === 'settings' ? 'Saving…' : 'Save admission setting'}</button>
+          <button className={styles.button} disabled={disabled}>{pending === 'settings' ? <LoadingIndicator>Saving…</LoadingIndicator> : 'Save admission setting'}</button>
         </form>
         <p className={styles.footnote}>Free-gift admission: {data.settings.registered_free_enabled === true ? 'enabled' : 'unavailable'}. Email delivery must be configured and enabled before opening claims.</p>
       </section>
@@ -135,7 +136,7 @@ export function AdminOperations() {
           <p className={styles.reference}>Job {job.id}</p>
           {job.delivery_mode === 'manual_whatsapp' && <p className={styles.meta}>Manual WhatsApp delivery · Order {job.order_reference || job.order_id}{job.can_mark_sent ? ' · Awaiting manual sending' : ''}</p>}
           {job.last_error && <div className={styles.jobError}><span>Last recorded error</span><p>{job.last_error}</p></div>}
-          {job.status === 'failed' && <div className={styles.recordActions}><button type="button" className={styles.secondary} disabled={disabled} onClick={() => void retry(job.id)}>{pending === job.id ? 'Queuing retry…' : 'Retry job'}</button></div>}
+          {job.status === 'failed' && <div className={styles.recordActions}><button type="button" className={styles.secondary} disabled={disabled} onClick={() => void retry(job.id)}>{pending === job.id ? <LoadingIndicator>Queuing retry…</LoadingIndicator> : 'Retry job'}</button></div>}
           <AdminDeliveryRecovery job={job} ambiguous={data.delivery_attempts.some(attempt => attempt.job_id === job.id && ['sending', 'uncertain'].includes(attempt.status))} disabled={disabled} onSaved={async message => { setNotice(message); setError(''); try { await load(); } catch { setError('The evidence was saved. Refresh operations to see the latest status.'); } }} />
         </li>)}</ul> : <div className={styles.empty}><h3>No background jobs recorded</h3><p>New background work will appear here.</p></div>}
       </section>

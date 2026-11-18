@@ -288,8 +288,9 @@ test('a product reload waits for the saved cover instead of showing static artwo
   await page.goto('/gifts/melody-secret');
   const preview = page.getByRole('region', { name: 'Melody Secret preview', exact: true });
   try {
-    await expect(preview.locator('img')).toHaveCount(0);
-    await expect(preview.getByText('Loading cover…', { exact: true })).toBeVisible();
+    await expect(preview).toHaveCount(0);
+    await expect(page.locator('.wireframe-loading-detail')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Loading gift…' })).toBeVisible();
   } finally {
     releaseCatalog();
   }

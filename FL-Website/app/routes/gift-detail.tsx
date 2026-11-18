@@ -4,6 +4,7 @@ import type { Catalog } from '../lib/backend';
 import { productDescription, productStructuredData, seoMeta } from '../lib/seo';
 import { useCatalog } from '../lib/useCatalog';
 import { GiftDetail } from '../components/GiftDetail';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import styles from '../styles/Pages.module.css';
 import type { Route } from './+types/gift-detail';
 
@@ -18,9 +19,10 @@ export default function GiftDetailRoute({ params }: Route.ComponentProps) {
   const { catalog, loading, error } = useCatalog();
   const product = catalog?.products.find(item => item.slug === params.slug);
   const gift = product ? giftFromProduct(product) : null;
+  if (loading) return <section className={styles.pageHero} data-aura-section="hero"><div className={styles.inner}><LoadingSkeleton variant="detail" label="Loading gift…" /></div></section>;
   if (gift) return <GiftDetail key={gift.id} gift={gift} />;
   return <section className={styles.pageHero} data-aura-section="hero"><div className={styles.inner}>
-    <h1 className={styles.heading}>{loading ? 'Loading gift…' : error ? 'Gift unavailable.' : 'Gift not found.'}</h1>
+    <h1 className={styles.heading}>{error ? 'Gift unavailable.' : 'Gift not found.'}</h1>
     {error ? <p>The catalogue is temporarily unavailable. Please try again shortly.</p> : null}
     <Link className={styles.pill} to="/gifts">BACK TO GIFTS</Link>
   </div></section>;

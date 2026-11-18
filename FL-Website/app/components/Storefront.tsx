@@ -7,6 +7,7 @@ import styles from './Storefront.module.css';
 import { useCardDissolve } from './useCardDissolve';
 import { useStorefrontMesh } from './useStorefrontMesh';
 import { ProductLabel } from './ProductLabel';
+import { LoadingSkeleton } from './LoadingSkeleton';
 
 const filters = [ ['all', 'All'], ['love', 'Love'], ['birthday', 'Birthday'], ['anniversary', 'Anniversary'], ['party', 'Party'], ['sorry', 'Sorry'] ] as const;
 const searchPrompts = ['Find a gift they’ll love...', 'Make their birthday special...', 'Turn memories into gifts...'];
@@ -217,11 +218,11 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
         </div></div>
         <span className={styles.cardColorLine} ref={cardLineRef} aria-hidden="true" />
       </div>
-      <p className="sr-only" aria-live="polite">{visible.length} {visible.length === 1 ? 'gift' : 'gifts'} shown.</p>
+      <p className="sr-only" aria-live="polite">{!loading && `${visible.length} ${visible.length === 1 ? 'gift' : 'gifts'} shown.`}</p>
       <div className={styles.results}>
-        {visible.length ? <div className={styles.grid}>{visible.map((gift, position) => <GiftCard gift={gift} primary={entrance} position={position} key={gift.id} />)}</div> : <div className={styles.empty} data-store-empty>
+        {loading ? <LoadingSkeleton variant="cards" count={4} label="Loading gifts…" /> : visible.length ? <div className={styles.grid}>{visible.map((gift, position) => <GiftCard gift={gift} primary={entrance} position={position} key={gift.id} />)}</div> : <div className={styles.empty} data-store-empty>
           <img className={styles.emptyIcon} src="/assets/storefront-custom-gift.webp" alt="" aria-hidden="true" width="112" height="112" />
-          <h3>{loading ? 'Loading gifts…' : error ? 'The gift store is temporarily unavailable.' : 'Couldn’t find the right gift?'}</h3>
+          <h3>{error ? 'The gift store is temporarily unavailable.' : 'Couldn’t find the right gift?'}</h3>
           <p>If you have something more personal in mind, we can create it for you through a custom order.</p>
           <Link className={styles.emptyCustom} to="/custom">Create a custom gift</Link>
           <button type="button" onClick={() => { setQuery(''); setCategory('all'); }}>Show all gifts</button>

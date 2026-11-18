@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingSkeleton';
 import { useState, type FormEvent } from 'react';
 import { backendRequest } from '../lib/backend';
 import styles from './AdminPanels.module.css';
@@ -36,7 +37,7 @@ export function AdminDeliveryRecovery({ job, ambiguous, disabled, onSaved }: {
   }
   return <>
     <div className={styles.recordActions}>
-      {job.delivery_mode === 'manual_whatsapp' && job.can_mark_sent && <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => void markSent()}>{busy ? 'Saving…' : 'Mark as sent'}</button>}
+      {job.delivery_mode === 'manual_whatsapp' && job.can_mark_sent && <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => void markSent()}>{busy ? <LoadingIndicator>Saving…</LoadingIndicator> : 'Mark as sent'}</button>}
       {job.order_id && job.channel === 'whatsapp' && job.delivery_mode !== 'manual_whatsapp' && <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => { setMode('consent'); setEvidence(''); setError(''); }}>Record WhatsApp opt-in</button>}
       {ambiguous && <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => { setMode('reconcile'); setEvidence(''); setError(''); }}>Reconcile provider outcome</button>}
     </div>
@@ -48,7 +49,7 @@ export function AdminDeliveryRecovery({ job, ambiguous, disabled, onSaved }: {
         <label>Reconciliation evidence reference<input value={evidence} required minLength={10} maxLength={500} disabled={busy} onChange={event => setEvidence(event.target.value)} /></label>
       </>}
       <p className={styles.footnote}>{mode === 'consent' ? 'Record only recipient permission you have verified. A purchaser entering someone’s number is insufficient.' : 'Check provider records before saving. Marking an accepted message as unsent can cause a duplicate.'}</p>
-      <button className={styles.secondary} disabled={busy || disabled}>{busy ? 'Saving…' : mode === 'consent' ? 'Save verified opt-in' : 'Save reconciliation'}</button>
+      <button className={styles.secondary} disabled={busy || disabled}>{busy ? <LoadingIndicator>Saving…</LoadingIndicator> : mode === 'consent' ? 'Save verified opt-in' : 'Save reconciliation'}</button>
       <button type="button" className={styles.secondary} disabled={busy} onClick={() => setMode(null)}>Cancel</button>
     </form>}
     {error && <p className={styles.error} role="alert">{error}</p>}

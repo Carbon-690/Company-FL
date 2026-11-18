@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingSkeleton';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
@@ -78,7 +79,7 @@ export function AccountWorkspace() {
     <SectionIcon name={item.icon} /><span>{item.label}</span>
   </Link>);
   const signOutButton = <button type="button" className={styles.signOut} disabled={signingOut} onClick={() => void leave()}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H4v16h5M9 12h12m-4-4 4 4-4 4" /></svg>{signingOut ? 'Signing out…' : 'Sign out'}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H4v16h5M9 12h12m-4-4 4 4-4 4" /></svg>{signingOut ? <LoadingIndicator>Signing out…</LoadingIndicator> : 'Sign out'}
   </button>;
 
   return <div className={styles.page}>

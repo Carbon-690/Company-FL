@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { AccountWorkspace } from '../components/AccountWorkspace';
@@ -18,7 +19,7 @@ export default function AccountPage() {
       <span className={styles.eyebrow}>YOUR SPACE</span>
       <h1>A little closer.<br /><em>Welcome.</em></h1>
       <p className={styles.description}>Sign in or create your Forever Link account with Google or a one-time email code.</p>
-      {loading ? <p role="status">Checking your account…</p> : <SignInForm />}
+      {loading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : <SignInForm />}
     </div>
   </section>;
 }

@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './LoadingSkeleton';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
@@ -85,7 +86,7 @@ export function AccountDialog({ onClose, triggerRef, initialView = 'account' }: 
       {!user && view === 'signin' ? <button type="button" className={styles.back} onClick={() => setView('account')}><ArrowIcon /> Your account</button> : <span className={styles.eyebrow}>YOUR SPACE</span>}
       <button ref={closeButton} type="button" className={styles.close} aria-label="Close account" onClick={onClose}><CloseIcon /></button>
     </div>
-    {loading ? <p className={styles.notice} role="status">Checking your account…</p> : user ? <>
+    {loading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : user ? <>
       <div className={styles.signedInGreeting}>
         <span className={styles.avatar} aria-hidden="true"><UserIcon /></span>
         <h2 ref={heading} tabIndex={-1}><span className={styles.greetingHi}>Hi</span>{' '}{displayName ? <span className={styles.greetingName}>{displayName}</span> : 'there'}</h2>

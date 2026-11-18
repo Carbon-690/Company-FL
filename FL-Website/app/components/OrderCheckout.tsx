@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingSkeleton';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { formatMoney, type OrderSummary, type PaymentSummary } from '../lib/backend';
@@ -75,7 +76,7 @@ export function OrderCheckout({ order, locked, payment: savedPayment, delivery, 
         <button className={styles.secondary} type="button" disabled={Boolean(busy)} onClick={() => void act('refresh')}>Refresh payment status</button>
       </div>}
     </>}
-    {busy && <p className={styles.muted} role="status">{busy === 'opening' ? 'Opening checkout…' : busy === 'confirming' ? 'Confirming payment…' : 'Checking payment status…'}</p>}
+    {busy && <p className={styles.muted}><LoadingIndicator>{busy === 'opening' ? 'Opening checkout…' : busy === 'confirming' ? 'Confirming payment…' : 'Checking payment status…'}</LoadingIndicator></p>}
     {error && <p className={styles.notice} role="status">{error}</p>}
     {notice && <p className={styles.muted} role="status">{notice}</p>}
   </section>;

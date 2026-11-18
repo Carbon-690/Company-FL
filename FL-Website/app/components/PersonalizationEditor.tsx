@@ -1,3 +1,4 @@
+import { LoadingIndicator, LoadingSkeleton } from './LoadingSkeleton';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { backendRequest, type PersonalizationData as PersonalData, type PersonalizationRecord as RecordData, type PrivateUpload as Upload } from '../lib/backend';
 import { musicContentTypes, photoContentTypes, personalizationPhotoCount, personalizationReadyToLock, personalizationTemplate } from '../lib/personalization';
@@ -130,7 +131,7 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
     catch (failure) { setError(failureMessage(failure)); }
     finally { setPending(''); }
   }
-  if (pending === 'load') return <p role="status" className={styles.muted}>Loading your private personalization…</p>;
+  if (pending === 'load') return <LoadingSkeleton variant="form" label="Loading your private personalization…" />;
   return <div className={styles.editor}>
     {record && <>
       {locked && <p className={styles.notice}>Content locked {new Date(record.personalization.locked_at!).toLocaleString()}. Your words and files are preserved for this order.</p>}
@@ -199,7 +200,7 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
           <section className={styles.review} aria-labelledby={`${id}-review`}>
             <h4 id={`${id}-review`}>Ready when you are</h4>
             <label className={styles.check}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={Boolean(pending)} /><span>I have checked my words and files. Lock this content for my order.</span></label>
-            <div className={styles.reviewActions}><button className={styles.secondary} type="submit" disabled={Boolean(pending)}>{pending === 'save' ? 'Saving…' : 'Save draft'}</button><button className={styles.button} type="button" disabled={!confirmed || Boolean(pending) || !canLock} onClick={() => void lock()}>{pending === 'lock' ? 'Locking…' : 'Lock reviewed content'}</button></div>
+            <div className={styles.reviewActions}><button className={styles.secondary} type="submit" disabled={Boolean(pending)}>{pending === 'save' ? <LoadingIndicator>Saving…</LoadingIndicator> : 'Save draft'}</button><button className={styles.button} type="button" disabled={!confirmed || Boolean(pending) || !canLock} onClick={() => void lock()}>{pending === 'lock' ? <LoadingIndicator>Locking…</LoadingIndicator> : 'Lock reviewed content'}</button></div>
             {template && !canLock && <p className={styles.hint}>{photoCount > 0 && !hasAllPhotos ? `Add all ${photoCount} photos${warmV2 ? '' : ' and complete your words'} before locking.` : 'Complete the required fields before locking. You can save a draft at any time.'}</p>}
             <p className={styles.hint}>Saving or locking doesn’t take payment, create your gift or start hosting.</p>
           </section>
@@ -210,7 +211,7 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {!record && error && <button className={styles.secondary} type="button" onClick={() => setLoadAttempt(value => value + 1)}>Try again</button>}
       {notice && <p role="status" className={styles.success}>{notice}</p>}
-      {pending && pending !== 'load' && <p className={styles.muted} role="status">{pending === 'upload' ? 'Uploading your private file…' : 'Saving your changes…'}</p>}
+      {pending && pending !== 'load' && <p className={styles.muted}><LoadingIndicator>{pending === 'upload' ? 'Uploading your private file…' : 'Saving your changes…'}</LoadingIndicator></p>}
     </div>
   </div>;
 }

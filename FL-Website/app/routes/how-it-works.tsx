@@ -1,6 +1,6 @@
-import { Link } from 'react-router';
-import styles from '../styles/Pages.module.css';
-export const meta = () => [{ title: 'How It Works — Forever Link' }];
-export default function HowItWorks() {
-  return <><section className={styles.pageHero} data-aura-section="hero"><div className={styles.inner}><p className={styles.breadcrumb}><Link to="/">HOME</Link> / HOW IT WORKS</p><p className={styles.eyebrow}>YOUR WORDS, YOUR MOMENTS</p><h1 className={styles.heading}>Made by you.<br/><em>Remembered by them.</em></h1><p className={styles.lead}>Find your gift, make it personal, receive it yourself, and share it when you choose. The recipient can open the unique gift link without creating an account.</p><Link className={styles.pill} to="/gifts">EXPLORE DIGITAL GIFTS</Link></div></section><section className={styles.sectionAccent} data-aura-section="delivery"><div className={styles.inner}><div className={styles.steps}><div className={styles.step}><strong>01.</strong><h3>Choose</h3><p>Discover a digital gift that speaks to your occasion.</p></div><div className={styles.step}><strong>02.</strong><h3>Personalize</h3><p>Write a message and add supported personal elements.</p></div><div className={styles.step}><strong>03.</strong><h3>Receive</h3><p>After your final review and checkout, Forever Link prepares and delivers the gift to you.</p></div><div className={styles.step}><strong>04.</strong><h3>Share</h3><p>Give the recipient their gift link or QR code whenever you’re ready.</p></div></div></div></section></>;
+import { Navigate } from 'react-router';
+
+// Preserve old links while the journey lives on the homepage.
+export default function HowItWorksRedirect() {
+  return <Navigate to="/#discover" replace />;
 }

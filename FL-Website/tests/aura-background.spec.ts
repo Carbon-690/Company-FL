@@ -198,7 +198,7 @@ test('reloading and browser back restore a deep chapter with its matching aura',
 test('the aura persists across other website pages without horizontal overflow or runtime errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  for (const route of ['/gifts', '/custom', '/about', '/how-it-works']) {
+  for (const route of ['/gifts', '/custom', '/about']) {
     await page.goto(route);
     await expect(aura(page)).toHaveCount(1);
     await expect(aura(page)).toHaveAttribute('aria-hidden', 'true');

@@ -8,7 +8,7 @@ export function Footer({ studio = false }: { studio?: boolean }) {
       <nav aria-label="Footer navigation">
         <Link to="/gifts">Storefront</Link>
         <Link to="/custom">Custom Artefact</Link>
-        <Link to="/how-it-works">How it works</Link>
+        <Link to="/#discover">How it works</Link>
         <Link to="/about">About Us</Link>
         <Link to="/help">Help &amp; Support</Link>
       </nav>
@@ -29,7 +29,7 @@ export function Footer({ studio = false }: { studio?: boolean }) {
               <h2>Explore</h2>
               <Link to="/gifts">All Gifts</Link>
               <Link to="/custom">Custom Gifts</Link>
-              <Link to="/how-it-works">How It Works</Link>
+              <Link to="/#discover">How It Works</Link>
             </div>
             <div className={styles.group}>
               <h2>Join Us</h2>
@@ -40,9 +40,8 @@ export function Footer({ studio = false }: { studio?: boolean }) {
           <div className={styles.column}>
             <div className={styles.group}>
               <h2>Your Space</h2>
-              <Link to="/account">My Account</Link>
-              <span>My Orders</span>
-              <Link reloadDocument to="/help#faq-tracking">Track an Order</Link>
+              <Link to="/account#account-settings">My Account</Link>
+              <Link to="/account#orders">My Orders</Link>
             </div>
             <div className={styles.group}>
               <h2>Support</h2>

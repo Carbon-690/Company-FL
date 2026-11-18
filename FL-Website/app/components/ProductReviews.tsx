@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { backendRequest } from '../lib/backend';
 import type { PublicReview } from '../lib/community';
 import { ArrowIcon, CloseIcon } from './icons';
+import { LoadingIndicator, LoadingSkeleton } from './LoadingSkeleton';
 import styles from './ProductReviews.module.css';
 
 const reviewDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -37,8 +38,8 @@ function ReviewEntry({ review, full = false, votes, canVote, authLoading, onHelp
       {review.verified_purchase === true ? <span className={styles.verified} title="Purchase confirmed for this gift"><CheckIcon />Verified purchaser</span> : null}
     </div>
     <blockquote><p>“{review.body}”</p></blockquote>
-    <button type="button" className={styles.helpful} aria-pressed={voted} aria-label={`${voted ? 'Thanks for your feedback' : 'Helpful'} (${count})`} disabled={voted || vote?.pending || authLoading} onClick={() => void onHelpful(review)}>
-      {voted ? <><CheckIcon />Thanks for your feedback</> : vote?.pending ? 'Saving…' : 'Helpful'}<span className={styles.helpfulCount}>({count})</span>
+    <button type="button" className={styles.helpful} aria-pressed={voted} aria-busy={vote?.pending || false} aria-label={`${voted ? 'Thanks for your feedback' : 'Helpful'} (${count})`} disabled={voted || vote?.pending || authLoading} onClick={() => void onHelpful(review)}>
+      {voted ? <><CheckIcon />Thanks for your feedback</> : vote?.pending ? <LoadingIndicator>Saving…</LoadingIndicator> : 'Helpful'}<span className={styles.helpfulCount}>({count})</span>
     </button>
     {vote?.error ? <p role="status" className={styles.voteMessage}>{vote.error}{!canVote ? <> <Link to="/account">Sign in</Link></> : null}</p> : null}
   </article>;
@@ -98,7 +99,8 @@ function ReviewsPanel({ reviews, total, average, trigger, onClose, actions, load
       <div className={styles.panelContent} tabIndex={0} aria-label="All reviews">
         {reviews.map(review => <ReviewEntry key={review.id} review={review} full {...actions} />)}
         {loadError ? <p role="status" className={styles.voteMessage}>{loadError}</p> : null}
-        {reviews.length < total ? <div className={styles.readMoreArea}><button className={styles.readMore} type="button" disabled={loadingMore} onClick={onLoadMore}>{loadingMore ? 'Loading…' : 'Load more reviews'}</button></div> : null}
+        {loadingMore ? <LoadingSkeleton variant="list" count={2} label="Loading more reviews…" /> : null}
+        {reviews.length < total ? <div className={styles.readMoreArea}><button className={styles.readMore} type="button" disabled={loadingMore} onClick={onLoadMore}>{loadingMore ? <LoadingIndicator>Loading…</LoadingIndicator> : 'Load more reviews'}</button></div> : null}
         <p className={styles.endNote}>A little thought can leave a lasting feeling.</p>
       </div>
     </div>
@@ -167,7 +169,8 @@ function ReviewsForViewer({ productId, canVote, authLoading }: { productId: stri
   return <section className={styles.section} aria-label="Community reviews">
     <h2 className={styles.heading}>Reviews</h2>
     {!loading && !error ? <RatingSummary average={records.average} total={records.total} /> : null}
-    {loading ? <p role="status">Loading reviews…</p> : error ? <><p role="status">Reviews are temporarily unavailable.</p><button type="button" className={styles.helpful} onClick={() => setRetry(value => value + 1)}>Try again</button></> : records.reviews.length ? <>
+    {loading && !records.reviews.length ? <LoadingSkeleton variant="list" count={4} label="Loading reviews…" /> : error ? <><p role="status">Reviews are temporarily unavailable.</p><button type="button" className={styles.helpful} onClick={() => setRetry(value => value + 1)}>Try again</button></> : records.reviews.length ? <>
+      {loading ? <LoadingIndicator>Updating reviews…</LoadingIndicator> : null}
       <div className={styles.previewGrid}>{records.reviews.slice(0, 4).map(review => <ReviewEntry key={review.id} review={review} {...actions} />)}</div>
       {records.total > 4 ? <div className={styles.readMoreArea}><button ref={trigger} className={styles.readMore} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>Read more <ArrowIcon /></button></div> : null}
     </> : <p>No reviews yet. Purchasers can share their experience from their account after release.</p>}

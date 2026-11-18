@@ -1,3 +1,4 @@
+import { LoadingSkeleton, LoadingIndicator } from './LoadingSkeleton';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { GiftDeliveryStatus, giftDeliveryProgress } from './GiftDelivery';
@@ -103,8 +104,8 @@ export function AdminWorkspace() {
     <aside className={styles.sidebar}>{identity}<nav className={styles.navigation} aria-label="Administration sections">{navLinks}</nav><div className={styles.sidebarBottom}><Link to="/account">Back to my account <ArrowIcon /></Link><Link to="/gifts">View storefront <ArrowIcon /></Link></div></aside>
     <div className={styles.mobileTop}>{identity}<nav ref={mobileNav} className={styles.capsules} aria-label="Administration sections">{navLinks}</nav></div>
     <div className={styles.content}>
-      <header className={styles.sectionHeader}><div className={styles.titleGroup}><h1 ref={heading} tabIndex={-1}>{section.label}</h1><p>{section.description}</p></div><div className={styles.refreshControls}><button type="button" className={styles.secondary} disabled={loading} onClick={() => setRevision(value => value + 1)}><AdminIcon name="refresh" />{loading && data ? 'Refreshing…' : 'Refresh records'}</button>{refreshed && <span>Refreshed {refreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>}</div></header>
-      {loading && !data && <p role="status" className={styles.loading}>Loading saved records…</p>}
+      <header className={styles.sectionHeader}><div className={styles.titleGroup}><h1 ref={heading} tabIndex={-1}>{section.label}</h1><p>{section.description}</p></div><div className={styles.refreshControls}><button type="button" className={styles.secondary} disabled={loading} onClick={() => setRevision(value => value + 1)}><AdminIcon name="refresh" />{loading && data ? <LoadingIndicator>Refreshing…</LoadingIndicator> : 'Refresh records'}</button>{refreshed && <span>Refreshed {refreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>}</div></header>
+      {loading && !data && <LoadingSkeleton variant="list" label="Loading saved records…" />}
       {error && <div className={styles.errorPanel}><p role="alert">{error}</p><button type="button" className={styles.secondary} disabled={loading} onClick={() => setRevision(value => value + 1)}>Try again</button></div>}
       {data && <div className={styles.sectionContent}>
         {section.id === 'overview' && <>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import styles from './account.module.css';
 
 export const meta = () => [
@@ -46,7 +47,7 @@ export default function AuthCallbackPage() {
     <div className={styles.card}>
       <span className={styles.eyebrow}>YOUR SPACE</span>
       <h1>{error ? <>Let’s try<br /><em>that again.</em></> : <>A moment,<br /><em>just for you.</em></>}</h1>
-      <p className={styles.status} role={error ? 'alert' : 'status'}>{error || 'Finishing your sign-in…'}</p>
+      {error ? <p className={styles.status} role="alert">{error}</p> : <LoadingSkeleton variant="form" count={2} label="Finishing your sign-in…" />}
       {error && <Link className={styles.retry} to="/account" replace>Return to sign in</Link>}
     </div>
   </section>;

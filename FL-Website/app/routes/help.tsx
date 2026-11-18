@@ -1,4 +1,5 @@
 import { breadcrumbs, seoMeta } from '../lib/seo';
+import { LoadingIndicator, LoadingSkeleton } from '../components/LoadingSkeleton';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
@@ -89,13 +90,13 @@ function SupportDialog({ action, onClose }: { action: Action; onClose: () => voi
     </> : action === 'chat' ? <>
       <p>For a conversation, use the official WhatsApp contact when available. You can also submit a support request.</p>
       <p className={styles.notice}>Live chat is not available yet.</p>
-    </> : loading ? <p role="status">Checking your account…</p> : !user ? <>
+    </> : loading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : !user ? <>
       <p>Sign in to submit and keep a reference for your support request.</p><SignInForm />
     </> : reviewing ? <div role="status" className={styles.review}>
       <h3>{reference ? 'Your request is saved' : 'Review your request'}</h3><strong>{draft.subject}</strong><p>{draft.message}</p>
       {reference ? <p className={styles.notice}>Your reference is <strong>{reference}</strong>. Keep it for any follow-up.</p> : <>
         <p className={styles.notice}>Send this request to Forever Link support. Leave out passwords, sign-in codes, and payment credentials.</p>
-        <button type="button" className={styles.primary} disabled={sending} onClick={() => void sendRequest()}>{sending ? 'Sending…' : 'Send request'}</button>
+        <button type="button" className={styles.primary} disabled={sending} onClick={() => void sendRequest()}>{sending ? <LoadingIndicator>Sending…</LoadingIndicator> : 'Send request'}</button>
         <button type="button" className={styles.primary} disabled={sending} onClick={() => { requestKey.current = null; setReviewing(false); }}>Edit request</button>
       </>}
     </div> : <form onSubmit={reviewRequest} className={styles.supportForm}>

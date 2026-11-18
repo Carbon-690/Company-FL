@@ -1,6 +1,6 @@
 import { backendRequest, type CustomTicket } from './backend';
 
-export const customRequestTermsVersion = '2026-11-09';
+export const customRequestTermsVersion = '2026-11-16';
 const consultationBrief = 'Custom gift consultation on WhatsApp. Scope and details to be discussed.';
 export type CustomRequestSession = { requestKey: string; reference?: string; ticketId?: string; username?: string };
 type TicketResult = { ticket: CustomTicket; username: string | null };

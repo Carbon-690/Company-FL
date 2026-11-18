@@ -8,6 +8,7 @@ import { productDescription } from '../lib/seo';
 import { useCatalog } from '../lib/useCatalog';
 import { ProductReviews } from './ProductReviews';
 import { ProductLabel } from './ProductLabel';
+import { LoadingIndicator, LoadingSkeleton } from './LoadingSkeleton';
 import { useStorefrontMesh } from './useStorefrontMesh';
 import mesh from './Storefront.module.css';
 import styles from './GiftDetail.module.css';
@@ -50,7 +51,7 @@ export function GiftDetail({ gift: initialGift }: { gift: Gift }) {
   const product = catalog?.products.find(item => item.id === initialGift.id);
   const gift = product ? giftFromProduct(product) : initialGift;
   const coverImage = product?.image_url || '';
-  const coverPlaceholder = loading ? 'Loading cover…' : error ? 'Cover temporarily unavailable' : 'Artwork coming soon';
+  const coverPlaceholder = error ? 'Cover temporarily unavailable' : 'Artwork coming soon';
   // Keyed by the route wrapper so drafts reset between gifts.
   const fallback = giftDetails[gift.id];
   const detail = product ? {
@@ -80,7 +81,7 @@ export function GiftDetail({ gift: initialGift }: { gift: Gift }) {
         <section className={styles.cover} aria-label={`${gift.title} preview`}>
           <div className={styles.artFrame}>
             <div className={styles.coverPanel} id={`${gift.id}-preview-panel`} role="tabpanel" aria-labelledby={`${gift.id}-preview-${selectedPreview}`} aria-busy={selectedPreview === 'artwork' && loading} tabIndex={0}>
-              {selectedPreview === 'artwork' ? (coverImage ? <img className={styles.artwork} src={coverImage} alt={gift.imageAlt || gift.title} width="736" height="736" fetchPriority="high" /> : <div className={mesh.artPlaceholder}><PhotoIcon /><span>{coverPlaceholder}</span></div>) : selectedPreview === 'experience' ? <div className={styles.experiencePreview}>
+              {selectedPreview === 'artwork' ? (coverImage ? <img className={styles.artwork} src={coverImage} alt={gift.imageAlt || gift.title} width="736" height="736" fetchPriority="high" /> : loading ? <LoadingSkeleton variant="section" label="Loading cover…" /> : <div className={mesh.artPlaceholder}><PhotoIcon /><span>{coverPlaceholder}</span></div>) : selectedPreview === 'experience' ? <div className={styles.experiencePreview}>
                 <span className={styles.experienceIcon}><PlayIcon /></span>
                 <h2>A little world<br /><em>made for them.</em></h2>
                 <p>Try the experience before you make it yours.</p>
@@ -143,7 +144,7 @@ export function GiftDetail({ gift: initialGift }: { gift: Gift }) {
             <li><DetailIcon kind="Calendar" />{paid ? `${hostingMonths} months of hosting included` : '24 hours of hosting included'}</li>
             <li><DetailIcon kind="Clock" />{catalog?.capabilities.artifacts_enabled ? (paid ? 'Preparation begins after payment' : 'Subject to the daily free-gift allowance') : 'Gift creation is not available yet'}</li>
           </ul>
-          <button type="button" className={styles.primary} disabled={!product || loading || Boolean(error)} onClick={() => navigate(`/personalise/${product!.slug}`)}>{loading ? 'Loading gift…' : !product ? 'Currently unavailable' : 'Personalize this gift'} <ArrowIcon /></button>
+          <button type="button" className={styles.primary} disabled={!product || loading || Boolean(error)} onClick={() => navigate(`/personalise/${product!.slug}`)}>{loading ? <LoadingIndicator>Loading gift…</LoadingIndicator> : !product ? 'Currently unavailable' : 'Personalize this gift'} <ArrowIcon /></button>
           <a className={styles.previewButton} href={gift.preview} target="_blank" rel="noreferrer"><PlayIcon /> Open live preview <DetailIcon kind="External" /><span className="sr-only"> (opens in a new tab)</span></a>
           <p className={styles.previewNote}>Try the experience before you make it yours.</p>
         </section>

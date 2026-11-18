@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Forever Link - A Special Message</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Alice&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="gift-content">
+        <div id="start-overlay" class="start-overlay">Tap to Open</div>
+        <div id="bg-layer"></div>
+        <div id="dim-overlay"></div>
+
+        <div id="story-container">
+            <div id="text-1" class="story-text cinematic"></div>
+            <div id="text-2" class="story-text personal"></div>
+            
+            <div id="tilt-screen" class="story-group story-text">
+                <div id="tilt-text" class="hint-text"></div>
+                <div id="tilt-icon" class="rotate-icon"></div>
+            </div>
+
+            <div id="text-3-container" class="story-group landscape-group">
+                <div id="text-3" class="story-text soothing"></div>
+            </div>
+            
+            <div id="text-4-container" class="story-group landscape-group interactive-group">
+                <div id="text-4" class="story-text buildup"></div>
+                <div id="text-5" class="story-text cursive-tease pulsing-cta"></div>
+            </div>
+        </div>
+
+        <div id="music-card-container" class="landscape-card">
+            <div class="canvas-section" id="canvas-section">
+                <div class="lyric-mask">
+                    <div class="lyric-wrapper" id="lyric-wrapper"></div>
+                </div>
+            </div>
+            <div class="control-section">
+                <div>
+                    <div class="device-info">Forever Link Audio</div>
+                    <div class="song-info">
+                        <h2 class="song-title" id="track-name">Track 1</h2>
+                        <div class="artist-name">Unknown Artist</div>
+                    </div>
+                </div>
+                <div class="playback-engine">
+                    <div class="progress-container">
+                        <div class="time-labels">
+                            <span id="current-time">0:00</span>
+                            <span id="total-time">2:15</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div class="progress-bar-fill" id="progress-fill"></div>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <button class="btn-skip" id="btn-prev" aria-label="Previous Track">
+                            <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                        </button>
+                        <button class="btn-play" id="btn-play-pause" aria-label="Play or Pause">
+                            <svg id="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            <svg id="icon-pause" viewBox="0 0 24 24" style="display: none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                        </button>
+                        <button class="btn-skip" id="btn-next" aria-label="Next Track">
+                            <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="romantic-reveal-overlay" class="romantic-reveal-overlay hidden">
+            <video id="bg-video-1" muted playsinline preload="auto" class="bg-video faded-out"></video>
+            <video id="bg-video-2" loop muted playsinline preload="auto" class="bg-video faded-out"></video>
+            
+            <div id="reveal-container" class="reveal-container hidden">
+                <div id="rev-line1" class="reveal-line cinematic-text-glow"></div>
+                <div id="rev-line2" class="reveal-line cinematic-text-glow"></div>
+                <div id="rev-line3" class="reveal-line cinematic-text-glow bold-love-text-glow"></div>
+            </div>
+            
+            <div id="cta-container" class="cta-container hidden">
+                <button id="btn-yes" class="btn-primary">I feel the same way</button>
+                <button id="btn-time" class="btn-secondary">I need some time to think</button>
+            </div>
+            <div id="take-time-msg" class="take-time-msg hidden">
+                Take all the time you need. I'll be right here.
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="script.js"></script>
+</body>
+</html>

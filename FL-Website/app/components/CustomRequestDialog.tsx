@@ -1,3 +1,4 @@
+import { LoadingIndicator, LoadingSkeleton } from './LoadingSkeleton';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
@@ -194,7 +195,7 @@ export function CustomRequestDialog({ onClose, trigger }: { onClose: () => void;
         <span className={styles.badge} aria-hidden="true"><GiftIcon /></span><p className={styles.eyebrow}>MADE JUST FOR YOU</p>
         <h2 ref={heading} tabIndex={-1}>A little closer<br /><em>to your idea.</em></h2>
         <p className={styles.description}>Custom orders begin with an account, so your request and its progress have a home.</p>
-        <div className={styles.signIn}>{loading ? <p role="status">Checking your account…</p> : <SignInForm />}</div>
+        <div className={styles.signIn}>{loading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : <SignInForm />}</div>
         <p className={styles.footnote}>Sign in to keep your request, agreed scope, payments, and progress together.</p><p className={styles.footnote}>No payment is collected at this step.</p>
       </section> : currentView === 'process' || currentView === 'fading' ? <section className={styles.processView} data-exiting={currentView === 'fading'} inert={currentView === 'fading'}>
         <p className={styles.eyebrow}>HOW IT WORKS</p><h2 ref={heading} tabIndex={-1}>Your idea, <em>brought to life.</em></h2>
@@ -203,7 +204,7 @@ export function CustomRequestDialog({ onClose, trigger }: { onClose: () => void;
         <button className={styles.primary} type="button" disabled={!accepted || currentView === 'fading'} onClick={() => void createTicket()}><WhatsAppIcon />Continue on WhatsApp</button><p className={styles.footnote}>No payment is collected at this step.</p>
       </section> : ticketView ? <section className={styles.ticketView} aria-busy={currentView === 'ticket'}>
         <TicketArtwork username={session?.username || profile?.username || ''} reference={session?.reference || null} revealed={revealed} saving={currentView === 'ticket' && !revealed} />
-        <div className={styles.ticketStatus} role="status"><h2 ref={heading} tabIndex={-1}>{currentView === 'error' ? 'Ticket creation paused' : revealed ? whatsAppUrl ? 'Opening WhatsApp…' : 'Your ticket is saved.' : 'Creating your request ticket…'}</h2><p>{currentView === 'error' ? 'WhatsApp handoff was not started.' : revealed ? `Reference ${session?.reference} saved to your account` : slowSave ? 'Still saving your reference, just a moment…' : 'Saving your custom request to your account'}</p></div>
+        <div className={styles.ticketStatus} role="status"><h2 ref={heading} tabIndex={-1}>{currentView === 'error' ? 'Ticket creation paused' : revealed ? whatsAppUrl ? <LoadingIndicator>Opening WhatsApp…</LoadingIndicator> : 'Your ticket is saved.' : <LoadingIndicator>Creating your request ticket…</LoadingIndicator>}</h2><p>{currentView === 'error' ? 'WhatsApp handoff was not started.' : revealed ? `Reference ${session?.reference} saved to your account` : slowSave ? 'Still saving your reference, just a moment…' : 'Saving your custom request to your account'}</p></div>
         {currentView === 'error' && <div className={styles.errorCard} role="alert"><strong>Couldn’t save your request ticket</strong><p>{error}</p><p>Please try again before opening WhatsApp so your reference is saved.</p><button className={styles.primary} type="button" onClick={() => void createTicket()}>Try Again</button></div>}
       </section> : <section className={styles.confirmation}>
         <span className={styles.badge} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 13 4 4L19 7" /></svg></span><p className={styles.eyebrow}>TICKET SAVED</p><h2 ref={heading} tabIndex={-1}>Ready to <em>chat with us.</em></h2><p className={styles.description}>Your custom gift request is saved. Continue in WhatsApp to share your idea—your reference is pre-filled.</p>

@@ -1,3 +1,4 @@
+import { LoadingIndicator, LoadingSkeleton } from './LoadingSkeleton';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ArrowIcon, CloseIcon } from './icons';
@@ -10,7 +11,7 @@ import { OrderCheckout } from './OrderCheckout';
 import styles from './GiftPersonalizer.module.css';
 
 export function GiftPersonalizer({ title, giftId, onClose }: { title: string; giftId: string; onClose: () => void }) {
-  const { user, profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   const { catalog, error: catalogError } = useCatalog();
   const product = catalog?.products.find(item => item.id === giftId);
   const whatsappAvailable = catalog?.capabilities.delivery_channels?.whatsapp !== false;
@@ -71,14 +72,14 @@ export function GiftPersonalizer({ title, giftId, onClose }: { title: string; gi
         <PersonalizationEditor orderId={order.id} onLocked={() => setContentLocked(true)} />
         <OrderCheckout order={order} locked={contentLocked || Boolean(order.personalization_locked_at)} delivery={{ email, whatsapp }} handOffSurface={handOffCheckout} />
         <footer className={styles.accountLink}><Link to="/account" onClick={closePersonalizer}>Continue from my account <span aria-hidden="true">↗</span></Link><span>{order.reference}</span></footer>
-      </> : !user ? <div className={styles.signIn}><p>Sign in to keep your words and private files in one place.</p><SignInForm /></div> : <form className={styles.entryForm} onSubmit={createDraft}>
+      </> : authLoading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : !user ? <div className={styles.signIn}><p>Sign in to keep your words and private files in one place.</p><SignInForm /></div> : <form className={styles.entryForm} onSubmit={createDraft}>
         <div className={styles.sectionHeading}><h3>Where should we send your gift?</h3><p>Enter your own contact or the recipient’s. We send the gift link to each contact you provide after release.</p></div>
         <label>Delivery email<input type="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} placeholder="recipient@example.com" /></label>
         {whatsappAvailable && <label>Delivery WhatsApp number <span>(optional)</span><input type="tel" maxLength={32} value={whatsapp} onChange={event => setWhatsapp(event.target.value)} placeholder="+91 98765 43210" disabled={busy} /></label>}
         {whatsappAvailable && whatsapp.trim() && <p className={styles.note}>Our team sends WhatsApp gifts manually after preparation. You can follow delivery progress in your account.</p>}
         <div className={styles.startActions}>
-          <p className={styles.price}>{product ? product.price_minor === 0 ? 'Free gift · 24 hours of hosting from release.' : <><strong>{formatMoney(product.price_minor, product.currency)}</strong><span>Hosting starts at release.</span></> : catalogError || 'Checking gift availability…'}</p>
-          <button type="submit" className={styles.primary} disabled={busy || !product || !freeAdmissionOpen || (!email.trim() && (!whatsappAvailable || !whatsapp.trim()))}>{busy ? 'Saving draft…' : 'Start my personalization'}<ArrowIcon /></button>
+          <p className={styles.price}>{product ? product.price_minor === 0 ? 'Free gift · 24 hours of hosting from release.' : <><strong>{formatMoney(product.price_minor, product.currency)}</strong><span>Hosting starts at release.</span></> : catalogError || <LoadingIndicator>Checking gift availability…</LoadingIndicator>}</p>
+          <button type="submit" className={styles.primary} disabled={busy || !product || !freeAdmissionOpen || (!email.trim() && (!whatsappAvailable || !whatsapp.trim()))}>{busy ? <LoadingIndicator>Saving draft…</LoadingIndicator> : 'Start my personalization'}<ArrowIcon /></button>
           {!freeAdmissionOpen && <p className={styles.note}>Free gifts are temporarily unavailable. Please check back soon.</p>}
           <p className={styles.note}>{integratedV2 ? 'Start with a private draft. No payment or hosting starts here.' : 'A private draft saves your content. Payment and gift creation are not available yet.'}</p>
         </div>

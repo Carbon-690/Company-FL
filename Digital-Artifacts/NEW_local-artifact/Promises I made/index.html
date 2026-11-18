@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>Promises I Made</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <!-- Interactive Starlit Aurora & Constellation Backdrop -->
+    <canvas id="bg-canvas" aria-hidden="true"></canvas>
+    <div class="vignette-overlay" aria-hidden="true"></div>
+
+    <!-- Top Utility Bar -->
+    <header class="top-bar" id="top-bar">
+      <span class="brand-tag"></span>
+      <button id="sound-toggle" class="sound-pill" type="button" aria-label="Toggle Sound">
+        <span class="sound-dot"></span>
+        <span id="sound-label">Sound On</span>
+      </button>
+    </header>
+
+    <!-- Cat Target placed at root level so position:fixed matches true viewport -->
+    <button id="tap-target" type="button" aria-label="Catch the cat">
+      <span class="cat-ring"></span>
+      <span class="cat-emoji">🐱</span>
+    </button>
+
+    <main id="gift-content">
+      <!-- ACT I: CATCH THE MISCHIEVOUS CAT -->
+      <section id="game-screen" class="screen game-screen">
+<div class="hud-card" id="hud-card">
+          <h1 class="title">Wait, <span id="dynamic-name"></span>!</h1>
+          <p class="subtitle" id="game-subtitle">
+            Catch the mischievous cat <strong>15 times</strong> to unlock your letter.
+          </p>
+
+          <div class="progress-meta">
+            <span id="cat-quip">Tap the glowing cat below</span>
+            <span id="tap-counter">0 / 15</span>
+          </div>
+          <div class="progress-container">
+            <div id="progress-bar"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACT II: WAX-SEALED ENVELOPE & CARD DECK -->
+      <section id="final-screen" class="screen hidden">
+<div class="stage-header">
+          <h1 class="title" id="final-title">You Unlocked a Letter</h1>          <p class="subtitle" id="final-subtitle">Tap the gold wax seal to open it...</p>
+        </div>
+
+        <div class="scene-container" id="scene-container">
+          <div
+            class="envelope-wrapper"
+            id="the-envelope"
+            role="button"
+            tabindex="0"
+            aria-label="Open envelope"
+          >
+            <div class="envelope">
+              <div class="envelope-back"></div>
+              <div class="envelope-letter-peek">
+                <span>5 Promises Inside</span>
+              </div>
+              <div class="envelope-pocket"></div>
+              <div class="flap"></div>
+              <div class="wax-seal">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+              </div>
+              <div class="envelope-label">For <span id="envelope-recipient"></span></div>
+            </div>
+          </div>
+
+          <div class="card-stack" id="card-stack"></div>
+        </div>
+
+        <!-- ACT III: FINAL READABLE KEEPSAKE GALLERY -->
+        <div id="keepsake-gallery" class="keepsake-gallery hidden">
+          <div id="gallery-grid" class="gallery-grid"></div>
+          <div class="gallery-footer">
+            <p class="sign-off" id="final-signoff"></p>
+            <button id="replay-btn" class="replay-btn" type="button">
+              Replay Experience
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="script.js"></script>
+  </body>
+</html>

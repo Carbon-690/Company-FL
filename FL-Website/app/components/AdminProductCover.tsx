@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingSkeleton';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { backendRequest, type BackendProduct, type ProductImage } from '../lib/backend';
 import { invalidateCatalog } from '../lib/useCatalog';
@@ -128,6 +129,6 @@ export function AdminProductCover({ product, disabled = false, onSave, onBusyCha
       }); }}>Retry removal: {item.filename}</button>)}
     </div>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    {notice && <p role="status" className={styles.notice}>{notice}</p>}
+    {busy ? <LoadingIndicator>{notice || 'Saving cover image…'}</LoadingIndicator> : notice && <p role="status" className={styles.notice}>{notice}</p>}
   </section>;
 }

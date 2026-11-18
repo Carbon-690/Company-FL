@@ -1,3 +1,4 @@
+import { LoadingSkeleton, LoadingIndicator } from './LoadingSkeleton';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { backendRequest } from '../lib/backend';
 import styles from './AdminPanels.module.css';
@@ -76,13 +77,13 @@ export function AdminMembers() {
   return <div className={styles.panel}>
     <div className={styles.toolbar}>
       <p className={styles.intro}>Manage the people who can administer Forever Link.</p>
-      <button type="button" className={styles.secondary} disabled={loading || Boolean(pending)} onClick={() => void refresh()}>{loading ? 'Refreshing…' : 'Refresh members'}</button>
+      <button type="button" className={styles.secondary} disabled={loading || Boolean(pending)} onClick={() => void refresh()}>{loading ? <LoadingIndicator>Refreshing…</LoadingIndicator> : 'Refresh members'}</button>
     </div>
     <div className={styles.membersLayout}>
       <section className={styles.memberDirectory} aria-labelledby="members-heading" aria-busy={loading}>
         <div className={styles.sectionHeading}><h2 id="members-heading">Administrators {members && <span className={styles.count}>{members.length}</span>}</h2></div>
         {listError && <p className={styles.error} role="alert">{listError}</p>}
-        {loading && !members && <div className={styles.empty} role="status">Loading administrators…</div>}
+        {loading && !members && <LoadingSkeleton variant="list" label="Loading administrators…" />}
         {!loading && !members && <div className={styles.empty}><h3>Member list is unavailable</h3><p>Use Refresh members to try again.</p></div>}
         {members && (members.length ? <ul className={styles.recordList}>{members.map(member => <li key={member.user_id} className={styles.memberRecord}>
           <span className={styles.avatar} aria-hidden="true">{(member.username || member.email).slice(0, 1).toUpperCase()}</span>
@@ -97,7 +98,7 @@ export function AdminMembers() {
         <form className={styles.lookupForm} onSubmit={lookup}>
           <label htmlFor="admin-member-email">Verified account email</label>
           <input id="admin-member-email" type="email" required maxLength={254} autoComplete="off" placeholder="name@example.com" value={email} onChange={event => { setEmail(event.target.value); setCandidate(null); }} disabled={Boolean(pending)} />
-          <button className={styles.secondary} disabled={Boolean(pending)}>{pending === 'lookup' ? 'Finding account…' : 'Find verified account'}</button>
+          <button className={styles.secondary} disabled={Boolean(pending)}>{pending === 'lookup' ? <LoadingIndicator>Finding account…</LoadingIndicator> : 'Find verified account'}</button>
         </form>
         {candidate && <div className={styles.confirmation}>
           <span className={styles.badge} data-tone="success">Verified account found</span>
@@ -106,7 +107,7 @@ export function AdminMembers() {
           <p className={styles.candidateEmail}>{candidate.email}</p>
           <p className={styles.reference}>{candidate.user_id}</p>
           <p className={styles.sectionDescription}>This account will have the same admin powers as you, including appointing more administrators.</p>
-          <div className={styles.confirmationActions}><button type="button" className={styles.button} disabled={Boolean(pending)} onClick={() => void appoint()}>{pending === 'appoint' ? 'Appointing…' : 'Appoint administrator'}</button><button type="button" className={styles.textButton} disabled={Boolean(pending)} onClick={() => setCandidate(null)}>Cancel</button></div>
+          <div className={styles.confirmationActions}><button type="button" className={styles.button} disabled={Boolean(pending)} onClick={() => void appoint()}>{pending === 'appoint' ? <LoadingIndicator>Appointing…</LoadingIndicator> : 'Appoint administrator'}</button><button type="button" className={styles.textButton} disabled={Boolean(pending)} onClick={() => setCandidate(null)}>Cancel</button></div>
         </div>}
         {error && <p className={styles.error} role="alert">{error}</p>}
         {notice && <p className={styles.success} role="status">{notice}</p>}
@@ -167,21 +168,21 @@ export function AdminReviews() {
   return <div className={styles.panel}>
     <div className={styles.toolbar}>
       <p className={styles.intro}>Choose customer reviews to feature on the homepage.</p>
-      <button type="button" className={styles.secondary} disabled={loading || Boolean(pending)} onClick={() => void refresh()}>{loading ? 'Refreshing…' : 'Refresh reviews'}</button>
+      <button type="button" className={styles.secondary} disabled={loading || Boolean(pending)} onClick={() => void refresh()}>{loading ? <LoadingIndicator>Refreshing…</LoadingIndicator> : 'Refresh reviews'}</button>
     </div>
     <p className={styles.contextNote}>Reviews are published immediately on their gift page. Featured reviews, including custom-order reviews, also appear on the homepage.</p>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {notice && <p className={styles.success} role="status">{notice}</p>}
     <section className={styles.reviewSection} aria-label="Customer reviews" aria-busy={loading}>
       {reviews && <div className={styles.listSummary}><span>{reviews.length} {reviews.length === 1 ? 'review' : 'reviews'} loaded</span><span>{reviews.filter(review => review.is_featured).length} featured</span></div>}
-      {loading && !reviews && <div className={styles.empty} role="status">Loading reviews…</div>}
+      {loading && !reviews && <LoadingSkeleton variant="list" label="Loading reviews…" />}
       {!loading && !reviews && <div className={styles.empty}><h2>Reviews are unavailable</h2><p>Use Refresh reviews to try loading them again.</p></div>}
       {reviews && (reviews.length ? <ul className={styles.recordList}>{reviews.map(review => <li key={review.id} className={styles.reviewRecord}>
         <div className={styles.reviewContent}>
           <div className={styles.recordHeading}><h2>{review.product_title || 'Custom order'}</h2><span className={styles.badge} data-tone={review.is_featured ? 'featured' : 'neutral'}>{review.is_featured ? 'Featured on homepage' : 'Not featured'}</span></div>
           <div className={styles.reviewMeta}><span className={styles.reviewAttribution}>{review.attribution}</span><span className={styles.rating}><span aria-hidden="true">★</span> {review.rating}<span className={styles.ratingTotal}> / 5</span></span><time dateTime={review.created_at}>{dateLabel(review.created_at)}</time></div>
           <p className={styles.reviewBody}>{review.body}</p>
-          <button type="button" className={review.is_featured ? styles.secondary : styles.button} disabled={loading || Boolean(pending)} onClick={() => void feature(review)}>{pending === review.id ? 'Saving selection…' : review.is_featured ? 'Unfeature from homepage' : 'Feature on homepage'}</button>
+          <button type="button" className={review.is_featured ? styles.secondary : styles.button} disabled={loading || Boolean(pending)} onClick={() => void feature(review)}>{pending === review.id ? <LoadingIndicator>Saving selection…</LoadingIndicator> : review.is_featured ? 'Unfeature from homepage' : 'Feature on homepage'}</button>
         </div>
       </li>)}</ul> : <div className={styles.empty}><h2>No reviews yet</h2><p>Published customer reviews will appear here, ready for homepage selection.</p></div>)}
     </section>

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../LoadingSkeleton';
 import { cloneElement, isValidElement, useId, useState, type ChangeEvent, type ReactElement, type ReactNode } from 'react';
 import { gifts, type Draft } from './model';
 import { Icon } from './icons';
@@ -97,7 +98,7 @@ export function PersonalisationStep({ draft, onChange, errors, locked, onPhoto, 
           <span className="photo-number">{index + 1}</span>
           {!locked && draft.photos[index] && <button type="button" className="photo-remove" disabled={busyMedia} aria-label={`Remove photo ${index + 1}`} onClick={() => patch('photos', draft.photos.map((p, i) => i === index ? '' : p))}><Icon name="close" size={13} /></button>}
         </div>
-        {!locked && <label className="photo-choose"><Icon name={draft.photos[index] ? 'replace' : 'plus'} size={15} /><span>{busyPhoto === index ? 'Preparing…' : draft.photos[index] ? 'Replace' : 'Add photo'}</span><input className="sr-only" aria-label={`Choose photo ${index + 1}`} type="file" accept="image/jpeg,image/png,image/webp" disabled={busyMedia || busyPhoto !== null} onChange={e => void choosePhoto(e, index)} /></label>}
+        {!locked && <label className="photo-choose"><Icon name={draft.photos[index] ? 'replace' : 'plus'} size={15} /><span>{busyPhoto === index ? <LoadingIndicator>Preparing…</LoadingIndicator> : draft.photos[index] ? 'Replace' : 'Add photo'}</span><input className="sr-only" aria-label={`Choose photo ${index + 1}`} type="file" accept="image/jpeg,image/png,image/webp" disabled={busyMedia || busyPhoto !== null} onChange={e => void choosePhoto(e, index)} /></label>}
         {!locked && draft.photos[index] && <div className="photo-order"><button type="button" disabled={busyMedia || index === 0} aria-label={`Move photo ${index + 1} earlier`} onClick={() => movePhoto(index, -1)}><Icon name="back" size={13} /></button><span>Reorder</span><button type="button" disabled={busyMedia || index === gift.photoCount - 1} aria-label={`Move photo ${index + 1} later`} onClick={() => movePhoto(index, 1)}><Icon name="arrow" size={13} /></button></div>}
       </div>)}</div>
       <ErrorText field="photos" errors={errors} />

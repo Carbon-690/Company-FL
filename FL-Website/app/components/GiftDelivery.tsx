@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingSkeleton';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useCatalog } from '../lib/useCatalog';
@@ -154,7 +155,7 @@ export function GiftDelivery({ order, onChanged, state = orderDeliveryState(orde
         <label>Delivery email<input type="email" value={email} maxLength={254} onChange={event => setEmail(event.target.value)} disabled={Boolean(pending) || uncertain} /></label>
         {whatsappAvailable && <label>Delivery WhatsApp number<input type="tel" value={whatsapp} maxLength={32} placeholder="+919876543210" onChange={event => setWhatsapp(event.target.value)} disabled={Boolean(pending) || uncertain} /></label>}
         {whatsappAvailable && <p className={styles.muted}>Our team sends WhatsApp gifts manually after preparation. Your account shows when the message is marked as sent.</p>}
-        <button className={styles.secondary} disabled={Boolean(pending) || uncertain || resendBlocked || (!email.trim() && (!whatsappAvailable || !whatsapp.trim()))}>{pending === 'contacts' ? 'Queuing…' : 'Resend delivery'}</button>
+        <button className={styles.secondary} disabled={Boolean(pending) || uncertain || resendBlocked || (!email.trim() && (!whatsappAvailable || !whatsapp.trim()))}>{pending === 'contacts' ? <LoadingIndicator>Queuing…</LoadingIndicator> : 'Resend delivery'}</button>
       </form></section>
     </>}
     {notice && <p role="status" className={styles.success}>{notice}</p>}{error && <p role="alert" className={styles.error}>{error}</p>}
