@@ -1,13 +1,14 @@
 import { LoadingIndicator, LoadingSkeleton } from './LoadingSkeleton';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { backendRequest, type PersonalizationData as PersonalData, type PersonalizationRecord as RecordData, type PrivateUpload as Upload } from '../lib/backend';
+import { convertImage } from '../lib/image-conversion';
+import { isMusicFile, musicFileAccept, prepareMusicFile } from '../lib/music-preparation';
 import { musicContentTypes, photoContentTypes, personalizationPhotoCount, personalizationReadyToLock, personalizationTemplate } from '../lib/personalization';
 import styles from './PersonalizationEditor.module.css';
 
 const failureMessage = (failure: unknown) => failure instanceof Error ? failure.message : 'Your personalization could not be saved. Please try again.';
-const uploadTypes = 'image/jpeg,image/png,image/webp,audio/mpeg,audio/mp4,video/mp4,application/pdf';
+const uploadTypes = `image/jpeg,image/png,image/webp,${musicFileAccept},video/mp4,application/pdf`;
 const photoTypes = photoContentTypes.join(',');
-const musicTypes = musicContentTypes.join(',');
 const emptySlots = (count: number) => Array.from({ length: count }, () => '');
 
 function FilePicker({ label, caption, accept, disabled, onFile }: { label: string; caption: string; accept: string; disabled: boolean; onFile: (file: File) => void }) {
@@ -50,7 +51,7 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
   const valentineV2 = template === 'valentine-edition';
   const photoCount = personalizationPhotoCount(template);
   const photoFiles = record?.uploads.filter(file => file.status === 'ready' && photoTypes.split(',').includes(file.content_type)) || [];
-  const musicFiles = record?.uploads.filter(file => file.status === 'ready' && musicTypes.split(',').includes(file.content_type)) || [];
+  const musicFiles = record?.uploads.filter(file => file.status === 'ready' && musicContentTypes.includes(file.content_type)) || [];
   const selectedMusic = Array.isArray(data.music) ? data.music : data.music ? [data.music] : [];
   const unusedFiles = record?.uploads.filter(file => file.status === 'ready' && !(data.photos || []).includes(file.id) && !selectedMusic.includes(file.id)) || [];
   const hasAllPhotos = photoSlots.every(id => id && photoFiles.some(file => file.id === id)) && new Set(photoSlots).size === photoCount;
@@ -77,18 +78,27 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
   }
   async function upload(file: File, photoSlot?: number, musicSlot = 0) {
     if (pending || locked) return;
-    if (template && !(photoSlot == null ? musicContentTypes : photoContentTypes).includes(file.type)) { setError(photoSlot == null ? 'Choose an MP3 or M4A music file.' : 'Choose a JPG, PNG or WebP photo.'); return; }
-    if (template && file.size > (photoSlot == null ? 20 : 10) * 1024 * 1024) { setError(photoSlot == null ? 'Music must be 20 MB or smaller.' : 'Each photo must be 10 MB or smaller.'); return; }
-    setPending('upload'); setError(''); setNotice('');
+    const music = photoSlot == null && (Boolean(template) || isMusicFile(file));
+    if (photoSlot != null && !photoContentTypes.includes(file.type)) { setError('Choose a JPG, PNG or WebP photo.'); return; }
+    if (photoSlot != null && file.size > 10 * 1024 * 1024) { setError('Each photo must be 10 MB or smaller.'); return; }
+    setPending(music ? 'prepare-music' : 'upload'); setError(''); setNotice('');
     try {
-      const result = await backendRequest<{ upload: Upload & { signed_url: string; token?: string } }>('uploads.prepare', { order_id: orderId, filename: file.name, content_type: file.type, size_bytes: file.size });
-      const response = await fetch(result.upload.signed_url, { method: 'PUT', headers: { 'content-type': file.type, 'x-upsert': 'false' }, body: file, credentials: 'omit', referrerPolicy: 'no-referrer' });
+      const prepared = music ? await prepareMusicFile(file)
+        : photoContentTypes.includes(file.type) ? (await convertImage(file, 'photo')).primary.file : file;
+      if (music) setPending('upload');
+      const result = await backendRequest<{ upload: Upload & { signed_url: string; token?: string } }>('uploads.prepare', { order_id: orderId, filename: prepared.name, content_type: prepared.type, size_bytes: prepared.size });
+      const response = await fetch(result.upload.signed_url, { method: 'PUT', headers: { 'content-type': prepared.type, 'x-upsert': 'false' }, body: prepared, credentials: 'omit', referrerPolicy: 'no-referrer' });
       if (!response.ok) throw new Error('This file could not be uploaded. Try again before locking your content.');
       await backendRequest('uploads.complete', { order_id: orderId, upload_id: result.upload.id });
       const id = result.upload.id;
       const nextSlots = photoSlot == null ? photoSlots : photoSlots.map((value, index) => index === photoSlot ? id : value);
       const nextMusicSlots = musicSlots.map((value, index) => index === musicSlot ? id : value);
-      const next = template ? photoSlot == null ? { ...data, music: melodyV2 ? nextMusicSlots.filter(Boolean) : id } : { ...data, photos: nextSlots.filter(Boolean) } : file.type.startsWith('image/') ? { ...data, photos: [...(data.photos || []), id] } : file.type.startsWith('video/') ? { ...data, videos: [...(data.videos || []), id] } : file.type.startsWith('audio/') ? { ...data, music: id } : { ...data, document: id };
+      let next: PersonalData;
+      if (music) next = { ...data, music: melodyV2 ? nextMusicSlots.filter(Boolean) : id };
+      else if (template) next = { ...data, photos: nextSlots.filter(Boolean) };
+      else if (prepared.type.startsWith('image/')) next = { ...data, photos: [...(data.photos || []), id] };
+      else if (prepared.type.startsWith('video/')) next = { ...data, videos: [...(data.videos || []), id] };
+      else next = { ...data, document: id };
       await saveData(next); setData(next); if (photoSlot != null) setPhotoSlots(nextSlots); else if (template) setMusicSlots(nextMusicSlots);
       const refreshed = await backendRequest<RecordData>('personalizations.get', { order_id: orderId });
       setRecord(refreshed); setPin(''); setNotice('Private file uploaded and linked to this draft.');
@@ -179,7 +189,7 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
               return <fieldset className={styles.mediaSlot} key={index}><legend>{melodyV2 ? `Music ${number}` : 'Your song'}</legend><div className={styles.slotBody}>
                 <p className={styles.filename} title={file?.filename}>{file?.filename || 'No music selected'}</p>
                 {!locked && <>
-                  <FilePicker label={melodyV2 ? `Upload music ${number}` : 'Upload music'} caption={file ? 'Replace' : 'Add music'} accept={musicTypes} disabled={Boolean(pending)} onFile={file => void upload(file, undefined, index)} />
+                  <FilePicker label={melodyV2 ? `Upload music ${number}` : 'Upload music'} caption={file ? 'Replace' : 'Add music'} accept={musicFileAccept} disabled={Boolean(pending)} onFile={file => void upload(file, undefined, index)} />
                   {musicFiles.length > 0 && <label className={styles.libraryChoice}><span className={styles.srOnly}>{melodyV2 ? `Choose music ${number}` : 'Choose music'}</span><select aria-label={melodyV2 ? `Choose music ${number}` : 'Choose music'} value={musicId} disabled={Boolean(pending)} onChange={event => void selectMusic(musicSlots.map((value, slot) => slot === index ? event.target.value : value), event.target.value ? `Music ${number} selected.` : 'Music removed from this draft.')}><option value="">Choose an uploaded song</option>{musicFiles.filter(item => item.id === musicId || !musicSlots.includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.id === musicId ? 'Choose another upload' : item.filename}</option>)}</select></label>}
                   {file && <div className={styles.actions}>
                     {melodyV2 && <button className={styles.iconButton} type="button" title={index ? 'Move earlier' : 'Move later'} aria-label={`Move music ${number} ${index ? 'earlier' : 'later'}`} disabled={Boolean(pending)} onClick={() => void selectMusic([...musicSlots].reverse(), 'Music order updated.')}>{index ? '↑' : '↓'}</button>}
@@ -211,7 +221,7 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {!record && error && <button className={styles.secondary} type="button" onClick={() => setLoadAttempt(value => value + 1)}>Try again</button>}
       {notice && <p role="status" className={styles.success}>{notice}</p>}
-      {pending && pending !== 'load' && <p className={styles.muted}><LoadingIndicator>{pending === 'upload' ? 'Uploading your private file…' : 'Saving your changes…'}</LoadingIndicator></p>}
+      {pending && pending !== 'load' && <p className={styles.muted}><LoadingIndicator>{pending === 'prepare-music' ? 'Preparing your song…' : pending === 'upload' ? 'Uploading your private file…' : 'Saving your changes…'}</LoadingIndicator></p>}
     </div>
   </div>;
 }

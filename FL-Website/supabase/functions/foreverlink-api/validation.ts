@@ -1,3 +1,5 @@
+import { coverMaxEdge, coverThumbnailEdge } from '../_shared/webp.ts';
+
 export type Payload = Record<string, unknown>;
 export class ApiError extends Error {
   status:number; code:string;
@@ -24,10 +26,11 @@ export const fields:Record<string,string[]>={
   'admin.status':[],'admin.overview':[],
   'admin.catalog.create':['slug','title','price_minor','currency','published','template_key','tagline','head_description','sub_description','personalization_description','demo_url','feature_badges','search_keywords','categories','detail_steps','hosting_months','template_version','position','catalog_label'],
   'admin.catalog.remove':['product_id'],
-  'admin.catalog.media.prepare':['product_id','filename','content_type','size_bytes'],
+  'admin.catalog.media.prepare':['product_id','filename','content_type','size_bytes','width','thumbnail'],
   'admin.catalog.media.complete':['product_id','upload_id'],
   'admin.catalog.media.update':['product_id','images'],
   'admin.catalog.media.delete':['product_id','upload_id'],
+  'admin.catalog.media.purge':['product_id','upload_id'],
   'admin.catalog.media.pending':['product_id'],
   'admin.catalog.update':['product_id','slug','title','price_minor','currency','published','template_key','tagline','head_description','sub_description','personalization_description','image_url','image_alt','demo_url','feature_badges','search_keywords','categories','detail_steps','hosting_months','template_version','position','catalog_label'],
   'admin.custom.quote':['ticket_id','scope','revision_terms','amount_minor','currency','hosting_months'],'admin.custom.start':['ticket_id'],'admin.custom.approve':['ticket_id','approval_note'],
@@ -115,6 +118,16 @@ export function normalize(action:string,input:Payload):Payload {
     if(action.endsWith('.prepare')) {
       p.filename=text(p.filename,'File name',160);
       if(!['image/jpeg','image/png','image/webp'].includes(String(p.content_type))||!Number.isInteger(p.size_bytes)||Number(p.size_bytes)<1||Number(p.size_bytes)>5*1024*1024)fail(400,'INVALID_REQUEST','Choose a JPEG, PNG, or WebP image up to 5 MiB.');
+      if(p.width!==undefined||p.thumbnail!==undefined) {
+        const width=Number(p.width);
+        if(p.content_type!=='image/webp'||!Number.isInteger(p.width)||width<1||width>coverMaxEdge)fail(400,'INVALID_REQUEST','Choose a WebP cover with valid dimensions.');
+        if(p.thumbnail===undefined) {
+          if(width>coverThumbnailEdge)fail(400,'INVALID_REQUEST','Prepare a storefront thumbnail for this cover.');
+        } else {
+          const thumb=object(p.thumbnail);
+          if(Object.keys(thumb).some(key=>!['width','size_bytes'].includes(key))||!Number.isInteger(thumb.width)||Number(thumb.width)<1||Number(thumb.width)>coverThumbnailEdge||Number(thumb.width)>=width||!Number.isInteger(thumb.size_bytes)||Number(thumb.size_bytes)<1||Number(thumb.size_bytes)>5*1024*1024)fail(400,'INVALID_REQUEST','Choose a WebP thumbnail with a valid size.');
+        }
+      }
     } else if(action.endsWith('.update')) {
       if(!Array.isArray(p.images)||p.images.length>1)fail(400,'INVALID_REQUEST','A product has one cover image.');
       const seen=new Set<string>();

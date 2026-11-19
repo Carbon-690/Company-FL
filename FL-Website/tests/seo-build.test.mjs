@@ -70,6 +70,25 @@ test('sitemap and robots expose only canonical public routes', async () => {
   assert.doesNotMatch(robots, /^Disallow:\s*\/\s*$/im, 'public crawling must remain allowed');
 });
 
+test('the live cover manifest is non-cacheable and describes prerendered covers', async () => {
+  const manifest = JSON.parse(await read('catalog-cover-ids.json'));
+  assert.ok(Number.isFinite(Date.parse(manifest.snapshot_at)));
+  assert.ok(Array.isArray(manifest.cover_ids));
+  const rendered = await htmlFor('/gifts');
+  for (const id of manifest.cover_ids) assert.ok(rendered.includes(id), 'the manifest refers to the same catalogue snapshot as the storefront');
+  assert.match(await read('_headers'), /^\/catalog-cover-ids\.json\n  X-Robots-Tag: noindex\n  Cache-Control: no-store$/m);
+});
+
+test('legacy bundled cover URLs serve their WebP replacements', async () => {
+  const redirects = (await read('_redirects')).split(/\r?\n/);
+  for (const number of [1, 2, 3, 4, 5]) {
+    const path = `assets/store/playground/illustration${number}`;
+    assert.ok(redirects.includes(`/${path}.jpeg /${path}.webp 200`), `missing Pages rewrite for /${path}.jpeg`);
+    const image = await readFile(join(build, `${path}.webp`));
+    assert.equal(image.toString('ascii', 8, 12), 'WEBP');
+  }
+});
+
 test('public production HTML contains unique metadata and primary content without JavaScript', async () => {
   const paths = await sitemapPaths();
   const titles = new Set(), descriptions = new Set();
@@ -173,7 +192,7 @@ test('website upload package retains all public SEO HTML, data, routing, and res
   const paths = await sitemapPaths(directory);
   assert.deepEqual(paths, await sitemapPaths());
   for (const path of paths) assert.equal(await htmlFor(path, directory), await htmlFor(path), `${path}: packaged HTML`);
-  for (const path of ['sitemap.xml', 'robots.txt', '__spa-fallback.html', '404.html', '_headers', '_redirects']) assert.equal(await read(path, directory), await read(path), `${path}: packaged resource`);
+  for (const path of ['sitemap.xml', 'robots.txt', '__spa-fallback.html', '404.html', '_headers', '_redirects', 'catalog-cover-ids.json']) assert.equal(await read(path, directory), await read(path), `${path}: packaged resource`);
   const walk = async root => (await Promise.all((await readdir(root, { withFileTypes: true })).map(async entry => entry.isDirectory() ? (await walk(join(root, entry.name))).map(path => `${entry.name}/${path}`) : [entry.name]))).flat();
   const packagedFiles = await walk(directory);
   const dataFiles = (await walk(build)).filter(path => path.endsWith('.data'));

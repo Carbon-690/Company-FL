@@ -56,4 +56,33 @@ begin
  perform pg_temp.cover_reject('admin.catalog.media.deleted',admin_id,jsonb_build_object('product_id','xxx1','upload_id',uploaded_id));
  perform pg_temp.cover_assert((select status='deleting' from foreverlink_private.catalog_media where id=uploaded_id),'failed storage cleanup remains retryable');
 end $$;
+do $$
+declare
+ admin_id uuid:='f6000000-0000-4000-8000-000000000001';
+ prep jsonb:='{"product_id":"xxx2","filename":"cover.webp","content_type":"image/webp","size_bytes":120,"width":960,"thumbnail":{"width":480,"size_bytes":60},"_public_base":"https://db.example"}';
+ result jsonb; keys jsonb; primary_path text; thumbnail_path text; published_id uuid;
+begin
+ perform pg_temp.cover_reject('admin.catalog.media.prepare',admin_id,prep-'thumbnail');
+ result:=public.fl_catalog_media('admin.catalog.media.prepare',admin_id,prep);
+ published_id:=(result->'upload'->>'id')::uuid;
+ keys:=jsonb_build_object('product_id','xxx2','upload_id',published_id);
+ primary_path:=result->'upload'->>'path';
+ thumbnail_path:=result->'thumbnail'->>'path';
+ perform pg_temp.cover_assert(primary_path like '%.webp' and thumbnail_path like '%-thumb.webp','optimized paths are paired');
+ insert into storage.objects(bucket_id,name,metadata) values('foreverlink-catalog',primary_path,'{"size":120,"mimetype":"image/webp"}');
+ perform pg_temp.cover_reject('admin.catalog.media.complete',admin_id,keys);
+ perform pg_temp.cover_assert((select status='pending' from foreverlink_private.catalog_media where id=published_id),'primary alone cannot publish the cover');
+ insert into storage.objects(bucket_id,name,metadata) values('foreverlink-catalog',thumbnail_path,'{"size":59,"mimetype":"image/webp"}');
+ perform pg_temp.cover_reject('admin.catalog.media.complete',admin_id,keys);
+ update storage.objects set metadata='{"size":60,"mimetype":"image/webp"}' where bucket_id='foreverlink-catalog' and name=thumbnail_path;
+ result:=public.fl_catalog_media('admin.catalog.media.complete',admin_id,keys);
+ perform pg_temp.cover_assert(result->'product'->'cover_image'->>'width'='960'
+    and result->'product'->'cover_image'->'thumbnail'->>'width'='480','both verified variants appear in the public projection');
+ result:=public.fl_catalog_media('admin.catalog.media.delete',admin_id,keys);
+ perform pg_temp.cover_assert(result->>'retained'='true' and result->'paths'='[]'::jsonb,'previously used files are retained');
+ perform pg_temp.cover_reject('admin.catalog.media.delete',admin_id,keys||jsonb_build_object('_released_snapshot_at',now()-interval '1 hour'));
+ result:=public.fl_catalog_media('admin.catalog.media.delete',admin_id,keys||jsonb_build_object('_released_snapshot_at',clock_timestamp()+interval '1 second'));
+ perform pg_temp.cover_assert(jsonb_array_length(result->'paths')=2,'a newer release permits removal of both files');
+ perform pg_temp.cover_reject('admin.catalog.media.deleted',admin_id,keys);
+end $$;
 rollback;

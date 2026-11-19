@@ -30,14 +30,104 @@
     </header>
 
     <!-- Cat Target placed at root level so position:fixed matches true viewport -->
-    <button id="tap-target" type="button" aria-label="Catch the cat">
+    <button id="tap-target" class="hidden" type="button" aria-label="Catch the cat">
       <span class="cat-ring"></span>
       <span class="cat-emoji">🐱</span>
     </button>
 
-    <main id="gift-content">
-      <!-- ACT I: CATCH THE MISCHIEVOUS CAT -->
-      <section id="game-screen" class="screen game-screen">
+
+<main id="gift-content">
+
+  <!-- ACT 0: PIN LOCK -->
+  <section id="pin-screen" class="screen pin-screen">
+
+    <div class="pin-card">
+
+      <div class="pin-icon" aria-hidden="true">
+        <svg
+          width="25"
+          height="25"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="5" y="10" width="14" height="11" rx="2"></rect>
+          <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+          <circle cx="12" cy="15.5" r="1"></circle>
+        </svg>
+      </div>
+
+      <h1 class="title pin-title">Just For You</h1>
+
+      <p class="subtitle pin-subtitle">
+        A little secret stands between you and your surprise.
+      </p>
+
+      <form id="pin-form" class="pin-form" novalidate>
+
+        <label for="pin-input" class="pin-label">
+          Enter your 4-digit PIN
+        </label>
+
+        <div class="pin-input-wrapper">
+
+          <!-- Visual PIN indicators -->
+          <div class="pin-dots" aria-hidden="true">
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+          </div>
+
+          <!-- Actual keyboard-accessible input -->
+          <input
+            id="pin-input"
+            class="pin-input"
+            type="password"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            maxlength="4"
+            autocomplete="off"
+            aria-label="Four digit PIN"
+            aria-describedby="pin-error"
+            required
+          />
+
+        </div>
+
+        <p
+          id="pin-error"
+          class="pin-error"
+          role="status"
+          aria-live="polite"
+        ></p>
+
+        <button
+          id="pin-submit"
+          type="submit"
+          class="pin-submit"
+          disabled
+        >
+          Unlock My Surprise
+          <span aria-hidden="true">→</span>
+        </button>
+
+      </form>
+
+      <p class="pin-footer">
+        Made with love, only for you ♡
+      </p>
+
+    </div>
+
+  </section>
+
+  <!-- ACT I: CATCH THE MISCHIEVOUS CAT -->
+
+      <section id="game-screen" class="screen game-screen hidden">
 <div class="hud-card" id="hud-card">
           <h1 class="title">Wait, <span id="dynamic-name"></span>!</h1>
           <p class="subtitle" id="game-subtitle">

@@ -1,12 +1,15 @@
 import { LoadingIndicator } from './LoadingSkeleton';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { backendRequest, type BackendProduct, type ProductImage } from '../lib/backend';
+import { convertImage } from '../lib/image-conversion';
 import { invalidateCatalog } from '../lib/useCatalog';
 import styles from './AdminProductCover.module.css';
 
 type Upload = { id: string; signed_url: string };
-type PendingUpload = { upload: Upload; file: File; uploaded: boolean };
-type PendingDeletion = { id: string; filename: string };
+type CoverDestinations = { upload: Upload; thumbnail?: Upload };
+type UploadPart = { destination: Upload; file: File; uploaded: boolean };
+type PendingUpload = { id: string; parts: UploadPart[] };
+type PendingDeletion = { id: string; filename: string; retired_at?: string };
 type CleanupStatus = { deletions: PendingDeletion[]; pending_upload?: PendingDeletion | null };
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const sizeLimit = 5 * 1024 * 1024;
@@ -16,7 +19,7 @@ function CoverImage({ image, disabled, onUpdate, onRemove }: {
 }) {
   const [alt, setAlt] = useState(image.alt);
   return <div className={styles.image}>
-    <div className={styles.preview}><img src={image.url} alt={image.alt || 'Product cover'} width="128" height="128" /></div>
+    <div className={styles.preview}><img src={image.thumbnail?.url || image.url} alt={image.alt || 'Product cover'} width="128" height="128" /></div>
     <div className={styles.details}>
       <label>Cover image description<input value={alt} maxLength={300} disabled={disabled} onChange={event => setAlt(event.target.value)} /></label>
       <div className={styles.actions}>
@@ -59,9 +62,10 @@ export function AdminProductCover({ product, disabled = false, onSave, onBusyCha
     }
   }
   async function finishUpload(pending: PendingUpload) {
-    if (!pending.uploaded) {
-      const response = await fetch(pending.upload.signed_url, {
-        method: 'PUT', headers: { 'content-type': pending.file.type }, body: pending.file,
+    for (const part of pending.parts) {
+      if (part.uploaded) continue;
+      const response = await fetch(part.destination.signed_url, {
+        method: 'PUT', headers: { 'content-type': part.file.type, 'x-upsert': 'false' }, body: part.file,
         credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(60000),
       });
       // A retry may find the immutable file already stored after a lost response.
@@ -70,9 +74,9 @@ export function AdminProductCover({ product, disabled = false, onSave, onBusyCha
         const duplicate = response.status === 400 && (result?.error === 'Duplicate' || result?.code === 'ResourceAlreadyExists' || /already exists/i.test(String(result?.message || '')));
         if (!duplicate) throw new Error('The image could not be uploaded. Retry the upload when your connection is ready.');
       }
-      pending.uploaded = true;
+      part.uploaded = true;
     }
-    saved(await backendRequest<{ product: BackendProduct }>('admin.catalog.media.complete', { product_id: product.id, upload_id: pending.upload.id }));
+    saved(await backendRequest<{ product: BackendProduct }>('admin.catalog.media.complete', { product_id: product.id, upload_id: pending.id }));
     setUnfinished(null);
   }
   function upload(event: ChangeEvent<HTMLInputElement>) {
@@ -84,9 +88,18 @@ export function AdminProductCover({ product, disabled = false, onSave, onBusyCha
       setError('Choose a JPEG, PNG or WebP image up to 5 MB.'); return;
     }
     void run(async () => {
+      setNotice('Preparing cover image…');
+      const { primary, thumbnail } = await convertImage(file, 'cover');
+      const destinations = await backendRequest<CoverDestinations>('admin.catalog.media.prepare', {
+        product_id: product.id, filename: primary.file.name, content_type: primary.file.type, size_bytes: primary.file.size, width: primary.width,
+        ...(thumbnail ? { thumbnail: { width: thumbnail.width, size_bytes: thumbnail.file.size } } : {}),
+      });
+      const pending: PendingUpload = { id: destinations.upload.id, parts: [{ destination: destinations.upload, file: primary.file, uploaded: false }] };
+      if (thumbnail) {
+        if (!destinations.thumbnail) throw new Error('A storefront thumbnail could not be prepared. Discard the unfinished upload and try again.');
+        pending.parts.push({ destination: destinations.thumbnail, file: thumbnail.file, uploaded: false });
+      }
       setNotice('Uploading cover image…');
-      const { upload: destination } = await backendRequest<{ upload: Upload }>('admin.catalog.media.prepare', { product_id: product.id, filename: file.name, content_type: file.type, size_bytes: file.size });
-      const pending = { upload: destination, file, uploaded: false };
       setUnfinished(pending);
       await finishUpload(pending);
       setNotice('Cover image saved.');
@@ -114,7 +127,7 @@ export function AdminProductCover({ product, disabled = false, onSave, onBusyCha
     }); }} /> : <p className={styles.empty}>No cover image yet. Upload one for this gift.</p>}
     {unfinished && !busy && <div className={styles.recovery}><p>An upload is unfinished. Retry it, or discard it before choosing another cover.</p>
       <button type="button" disabled={disabled} onClick={() => { void run(async () => { await finishUpload(unfinished); setNotice('Cover image saved.'); }); }}>Retry upload</button>
-      <button type="button" disabled={disabled} onClick={() => { void run(async () => { saved(await backendRequest<{ product: BackendProduct }>('admin.catalog.media.delete', { product_id: product.id, upload_id: unfinished.upload.id })); setUnfinished(null); setNotice('Unfinished upload discarded.'); }); }}>Discard unfinished upload</button>
+      <button type="button" disabled={disabled} onClick={() => { void run(async () => { saved(await backendRequest<{ product: BackendProduct }>('admin.catalog.media.delete', { product_id: product.id, upload_id: unfinished.id })); setUnfinished(null); setNotice('Unfinished upload discarded.'); }); }}>Discard unfinished upload</button>
     </div>}
     {remoteUpload && !unfinished && <div className={styles.recovery}><p>An earlier cover upload is unfinished. Discard it before choosing another image.</p>
       <button type="button" disabled={busy || disabled} onClick={() => { void run(async () => {
@@ -122,11 +135,12 @@ export function AdminProductCover({ product, disabled = false, onSave, onBusyCha
         setRemoteUpload(null); setNotice('Unfinished upload discarded.');
       }); }}>Discard unfinished upload: {remoteUpload.filename}</button>
     </div>}
-    {deletions.length > 0 && <div className={styles.recovery}><p>These previous images are no longer displayed. Retry removal to finish deleting their stored files.</p>
+    {deletions.length > 0 && <div className={styles.recovery}><p>{deletions.some(item => item.retired_at) ? 'Release the rebuilt website before removing retired covers.' : 'Retry removal to finish deleting stored files.'}</p>
       {deletions.map(item => <button key={item.id} type="button" disabled={busy || disabled} onClick={() => { void run(async () => {
-        saved(await backendRequest<{ product: BackendProduct }>('admin.catalog.media.delete', { product_id: product.id, upload_id: item.id }));
+        const action = item.retired_at ? 'admin.catalog.media.purge' : 'admin.catalog.media.delete';
+        saved(await backendRequest<{ product: BackendProduct }>(action, { product_id: product.id, upload_id: item.id }));
         setDeletions(previous => previous.filter(image => image.id !== item.id)); setNotice('Stored image removed.');
-      }); }}>Retry removal: {item.filename}</button>)}
+      }); }}>{item.retired_at ? 'Remove stored file' : 'Retry removal'}: {item.filename}</button>)}
     </div>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {busy ? <LoadingIndicator>{notice || 'Saving cover image…'}</LoadingIndicator> : notice && <p role="status" className={styles.notice}>{notice}</p>}

@@ -1,6 +1,17 @@
 export const GIFT_DATA = {
     receiverName: 'Jiya',
     senderName: 'Aaryan',
+
+
+pinLock: {
+    enabled: true,
+    pin: '1432',
+    title: 'A Little Secret ♡',
+    subtitle: 'Enter your 4-digit PIN to open your gift.',
+    hint: 'Made with love'
+},
+
+
     buttonText: 'Receive Your Hug',
     message: 'Distance means so little when someone means so much. Until I can hold you in person, let this carry all my warmth to you.',
     

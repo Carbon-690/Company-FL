@@ -9,7 +9,7 @@ export type GiftDetail = {
 
 export const giftDetails: Record<string, GiftDetail> = {
   xxx2: {
-    artwork: 'illustration1.jpeg',
+    artwork: 'illustration1.webp',
     tagline: 'Your song. Your words. A moment they won’t see coming.',
     introduction: 'An intimate music experience that turns a favourite song into a heartfelt confession.',
     personal: 'Your words and a song that means something to you. The personalization step will guide you through this gift’s supported details.',
@@ -20,7 +20,7 @@ export const giftDetails: Record<string, GiftDetail> = {
     ],
   },
   xxx1: {
-    artwork: 'illustration2.jpeg',
+    artwork: 'illustration2.webp',
     tagline: 'Your favourite memories. A love story only you could tell.',
     introduction: 'An interactive journey through the little moments that became your everything.',
     personal: 'Your memories, photos and a personal letter. Explore the live preview to see the timeline, gallery and little surprises inside.',
@@ -31,7 +31,7 @@ export const giftDetails: Record<string, GiftDetail> = {
     ],
   },
   xxx4: {
-    artwork: 'illustration3.jpeg',
+    artwork: 'illustration3.webp',
     tagline: 'A little playful. A little personal. All the way from you.',
     introduction: 'An interactive digital kiss, with a playful beginning and a heartfelt surprise waiting inside.',
     personal: 'Your shared photos and a heartfelt final message. The live preview shows the tap-to-unlock journey and photo deck.',
@@ -42,7 +42,7 @@ export const giftDetails: Record<string, GiftDetail> = {
     ],
   },
   xxx3: {
-    artwork: 'illustration4.jpeg',
+    artwork: 'illustration4.webp',
     tagline: 'For the days you wish a link could feel like a hug.',
     introduction: 'A warm, playful little world filled with your words, your memories and a whole lot of care.',
     personal: 'A personal greeting, your letter and shared photos. Explore the live preview for the animated hug, envelope and photo gallery.',
@@ -53,7 +53,7 @@ export const giftDetails: Record<string, GiftDetail> = {
     ],
   },
   xxx5: {
-    artwork: 'illustration5.jpeg',
+    artwork: 'illustration5.webp',
     tagline: 'Little promises. Inside jokes. A deck full of you.',
     introduction: 'A playful surprise that opens into a personal collection of your sweetest commitments.',
     personal: 'Your promises, photos and inside-joke images. The live preview shows the mini-game, envelope and interactive promise cards.',

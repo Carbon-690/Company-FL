@@ -1,12 +1,13 @@
 import { fail, type Payload } from './validation.ts';
+import { coverMaxEdge, coverThumbnailEdge, readWebpHeader } from '../_shared/webp.ts';
 export type Fetcher=typeof fetch;
-type Upload={id:string;bucket:string;path:string;content_type:string;size_bytes:number;status?:string};
+type Upload={id:string;bucket:string;path:string;content_type:string;size_bytes:number;status?:string;width?:number};
 export function storageService(base:string,service:string,fetcher:Fetcher) {
   const endpoint=`${base}/storage/v1`;
   const headers={apikey:service,authorization:`Bearer ${service}`,'content-type':'application/json'};
   const path=(upload:Upload)=>{
     const valid=upload.bucket==='foreverlink-catalog'
-      ?/^products\/[A-Za-z0-9_-]{1,80}\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(upload.path)
+      ?/^products\/[A-Za-z0-9_-]{1,80}\/[a-f0-9-]{36}(?:\.(?:jpg|png|webp)|-thumb\.webp)$/.test(upload.path)
       :upload.bucket==='foreverlink-private'&&/^orders\/[a-f0-9-]{36}\/[a-f0-9-]{36}(\.[a-z0-9]+)?$/.test(upload.path);
     if(!valid)fail(502,'INVALID_UPLOAD','The upload destination is not available.');
     return `${encodeURIComponent(upload.bucket)}/${upload.path.split('/').map(encodeURIComponent).join('/')}`;
@@ -44,9 +45,11 @@ export function storageService(base:string,service:string,fetcher:Fetcher) {
     finally {await reader.cancel();}
     const ascii=(start:number,end:number)=>String.fromCharCode(...buffer.subarray(start,end));
     const mime=upload.content_type;
+    const webp=mime==='image/webp'?readWebpHeader(buffer,upload.size_bytes):null;
+    const maxEdge=upload.path.endsWith('-thumb.webp')?coverThumbnailEdge:coverMaxEdge;
     const valid=mime==='image/jpeg'?buffer[0]===255&&buffer[1]===216&&buffer[2]===255:
       mime==='image/png'?buffer.slice(0,8).every((v,i)=>v===[137,80,78,71,13,10,26,10][i])&&buffer.length>=8:
-      mime==='image/webp'?ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP':
+      mime==='image/webp'?Boolean(webp&&(upload.width==null||(upload.width===webp.width&&Math.max(webp.width,webp.height)<=maxEdge))):
       mime==='audio/mpeg'?ascii(0,3)==='ID3'||buffer[0]===255&&(buffer[1]&224)===224:
       ['video/mp4','audio/mp4'].includes(mime)?ascii(4,8)==='ftyp':mime==='application/pdf'?ascii(0,5)==='%PDF-':false;
     if(!valid)fail(400,'UNSUPPORTED_FILE','The file contents do not match the selected file type.');

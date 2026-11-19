@@ -68,15 +68,20 @@ function FeatureIcon({ feature }: { feature: string }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[feature]} /></svg>;
 }
 
+// Match the two-column mobile layout and four-column desktop layout of the catalogue.
+const cardImageSizes = '(max-width: 599px) calc(50vw - 37px), (max-width: 767px) calc(50vw - 56px), (max-width: 1023px) min(calc(45.6vw - 46px), 404px), min(calc(22.8vw - 52px), 333px)';
+
 function GiftCard({ gift, primary = false, position = 0 }: { gift: Gift; primary?: boolean; position?: number }) {
   const Heading = primary ? 'h2' : 'h3';
   const features = gift.featureBadges || gift.features.map(label => ({ label, icon: label }));
   const description = gift.description;
   const productUrl = `/gifts/${giftSlug(gift)}`;
+  const thumb = gift.cover?.thumbnail;
+  const srcSet = thumb && gift.cover?.width ? `${thumb.url} ${thumb.width}w, ${gift.image} ${gift.cover.width}w` : undefined;
   return <article className={styles.card} data-gift={gift.id}>
     <div className={styles.media}>
       <Link className={styles.art} to={productUrl} aria-label={`View ${gift.title}`}>
-        {gift.image ? <img crossOrigin="anonymous" src={gift.image} alt={gift.imageAlt || gift.title} width={736} height={736} loading={primary && position < 2 ? 'eager' : 'lazy'} fetchPriority={primary && position === 0 ? 'high' : undefined} /> : <span className={styles.artPlaceholder}><PhotoIcon /><span>Artwork coming soon</span></span>}
+        {gift.image ? <img crossOrigin="anonymous" src={thumb?.url || gift.image} srcSet={srcSet} sizes={srcSet ? cardImageSizes : undefined} alt={gift.imageAlt || gift.title} width={736} height={736} loading={primary && position < 2 ? 'eager' : 'lazy'} fetchPriority={primary && position === 0 ? 'high' : undefined} /> : <span className={styles.artPlaceholder}><PhotoIcon /><span>Artwork coming soon</span></span>}
       </Link>
       <ProductLabel label={gift.catalogLabel} />
     </div>

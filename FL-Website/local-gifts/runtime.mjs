@@ -84,7 +84,7 @@ async function templateResponse(path) {
   const name = decodeURIComponent(match[2] || 'index.html');
   if (name.split('/').some(part => part.startsWith('.') || part.includes('\\')) || (!template.files.includes(name) && !template.assets.some(prefix => name.startsWith(prefix)))) return new Response('Not found', { status: 404 });
   if (name === 'runtime-config.js') return new Response(`export const apiBase = 'https://localhost${apiPath}/gift';`, { headers: { 'content-type': types['.js'] } });
-  const root = await realpath(resolve(directory, '../../Digital-Artifacts', template.folder));
+  const root = await realpath(resolve(directory, '../../Digital-Artifacts/dynamic-hydratiion-ARTIFACTS', template.folder));
   let file;
   try { file = await realpath(resolve(root, name)); } catch { return new Response('Not found', { status: 404 }); }
   if (!file.startsWith(`${root}${sep}`) || !(await stat(file)).isFile()) return new Response('Not found', { status: 404 });

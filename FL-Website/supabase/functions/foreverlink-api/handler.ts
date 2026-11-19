@@ -47,6 +47,19 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
   const paymentReceipts=(mode:'test'|'live')=>paymentService({env:{...env,RAZORPAY_MODE:mode},rpc:(action,user,payload)=>rpc(action,user,payload,'fl_payment'),fetcher});
   const paymentsEnabled=payments.enabled&&(payments.mode!=='live'||notificationChannels(env).includes('email'));
   const storage=()=>storageService(base(),setting('SUPABASE_SERVICE_ROLE_KEY'),fetcher);
+  async function releasedCoverSnapshot(user:string|null,p:Payload) {
+    const pending=await rpc('admin.catalog.media.pending',user,{product_id:p.product_id},'fl_catalog_media');
+    const retired=pending.deletions?.find((item:{id:string;retired_at?:string})=>item.id===p.upload_id&&item.retired_at);
+    if(!retired)fail(409,'COVER_NOT_RETIRED','Choose a retired cover to remove from storage.');
+    const manifest=await fetcher('https://foreverlink.online/catalog-cover-ids.json',{
+      headers:{'cache-control':'no-cache'},redirect:'error',signal:AbortSignal.timeout(8000),
+    }).then(response=>response.ok?response.json():null).catch(()=>null);
+    if(typeof manifest?.snapshot_at!=='string'||!(Date.parse(manifest.snapshot_at)>Date.parse(retired.retired_at))
+      ||!Array.isArray(manifest.cover_ids)||manifest.cover_ids.some((id:unknown)=>typeof id!=='string')||manifest.cover_ids.includes(p.upload_id)) {
+      fail(409,'COVER_STILL_IN_RELEASE','Release a rebuilt storefront before removing this stored cover.');
+    }
+    return manifest.snapshot_at as string;
+  }
   async function worker(request:Request) {
     const bearer=request.headers.get('authorization')??'';
     if(!/^Bearer \S+$/.test(bearer))fail(401,'INVALID_WORKER_SECRET','Worker authentication failed.');
@@ -147,28 +160,38 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         } else if(action.startsWith('admin.catalog.media.')) {
           if(action.endsWith('.prepare')) {
             const prepared=await rpc(action,user,{...p,_public_base:base()},'fl_catalog_media');
-            if(prepared.upload?.bucket!=='foreverlink-catalog')fail(502,'INVALID_UPLOAD','The catalogue upload destination is not available.');
-            result=await storage().signUpload(prepared.upload);
+            if(prepared.upload?.bucket!=='foreverlink-catalog'||(prepared.thumbnail&&prepared.thumbnail.bucket!=='foreverlink-catalog'))fail(502,'INVALID_UPLOAD','The catalogue upload destination is not available.');
+            const files=storage();
+            const [primary,thumb]=await Promise.all([files.signUpload(prepared.upload),prepared.thumbnail&&files.signUpload(prepared.thumbnail)]);
+            result={...primary,...(thumb?{thumbnail:thumb.upload}:{})};
           } else if(action.endsWith('.complete')) {
             const inspected=await rpc('admin.catalog.media.inspect',user,p,'fl_catalog_media');
-            await storage().verifyCatalog(inspected.upload);result=await rpc(action,user,p,'fl_catalog_media');
+            const files=storage();
+            await Promise.all([files.verifyCatalog(inspected.upload),inspected.thumbnail&&files.verifyCatalog(inspected.thumbnail)]);
+            result=await rpc(action,user,p,'fl_catalog_media');
             // The new cover is already committed. Cleanup failures must not turn a
             // successful replacement into an upload error; the editor offers retries.
             try {
               const pending=await rpc('admin.catalog.media.pending',user,{product_id:p.product_id},'fl_catalog_media');
               for(const item of pending.deletions??[]) {
+                if(item.retired_at)continue;
                 const deletion={product_id:p.product_id,upload_id:item.id};
                 const hidden=await rpc('admin.catalog.media.delete',user,deletion,'fl_catalog_media');
+                if(hidden.retained)continue;
                 await storage().remove(hidden.paths??[]);
                 await rpc('admin.catalog.media.deleted',user,deletion,'fl_catalog_media');
               }
             } catch { /* Deleting records remain available for an administrator retry. */ }
-          } else if(action.endsWith('.delete')) {
+          } else if(action.endsWith('.delete')||action.endsWith('.purge')) {
             // Hide first. A failed storage call leaves a retryable deleting record.
-            const prepared=await rpc(action,user,p,'fl_catalog_media');
-            try {await storage().remove(prepared.paths??[]);}
-            catch {fail(502,'STORAGE_UNAVAILABLE','The image was hidden, but its stored file could not be removed. Please retry deletion.');}
-            result=await rpc('admin.catalog.media.deleted',user,p,'fl_catalog_media');
+            const deletion=action.endsWith('.purge')?{...p,_released_snapshot_at:await releasedCoverSnapshot(user,p)}:p;
+            const prepared=await rpc('admin.catalog.media.delete',user,deletion,'fl_catalog_media');
+            if(prepared.retained)result={product:prepared.product};
+            else {
+              try {await storage().remove(prepared.paths??[]);}
+              catch {fail(502,'STORAGE_UNAVAILABLE','The image was hidden, but its stored file could not be removed. Please retry deletion.');}
+              result=await rpc('admin.catalog.media.deleted',user,p,'fl_catalog_media');
+            }
           } else result=await rpc(action,user,p,'fl_catalog_media');
         } else if(action==='uploads.complete') {
           const inspected=await rpc('uploads.inspect',user,p);await storage().verify(inspected.upload);result=await rpc(action,user,p);

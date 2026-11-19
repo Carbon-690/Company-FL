@@ -411,6 +411,105 @@ function initializeGift(CONFIG) {
   const soundToggle = document.getElementById('sound-toggle');
   const soundLabel = document.getElementById('sound-label');
 
+
+// =========================================
+// PIN LOCK LOGIC
+// =========================================
+
+const pinScreen = document.getElementById('pin-screen');
+const pinForm = document.getElementById('pin-form');
+const pinInput = document.getElementById('pin-input');
+const pinSubmit = document.getElementById('pin-submit');
+const pinError = document.getElementById('pin-error');
+const pinCard = document.querySelector('.pin-card');
+const pinDots = [...document.querySelectorAll('.pin-dot')];
+
+let pinUnlocked = false;
+
+// Update the four visual PIN indicators
+function updatePinDots() {
+  const length = pinInput.value.length;
+
+  pinDots.forEach((dot, index) => {
+    dot.classList.toggle('filled', index < length);
+  });
+
+  pinSubmit.disabled = length !== 4;
+}
+
+// Accept numeric characters only
+pinInput.addEventListener('input', () => {
+  pinInput.value = pinInput.value
+    .replace(/\D/g, '')
+    .slice(0, 4);
+
+  pinError.textContent = '';
+  pinInput.removeAttribute('aria-invalid');
+
+  updatePinDots();
+});
+
+// Validate PIN when the button is pressed
+pinForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+
+  if (pinUnlocked) return;
+
+  const enteredPin = pinInput.value;
+  const correctPin = String(CONFIG.pin);
+
+  if (enteredPin.length !== 4) return;
+
+  if (enteredPin === correctPin) {
+
+    // Correct PIN
+    pinUnlocked = true;
+
+    pinInput.blur();
+
+    pinScreen.classList.add('hidden');
+    gameScreen.classList.remove('hidden');
+    cat.classList.remove('hidden');
+
+    // Position cat after the game HUD becomes visible
+    requestAnimationFrame(() => {
+      const { minX, maxX, minY, maxY } = getSafeBounds(1);
+
+      catX = (minX + maxX) / 2;
+      catY = (minY + maxY) / 2;
+
+      applyCatPosition(1, 0);
+    });
+
+    // Small success chime
+    sfx.playOpen();
+
+  } else {
+
+    // Incorrect PIN
+    pinError.textContent = 'That’s not quite it. Try again ♡';
+    pinInput.setAttribute('aria-invalid', 'true');
+
+    pinCard.classList.remove('pin-shake');
+    void pinCard.offsetWidth;
+    pinCard.classList.add('pin-shake');
+
+    pinInput.value = '';
+    updatePinDots();
+
+    pinInput.focus();
+  }
+});
+
+// Clear error animation after it completes
+pinCard.addEventListener('animationend', () => {
+  pinCard.classList.remove('pin-shake');
+});
+
+// Initial PIN UI state
+updatePinDots();
+
+
   document.title = `Promises for ${CONFIG.recipient}`;
   document.getElementById('dynamic-name').textContent = CONFIG.recipient;
   document.getElementById('envelope-recipient').textContent = CONFIG.recipient;
@@ -701,14 +800,16 @@ keepsakeGallery.classList.add('hidden');
     });
   }
 
-  content.addEventListener('click', e => {
-    if (e.target.closest('#tap-target, .envelope-wrapper, .flip-card, button, .keepsake-item')) return;
+content.addEventListener('click', e => {
+  if (!pinUnlocked) return;
+
+  if (e.target.closest('#tap-target, .envelope-wrapper, .flip-card, button, .keepsake-item')) return;
     const symbols = ['✨', '💖', '✦'];
     spawnParticle(symbols[Math.floor(Math.random() * symbols.length)], 'floating-emoji', e.clientX, e.clientY);
   });
 
-  const handleViewportChange = () => {
-    if (cat.classList.contains('hidden')) return;
+const handleViewportChange = () => {
+  if (!pinUnlocked || cat.classList.contains('hidden')) return;
     const currentScale = 1 + (taps / TOTAL_TAPS) * 0.24;
     applyCatPosition(currentScale, 0);
   };

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { setupBackendBoundary } from './helpers/backend-fixtures';
+import { musicWithLargeTag } from './helpers/music-fixtures';
+import { tinyPng } from './helpers/photo-fixtures';
 
 const api = 'https://wbmymigalgpaictdhxhq.supabase.co/functions/v1/foreverlink-api';
 const orderId = '9ec568f1-1971-4eba-8ae1-e1ea4b2501f8';
@@ -18,6 +20,7 @@ async function setup(page: Page, template: Product, initial: Record<string, unkn
   let uploads = [...photoIds.map((id, index) => ({ id, filename: `memory-${index + 1}.jpg`, content_type: 'image/jpeg', size_bytes: 1024, status: 'ready' })), ...musicIds.map((id, index) => ({ id, filename: `song-${index + 1}.mp3`, content_type: 'audio/mpeg', size_bytes: 2048, status: 'ready' }))];
   let prepared: { id: string; filename: string; content_type: string; size_bytes: number; status: string };
   const commands: { action: string; payload: Record<string, unknown> }[] = [];
+  const uploadedFiles: { type: string; bytes: number }[] = [];
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route(api, async route => {
@@ -35,15 +38,20 @@ async function setup(page: Page, template: Product, initial: Record<string, unkn
     if (command.action === 'reviews.eligibility') return json({ reviews: [], orders: [] });
     return route.fallback();
   });
-  await page.route('https://upload.example/**', route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' } }));
+  await page.route('https://upload.example/**', route => {
+    const request = route.request();
+    if (request.method() === 'PUT') uploadedFiles.push({ type: request.headers()['content-type'], bytes: request.postDataBuffer()!.length });
+    return route.fulfill({ status: request.method() === 'OPTIONS' ? 204 : 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'PUT, OPTIONS' } });
+  });
   await page.goto('/account#orders');
   const card = page.getByRole('article').filter({ hasText: 'FL-O-PRODUCTS' });
   await expect(card).toBeVisible();
-  await card.getByRole('button', { name: /^(Continue|View order)( |$)/ }).click();
+  await card.getByRole('button', { name: /^View draft / }).click();
+  await page.getByRole('button', { name: 'Continue personalising', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Back to my orders', exact: true })).toBeVisible();
-  await card.getByText('Edit personalization', { exact: true }).click();
+  await card.getByRole('button', { name: 'Edit details', exact: true }).click();
   await expect(card.getByRole('button', { name: 'Save draft', exact: true })).toBeVisible();
-  return { card, commands, errors };
+  return { card, commands, errors, uploadedFiles };
 }
 
 test('Promises pairs five bounded promises with five ordered private photos and preserves replacements', async ({ page }) => {
@@ -58,8 +66,8 @@ test('Promises pairs five bounded promises with five ordered private photos and 
   await card.getByRole('button', { name: 'Remove photo 3', exact: true }).click();
   await expect(card.getByRole('group', { name: 'Photo 4', exact: true })).toContainText('memory-4.jpg');
   await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeDisabled();
-  await card.getByLabel('Upload photo 3', { exact: true }).setInputFiles({ name: 'replacement.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('private fixture') });
-  await expect(card.getByRole('group', { name: 'Photo 3', exact: true })).toContainText('replacement.jpg');
+  await card.getByLabel('Upload photo 3', { exact: true }).setInputFiles({ name: 'replacement.png', mimeType: 'image/png', buffer: tinyPng() });
+  await expect(card.getByRole('group', { name: 'Photo 3', exact: true })).toContainText('replacement.webp');
   await card.getByRole('button', { name: 'Move photo 5 earlier', exact: true }).click();
   await expect(card.getByRole('group', { name: 'Photo 4', exact: true })).toContainText('memory-5.jpg');
   await expect(card.getByLabel('Choose photo 2', { exact: true }).locator(`option[value="${photoIds[0]}"]`)).toHaveCount(0);
@@ -99,7 +107,7 @@ test('Warm uses photos only, saves an empty draft, and locks only five distinct 
 });
 
 test('Melody validates the optional username and preserves two optional ordered music slots', async ({ page }) => {
-  const { card, commands, errors } = await setup(page, 'melody-secret', { recipient: 'Alex', message: 'This song is for you.', music: [...musicIds] });
+  const { card, commands, errors, uploadedFiles } = await setup(page, 'melody-secret', { recipient: 'Alex', message: 'This song is for you.', music: [...musicIds] });
   await expect(card.getByRole('group', { name: /^Music [12]$/ })).toHaveCount(2);
   await expect(card.getByRole('group', { name: /^Photo/ })).toHaveCount(0);
   await expect(card.getByLabel('Your name', { exact: true })).toHaveCount(0);
@@ -113,8 +121,12 @@ test('Melody validates the optional username and preserves two optional ordered 
   await card.getByRole('button', { name: 'Move music 2 earlier', exact: true }).click();
   await expect(card.getByRole('group', { name: 'Music 1', exact: true })).toContainText('song-2.mp3');
   await expect(card.getByLabel('Choose music 2', { exact: true }).locator(`option[value="${musicIds[1]}"]`)).toHaveCount(0);
-  await card.getByLabel('Upload music 2', { exact: true }).setInputFiles({ name: 'replacement.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('private song fixture') });
+  const largeSong = await musicWithLargeTag();
+  await card.getByLabel('Upload music 2', { exact: true }).setInputFiles({ name: 'replacement.mp3', mimeType: 'audio/mpeg', buffer: largeSong });
   await expect(card.getByRole('group', { name: 'Music 2', exact: true })).toContainText('replacement.mp3');
+  expect(uploadedFiles).toHaveLength(1);
+  expect(uploadedFiles[0].bytes).toBeLessThanOrEqual(largeSong.length * 0.8);
+  expect(commands.find(command => command.action === 'uploads.prepare')?.payload).toMatchObject({ filename: 'replacement.mp3', content_type: uploadedFiles[0].type, size_bytes: uploadedFiles[0].bytes });
   await card.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(card.getByRole('status')).toContainText('draft saved');
   expect(commands.filter(command => command.action === 'personalizations.update').at(-1)?.payload).toMatchObject({ schema_version: 2, data: { instagram: 'alex.music_1', music: [musicIds[1], replacementId] } });

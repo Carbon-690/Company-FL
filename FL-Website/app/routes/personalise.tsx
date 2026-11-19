@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { backendRequest, formatMoney, type BackendProduct, type OrderSummary, type PaymentSummary, type PersonalizationRecord, type PrivateUpload } from '../lib/backend';
+import { convertImage } from '../lib/image-conversion';
+import { prepareMusicFile } from '../lib/music-preparation';
 import { payForOrder, refreshPayment, type PaymentMode, type PaymentResult } from '../lib/payments.client';
 import { useCatalog } from '../lib/useCatalog';
 import { GiftDeliveryStatus } from '../components/GiftDelivery';
@@ -205,15 +207,15 @@ function Journey({ product }: { product: BackendProduct }) {
   }
   async function chooseFile(file: File, index: number, music: boolean) {
     if (inFlight.current || locked(latest.current!)) return;
-    inFlight.current = true; setBusy('Preparing your file…');
+    inFlight.current = true; setBusy(music ? 'Preparing your song…' : 'Preparing your file…');
     try {
-      if (!file.size) throw new Error('Choose a file that contains a photo or song.');
-      if (!music) { const url = URL.createObjectURL(file); try { const image = new Image(); image.src = url; await image.decode(); } catch { throw new Error('This photo could not be opened. Please choose another.'); } finally { URL.revokeObjectURL(url); } }
-      const type = music ? /\.m4a$/i.test(file.name) ? 'audio/mp4' : 'audio/mpeg' : file.type;
-      const prepared = new File([file], file.name, { type, lastModified: file.lastModified });
+      if (!music && !file.size) throw new Error('Choose a file that contains a photo.');
+      const prepared = music
+        ? await prepareMusicFile(file)
+        : (await convertImage(file, 'photo')).primary.file;
       const id = `local-${crypto.randomUUID()}`;
       const current = latest.current!, draft = { ...current.draft };
-      if (music) { draft.musicIds = [...draft.musicIds]; draft.musicNames = [...draft.musicNames]; draft.musicIds[index] = id; draft.musicNames[index] = file.name; }
+      if (music) { draft.musicIds = [...draft.musicIds]; draft.musicNames = [...draft.musicNames]; draft.musicIds[index] = id; draft.musicNames[index] = prepared.name; }
       else { draft.photos = Array.from({ length: gifts.find(gift => gift.key === draft.giftKey)!.photoCount }, (_, slot) => slot === index ? id : draft.photos[slot] || ''); }
       const selected = new Set([...draft.photos, ...draft.musicIds]);
       const next = { ...current, draft, files: Object.fromEntries(Object.entries({ ...current.files, [id]: prepared }).filter(([key]) => selected.has(key))) };

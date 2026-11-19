@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { deflateSync } from 'node:zlib';
 import { mkdtemp, readFile, writeFile, utimes, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setupBackendBoundary } from './helpers/backend-fixtures';
+import { musicWithLargeTag } from './helpers/music-fixtures';
+import { tinyPng } from './helpers/photo-fixtures';
 
 const api = 'https://wbmymigalgpaictdhxhq.supabase.co/functions/v1/foreverlink-api';
 const now = '2026-11-14T10:00:00Z';
@@ -17,19 +18,6 @@ const templates = {
 } as const;
 type Template = keyof typeof templates;
 
-// A valid one-pixel PNG lets the real browser decode staged image bytes.
-function tinyPng(red = 255, green = 0, blue = 0) {
-  const chunk = (name: string, data: Buffer) => {
-    const body = Buffer.concat([Buffer.from(name), data]), size = Buffer.alloc(4), checksum = Buffer.alloc(4);
-    size.writeUInt32BE(data.length);
-    let crc = 0xffffffff;
-    for (const byte of body) { crc ^= byte; for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0); }
-    checksum.writeUInt32BE((crc ^ 0xffffffff) >>> 0);
-    return Buffer.concat([size, body, checksum]);
-  };
-  const header = Buffer.alloc(13); header.writeUInt32BE(1, 0); header.writeUInt32BE(1, 4); header[8] = 8; header[9] = 2;
-  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]), chunk('IHDR',header), chunk('IDAT',deflateSync(Buffer.from([0,red,green,blue]))),chunk('IEND',Buffer.alloc(0))]);
-}
 async function savedDraft(page: Page, slug: string) {
   return page.evaluate(async slug => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => { const request = indexedDB.open('foreverlink-personalisation-v1', 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
@@ -51,7 +39,12 @@ async function setup(page: Page, { free = false, signedIn = false, pending = fal
   const order = { id: orderId, reference: 'FL-O-JOURNEY', product_id: product.id, product_title: product.title, kind: product.kind, source: 'standard', template_key: product.template_key, template_version: 2, role: signedIn ? 'purchaser_owner' : 'guest', status: 'ACCEPTED', fulfilment_status: 'draft', payment_mode: 'live', amount_minor: product.price_minor, currency: 'INR', created_at: now, paid_at: null as string | null, ready_at: null, delivered_at: null, expires_at: null, released_at: null as string | null, personalization_locked_at: null as string | null, delivery: {} };
   let data = {}, payment: any = null;
   const uploads: { id: string; filename: string; content_type: string; size_bytes: number; status: string }[] = [];
-  await page.route('https://upload.journey.test/**', route => route.fulfill({ status: route.request().method() === 'OPTIONS' ? 204 : 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,PUT,OPTIONS' }, body: route.request().method() === 'GET' ? tinyPng() : '' }));
+  const uploadedFiles: { type: string; bytes: Buffer }[] = [];
+  await page.route('https://upload.journey.test/**', route => {
+    const method = route.request().method();
+    if (method === 'PUT') uploadedFiles.push({ type: route.request().headers()['content-type'], bytes: route.request().postDataBuffer()! });
+    return route.fulfill({ status: method === 'OPTIONS' ? 204 : 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,PUT,OPTIONS' }, body: method === 'GET' ? tinyPng() : '' });
+  });
   await page.route('https://checkout.razorpay.com/v1/checkout.js', route => route.fulfill({ contentType: 'application/javascript', body: `window.Razorpay=class {constructor(options){this.options=options}on(){}open(){window.journeyCheckoutOpens=(window.journeyCheckoutOpens||0)+1;if(${dismissFirst}&&window.journeyCheckoutOpens===1){this.options.modal.ondismiss();return;}this.options.handler({razorpay_order_id:'order_journey',razorpay_payment_id:'pay_journey',razorpay_signature:'fixture'})}}` }));
   await page.route(api, async route => {
     if (route.request().method() === 'OPTIONS') return route.fallback();
@@ -78,7 +71,7 @@ async function setup(page: Page, { free = false, signedIn = false, pending = fal
   });
   await page.goto(`/personalise/${template}`);
   await expect(page.getByRole('heading', {name:'Make it personal.',exact:true})).toBeVisible();
-  return { commands, order, product };
+  return { commands, order, product, uploadedFiles };
 }
 
 async function fillJourney(page: Page) {
@@ -205,7 +198,7 @@ test('real photos are staged, reordered and restored with their bytes while the 
   await page.getByLabel('Choose photo 2', { exact: true }).setInputFiles({ name: 'second-memory.png', mimeType: 'image/png', buffer: tinyPng(0,0,255) });
   await expect(page.locator('.photo-frame img')).toHaveCount(2);
   await page.getByRole('button', { name: 'Move photo 2 earlier', exact: true }).click();
-  await expect.poll(async () => (await savedDraft(page, 'hold-me-close'))?.photos.slice(0,2)).toEqual(['second-memory.png','first-memory.png']);
+  await expect.poll(async () => (await savedDraft(page, 'hold-me-close'))?.photos.slice(0,2)).toEqual(['second-memory.webp','first-memory.webp']);
   await page.getByLabel(/^Gift PIN/).fill('123456');
   await expect(page.getByRole('status').filter({ hasText: 'Draft saved on this device' })).toBeVisible();
   expect((await savedDraft(page, 'hold-me-close'))?.pin).toBe('');
@@ -216,7 +209,7 @@ test('real photos are staged, reordered and restored with their bytes while the 
   await page.getByRole('button', { name: 'Continue my gift', exact: true }).click();
   await expect(page.getByLabel('Their name', { exact: true })).toHaveValue('Alex');
   await expect(page.locator('.photo-frame img')).toHaveCount(2);
-  expect((await savedDraft(page, 'hold-me-close'))?.photos.slice(0,2)).toEqual(['second-memory.png','first-memory.png']);
+  expect((await savedDraft(page, 'hold-me-close'))?.photos.slice(0,2)).toEqual(['second-memory.webp','first-memory.webp']);
   expect((await savedDraft(page, 'hold-me-close'))?.fileSizes.every(size => size > 0)).toBe(true);
   await expect(page.getByLabel(/^Gift PIN/)).toHaveValue('');
   await page.screenshot({ path: `/tmp/personalisation-photos-${test.info().project.name}.png`, fullPage: true, animations: 'disabled' });
@@ -240,7 +233,7 @@ test('gallery photos stay readable when the picker source metadata changes befor
       const createObjectURL = URL.createObjectURL;
       let changed = false;
       URL.createObjectURL = function (object) {
-        if (!changed && object instanceof File && object.name === 'gallery-memory.png') {
+        if (!changed && object instanceof File && object.name === 'gallery-memory.webp') {
           changed = true;
           const request = new XMLHttpRequest();
           request.open('GET', '/__gallery_source_changed', false);
@@ -255,7 +248,7 @@ test('gallery photos stay readable when the picker source metadata changes befor
     await page.reload();
     await expect(page.locator('.photo-frame img')).toHaveCount(1);
     await expect.poll(() => page.locator('.photo-frame img').evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
-    expect((await savedDraft(page, 'warm-of-kiss'))?.fileSizes).toEqual([bytes.length]);
+    expect((await savedDraft(page, 'warm-of-kiss'))?.photos[0]).toBe('gallery-memory.webp');
     await page.screenshot({ path: `/tmp/fl-gallery-fixed-${test.info().project.name}.png`, fullPage: true, animations: 'disabled' });
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -268,6 +261,7 @@ test('invalid or oversized photos preserve the selected memory and allow the sam
   const photo = { name: 'memory.png', mimeType: 'image/png', buffer: tinyPng() };
   await picker.setInputFiles(photo);
   await expect(page.locator('.photo-frame img')).toHaveCount(1);
+  const currentPhoto = await savedDraft(page, 'warm-of-kiss');
   for (const [buffer, error] of [
     [Buffer.from('not a photo'), 'This photo could not be opened. Please choose another.'],
     [Buffer.alloc(10 * 1024 * 1024 + 1), 'Choose a photo smaller than 10 MB.'],
@@ -275,7 +269,7 @@ test('invalid or oversized photos preserve the selected memory and allow the sam
     await expect(picker).toBeEnabled();
     await picker.setInputFiles({ name: 'invalid.png', mimeType: 'image/png', buffer });
     await expect(page.getByRole('alert')).toContainText(error);
-    expect((await savedDraft(page, 'warm-of-kiss'))?.fileSizes).toEqual([photo.buffer.length]);
+    expect(await savedDraft(page, 'warm-of-kiss')).toEqual(currentPhoto);
   }
   await expect(picker).toBeEnabled();
   await picker.setInputFiles(photo);
@@ -283,31 +277,59 @@ test('invalid or oversized photos preserve the selected memory and allow the sam
   await expect.poll(() => page.locator('.photo-frame img').evaluateAll(images => images.length === 1 && (images[0] as HTMLImageElement).naturalWidth > 0)).toBe(true);
 });
 
-test('two staged songs retain their names and ordering after a reload', async ({ page }) => {
-  await setup(page);
-  await page.getByLabel('Choose song 1', { exact: true }).setInputFiles({ name: 'first-song.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('ID3 staged audio one') });
+test('photos still become WebP when the canvas can only export PNG', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'Worker', { value: undefined });
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback) { toBlob.call(this, callback, 'image/png'); };
+  });
+  await setup(page, { template: 'warm-of-kiss' });
+  const fallback = page.waitForResponse(response => /webp_enc(?:_simd)?(?:-[\w-]+)?\.wasm$/.test(new URL(response.url()).pathname) && response.ok());
+  await page.getByLabel('Choose photo 1', { exact: true }).setInputFiles({ name: 'memory.png', mimeType: 'image/png', buffer: tinyPng() });
+  await expect(page.locator('.photo-frame img')).toHaveCount(1);
+  await fallback;
+  expect((await savedDraft(page, 'warm-of-kiss'))?.photos[0]).toBe('memory.webp');
+});
+
+test('a prepared song and an unchanged song resume in order and upload once each', async ({ page }) => {
+  const { commands, uploadedFiles } = await setup(page);
+  const largeSong = await musicWithLargeTag();
+  const smallSong = Buffer.from('staged audio two');
+  await page.getByLabel('Choose song 1', { exact: true }).setInputFiles({ name: 'first-song.mp3', mimeType: 'audio/mpeg', buffer: largeSong });
   await expect(page.getByText('first-song.mp3', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Choose song 2', { exact: true })).toBeEnabled();
-  await page.getByLabel('Choose song 2', { exact: true }).setInputFiles({ name: 'second-song.m4a', mimeType: 'audio/mp4', buffer: Buffer.from('staged audio two') });
+  await page.getByLabel('Choose song 2', { exact: true }).setInputFiles({ name: 'second-song.m4a', mimeType: 'audio/x-m4a', buffer: smallSong });
   await expect(page.getByText('second-song.m4a', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Move song 2 earlier', exact: true }).click();
   await expect.poll(async () => (await savedDraft(page, 'melody-secret'))?.songs).toEqual(['second-song.m4a','first-song.mp3']);
   await page.reload();
   await expect(page.locator('.music-row strong')).toHaveText(['second-song.m4a','first-song.mp3']);
   await expect(page.locator('audio')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Remove song 1', exact: true }).click();
-  await expect(page.locator('.music-row strong')).toHaveText(['first-song.mp3','Song 2']);
+  await fillJourney(page);
+  await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
+  await expect(page.getByRole('heading', { name: /Your gift is on its way|A little love, on its way/ })).toBeVisible();
+  const prepared = commands.filter(command => command.action === 'uploads.prepare');
+  expect(prepared.map(command => command.payload.filename)).toEqual(['second-song.m4a', 'first-song.mp3']);
+  expect(commands.filter(command => command.action === 'uploads.complete')).toHaveLength(2);
+  expect(uploadedFiles).toHaveLength(2);
+  expect(uploadedFiles[0]).toEqual({ type: 'audio/mp4', bytes: smallSong });
+  expect(uploadedFiles[1].type).toBe('audio/mpeg');
+  expect(uploadedFiles[1].bytes.length).toBeLessThanOrEqual(largeSong.length * 0.8);
+  expect(prepared.map(command => [command.payload.content_type, command.payload.size_bytes]))
+    .toEqual(uploadedFiles.map(file => [file.type, file.bytes.length]));
 });
 
-test('a signed-in free claim uploads actual photos and prepares the gift without creating a payment', async ({ page }) => {
-  const { commands } = await setup(page, { template: 'warm-of-kiss', free: true, signedIn: true });
+test('a signed-in free claim uploads five WebP photos and prepares the gift without creating a payment', async ({ page }) => {
+  const { commands, uploadedFiles } = await setup(page, { template: 'warm-of-kiss', free: true, signedIn: true });
   const downloads: string[] = [];
   page.on('download', download => downloads.push(download.suggestedFilename()));
   for (let index = 1; index <= 5; index++) {
     await expect(page.getByLabel(`Choose photo ${index}`, { exact: true })).toBeEnabled();
-    await page.getByLabel(`Choose photo ${index}`, { exact: true }).setInputFiles({ name: `memory-${index}.png`, mimeType: 'image/png', buffer: tinyPng(index * 40,0,255) });
+    const buffer = index === 1 ? tinyPng(0, 40, 100, 2200, 1200) : tinyPng(index * 40, 0, 255);
+    await page.getByLabel(`Choose photo ${index}`, { exact: true }).setInputFiles({ name: `memory-${index}.png`, mimeType: 'image/png', buffer });
     await expect(page.locator('.photo-frame img')).toHaveCount(index);
   }
+  await expect.poll(() => page.locator('.photo-frame img').first().evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1600);
   await page.getByRole('button', { name: 'Continue to delivery', exact: true }).click();
   await page.getByRole('checkbox', { name: /^Email/ }).check();
   await page.getByLabel('Your delivery email', { exact: true }).fill('buyer@example.com');
@@ -316,6 +338,14 @@ test('a signed-in free claim uploads actual photos and prepares the gift without
   await expect(page.getByRole('heading', { name: /Your gift is on its way|A little love, on its way/ })).toBeVisible();
   expect(commands.filter(command => command.action === 'orders.draft')).toHaveLength(1);
   expect(commands.filter(command => command.action === 'uploads.complete')).toHaveLength(5);
+  const prepared = commands.filter(command => command.action === 'uploads.prepare');
+  expect(prepared.map(command => command.payload.filename)).toEqual(Array.from({ length: 5 }, (_, index) => `memory-${index + 1}.webp`));
+  expect(uploadedFiles).toHaveLength(5);
+  for (const [index, file] of uploadedFiles.entries()) {
+    expect(file.type).toBe('image/webp');
+    expect(file.bytes.length).toBe(prepared[index].payload.size_bytes);
+    expect(file.bytes.toString('ascii', 8, 12)).toBe('WEBP');
+  }
   expect(commands.filter(command => command.action === 'personalizations.lock')).toHaveLength(1);
   expect(commands.filter(command => command.action === 'gifts.prepare')).toHaveLength(1);
   expect(commands.some(command => command.action.startsWith('payments.'))).toBe(false);

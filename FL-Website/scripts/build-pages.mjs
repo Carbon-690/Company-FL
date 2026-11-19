@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
+import { coverMaxEdge, coverThumbnailEdge } from '../supabase/functions/_shared/webp.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const origin = 'https://foreverlink.online';
@@ -34,6 +35,14 @@ export function sanitizeCatalog(value) {
     for (const field of ['hosting_months', 'template_version']) if (Number.isSafeInteger(product[field]) && product[field] > 0) result[field] = product[field];
     const cover = product.cover_image;
     result.cover_image = cover && ['id', 'url', 'alt'].every(field => typeof cover[field] === 'string') ? { id: cover.id, url: cover.url, alt: cover.alt } : null;
+    if (result.cover_image && Number.isSafeInteger(cover.width) && cover.width > 0 && cover.width <= coverMaxEdge) {
+      result.cover_image.width = cover.width;
+      const thumbnail = cover.thumbnail;
+      if (thumbnail && cover.url.endsWith('.webp') && thumbnail.url === cover.url.slice(0, -5) + '-thumb.webp'
+          && Number.isSafeInteger(thumbnail.width) && thumbnail.width > 0 && thumbnail.width <= coverThumbnailEdge && thumbnail.width < cover.width) {
+        result.cover_image.thumbnail = { url: thumbnail.url, width: thumbnail.width };
+      }
+    }
     return result;
   });
   const input = value.capabilities;
@@ -49,6 +58,7 @@ export async function prepareCatalog() {
   try { backend = new URL(env.VITE_SUPABASE_URL); } catch { throw new Error('Configure the public production Supabase URL before building Pages.'); }
   if (backend.protocol !== 'https:' || backend.username || backend.password || ['localhost', '127.0.0.1', '[::1]'].includes(backend.hostname) || !env.VITE_SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')) throw new Error('Pages builds require a hosted HTTPS Supabase URL and public publishable key.');
   const url = new URL('/functions/v1/foreverlink-api?action=catalog.list', backend.origin);
+  const startedAt = new Date().toISOString();
   let response;
   try {
     response = await fetch(url, { headers: { apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY }, cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(20_000) });
@@ -60,7 +70,7 @@ export async function prepareCatalog() {
   try { envelope = JSON.parse(body); } catch { throw new Error('The public catalogue response is not JSON.'); }
   if (envelope.error) throw new Error('The published catalogue returned an error. No Pages release was built.');
   const catalog = sanitizeCatalog(envelope.data);
-  const snapshot = { catalog, fetchedAt: new Date().toISOString(), source: backend.origin, paths: [...publicPages, ...catalog.products.map(product => `/gifts/${product.slug}`)] };
+  const snapshot = { catalog, startedAt, fetchedAt: new Date().toISOString(), source: backend.origin, paths: [...publicPages, ...catalog.products.map(product => `/gifts/${product.slug}`)] };
   await mkdir(join(root, '.cache'), { recursive: true });
   await writeFile(join(root, '.cache/seo-catalog.json'), `${JSON.stringify(snapshot)}\n`);
   return snapshot;
@@ -86,9 +96,17 @@ export async function writeSeoResources(snapshot) {
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${snapshot.paths.map(path => `  <url><loc>${escapeXml(`${origin}${path}`)}</loc></url>`).join('\n')}\n</urlset>\n`;
   await writeFile(join(client, 'sitemap.xml'), sitemap);
   await writeFile(join(client, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /storefront-playground\nDisallow: /playgrounds/\nDisallow: /loading-preview\n\nSitemap: ${origin}/sitemap.xml\n`);
+  // Retirement can be confirmed only against the catalogue served by a newer release.
+  const coverIds = snapshot.catalog.products.flatMap(product => product.cover_image ? [product.cover_image.id] : []);
+  await writeFile(join(client, 'catalog-cover-ids.json'), `${JSON.stringify({ snapshot_at: snapshot.startedAt, cover_ids: coverIds })}\n`);
   const redirects = [
     '/how-it-works /#discover 301',
     '/how-it-works/ /#discover 301',
+    // Older catalogue rows still reference these bundled JPEG covers.
+    ...[1, 2, 3, 4, 5].map(number => {
+      const cover = `/assets/store/playground/illustration${number}`;
+      return `${cover}.jpeg ${cover}.webp 200`;
+    }),
     ...snapshot.paths.filter(path => path !== '/').map(path => `${path}/ ${path} 301`),
     // Rewrite to clean asset URLs: .html destinations trigger an external
     // Pages clean-URL redirect and would change authentication/policy URLs.
@@ -98,7 +116,7 @@ export async function writeSeoResources(snapshot) {
   ];
   await writeFile(join(client, '_redirects'), `${redirects.join('\n')}\n`);
   const privateHeaders = [...privatePages, ...privatePages.map(path => `${path}/`), '/personalise/*', '/__spa-fallback', '/__spa-fallback.html', '/404', '/404.html', '/loading-preview', '/loading-preview.html', '/storefront-playground', '/playgrounds/*', '/*.data'].map(path => `${path}\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store`);
-  await writeFile(join(client, '_headers'), `${privateHeaders.join('\n\n')}\n`);
+  await writeFile(join(client, '_headers'), `${privateHeaders.join('\n\n')}\n\n/catalog-cover-ids.json\n  X-Robots-Tag: noindex\n  Cache-Control: no-store\n`);
   await writeFile(join(client, '404.html'), '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Page Not Found | Forever Link</title><meta name="description" content="This Forever Link page is unavailable. Discover personalized digital gifts in our gift store."><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>body{margin:0;background:#fff8f0;color:#392d31;font:18px/1.6 system-ui,sans-serif}main{max-width:42rem;padding:18vh 7vw;margin:auto}h1{font-family:Georgia,serif;font-weight:400;font-size:clamp(2.5rem,7vw,4.5rem);line-height:1.1}a{color:#943b51;margin-right:1.5rem}</style></head><body><main><p>FOREVER LINK</p><h1>Page not found.</h1><p>This page may have moved, or the gift may no longer be available.</p><nav aria-label="Find your way"><a href="/gifts">Explore digital gifts</a><a href="/">Return home</a></nav></main></body></html>\n');
   // The root fallback must never expose public home metadata on private paths.
   const fallback = await readFile(join(client, '__spa-fallback.html'), 'utf8');

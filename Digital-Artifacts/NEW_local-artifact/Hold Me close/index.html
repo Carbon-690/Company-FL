@@ -10,6 +10,65 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
+
+<section id="pin-lock-screen" class="pin-lock-screen"
+         aria-labelledby="pin-title">
+
+    <div class="glass-panel hero-panel pin-panel">
+
+        <span class="eyebrow">Just For You</span>
+
+        <h1 id="pin-title">A Little Secret ♡</h1>
+
+        <p id="pin-subtitle" class="subtitle">
+            Enter your 4-digit PIN to open your gift.
+        </p>
+
+        <form id="pin-form" novalidate>
+
+            <label for="pin-input" class="pin-label">
+                YOUR SECRET CODE
+            </label>
+
+            <div id="pin-boxes" class="pin-boxes"
+                 aria-hidden="true">
+                <div class="pin-box"></div>
+                <div class="pin-box"></div>
+                <div class="pin-box"></div>
+                <div class="pin-box"></div>
+            </div>
+
+            <input
+                id="pin-input"
+                class="pin-real-input"
+                type="password"
+                inputmode="numeric"
+                maxlength="4"
+                autocomplete="off"
+                aria-label="Four digit PIN"
+                required
+            >
+
+            <p id="pin-error" class="pin-error"
+               role="status" aria-live="polite"></p>
+
+            <button id="pin-unlock-btn"
+                    class="primary-cta pin-unlock-btn"
+                    type="submit">
+                Unlock Gift ♡
+            </button>
+
+        </form>
+
+        <p id="pin-hint" class="pin-hint">
+            Made with love
+        </p>
+
+    </div>
+</section>
+
+
     <!-- Ambient Romantic Backdrop -->
     <div class="ambient-bg">
         <div class="orb orb-1" id="orb-1"></div>
@@ -39,7 +98,7 @@
         </button>
     </nav>
 
-    <div id="gift-content">
+    <div id="gift-content" class="pin-locked" inert>
         <!-- CHAPTER 0: HERO HUG STAGE -->
         <section id="main-screen" class="snap-section">
             <!-- Waiting State -->

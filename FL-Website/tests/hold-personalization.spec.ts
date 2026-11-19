@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { setupBackendBoundary } from './helpers/backend-fixtures';
+import { tinyPng } from './helpers/photo-fixtures';
 
 const api = 'https://wbmymigalgpaictdhxhq.supabase.co/functions/v1/foreverlink-api';
 const orderId = '9ec568f1-1971-4eba-8ae1-e1ea4b2501f8';
@@ -13,7 +14,9 @@ const previewUrl = 'https://hold-me-close.example/#preview=private-owner-session
 async function selectOrder(page: Page) {
   const card = page.getByRole('article').filter({ hasText: 'FL-O-HOLD123' });
   await expect(card).toBeVisible();
-  await card.getByRole('button', { name: /^(Continue|View order)( |$)/ }).click();
+  await card.getByRole('button', { name: /^View (order|draft) / }).click();
+  const resume = page.getByRole('button', { name: 'Continue personalising', exact: true });
+  if (await resume.isVisible()) await resume.click();
   await expect(page.getByRole('button', { name: 'Back to my orders', exact: true })).toBeVisible();
   return card;
 }
@@ -39,7 +42,7 @@ async function setup(page: Page, options: { version?: number; locked?: boolean; 
     if (command.action === 'personalizations.lock') { locked = true; order.fulfilment_status = 'submitted'; return json({ data: { locked: true } }); }
     if (command.action === 'uploads.delete') { uploads = uploads.filter(upload => upload.id !== command.payload.upload_id); return json({ data: { deleted: true } }); }
     if (command.action === 'uploads.prepare') return json({ data: { upload: { id: replacementId, filename: command.payload.filename, content_type: command.payload.content_type, signed_url: 'https://upload.example/private-file' } } });
-    if (command.action === 'uploads.complete') { uploads.push({ id: replacementId, filename: 'replacement.jpg', content_type: 'image/jpeg', size_bytes: 1024, status: 'ready' }); return json({ data: { ready: true } }); }
+    if (command.action === 'uploads.complete') { uploads.push({ id: replacementId, filename: 'replacement.webp', content_type: 'image/webp', size_bytes: 1024, status: 'ready' }); return json({ data: { ready: true } }); }
     if (command.action === 'gifts.prepare') {
       if (options.releaseOnPrepare) { order.released_at = now; order.hosting_active = true; order.artifact_available = true; }
       return options.failPrepare ? json({ error: { message: 'Your gift could not be prepared. Try again.' } }, 503) : json({ data: { prepared: true, released: Boolean(order.released_at), viewable: order.artifact_available } });
@@ -50,7 +53,7 @@ async function setup(page: Page, options: { version?: number; locked?: boolean; 
     if (command.action === 'reviews.eligibility') return json({ data: { reviews: [], orders: [] } });
     return route.fallback();
   });
-  await page.route('https://upload.example/**', route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' } }));
+  await page.route('https://upload.example/**', route => route.fulfill({ status: route.request().method() === 'OPTIONS' ? 204 : 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'PUT, OPTIONS' } }));
   await page.goto('/account#orders');
   const card = await selectOrder(page);
   return { card, commands };
@@ -58,9 +61,9 @@ async function setup(page: Page, options: { version?: number; locked?: boolean; 
 
 test('Hold schema 2 saves the letter, optional finale and exactly three ordered photo slots', async ({ page }, testInfo) => {
   const { card, commands } = await setup(page);
-  await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toBeDisabled();
-  await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toBeDisabled();
-  await card.getByText('Edit personalization', { exact: true }).click();
+  await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Edit details', exact: true }).click();
   await expect(card.getByLabel('Your letter', { exact: true })).toHaveAttribute('maxlength', '10000');
   await card.getByLabel('Final message (optional)', { exact: true }).fill('One more hug, whenever you need it.');
   await expect(card.getByLabel('Final message (optional)', { exact: true })).toHaveAttribute('maxlength', '1000');
@@ -74,8 +77,8 @@ test('Hold schema 2 saves the letter, optional finale and exactly three ordered 
   await expect(third).toContainText('memory-3.jpg');
   await card.getByRole('checkbox').check();
   await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeDisabled();
-  await second.getByLabel('Upload photo 2', { exact: true }).setInputFiles({ name: 'replacement.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('fixture image') });
-  await expect(second).toContainText('replacement.jpg');
+  await second.getByLabel('Upload photo 2', { exact: true }).setInputFiles({ name: 'replacement.png', mimeType: 'image/png', buffer: tinyPng() });
+  await expect(second).toContainText('replacement.webp');
   await third.getByRole('button', { name: 'Move photo 3 earlier', exact: true }).click();
   await expect(second).toContainText('memory-3.jpg');
   await card.getByText('Unused private uploads (1)', { exact: true }).click();
@@ -91,7 +94,7 @@ test('Hold schema 2 saves the letter, optional finale and exactly three ordered 
   await card.getByRole('button', { name: 'Lock reviewed content' }).click();
   await expect(card).toContainText('Your reviewed content is locked.');
   expect(commands.some(command => command.action === 'gifts.prepare')).toBe(false);
-  await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toHaveCount(0);
   await expect(first).toContainText('memory-1.jpg');
 });
 

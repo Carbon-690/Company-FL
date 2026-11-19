@@ -16,7 +16,7 @@ const positional = args.filter(value => value !== '--skip-build');
 if (positional.length > 1 || positional.some(value => value.startsWith('--'))) throw new Error('Usage: npm run package:website -- [OUTPUT_DIRECTORY] [--skip-build]');
 const output = resolve(positional[0] || '/tmp/foreverlink-website-pages');
 const zip = `${output}.zip`, manifest = `${output}.manifest.json`;
-const publicExtensions = new Set(['.data', '.xml', '.html', '.js', '.css', '.json', '.svg', '.ico', '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.mp4', '.webm']);
+const publicExtensions = new Set(['.data', '.xml', '.html', '.js', '.css', '.json', '.svg', '.ico', '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.mp4', '.webm', '.wasm']);
 const publishedProductDocuments = new Set();
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const run = (command, argv, options = {}) => new Promise((resolveRun, reject) => {
@@ -63,7 +63,7 @@ for (const match of sitemap.matchAll(/<loc>https:\/\/foreverlink\.online\/gifts\
 const files = await collect(client);
 const index = await readFile(join(client, 'index.html'), 'utf8');
 if (!index.includes('\"ssr\":false') || !/<h1[\s>]/.test(index) || files.includes('_worker.js')) throw new Error('Expected a prerendered Pages build with public content and no server.');
-for (const path of ['sitemap.xml', 'robots.txt', '_headers', '_redirects', '404.html', '__spa-fallback.html', 'gifts.html']) if (!files.includes(path)) throw new Error(`Missing required Pages SEO resource: ${path}`);
+for (const path of ['sitemap.xml', 'robots.txt', '_headers', '_redirects', '404.html', '__spa-fallback.html', 'gifts.html', 'catalog-cover-ids.json']) if (!files.includes(path)) throw new Error(`Missing required Pages resource: ${path}`);
 const redirects = await readFile(join(client, '_redirects'), 'utf8');
 if (/^\/\*\s/m.test(redirects)) throw new Error('A global SPA rewrite would override prerendered public pages.');
 const hashes = {};

@@ -36,3 +36,12 @@ test('unknown prices cannot turn into free offers and nested cover data stays pu
   assert.equal(catalog.products[0].currency, null);
   assert.deepEqual(catalog.products[0].cover_image, { id: 'cover', url: product.image_url, alt: 'Gift cover' });
 });
+
+test('the public snapshot retains only valid responsive cover metadata', () => {
+  const cover = { id: 'cover', url: product.image_url, alt: 'Gift cover', width: 960 };
+  const thumbnail = { url: '/assets/store/gift-1-thumb.webp', width: 480 };
+  const snapshot = thumb => sanitizeCatalog({ products: [{ ...product, cover_image: { ...cover, thumbnail: thumb } }], capabilities }).products[0].cover_image;
+  assert.deepEqual(snapshot({ ...thumbnail, private_path: 'excluded' }), { ...cover, thumbnail });
+  assert.deepEqual(snapshot({ ...thumbnail, width: 961 }), cover);
+  assert.deepEqual(snapshot({ ...thumbnail, url: 'https://other.example/test.webp' }), cover);
+});

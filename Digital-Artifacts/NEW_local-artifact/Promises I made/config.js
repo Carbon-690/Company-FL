@@ -1,6 +1,9 @@
 export const GIFT_DATA = {
   recipient: 'My Love',
   sender: 'Forever Yours',
+
+  // PIN LOCK SETTINGS
+  pin: '1432',
   catSound: 'asset/cat.mp3',
   catQuips: [
     'Catch me if you can!',

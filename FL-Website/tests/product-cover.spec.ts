@@ -1,21 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { BackendProduct } from '../app/lib/backend';
+import { tinyPng } from './helpers/photo-fixtures';
 
 const host = 'https://wbmymigalgpaictdhxhq.supabase.co';
 const now = '2026-11-11T10:00:00Z';
 const user = { id: '97b21306-6955-419e-93d5-779970e3810a', email: 'admin@example.com', email_confirmed_at: now, is_anonymous: false, aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: {}, created_at: now };
-type Image = { id: string; url: string; alt: string };
+type Image = NonNullable<BackendProduct['cover_image']>;
 type Product = BackendProduct;
 type Command = { action: string; payload: Record<string, unknown> };
-type Upload = { id: string; filename: string; content_type: string; size_bytes: number; signed_url: string; attempts: number; finished?: boolean; body?: Buffer };
-type Boundary = { calls: Command[]; products: Product[]; uploads: Upload[]; pendingDeletions: { product_id: string; id: string; filename: string }[]; cleaned: string[]; pageErrors: string[]; unsupported: string[]; failNextAction?: string };
+type Upload = { id: string; filename: string; content_type: string; size_bytes: number; signed_url: string; width: number; thumbnail?: Upload; attempts: number; finished?: boolean; body?: Buffer };
+type Boundary = { calls: Command[]; products: Product[]; uploads: Upload[]; pendingDeletions: { product_id: string; id: string; filename: string; retired_at?: string }[]; cleaned: string[]; pageErrors: string[]; unsupported: string[]; failNextAction?: string };
 const boundaries = new WeakMap<Page, Boundary>();
-const imageUrl = (id: string) => `${host}/storage/v1/object/public/catalog-media/${id}.png`;
-const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV1sAAAAASUVORK5CYII=', 'base64');
-const file = (name = 'new-memories.png') => ({ name, mimeType: 'image/png', buffer: png });
+const imageUrl = (id: string) => `${host}/storage/v1/object/public/catalog-media/${id}.${id.startsWith('uploaded-') ? 'webp' : 'png'}`;
+const file = (wide = false) => ({ name: 'new-memories.png', mimeType: 'image/png', buffer: wide ? tinyPng(255, 60, 80, 1200, 800) : tinyPng() });
 
 /** Mock external Auth, Edge API and Storage only; exercise the real React UI. */
-async function boundary(page: Page, { loseFirstUploadResponse = false, hideBeforeDeleteFailure = false } = {}) {
+async function boundary(page: Page, { loseFirstUploadResponse = false, hideBeforeDeleteFailure = false, failFirstThumbnail = false } = {}) {
   const product = (id: string, title: string, slug: string, images: Image[]): Product => ({ id, title, slug, cover_image: images[0] || null, image_url: images[0]?.url || '', image_alt: images[0]?.alt || '', demo_url: `https://${slug}.foreverlink.online/`, personalization_description: 'Your memories, photos and a personal letter.', kind: 'paid', price_minor: 6900, currency: 'INR', published: true, template_key: slug, template_version: 2, hosting_months: 6, categories: ['Love'], tagline: `A thoughtful ${title} gift.`, feature_badges: [{ label: 'Photos', icon: 'Photos' }] });
   const state: Boundary = {
     calls: [], uploads: [], pendingDeletions: [], cleaned: [], pageErrors: [], unsupported: [],
@@ -47,16 +47,23 @@ async function boundary(page: Page, { loseFirstUploadResponse = false, hideBefor
     if (url.pathname === '/auth/v1/user') return json(user);
     if (url.pathname === '/rest/v1/profiles') return json({ id: user.id, username: 'fl_admin', display_name: 'Admin', whatsapp_number: null });
     if (url.pathname.startsWith('/storage/v1/object/upload/sign/catalog-media/')) {
-      const upload = state.uploads.find(item => item.signed_url === request.url());
+      const upload = state.uploads.flatMap(item => item.thumbnail ? [item, item.thumbnail] : [item]).find(item => item.signed_url === request.url());
       if (!upload || request.method() !== 'PUT') return unsupported(`Unexpected signed upload: ${request.method()} ${url.pathname}`);
       upload.attempts += 1;
       upload.body = request.postDataBuffer() || undefined;
-      if (request.headers()['content-type'] !== upload.content_type || upload.body?.length !== upload.size_bytes) return unsupported('Storage did not receive the prepared file bytes and content type.');
+      if (request.headers()['content-type'] !== 'image/webp' || upload.body?.length !== upload.size_bytes || upload.body?.toString('ascii', 8, 12) !== 'WEBP') return unsupported('Storage did not receive the prepared WebP bytes.');
+      if (failFirstThumbnail && upload.id.endsWith('-thumb') && upload.attempts === 1) return json({ error: 'Connection lost' }, 503);
       if (loseFirstUploadResponse && upload.attempts === 1) return route.abort('failed');
       if (loseFirstUploadResponse && upload.attempts > 1) return json({ statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }, 400);
-      return json({ Key: `catalog-media/${upload.id}.png` });
+      return json({ Key: `catalog-media/${upload.id}.webp` });
+    }
+    if (url.pathname.startsWith('/storage/v1/object/public/foreverlink-catalog/')) {
+      return route.fulfill({ headers, contentType: 'image/png', body: tinyPng() });
     }
     if (url.pathname.startsWith('/storage/v1/object/public/catalog-media/')) {
+      const stored = state.uploads.flatMap(item => item.thumbnail ? [item, item.thumbnail] : [item])
+        .find(item => imageUrl(item.id) === request.url());
+      if (stored?.body && !url.pathname.endsWith('.png')) return route.fulfill({ headers, contentType: 'image/webp', body: stored.body });
       const melody = url.pathname.includes('melody');
       return route.fulfill({ headers, contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${melody ? '#f8dda9' : '#edbec8'}"/><circle cx="300" cy="235" r="115" fill="${melody ? '#507c6a' : '#bc4564'}"/><text x="300" y="430" text-anchor="middle" font-size="35" fill="#352c2c">${melody ? 'Our favourite song' : 'Our favourite memories'}</text></svg>` });
     }
@@ -74,20 +81,23 @@ async function boundary(page: Page, { loseFirstUploadResponse = false, hideBefor
     if (action === 'admin.overview') return data({ products: state.products, orders: [], tickets: [], support_requests: [], jobs: [], payments: [], settings: { busy_period: false } });
     const current = state.products.find(item => item.id === payload.product_id);
     if (!current) return unsupported(`${action}: unknown product`);
-    if (action === 'admin.catalog.media.pending') return data({ deletions: state.pendingDeletions.filter(item => item.product_id === current.id).map(({ id, filename }) => ({ id, filename })), pending_upload: state.uploads.find(item => !item.finished) || null });
+    if (action === 'admin.catalog.media.pending') return data({ deletions: state.pendingDeletions.filter(item => item.product_id === current.id), pending_upload: state.uploads.find(item => !item.finished) || null });
     if (action === 'admin.catalog.media.prepare') {
-      if (typeof payload.filename !== 'string' || typeof payload.content_type !== 'string' || typeof payload.size_bytes !== 'number') return unsupported('Invalid upload preparation metadata.');
+      if (typeof payload.filename !== 'string' || payload.content_type !== 'image/webp' || typeof payload.size_bytes !== 'number' || typeof payload.width !== 'number') return unsupported('Invalid WebP preparation metadata.');
       const id = `uploaded-${state.uploads.length + 1}`;
-      const upload = { id, filename: payload.filename, content_type: payload.content_type, size_bytes: payload.size_bytes, signed_url: `${host}/storage/v1/object/upload/sign/catalog-media/${id}?token=fixture`, attempts: 0 };
+      const upload: Upload = { id, filename: payload.filename, content_type: payload.content_type, size_bytes: payload.size_bytes, width: payload.width, signed_url: `${host}/storage/v1/object/upload/sign/catalog-media/${id}?token=fixture`, attempts: 0 };
+      const thumbnail = payload.thumbnail as { width: number; size_bytes: number } | undefined;
+      if (thumbnail) upload.thumbnail = { ...upload, ...thumbnail, id: `${id}-thumb`, signed_url: upload.signed_url.replace(id, `${id}-thumb`) };
       state.uploads.push(upload);
-      return data({ upload });
+      return data({ upload, thumbnail: upload.thumbnail });
     }
     if (action === 'admin.catalog.media.complete') {
       const upload = state.uploads.find(item => item.id === payload.upload_id);
-      if (!upload?.body) return unsupported('Upload was completed before Storage received the file.');
+      if (!upload?.body || (upload.thumbnail && !upload.thumbnail.body)) return unsupported('Upload was completed before Storage received the files.');
       upload.finished = true;
-      if (current.cover_image) state.cleaned.push(current.cover_image.id);
-      current.cover_image = { id: upload.id, url: imageUrl(upload.id), alt: upload.filename };
+      if (current.cover_image) state.pendingDeletions.push({ product_id: current.id, id: current.cover_image.id, filename: 'old-cover.png', retired_at: now });
+      current.cover_image = { id: upload.id, url: imageUrl(upload.id), alt: upload.filename, width: upload.width,
+        ...(upload.thumbnail ? { thumbnail: { url: imageUrl(upload.thumbnail.id), width: upload.thumbnail.width } } : {}) };
       current.image_url = current.cover_image.url; current.image_alt = current.cover_image.alt;
       return data({ product: current });
     }
@@ -150,11 +160,14 @@ test('admin replaces one cover and edits its description without losing unsaved 
   const input = editor.getByLabel('Replace cover image', { exact: true });
   await expect(input).not.toHaveAttribute('multiple');
   await expect(editor.locator('img')).toHaveCount(1);
-  await input.setInputFiles(file());
+  await input.setInputFiles(file(true));
   await expect(editor.locator('img')).toHaveCount(1);
-  await expect(editor.locator('img')).toHaveAttribute('src', imageUrl('uploaded-1'));
-  expect(state.cleaned).toEqual(['valentine-cover']);
-  expect(state.uploads[0].body?.equals(png)).toBe(true);
+  await expect(editor.locator('img')).toHaveAttribute('src', imageUrl('uploaded-1-thumb'));
+  expect(state.pendingDeletions.map(item => item.id)).toEqual(['valentine-cover']);
+  expect(state.cleaned).toEqual([]);
+  expect(state.uploads[0].width).toBe(960);
+  expect(state.uploads[0].thumbnail?.width).toBe(480);
+  expect(state.uploads[0].filename).toBe('new-memories.webp');
   await editor.getByLabel('Cover image description', { exact: true }).fill('Our new Valentine cover');
   await editor.getByRole('button', { name: 'Save description', exact: true }).click();
   await expect(editor.locator('img')).toHaveAttribute('alt', 'Our new Valentine cover');
@@ -169,6 +182,11 @@ test('admin replaces one cover and edits its description without losing unsaved 
   await expect(saved.getByLabel('Cover image description', { exact: true })).toHaveValue('Our new Valentine cover');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await saved.screenshot({ path: `/tmp/product-cover-admin-${isMobile ? 'mobile' : 'desktop'}.png` });
+  await page.goto('/gifts');
+  const card = page.getByRole('link', { name: 'View Our Valentine draft', exact: true });
+  await expect.poll(() => card.locator('img').evaluate((image: HTMLImageElement) => image.currentSrc)).toBe(imageUrl('uploaded-1-thumb'));
+  await card.click();
+  await expect(page.getByRole('tabpanel').locator('img')).toHaveAttribute('src', imageUrl('uploaded-1'));
 });
 
 test('invalid uploads and failed removal preserve the current cover', async ({ page }) => {
@@ -200,6 +218,19 @@ test('lost upload responses can be retried without creating a second cover', asy
   await expect(editor.locator('img')).toHaveAttribute('src', imageUrl('uploaded-1'));
   expect(state.uploads).toHaveLength(1);
   expect(state.uploads[0].attempts).toBe(2);
+});
+
+test('a failed storefront thumbnail upload leaves the old cover visible and retries only the missing file', async ({ page }) => {
+  const state = await boundary(page, { failFirstThumbnail: true });
+  const editor = await openEditor(page);
+  await editor.getByLabel('Replace cover image', { exact: true }).setInputFiles(file(true));
+  await expect(editor.getByRole('alert')).toBeVisible();
+  await expect(editor.locator('img')).toHaveAttribute('src', imageUrl('valentine-cover'));
+  expect(state.calls.some(call => call.action === 'admin.catalog.media.complete')).toBe(false);
+  await editor.getByRole('button', { name: 'Retry upload', exact: true }).click();
+  await expect(editor.locator('img')).toHaveAttribute('src', imageUrl('uploaded-1-thumb'));
+  expect(state.uploads[0].attempts).toBe(1);
+  expect(state.uploads[0].thumbnail?.attempts).toBe(2);
 });
 
 test('stored-file cleanup can be resumed after refresh', async ({ page }) => {
@@ -308,7 +339,7 @@ test('an unfinished upload can be discarded after the editor reloads', async ({ 
   await expect(editor.getByRole('alert')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Edit gift Valentine Edition', exact: true }).click();
-  await page.getByRole('button', { name: 'Discard unfinished upload: new-memories.png', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard unfinished upload: new-memories.webp', exact: true }).click();
   await expect(page.getByLabel('Replace cover image', { exact: true })).toBeEnabled();
   await expect(page.getByRole('article', { name: 'Valentine Edition', exact: true }).locator('img')).toHaveAttribute('src', imageUrl('valentine-cover'));
 });

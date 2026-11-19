@@ -38,7 +38,9 @@ export async function migrateCatalogArtwork({ base, serviceKey, actor, readAsset
     }
     const { deletions } = await rpc('admin.catalog.media.pending', { product_id: product.id });
     for (const image of deletions) {
+      if (image.retired_at) continue;
       const removal = await rpc('admin.catalog.media.delete', { product_id: product.id, upload_id: image.id });
+      if (removal.retained) continue;
       await storage.remove(removal.paths || []);
       await rpc('admin.catalog.media.deleted', { product_id: product.id, upload_id: image.id });
     }

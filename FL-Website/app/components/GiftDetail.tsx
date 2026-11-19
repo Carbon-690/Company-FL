@@ -118,7 +118,7 @@ export function GiftDetail({ gift: initialGift }: { gift: Gift }) {
             tabs[next]?.click();
           }}>
             <button id={`${gift.id}-preview-artwork`} type="button" role="tab" aria-label="Artwork" aria-selected={selectedPreview === 'artwork'} aria-controls={`${gift.id}-preview-panel`} tabIndex={selectedPreview === 'artwork' ? 0 : -1} onClick={() => setSelectedPreview('artwork')}>
-              <span className={styles.artworkThumbnail}>{coverImage ? <img src={coverImage} alt="" width="44" height="54" /> : <PhotoIcon />}</span>
+              <span className={styles.artworkThumbnail}>{coverImage ? <img src={gift.cover?.thumbnail?.url || coverImage} alt="" width="44" height="54" loading="lazy" /> : <PhotoIcon />}</span>
             </button>
             <button id={`${gift.id}-preview-experience`} type="button" role="tab" aria-label="The experience" aria-selected={selectedPreview === 'experience'} aria-controls={`${gift.id}-preview-panel`} tabIndex={selectedPreview === 'experience' ? 0 : -1} onClick={() => setSelectedPreview('experience')}>
               <span className={styles.playThumbnail}><PlayIcon /></span>

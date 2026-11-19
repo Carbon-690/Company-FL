@@ -1,6 +1,6 @@
 import type { ProductLabel } from '../data/product-labels';
 
-export type ProductImage = { id: string; url: string; alt: string };
+export type ProductImage = { id: string; url: string; alt: string; width?: number; thumbnail?: { url: string; width: number } };
 export type BackendProduct = {
   id: string; slug: string; title: string; kind: 'paid' | 'free';
   price_minor: number | null; currency: string | null; published: boolean; template_key: string;

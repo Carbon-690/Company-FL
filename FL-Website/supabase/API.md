@@ -32,6 +32,8 @@ Version 1 personalization accepts `recipient`, `sender`, `message`, `photos` (up
 
 The API accepts JPEG/PNG/WebP up to 10 MiB, MP3/M4A up to 20 MiB, MP4 video up to 30 MiB and PDF up to 10 MiB. Order upload reservations are bounded by 20 objects/120 MiB, including pending cleanup reservations. Upload capabilities expire after two hours; private reads expire after 60 seconds. PINs contain 6–12 digits and use salted PBKDF2-SHA256 with 600,000 iterations. Never log raw PINs or transfer/guest capabilities.
 
+The website converts new gift photos to private WebP files with a longest edge of up to 1600 px before uploading them. JPEG and PNG remain readable and eligible for upload through the existing API for earlier clients and saved drafts.
+
 ## Administrator actions
 
 Every command checks live database membership; hiding a UI control is not authorization.
@@ -42,6 +44,8 @@ Every command checks live database membership; hiding a UI control is not author
 | `admin.catalog.create` | Required `{title,slug,template_key}` with optional metadata, `price_minor` (default 0), `currency:'INR'`, `hosting_months` (default 6 for paid gifts), and `template_version` (default 2). Returns `{product}` with a generated ID. Creates an unpublished draft using an active supported v2 personalization template; upload artwork through the gallery actions, then publish with `admin.catalog.update`. Slugs are unique, including removed gifts. |
 | `admin.catalog.remove` | `{product_id}` returns `{removed:true,product_id}`. Idempotently archives and unpublishes the listing; it disappears from the catalogue/admin overview and cannot accept new orders or stale edits. Existing orders, personalization, delivered gifts and gallery files are preserved. Current administrator membership is required and the removal is audited. |
 | `admin.catalog.update` | `product_id` and supported public product fields: title/slug, price_minor/currency/published, template_key/version, tagline/head_description/sub_description/personalization_description, artwork/demo URLs, feature_badges, search_keywords text, categories, detail_steps, hosting_months/position. Existing IDs and order snapshots stay intact. Currency is INR; zero means free. |
+| `admin.catalog.media.prepare`, `admin.catalog.media.complete` | New cover uploads send WebP bytes with `width` and, for larger covers, `thumbnail: { width, size_bytes }`. The response provides signed destinations for both files. Completion verifies each file before publishing one cover. |
+| `admin.catalog.media.delete`, `admin.catalog.media.purge` | Delete hides a published cover and retains its stored files. Purge removes a retired cover after the live Pages catalogue manifest is newer than the retirement and excludes that cover ID. |
 | `admin.members.list`, `admin.members.lookup`, `admin.members.add` | Lookup requires exact verified `email`; appointment uses immutable `user_id`. No removal or disabling action exists. |
 | `admin.reviews.list`, `admin.reviews.feature` | Feature payload `{review_id,is_featured}`; changes are audited. New/reposted reviews start false. |
 | `admin.custom.quote` | `{ticket_id,scope,revision_terms,amount_minor,currency:'INR',hosting_months?}`; positive quote, 1–120 hosting months; a revision invalidates prior acceptance. A quote is not captured money. |

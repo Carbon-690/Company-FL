@@ -1,6 +1,181 @@
 import { GIFT_DATA } from './editMe.js';
 
 function initializeGift(CONFIG) {
+
+    // =========================================
+    // ROMANTIC PIN LOCK CONTROLLER
+    // =========================================
+
+    const pinScreen = document.getElementById('pin-lock-screen');
+    const pinForm = document.getElementById('pin-form');
+    const pinInput = document.getElementById('pin-input');
+    const pinBoxes = document.getElementById('pin-boxes');
+    const pinBoxItems = [...pinBoxes.querySelectorAll('.pin-box')];
+    const pinError = document.getElementById('pin-error');
+    const pinButton = document.getElementById('pin-unlock-btn');
+    const giftContent = document.getElementById('gift-content');
+
+    const pinConfig = CONFIG.pinLock || {};
+    const pinEnabled = pinConfig.enabled === true;
+
+    let pinBusy = false;
+    let failedAttempts = 0;
+    let cooldownUntil = 0;
+
+    function unlockGift() {
+        giftContent.classList.remove('pin-locked');
+        giftContent.removeAttribute('inert');
+
+        pinScreen.classList.add('pin-unlocking');
+
+        setTimeout(() => {
+            pinScreen.classList.add('hidden');
+            pinScreen.setAttribute('aria-hidden', 'true');
+        }, 700);
+    }
+
+    if (!pinEnabled) {
+        pinScreen.classList.add('hidden');
+        pinScreen.setAttribute('aria-hidden', 'true');
+        giftContent.classList.remove('pin-locked');
+        giftContent.removeAttribute('inert');
+    } else {
+        const correctPin = String(pinConfig.pin ?? '');
+
+        if (!/^\d{4}$/.test(correctPin)) {
+            pinError.textContent =
+                'Please configure a valid 4-digit PIN.';
+            pinInput.disabled = true;
+            pinButton.disabled = true;
+        } else {
+            document.getElementById('pin-title').textContent =
+                pinConfig.title || 'A Little Love, Locked Away';
+
+            document.getElementById('pin-subtitle').textContent =
+                pinConfig.subtitle ||
+                'Enter your secret code to unwrap your surprise.';
+
+            document.getElementById('pin-hint').textContent =
+                pinConfig.hint ||
+                'Made with love, sealed with a secret ♡';
+
+            function updatePinBoxes() {
+                const value = pinInput.value;
+
+                pinBoxItems.forEach((box, index) => {
+                    box.classList.toggle(
+                        'filled',
+                        index < value.length
+                    );
+
+                    box.classList.toggle(
+                        'active',
+                        index === value.length &&
+                        value.length < 4
+                    );
+                });
+            }
+
+            function resetPin(message) {
+                pinError.textContent = message;
+                pinBoxes.classList.remove('shake');
+
+                // Restart the shake animation
+                void pinBoxes.offsetWidth;
+                pinBoxes.classList.add('shake');
+
+                pinInput.value = '';
+                updatePinBoxes();
+
+                if (!pinInput.disabled) {
+                    pinInput.focus({ preventScroll: true });
+                }
+            }
+
+            function verifyPin() {
+                if (pinBusy || pinInput.disabled) return;
+
+                if (Date.now() < cooldownUntil) {
+                    const seconds = Math.ceil(
+                        (cooldownUntil - Date.now()) / 1000
+                    );
+
+                    pinError.textContent =
+                        `Please wait ${seconds}s before trying again.`;
+                    return;
+                }
+
+                const enteredPin = pinInput.value;
+
+                if (enteredPin.length !== 4) {
+                    pinError.textContent =
+                        'Enter all four digits, sweetheart ♡';
+                    pinInput.focus({ preventScroll: true });
+                    return;
+                }
+
+                if (enteredPin === correctPin) {
+                    pinBusy = true;
+                    pinError.textContent = 'A little love, unlocked ♥';
+                    pinButton.disabled = true;
+
+                    // Play existing click sound if available
+                    const clickAudio =
+                        document.getElementById('click-sound');
+
+                    if (clickAudio) {
+                        const result = clickAudio.play();
+                        if (result) result.catch(() => {});
+                    }
+
+                    pinBoxes.classList.add('pin-success');
+
+                    setTimeout(unlockGift, 450);
+                    return;
+                }
+
+                failedAttempts++;
+
+                if (failedAttempts >= 5) {
+                    failedAttempts = 0;
+                    cooldownUntil = Date.now() + 30000;
+
+                    resetPin(
+                        'Too many tries. Please wait 30 seconds ♡'
+                    );
+                } else {
+                    resetPin(
+                        'That little secret doesn’t match. Try again ♡'
+                    );
+                }
+            }
+
+            pinInput.addEventListener('input', () => {
+                pinInput.value = pinInput.value
+                    .replace(/\D/g, '')
+                    .slice(0, 4);
+
+                pinError.textContent = '';
+                updatePinBoxes();
+            });
+
+            pinForm.addEventListener('submit', (event) => {
+                event.preventDefault();
+                verifyPin();
+            });
+
+            pinBoxes.addEventListener('click', () => {
+                pinInput.focus({ preventScroll: true });
+            });
+
+            updatePinBoxes();
+        }
+    }
+
+    // =========================================
+    // END PIN LOCK CONTROLLER
+    // =========================================
+
     const play = audio => {
         const result = audio.play();
         if (result) result.catch(() => {});
