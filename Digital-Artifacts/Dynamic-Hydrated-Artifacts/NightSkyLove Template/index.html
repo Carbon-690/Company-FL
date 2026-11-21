@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Constellation Love</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Allura&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Spectral:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="cosmic-gesture.css">
+    <link rel="stylesheet" href="envelope.css">
+    <link rel="stylesheet" href="constellation.css">
+    <link rel="stylesheet" href="star1.css">
+    <link rel="stylesheet" href="star2.css">
+    <link rel="stylesheet" href="star3.css">
+    <link rel="stylesheet" href="star4.css">
+    <link rel="stylesheet" href="finale.css">
+
+</head>
+<body>
+
+    <section class="pin-lock" id="access-screen" aria-labelledby="access-heading">
+        <div class="pin-lock-form">
+            <span class="pin-lock-star" aria-hidden="true">✦</span>
+            <h1 id="access-heading">Opening your gift…</h1>
+            <p id="access-message" role="status"></p>
+            <form id="pin-form" hidden>
+                <label for="gift-pin">Enter the 4-digit PIN</label>
+                <input id="gift-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
+                       autocomplete="off" enterkeyhint="go" required>
+                <button id="unlock-btn" type="submit">Unlock</button>
+            </form>
+            <button id="retry-btn" type="button" hidden>Try again</button>
+        </div>
+    </section>
+    <div id="demo-label" hidden>Demo gift</div>
+    <div id="gift-content" hidden></div>
+    <template id="gift-scene">
+    <main class="scene" id="scene" hidden>
+
+        <div class="sky" id="sky">
+            <div class="sky-layer" id="sky-bg">
+                <div class="sky-orbit-container">
+                    <div class="nebula"></div>
+                    <div class="stars-layer" id="stars-back"></div>
+                    <div class="stars-layer" id="stars-mid"></div>
+                    <div class="stars-layer" id="stars-front"></div>
+                </div>
+            </div>
+
+            <div class="sky-layer" id="sky-canvas">
+                <div class="moon-wrapper" id="moon-wrapper">
+                    <svg viewBox="0 0 100 100" class="moon-svg">
+                        <path fill="var(--color-moon)" d="M 50 0 A 50 50 0 0 1 50 100 A 20 50 0 0 0 50 0 Z" />
+                    </svg>
+                </div>
+
+                <svg class="thread-layer" id="thread-layer" preserveAspectRatio="none">
+                    <line id="line-1-2" />
+                    <line id="line-2-3" />
+                    <line id="line-3-4" />
+                    <line id="line-4-5" />
+                </svg>
+
+                <div class="star-node" id="star-1" tabindex="0" role="button" aria-label="Our Story" inert>
+                    <div class="star-core"></div>
+                </div>
+
+                <div class="star-node" id="star-2" tabindex="0" role="button" aria-label="Keepsakes" inert>
+                    <div class="star-core tense"></div>
+                </div>
+
+                <div class="star-node" id="star-3" tabindex="0" role="button" aria-label="Memory Orbit" inert>
+                    <div class="star-core"></div>
+                </div>
+
+                <div class="star-node" id="star-4" tabindex="0" role="button" aria-label="Special Dates" inert>
+                    <div class="star-core"></div>
+                </div>
+
+                <div id="s4-dates-container"></div>
+
+                <div class="star-node" id="star-5" tabindex="0" role="button" aria-label="The Final Star" inert>
+                    <div class="star-core"></div>
+                    <div class="s6-halo"></div>
+                    <div class="s6-hint">Final Star</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="content-scene-finale" inert>
+            <canvas id="s6-canvas"></canvas>
+            <div id="s6-finale-ui">
+                <div class="s6-poetic-line" id="s6-text" aria-live="polite"></div>
+            </div>
+        </div>
+
+        <div class="burst-container" id="burst-container"></div>
+
+        <div class="envelope-wrapper" id="envelope-wrapper" tabindex="0" role="region" aria-label="Cosmic letter envelope. Use arrow keys or swipe to flip, then open wax seal." inert>
+            <div class="envelope-card frosted-paper" id="envelope-card">
+
+                <div class="env-face env-front">
+                    <div class="paper-noise"></div>
+                    <div class="env-stamp"><div class="stamp-inner"></div></div>
+                    <div class="env-doodles"></div>
+                    <div class="env-scribble" id="env-scribble"></div>
+
+                    <div class="notes-container" id="notes-container">
+                        <div class="note-stack-bg stack-3"></div>
+                        <div class="note-stack-bg stack-2"></div>
+                        <div class="note-stack-bg stack-1"></div>
+                    </div>
+
+                    <div class="env-flap"></div>
+                    <div class="wax-seal" id="wax-seal" tabindex="0" role="button" aria-label="Open Letter"></div>
+                </div>
+
+                <div class="env-face env-back" inert>
+                    <div class="paper-noise"></div>
+                    <div class="back-content">
+                        <p class="hw-title" id="env-recipient"></p>
+                        <div class="hw-address-block">
+                            <span class="hw-label" id="env-address-title"></span>
+                            <span class="hw-body" id="env-address-body"></span>
+                        </div>
+                        <p class="hw-sender" id="env-sender"></p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="interactive-layer" id="interactive-layer">
+            <div class="circle-container" id="circle-container" tabindex="0" role="button" aria-label="Hold to start your journey" style="--charge: 0;">
+                <div class="charge-ring"></div>
+                <div class="breathing-circle"></div>
+            </div>
+            <div class="hold-cta">Hold</div>
+        </div>
+
+        <canvas id="warp-canvas"></canvas>
+        <div id="deep-space-nebula"></div> <div id="flash-overlay-s1"></div>
+
+        <div id="content-scene-s1" inert>
+            <div class="story-card-s1" id="story-card-s1" tabindex="0">
+                <h1 class="story-title-s1" data-animate="true">💌 Our Story</h1>
+
+                <div class="cta-wrapper-s1">
+                    <button id="btn-continue-s1" class="whisper-cta-s1" disabled>Continue journey</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="content-scene-s2" inert>
+            <div id="stage-s2"></div>
+        </div>
+
+        <div id="content-scene-s3" inert>
+            <div class="s3-container">
+                <div class="s3-hologram-card" id="s3Card">
+                    <div class="s3-face s3-face-front">
+                        <h2 class="s3-question" id="c-s3-q-dynamic"> ✨👀....</h2>
+                        <button class="s3-btn-reveal" id="btnRevealS3" aria-label="What's in my Heart!!">What's in my Heart!!</button>
+                    </div>
+
+                    <div class="s3-face s3-face-back" inert>
+                        <div class="s3-memory-orbit-viewport" id="orbitViewportS3">
+                            <div class="s3-memory-orbit-track" id="orbitTrackS3"></div>
+                        </div>
+
+                        <div class="s3-orbit-ui">
+                            <div class="s3-orbit-caption" id="orbitCaptionS3"></div>
+                            <div class="s3-swipe-instruction" id="swipeInstructionS3">Swipe to explore</div>
+                            <div class="s3-orbit-progress" id="orbitProgressS3"></div>
+                            <button class="s3-btn-continue" id="btnContinueS3" aria-label="Continue to next star">Continue to next star</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="s3-lightbox" id="lightboxS3" role="dialog" aria-modal="true" aria-label="Expanded Memory View" inert>
+                <div class="s3-lightbox-backdrop" id="lightboxBackdropS3" aria-label="Close expanded view"></div>
+                <div class="s3-lightbox-content">
+                    <div class="s3-lightbox-close" id="lightboxCloseS3" tabindex="0" role="button" aria-label="Close expanded view">Close</div>
+                    <img class="s3-lightbox-image" id="lightboxImageS3" alt="">
+                    <div class="s3-lightbox-caption" id="lightboxCaptionS3"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="gesture-hint" aria-hidden="true" hidden>
+            <div class="gesture-trail"></div>
+            <div class="gesture-hand-anchor">
+                <span class="gesture-contact"></span>
+                <span class="gesture-spark">✧</span>
+                <img class="gesture-hand" src="assets/cosmic-hand.png" alt="" draggable="false">
+            </div>
+        </div>
+    </main>
+
+    </template>
+    <script type="module" src="recipient-entry.js"></script>
+</body>
+</html>
+

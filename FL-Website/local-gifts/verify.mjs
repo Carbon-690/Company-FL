@@ -120,17 +120,17 @@ try {
   assert.equal((await local('receipt', { id: mail.id })).deduplicated, true);
   pass('operator email preserves the gift draft; its receipt never delivers WhatsApp; admin records manual sending');
 
-  await api('personalizations.pin', { order_id: order.id, pin: '123456' });
+  await api('personalizations.pin', { order_id: order.id, pin: '0123' });
   assert.equal((await open(link, 'melody-secret')).value.data.pin_required, true);
-  assert.equal((await open(link, 'melody-secret', '111111')).status, 401);
-  assert.equal((await open(link, 'melody-secret', '123456')).status, 200);
+  assert.equal((await open(link, 'melody-secret', '1111')).status, 401);
+  assert.equal((await open(link, 'melody-secret', '0123')).status, 200);
   assert.equal((await api('gifts.link', { order_id: order.id })).url, link);
   await api('personalizations.pin', { order_id: order.id, pin: null });
   pass('PIN enforcement and stable gift token');
 
   // Photo gift: real signed upload, Storage verification, manifest and media gate.
   const photoOrder = (await api('orders.draft', { product_id: 'xxx1', request_key: crypto.randomUUID(), delivery: { email: `photo-${Date.now()}@example.test` } })).order;
-  const bytes = await readFile(resolve(directory, '../../Digital-Artifacts/Hold Me close/assets/bear_left.jpg'));
+  const bytes = await readFile(resolve(directory, '../../Digital-Artifacts/Dynamic-Hydrated-Artifacts/Hold Me close/assets/demo-memory-1.jpg'));
   const photos = [];
   for (let i = 0; i < 5; i++) {
     const { upload } = await api('uploads.prepare', { order_id: photoOrder.id, filename: `local-photo-${i + 1}.jpg`, content_type: 'image/jpeg', size_bytes: bytes.length });

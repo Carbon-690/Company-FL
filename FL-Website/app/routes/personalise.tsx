@@ -2,7 +2,7 @@ import { LoadingIndicator, LoadingSkeleton } from '../components/LoadingSkeleton
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
-import { backendRequest, formatMoney, type BackendProduct, type OrderSummary, type PaymentSummary, type PersonalizationRecord, type PrivateUpload } from '../lib/backend';
+import { backendRequest, formatMoney, type BackendProduct, type Catalog, type OrderSummary, type PaymentSummary, type PersonalizationRecord, type PrivateUpload } from '../lib/backend';
 import { convertImage } from '../lib/image-conversion';
 import { prepareMusicFile } from '../lib/music-preparation';
 import { payForOrder, refreshPayment, type PaymentMode, type PaymentResult } from '../lib/payments.client';
@@ -31,12 +31,11 @@ export default function PersonalisePage() {
   const { catalog, error, loading } = useCatalog();
   const product = catalog?.products.find(item => item.slug === slug && item.published);
   if (loading) return <section className="personalisation-journey"><div className="landing-page"><LoadingSkeleton variant="detail" label="Finding your gift…" /></div></section>;
-  if (!product || product.template_version !== 2 || !gifts.some(gift => gift.key === product.template_key)) return <section className="personalisation-journey"><div className="landing-page"><div><h1>This gift is unavailable.</h1><p role={error ? 'alert' : 'status'}>{error || 'Please choose an available gift from our collection.'}</p><Link to="/gifts">Back to gifts</Link></div></div></section>;
-  return <Journey key={product.id} product={product} />;
+  if (!catalog || !product || product.template_version !== 2 || !gifts.some(gift => gift.key === product.template_key)) return <section className="personalisation-journey"><div className="landing-page"><div><h1>This gift is unavailable.</h1><p role={error ? 'alert' : 'status'}>{error || 'Please choose an available gift from our collection.'}</p><Link to="/gifts">Back to gifts</Link></div></div></section>;
+  return <Journey key={product.id} product={product} capabilities={catalog.capabilities} />;
 }
 
-function Journey({ product }: { product: BackendProduct }) {
-  const { catalog } = useCatalog();
+function Journey({ product, capabilities }: { product: BackendProduct; capabilities: Catalog['capabilities'] }) {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate(), location = useLocation();
   const [session, setSession] = useState<JourneySession | null>(null);
@@ -49,7 +48,7 @@ function Journey({ product }: { product: BackendProduct }) {
   const [loginOpen, setLoginOpen] = useState(false), [helpOpen, setHelpOpen] = useState(false), [giftUrl, setGiftUrl] = useState(''), [managementUrl, setManagementUrl] = useState('');
   const [receiptBusy, setReceiptBusy] = useState(false);
   const receiptInFlight = useRef(false), automaticReceiptAttempts = useRef(new Set<string>());
-  const availability = { email: catalog?.capabilities.delivery_channels?.email === true, whatsapp: false };
+  const availability = { email: capabilities.delivery_channels?.email === true, whatsapp: capabilities.delivery_channels?.whatsapp === true };
 
   const change = useCallback((value: JourneySession | ((current: JourneySession) => JourneySession)) => {
     const updated = typeof value === 'function' ? value(latest.current!) : value;
@@ -216,7 +215,9 @@ function Journey({ product }: { product: BackendProduct }) {
       const id = `local-${crypto.randomUUID()}`;
       const current = latest.current!, draft = { ...current.draft };
       if (music) { draft.musicIds = [...draft.musicIds]; draft.musicNames = [...draft.musicNames]; draft.musicIds[index] = id; draft.musicNames[index] = prepared.name; }
-      else { draft.photos = Array.from({ length: gifts.find(gift => gift.key === draft.giftKey)!.photoCount }, (_, slot) => slot === index ? id : draft.photos[slot] || ''); }
+      else if (draft.giftKey === 'night-sky-love') {
+        draft.photos = [...draft.photos.filter((photo, slot) => photo && slot !== index), id];
+      } else { draft.photos = Array.from({ length: gifts.find(gift => gift.key === draft.giftKey)!.photoCount }, (_, slot) => slot === index ? id : draft.photos[slot] || ''); }
       const selected = new Set([...draft.photos, ...draft.musicIds]);
       const next = { ...current, draft, files: Object.fromEntries(Object.entries({ ...current.files, [id]: prepared }).filter(([key]) => selected.has(key))) };
       // Commit only once the actual bytes have been saved on this device.
@@ -238,9 +239,9 @@ function Journey({ product }: { product: BackendProduct }) {
       if (Object.keys(personalErrors).length || Object.keys(deliveryErrors).length) { await go(Object.keys(personalErrors).length ? 'personalisation' : 'delivery'); setErrors({ ...personalErrors, ...deliveryErrors }); return; }
     }
     if (current.draft.kind === 'free' && !user) { setLoginOpen(true); return; }
-    if (current.draft.kind === 'free' && catalog?.capabilities.free_claims_enabled !== true) { setError('Free gifts are temporarily unavailable. Please check back soon.'); return; }
-    if (current.draft.kind === 'paid' && catalog?.capabilities.payments_enabled !== true) { setError('Payments are temporarily unavailable. Your draft is saved.'); return; }
-    if (!user && catalog?.capabilities.guest_checkout_enabled !== true) { setError('Guest checkout is temporarily unavailable. Sign in to continue.'); setLoginOpen(true); return; }
+    if (current.draft.kind === 'free' && capabilities.free_claims_enabled !== true) { setError('Free gifts are temporarily unavailable. Please check back soon.'); return; }
+    if (current.draft.kind === 'paid' && capabilities.payments_enabled !== true) { setError('Payments are temporarily unavailable. Your draft is saved.'); return; }
+    if (!user && capabilities.guest_checkout_enabled !== true) { setError('Guest checkout is temporarily unavailable. Sign in to continue.'); setLoginOpen(true); return; }
     inFlight.current = true; setError(''); setBusy('Saving your gift…');
     try {
       await persist(current);
@@ -276,7 +277,7 @@ function Journey({ product }: { product: BackendProduct }) {
         if (!alive.current) return;
         setBusy('Finalising your gift…');
         await request('checkout.delivery', { order_id: current.order!.id, delivery: contacts(current.draft) }, current);
-        await request('personalizations.update', { order_id: current.order!.id, schema_version: 2, data: toPersonalizationData(current.draft), ...(current.draft.pin ? { pin: current.draft.pin } : {}) }, current);
+        await request('personalizations.update', { order_id: current.order!.id, schema_version: 2, data: toPersonalizationData(current.draft), ...(current.draft.giftKey !== 'night-sky-love' && current.draft.pin ? { pin: current.draft.pin } : {}) }, current);
         await request('personalizations.lock', { order_id: current.order!.id }, current);
         current = change({ ...current, order: { ...current.order!, personalization_locked_at: new Date().toISOString(), fulfilment_status: 'submitted' }, draft: { ...current.draft, pin: '' } });
         await persist(current);
@@ -288,7 +289,7 @@ function Journey({ product }: { product: BackendProduct }) {
         current = await resume(current); current = change({ ...current, step: 'success' }); await persist(current); if (alive.current) navigate({ search: location.search, hash: '#success' });
       } else {
         current = change({ ...current, paymentNeedsCheck: true }); await persist(current);
-        const mode = (current.payment?.provider_mode || current.order!.payment_mode === 'test' && 'test' || catalog?.capabilities.payments_mode || 'live') as PaymentMode;
+        const mode = (current.payment?.provider_mode || current.order!.payment_mode === 'test' && 'test' || capabilities.payments_mode || 'live') as PaymentMode;
         const result = await payForOrder(current.order!.id, mode, product.title, contacts(current.draft).email,
           stage => { if (alive.current) setBusy(stage === 'opening' ? 'Opening secure payment…' : 'Confirming payment…'); },
           () => { if (!alive.current) throw new Error('Return to your saved gift to continue payment.'); },
@@ -389,7 +390,7 @@ function Journey({ product }: { product: BackendProduct }) {
     {isJourney ? <>
       <div className={`journey-layout stage-${step}`}><div className="journey-main" key={step}><button type="button" className="back-link" disabled={Boolean(busy)} onClick={() => step === 'personalisation' ? void leave() : void go(step === 'delivery' ? 'personalisation' : 'delivery')}><Icon name="back" size={17} />{step === 'personalisation' ? 'Back to gift' : step === 'delivery' ? 'Back to personalisation' : 'Back to delivery'}</button><h1 id="screen-heading" tabIndex={-1}>{heading}</h1>{step !== 'delivery' && <p className="screen-description">{step === 'personalisation' ? 'Your words, your memories. Something only you could give.' : 'Check the details, then we’ll take it from here.'}</p>}
       {Object.keys(errors).length > 0 && <p id="validation-summary" tabIndex={-1} className="validation-summary" role="alert">A few little details need your attention. Check the fields below.</p>}
-      {d.kind === 'free' && catalog?.capabilities.free_claims_enabled === false && <p className="notice" role="status">Free gifts are temporarily unavailable. Your draft can still be saved.</p>}
+      {d.kind === 'free' && capabilities.free_claims_enabled === false && <p className="notice" role="status">Free gifts are temporarily unavailable. Your draft can still be saved.</p>}
       <form id="journey-form" noValidate onSubmit={event => { event.preventDefault(); if (step !== 'payment') nextStep(); }}>
         {step === 'personalisation' ? <PersonalisationStep draft={d} onChange={patchDraft} errors={errors} locked={isLocked} onPhoto={(file, index) => chooseFile(file, index, false)} onMusic={(file, index) => chooseFile(file, index, true)} photoUrls={mediaUrls} musicUrls={mediaUrls} busyMedia={Boolean(busy)} /> : step === 'delivery' ? <DeliveryStep draft={d} onChange={patchDraft} errors={errors} locked={isLocked || Boolean(busy)} availability={availability} /> : <PaymentStep draft={d} product={{ ...product, price_minor: session.order?.amount_minor ?? product.price_minor }} locked={isLocked} paymentState={pending ? 'pending' : session.payment?.status === 'failed' ? 'failed' : 'idle'} edit={go} />}
       </form>

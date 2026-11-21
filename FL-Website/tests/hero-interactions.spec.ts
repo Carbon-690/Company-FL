@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test('hero retains its original artwork movement and dissolve while scrolling', async ({ page }) => {
+test('hero retains its original artwork movement and dissolve while scrolling', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');

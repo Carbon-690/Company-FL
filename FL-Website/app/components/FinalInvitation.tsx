@@ -2,18 +2,18 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowIcon } from './icons';
 import { useInvitationStack } from './useInvitationStack';
+import { useDesktopMotion } from './desktop-motion';
 import styles from './FinalInvitation.module.css';
 
 export function FinalInvitation({ children }: { children?: ReactNode }) {
   const boundaryRef = useRef<HTMLDivElement>(null);
   const invitationRef = useRef<HTMLDivElement>(null);
-  useInvitationStack(boundaryRef);
+  const desktopMotion = useDesktopMotion();
+  useInvitationStack(boundaryRef, desktopMotion);
 
   useEffect(() => {
     const invitation = invitationRef.current;
-    if (!invitation || !('IntersectionObserver' in window)) return;
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (preference.matches) return;
+    if (!desktopMotion || !invitation || !('IntersectionObserver' in window)) return;
 
     const reveals = Array.from(invitation.querySelectorAll<HTMLElement>('[data-invitation-reveal]'));
     // Prepare every line before it enters view, then play the sequence from
@@ -38,27 +38,19 @@ export function FinalInvitation({ children }: { children?: ReactNode }) {
       animations.forEach(animation => animation.play());
     }, { rootMargin: '0px 0px -24px 0px' });
 
-    const stopMotion = () => {
-      if (!preference.matches) return;
-      started = true;
-      observer.disconnect();
-      animations.forEach(animation => animation.cancel());
-    };
     const revealFocused = () => {
       started = true;
       observer.disconnect();
       animations.forEach(animation => animation.cancel());
     };
-    preference.addEventListener('change', stopMotion);
     invitation.addEventListener('focusin', revealFocused);
     observer.observe(invitation);
     return () => {
       observer.disconnect();
-      preference.removeEventListener('change', stopMotion);
       invitation.removeEventListener('focusin', revealFocused);
       animations.forEach(animation => animation.cancel());
     };
-  }, []);
+  }, [desktopMotion]);
 
   return <div ref={boundaryRef} className={styles.boundary} data-invitation-boundary>
     <div className={styles.stack} data-invitation-stack>

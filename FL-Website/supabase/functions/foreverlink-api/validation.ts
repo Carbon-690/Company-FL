@@ -6,8 +6,11 @@ export class ApiError extends Error {
   constructor(status:number,code:string,message:string) { super(message); this.status=status; this.code=code; }
 }
 export const fail=(status:number,code:string,message:string):never=>{throw new ApiError(status,code,message);};
+export function validateGiftPin(value:unknown): asserts value is string {
+  if(typeof value!=='string'||!/^[0-9]{4}$/.test(value)) fail(400,'INVALID_REQUEST','PIN must contain exactly 4 digits.');
+}
 export const fields:Record<string,string[]>={
-  'gifts.prepare':['order_id'],'gifts.preview':['order_id'],'gifts.link':['order_id'],
+  'gifts.prepare':['order_id'],'gifts.link':['order_id'],
   'delivery.update':['order_id','delivery','request_key'],'delivery.resend':['order_id','channel','request_key'],
   'admin.delivery.consent':['order_id','evidence'],
   'admin.delivery.mark_sent':['job_id'],
@@ -110,7 +113,7 @@ export function normalize(action:string,input:Payload):Payload {
       p.personalization={recipient:text(d.recipient,'Recipient',120,false),sender:text(d.sender,'Sender',120,false),message:text(d.message,'Message',10000,false)};
     }
   }
-  if(p.pin!==undefined&&p.pin!==null&&!/^\d{6,12}$/.test(text(p.pin,'PIN',12))) fail(400,'INVALID_REQUEST','PIN must contain 6 to 12 digits.');
+  if(p.pin!==undefined&&p.pin!==null) validateGiftPin(p.pin);
   if(action==='personalizations.update') {object(p.data);if(!Number.isInteger(p.schema_version)||Number(p.schema_version)<1)fail(400,'INVALID_REQUEST','A valid personalization version is required.');}
   if(action==='uploads.prepare') {p.filename=text(p.filename,'File name',160);const mime=String(p.content_type);if(!Object.hasOwn(uploadMimes,mime)||!Number.isInteger(p.size_bytes)||Number(p.size_bytes)<1||Number(p.size_bytes)>uploadMimes[mime])fail(400,'INVALID_REQUEST','Choose a supported file within its size limit.');}
   if(action.startsWith('admin.catalog.media.')) {

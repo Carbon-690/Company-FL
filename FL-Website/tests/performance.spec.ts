@@ -1,5 +1,24 @@
 import { expect, test } from '@playwright/test';
 
+test('touch homepage uses native chapters and skips the desktop transitions', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Touch layout');
+  const motionRequests: string[] = [];
+  page.on('request', request => {
+    if (/\/[^/]*(?:gsap|ScrollTrigger)[^/]*\.js(?:\?|$)/i.test(request.url())) motionRequests.push(request.url());
+  });
+  await page.goto('/');
+  const experience = page.locator('[data-cinematic-experience]');
+  await expect(experience).toHaveAttribute('data-cinematic-ready', 'true');
+  await expect(experience).toHaveAttribute('data-motion', 'static');
+  await expect(page.locator('html')).toHaveCSS('scroll-snap-type', 'none');
+  await expect(page.locator('[data-spatial-spacer]')).toBeHidden();
+  await expect(page.locator('[data-story-scene]').last()).toHaveCSS('position', 'relative');
+  await page.getByRole('link', { name: 'Go to chapter 5: Connection' }).click();
+  await expect(page).toHaveURL(/#chapter-connection$/);
+  await expect(page.locator('#chapter-connection h2')).toBeInViewport();
+  expect(motionRequests).toEqual([]);
+});
+
 test('startup keeps the cinematic layout stable and fonts local', async ({ page }) => {
   const remoteFonts: string[] = [];
   page.on('request', request => {
@@ -22,7 +41,8 @@ test('startup keeps the cinematic layout stable and fonts local', async ({ page 
   expect(await page.locator('picture img').first().evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });
 
-test('completed cinematic scenes stay idle during later scrolling and restore on reverse', async ({ page }) => {
+test('completed cinematic scenes stay idle during later scrolling and restore on reverse', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The pinned story is a desktop enhancement.');
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
@@ -33,8 +53,8 @@ test('completed cinematic scenes stay idle during later scrolling and restore on
   });
   await page.waitForTimeout(400);
   const changes = await page.evaluate(async () => {
-    let changes = 0;
-    const observer = new MutationObserver(records => changes += records.length);
+    const changes: string[] = [];
+    const observer = new MutationObserver(records => changes.push(...records.map(record => (record.target as Element).tagName + ':' + record.attributeName)));
     const hero = document.querySelector('[data-hero-layer]')!;
     observer.observe(hero, { attributes: true, subtree: true });
     for (const scene of document.querySelectorAll('[data-story-scene]')) observer.observe(scene, { attributes: true, subtree: true });
@@ -47,7 +67,7 @@ test('completed cinematic scenes stay idle during later scrolling and restore on
     observer.disconnect();
     return changes;
   });
-  expect(changes).toBe(0);
+  expect(changes).toEqual([]);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(page.locator('[data-hero-layer]')).toHaveCSS('opacity', '1');
   await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
@@ -66,22 +86,18 @@ test('static story remains readable without JavaScript', async ({ browser, baseU
   } finally { await context.close(); }
 });
 
-test('later artwork yields to the hero and a fast scroll can request it immediately', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  let releaseHero: () => void = () => {};
-  const gate = new Promise<void>(resolve => releaseHero = resolve);
-  await page.route('**/images/hero-*.webp', async route => { await gate; await route.continue(); });
+test('mobile story loads nearby artwork and fetches a distant chapter when linked', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Touch layout');
   const chapterRequests: string[] = [];
   page.on('request', request => { if (/\/assets\/story\/scene-/.test(request.url())) chapterRequests.push(request.url()); });
-  try {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-cinematic-ready', 'true');
-    expect(chapterRequests).toEqual([]);
-    await page.evaluate(() => {
-      document.documentElement.style.scrollSnapType = 'none';
-      window.scrollTo({ top: innerHeight, behavior: 'instant' });
-    });
-    await expect.poll(() => chapterRequests.length).toBe(5);
-  } finally { releaseHero(); }
-  await expect.poll(() => page.locator('[data-story-scene] > [data-scene-art] > img').evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await page.goto('/');
+  await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-cinematic-ready', 'true');
+  const loadChapter = async (chapter: string) => {
+    await page.locator(`#chapter-${chapter}`).scrollIntoViewIfNeeded();
+    await expect.poll(() => page.locator(`#chapter-${chapter} [data-scene-art] > img`).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  };
+  await loadChapter('feeling');
+  expect(chapterRequests.some(url => url.includes('scene-05'))).toBe(false);
+  await loadChapter('connection');
+  expect(chapterRequests.some(url => url.includes('scene-05'))).toBe(true);
 });

@@ -1,0 +1,161 @@
+/* style.css */
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { background-color: var(--color-bg, #000); width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; font-family: sans-serif; color: white; }
+.scene { position: relative; width: 100%; height: 100%; user-select: none; background-color: var(--color-bg); perspective: 1000px; overflow: hidden; overflow: clip; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* PIN lock */
+.pin-lock {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    height: 100%;
+    height: 100dvh;
+    overflow: auto;
+    padding: 1.25rem;
+    background: radial-gradient(ellipse at center, var(--color-nebula, rgba(10, 20, 50, 0.12)), transparent 65%),
+        radial-gradient(ellipse at bottom, var(--color-sky-light, #020613), var(--color-sky-dark, #000));
+    text-align: center;
+    font-family: 'Spectral', Georgia, serif;
+}
+
+.pin-lock[hidden], .scene[hidden] { display: none; }
+
+.pin-lock-form {
+    width: min(100%, 19rem);
+    margin: auto;
+}
+
+.pin-lock-star {
+    display: block;
+    margin-bottom: .75rem;
+    color: var(--color-moon, #fff);
+    font-size: 1.5rem;
+    line-height: 1;
+    text-shadow: 0 0 16px var(--color-glow, #fff);
+}
+
+.pin-lock h1 {
+    margin-bottom: .5rem;
+    font: 400 clamp(2rem, 7vw, 2.75rem)/1.1 'Cormorant Garamond', Georgia, serif;
+}
+
+.pin-lock label {
+    display: block;
+    margin-bottom: 1rem;
+    color: #c2d4ec;
+    font-size: .95rem;
+}
+
+.pin-lock input, .pin-lock button {
+    min-height: 44px;
+    border: 1px solid rgba(163, 194, 255, 0.4);
+    background: rgba(163, 194, 255, 0.05);
+    color: inherit;
+    font: inherit;
+}
+
+.pin-lock input {
+    display: block;
+    width: min(100%, 10rem);
+    margin: auto;
+    padding-inline: .75rem;
+    border-radius: .625rem;
+    font-size: 1.25rem;
+    letter-spacing: .4em;
+    text-indent: .4em;
+    text-align: center;
+}
+
+.pin-lock input::placeholder { color: rgba(255, 255, 255, 0.5); }
+.pin-lock input[aria-invalid="true"] { border-color: #efb8c4; }
+
+.pin-lock-error {
+    min-height: 1.25rem;
+    margin: .4rem 0;
+    color: #efb8c4;
+    font-size: .85rem;
+}
+
+.pin-lock button {
+    padding: 0 1.55rem;
+    border-radius: 2rem;
+    background: linear-gradient(135deg, rgba(163, 194, 255, 0.2), rgba(163, 194, 255, 0.05));
+    font-size: .8rem;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.pin-lock button:enabled:hover { background: rgba(163, 194, 255, 0.22); }
+.pin-lock :disabled { opacity: .5; cursor: default; }
+
+/* --- EXISTING COSMIC BURST STYLES --- */
+.sky { position: absolute; inset: 0; background: radial-gradient(ellipse at bottom, var(--color-sky-light), var(--color-sky-dark)); opacity: 0; transform: scale(0.01); transform-origin: center center; pointer-events: none; overflow: hidden; touch-action: pinch-zoom; }
+.scene.unlocked .sky { opacity: 1; transform: scale(1); transition: opacity var(--burst-duration) ease-out, transform var(--burst-duration) cubic-bezier(0.1, 0.9, 0.2, 1); pointer-events: auto; }
+
+/* THE LIVING WORLD CANVAS (300vw x 300vh) */
+.sky-layer { position: absolute; width: 300%; height: 300%; left: -100%; top: -100%; will-change: transform; }
+.sky-orbit-container { position: absolute; top: 50%; left: 50%; width: 300vmax; height: 300vmax; transform: translate(-50%, -50%) rotate(0deg); animation: cosmic-orbit var(--orbit-duration) linear infinite; pointer-events: none; }
+@keyframes cosmic-orbit { 0% { transform: translate(-50%, -50%) rotate(0deg); } 100% { transform: translate(-50%, -50%) rotate(360deg); } }
+
+.nebula { position: absolute; inset: 0; background: radial-gradient(circle at 30% 40%, var(--color-nebula), transparent 50%), radial-gradient(circle at 70% 60%, var(--color-nebula), transparent 50%); opacity: 0.8; pointer-events: none; }
+.stars-layer { position: absolute; inset: 0; pointer-events: none; }
+.star { position: absolute; background-color: #ffffff; border-radius: 50%; box-shadow: 0 0 3px 1px rgba(255, 255, 255, 0.2); animation: twinkle linear infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 0.1; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.1); } }
+
+#sky-bg.blurred-reading { filter: blur(3px) brightness(0.85); transition: filter 2s ease; }
+
+/* LIVING MOON */
+.moon-wrapper { position: absolute; width: var(--moon-size); height: var(--moon-size); opacity: 0; pointer-events: none; animation: moon-drift 120s ease-in-out infinite alternate; }
+.scene.unlocked .moon-wrapper { opacity: 1; transition: opacity 4s ease-out 1.5s; }
+.moon-wrapper.glow { filter: brightness(1.5) drop-shadow(0 0 40px rgba(255,255,255,0.6)); }
+.moon-svg { width: 100%; height: 100%; filter: drop-shadow(0 0 15px rgba(252, 253, 254, 0.8)); }
+@keyframes moon-drift { 0% { margin-top: 0; margin-left: 0; transform: scale(1); } 100% { margin-top: 5vh; margin-left: -5vw; transform: scale(1.05); } }
+
+/* Interaction Singularity */
+.interactive-layer { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; z-index: 10; touch-action: pinch-zoom; }
+.circle-container { position: relative; width: 80px; height: 80px; cursor: pointer; display: flex; justify-content: center; align-items: center; transform: scale(calc(1 + (var(--charge) * 0.4))); transition: transform 0.1s linear, filter 0.1s linear; }
+.breathing-circle { width: 25px; height: 25px; background-color: var(--color-glow); border-radius: 50%; box-shadow: 0 0 15px 2px rgba(255, 255, 255, 0.8), 0 0 40px 10px rgba(255, 255, 255, 0.3); animation: breathe 4s ease-in-out infinite; filter: brightness(calc(1 + (var(--charge) * 1.5))); }
+.scene.charging .breathing-circle { animation-play-state: paused; }
+@keyframes breathe { 0%, 100% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(1.2); opacity: 1; box-shadow: 0 0 25px 5px rgba(255, 255, 255, 0.9), 0 0 60px 20px rgba(255, 255, 255, 0.4); } }
+.charge-ring { position: absolute; inset: -20px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.4); transform: scale(calc(0.5 + (var(--charge) * 0.5))); opacity: var(--charge); box-shadow: 0 0 20px rgba(255, 255, 255, 0.5); pointer-events: none; }
+.scene.imploding .circle-container { transform: scale(0.01) !important; filter: brightness(10) blur(2px) !important; transition: transform var(--implosion-delay) cubic-bezier(0.5, 0, 0.1, 1), filter var(--implosion-delay) ease-in !important; }
+.scene.unlocked .interactive-layer { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+/* Add inside the Interaction Singularity section, right after .scene.unlocked .interactive-layer { ... } */
+.hold-cta { position: absolute; top: calc(50% + 70px); left: 50%; transform: translateX(-50%); font-family: 'Spectral', 'Georgia', serif; font-size: 0.9rem; letter-spacing: 3px; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); pointer-events: none; transition: opacity 0.4s ease; animation: hold-pulse 2.5s infinite ease-in-out; }
+.scene.charging .hold-cta, .scene.imploding .hold-cta, .scene.unlocked .hold-cta { opacity: 0; animation: none; }
+@keyframes hold-pulse { 0%, 100% { opacity: 0.4; transform: translateX(-50%) scale(1); } 50% { opacity: 0.9; transform: translateX(-50%) scale(1.05); text-shadow: 0 0 10px rgba(255, 255, 255, 0.4); } }
+
+/* Update the Global Reduced Motion block at the bottom of the file to include .hold-cta */
+@media (prefers-reduced-motion: reduce) { 
+    .breathing-circle, .star, .sky-orbit-container, .hold-cta { animation: none !important; } 
+    .sky { transition-duration: 1s; } 
+}
+
+
+/* Burst Particles */
+.burst-container { position: absolute; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
+.burst-particle { position: absolute; top: 50%; left: 50%; background-color: #ffffff; border-radius: 50%; transform: translate(-50%, -50%) scale(1); opacity: var(--start-opacity); box-shadow: 0 0 2px rgba(255,255,255,0.8); animation: particle-fly var(--fly-duration) cubic-bezier(0.1, 0.9, 0.2, 1) forwards; }
+@keyframes particle-fly { 0% { transform: translate(-50%, -50%) scale(1); opacity: var(--start-opacity); } 100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0); opacity: 0; } }
+.shockwave-ring { position: absolute; top: 50%; left: 50%; border: 3px solid rgba(255, 255, 255, 0.8); border-radius: 50%; transform: translate(-50%, -50%) scale(0); opacity: 1; box-shadow: 0 0 30px var(--color-glow), inset 0 0 30px var(--color-glow); animation: expand-ring 1.5s cubic-bezier(0.1, 0.8, 0.2, 1) forwards; }
+@keyframes expand-ring { 0% { transform: translate(-50%, -50%) scale(0); opacity: 1; border-width: 4px; } 100% { transform: translate(-50%, -50%) scale(150vw); opacity: 0; border-width: 0px; } }
+.core-bloom { position: absolute; top: 50%; left: 50%; width: 20px; height: 20px; border-radius: 50%; background: var(--color-glow); transform: translate(-50%, -50%) scale(0); filter: blur(30px); animation: expand-bloom 3s cubic-bezier(0.1, 0.9, 0.3, 1) forwards; }
+@keyframes expand-bloom { 0% { transform: translate(-50%, -50%) scale(0); opacity: 1; } 40% { transform: translate(-50%, -50%) scale(20); opacity: 0.5; } 100% { transform: translate(-50%, -50%) scale(80); opacity: 0; } }
+
+#gift-content { width: 100%; height: 100%; }
+#access-message { margin: .75rem 0; line-height: 1.4; }
+#demo-label {
+    position: fixed;
+    z-index: 100;
+    top: max(.75rem, env(safe-area-inset-top));
+    left: max(.75rem, env(safe-area-inset-left));
+    padding: .35rem .65rem;
+    border: 1px solid #777b8d;
+    border-radius: .5rem;
+    background: #080b15;
+    color: white;
+    font-size: .875rem;
+    pointer-events: none;
+}

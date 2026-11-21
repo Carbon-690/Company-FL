@@ -4,6 +4,7 @@ import { Hero } from './Hero';
 import { RedThreadJourney } from './RedThreadJourney';
 import { useCinematicScroll } from './useCinematicScroll';
 import { useStackedTransition } from './useStackedTransition';
+import { desktopMotionQuery } from './desktop-motion';
 import styles from './CinematicExperience.module.css';
 
 export function CinematicExperience() {
@@ -14,7 +15,7 @@ export function CinematicExperience() {
   return <div ref={experience} className={styles.experience} data-cinematic-experience data-motion="static" suppressHydrationWarning>
     {/* Establish the existing pinned layout before paint, rather than moving
         the whole story during hydration. No-JS and reduced-motion stay static. */}
-    <script dangerouslySetInnerHTML={{ __html: `if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && parseFloat(getComputedStyle(document.documentElement).fontSize) <= 23 && (innerWidth <= 600 || innerHeight >= 570)) document.currentScript.parentElement.dataset.motion = 'cinematic';` }} />
+    <script dangerouslySetInnerHTML={{ __html: `if (window.matchMedia(${JSON.stringify(desktopMotionQuery)}).matches && innerHeight >= 570 && parseFloat(getComputedStyle(document.documentElement).fontSize) <= 23) document.currentScript.parentElement.dataset.motion = 'cinematic';` }} />
     <Header cinematic />
     <div className={styles.snapStops} aria-hidden="true" data-snap-stops>
       <div className={`${styles.snapStop} ${styles.heroSnap}`} />

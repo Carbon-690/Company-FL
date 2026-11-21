@@ -37,10 +37,11 @@ export async function clientLoader({ request, serverLoader }: Route.ClientLoader
   if (!catalogPage(pathname)) return { catalog: null };
   let catalog: Catalog | null;
   try { catalog = await requestCatalog(); }
-  catch {
+  catch (failure) {
     // Keep the prerendered public content readable during an API outage.
     catalog = cachedCatalog();
-    if (!catalog) return serverLoader();
+    const fallback = catalog ? catalogData(catalog, pathname) : await serverLoader();
+    return { ...fallback, catalogError: failure instanceof Error ? failure.message : 'The catalogue is temporarily unavailable.' };
   }
   return catalogData(catalog, pathname);
 }

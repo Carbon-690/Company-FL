@@ -42,11 +42,11 @@ async function auraAt(page: Page, top: number) {
   };
 }
 
-test('a single decorative aura covers the viewport without intercepting content', async ({ page }) => {
+test('a single decorative aura covers the viewport without intercepting content', async ({ page, isMobile }) => {
   await page.goto('/');
   await expect(aura(page)).toHaveCount(1);
   await expect(aura(page)).toHaveAttribute('aria-hidden', 'true');
-  await expect(aura(page)).toHaveAttribute('data-aura-motion', 'scroll');
+  await expect(aura(page)).toHaveAttribute('data-aura-motion', isMobile ? 'static' : 'scroll');
   await expect(aura(page)).toHaveCSS('position', 'fixed');
   await expect(aura(page)).toHaveCSS('pointer-events', 'none');
   const gradients = await aura(page).locator('[data-aura-blob]').evaluateAll(elements =>
@@ -63,7 +63,8 @@ test('a single decorative aura covers the viewport without intercepting content'
   expect(geometry.bottom).toBeGreaterThanOrEqual(geometry.height);
 });
 
-test('section colors blend on scroll and return to the same aura when scrolling back', async ({ page }) => {
+test('section colors blend on scroll and return to the same aura when scrolling back', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
   await expect(aura(page)).toHaveAttribute('data-aura-motion', 'scroll');
@@ -88,7 +89,8 @@ test('section colors blend on scroll and return to the same aura when scrolling 
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
-test('reduced motion holds the aura still and changing preference restores scroll blending', async ({ page }) => {
+test('reduced motion holds the aura still and changing preference restores scroll blending', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
@@ -107,7 +109,8 @@ test('reduced motion holds the aura still and changing preference restores scrol
   await expect.poll(() => auraAppearance(page)).not.toEqual(faq);
 });
 
-test('pinned chapters hold their aura before blending smoothly and reverse through the same colors', async ({ page }) => {
+test('pinned chapters hold their aura before blending smoothly and reverse through the same colors', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
@@ -153,7 +156,8 @@ test('pinned chapters hold their aura before blending smoothly and reverse throu
   expect(reversedStart.appearance).toEqual(start.appearance);
 });
 
-test('reloading and browser back restore a deep chapter with its matching aura', async ({ page }) => {
+test('reloading and browser back restore a deep chapter with its matching aura', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/#discover');

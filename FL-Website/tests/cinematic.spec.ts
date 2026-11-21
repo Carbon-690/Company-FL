@@ -34,7 +34,7 @@ test('mobile hero fills its surface and keeps every control reachable', async ({
   for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932], [496, 950]]) {
     await page.setViewportSize({ width, height });
     await page.goto('/');
-    await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
+    await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'static');
     const hero = page.locator('section[aria-labelledby="hero-title"]');
     const discover = hero.getByRole('link', { name: 'Scroll to discover Forever Link' });
     const heroBounds = await hero.boundingBox();
@@ -50,8 +50,9 @@ for (const { name, css } of [
   { name: 'fractional container widths', css: '[data-cinematic-experience] { width: calc(100% - .75px); }' },
   { name: 'page scaling', css: 'html { zoom: 1.1; }' },
 ]) {
-  test(`${name} retain the dissolve when hero content fits`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+  test(`${name} retain the dissolve when hero content fits`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'This animation is a desktop enhancement.');
+    await page.setViewportSize({ width: 1280, height: 844 });
     await page.goto('/');
     const experience = page.locator('[data-cinematic-experience]');
     await expect(experience).toHaveAttribute('data-motion', 'cinematic');
@@ -71,8 +72,9 @@ for (const { name, css } of [
   });
 }
 
-test('genuinely oversized hero content still uses readable flow', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('genuinely oversized hero content still uses readable flow', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
+  await page.setViewportSize({ width: 1280, height: 844 });
   await page.goto('/');
   const experience = page.locator('[data-cinematic-experience]');
   await expect(experience).toHaveAttribute('data-motion', 'cinematic');
@@ -83,7 +85,8 @@ test('genuinely oversized hero content still uses readable flow', async ({ page 
   await expect(experience.locator('[data-story-scene]').first()).toHaveCSS('position', 'relative');
 });
 
-test('the hero reveals one continuous first chapter without replaying it', async ({ page }) => {
+test('the hero reveals one continuous first chapter without replaying it', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   const experience = page.locator('[data-cinematic-experience]');
   await expect(experience).toHaveAttribute('data-motion', 'cinematic');
@@ -107,7 +110,8 @@ test('the hero reveals one continuous first chapter without replaying it', async
   await expect(firstHeading).toBeInViewport();
 });
 
-test('scrolling dissolves the hero into the first story scene', async ({ page }) => {
+test('scrolling dissolves the hero into the first story scene', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   const experience = page.locator('[data-cinematic-experience]');
   await expect(experience).toHaveAttribute('data-motion', 'cinematic');
@@ -126,7 +130,8 @@ test('scrolling dissolves the hero into the first story scene', async ({ page })
   await expect(copy).toHaveCSS('opacity', '1');
 });
 
-test('scrolling advances through every chapter and reverses without a blank stage', async ({ page }) => {
+test('scrolling advances through every chapter and reverses without a blank stage', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
   const journey = page.getByRole('region', { name: 'The Red Thread Journey', exact: true });
@@ -152,7 +157,8 @@ test('scrolling advances through every chapter and reverses without a blank stag
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
 
-test('chapter controls navigate and the completed story continues to the gift catalogue', async ({ page }) => {
+test('chapter controls navigate and the completed story continues to the gift catalogue', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/#discover');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
   const journey = page.getByRole('region', { name: 'The Red Thread Journey', exact: true });
@@ -169,7 +175,8 @@ test('chapter controls navigate and the completed story continues to the gift ca
   await expect(page.getByRole('heading', { name: /a little gift.*a forever feeling/i })).toBeVisible();
 });
 
-test('reduced motion exposes all chapters and changing preference resets stale animation styles', async ({ page }) => {
+test('reduced motion exposes all chapters and changing preference resets stale animation styles', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   const experience = page.locator('[data-cinematic-experience]');
   await expect(experience).toHaveAttribute('data-motion', 'cinematic');
@@ -197,7 +204,8 @@ test('reduced motion exposes all chapters and changing preference resets stale a
   await expect(journey.getByRole('heading')).toHaveCount(1);
 });
 
-test('leaving and returning to the homepage reinitializes scrolling without runtime errors', async ({ page }) => {
+test('leaving and returning to the homepage reinitializes scrolling without runtime errors', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
@@ -226,7 +234,8 @@ test('the five chapter story remains readable before JavaScript runs', async ({ 
   await context.close();
 });
 
-test('restoration retains the current chapter after reload and browser back on a discovery URL', async ({ page }) => {
+test('restoration retains the current chapter after reload and browser back on a discovery URL', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/#discover');
   const experience = page.locator('[data-cinematic-experience]');
   await expect(experience).toHaveAttribute('data-motion', 'cinematic');
@@ -252,7 +261,8 @@ test('restoration retains the current chapter after reload and browser back on a
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(deliveryPosition, 0);
 });
 
-test('hero actions leave the keyboard focus order after the hero exits', async ({ page }) => {
+test('hero actions leave the keyboard focus order after the hero exits', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   const experience = page.locator('[data-cinematic-experience]');
   await expect(experience).toHaveAttribute('data-motion', 'cinematic');

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { UserIcon } from './icons';
-import { AccountDialog } from './AccountDialog';
 import { useAuth } from '../auth/AuthProvider';
+import { useDesktopMotion } from './desktop-motion';
 import styles from './Header.module.css';
+
+const AccountDialog = lazy(() => import('./AccountDialog').then(module => ({ default: module.AccountDialog })));
 
 const links = [
   { to: '/gifts', label: 'Gift Store' },
@@ -22,6 +24,7 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
   const [accountOrigin, setAccountOrigin] = useState<'header' | 'menu'>('header');
   const [navFits, setNavFits] = useState(false);
   const [heroOverlay, setHeroOverlay] = useState(cinematic);
+  const desktopMotion = useDesktopMotion();
   const innerRef = useRef<HTMLDivElement>(null);
   const logoRef = useRef<HTMLAnchorElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -37,7 +40,7 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
   const menuMounted = menuOpen || menuExiting;
 
   useEffect(() => {
-    if (!cinematic) return;
+    if (!cinematic || !desktopMotion) return;
     let frame = 0;
     let threshold = 0;
     const experience = menuContainerRef.current?.closest<HTMLElement>('[data-cinematic-experience]');
@@ -63,7 +66,7 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', measure);
     };
-  }, [cinematic]);
+  }, [cinematic, desktopMotion]);
 
   useEffect(() => {
     if (!storefront || !menuContainerRef.current) return;
@@ -171,10 +174,10 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
   useEffect(() => { if (menuOpen) menuTriggerRef.current?.focus({ preventScroll: true }); }, [menuOpen]);
   useEffect(() => {
     if (!menuExiting) return;
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650;
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : desktopMotion ? 650 : 180;
     const timer = window.setTimeout(() => setMenuExiting(false), duration);
     return () => window.clearTimeout(timer);
-  }, [menuExiting]);
+  }, [menuExiting, desktopMotion]);
   useEffect(() => {
     const inner = innerRef.current, logo = logoRef.current, nav = navRef.current, actions = actionsRef.current;
     if (!inner || !logo || !nav || !actions) return;
@@ -251,6 +254,8 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
         </nav>
       </aside>
     </div>
-    {accountOpen && <AccountDialog onClose={() => setAccountOpen(false)} triggerRef={accountOrigin === 'header' ? accountTriggerRef : menuTriggerRef} initialView={accountOrigin === 'header' ? 'account' : 'signin'} />}
+    {accountOpen && <Suspense fallback={<p className={styles.accountPending} role="status">Opening account…</p>}>
+      <AccountDialog onClose={() => setAccountOpen(false)} triggerRef={accountOrigin === 'header' ? accountTriggerRef : menuTriggerRef} initialView={accountOrigin === 'header' ? 'account' : 'signin'} />
+    </Suspense>}
   </div>;
 }

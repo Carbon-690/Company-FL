@@ -4,6 +4,7 @@ create function pg_temp.expect_domain(statement text,label text) returns void la
 insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,is_anonymous,created_at,updated_at)
 values ('f4920000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','product-rollback@example.invalid',now(),'{"provider":"email"}','{}',false,now(),now());
 -- Fixture visibility changes are uncommitted and rolled back; deployed code identities stay intact.
+update foreverlink_private.settings set registered_free_enabled=true where singleton;
 update foreverlink_private.template_releases set enabled=false where template_key in ('promises-i-made','warm-of-kiss','melody-secret','valentine-edition') and template_version=2;
 do $$
 declare owner_id uuid:='f4920000-0000-4000-8000-000000000001'; product record; oid uuid; ids uuid[]; d jsonb; r jsonb; i integer; actual jsonb;
@@ -52,10 +53,12 @@ begin
   update foreverlink_private.template_releases set enabled=true,verified_at=now(),release_identity=case when release_identity='pending-publication' then 'product-rollback-only' else release_identity end where template_key=product.template_key and template_version=2;
   r:=public.fl_gift('gifts.prepare',owner_id,jsonb_build_object('order_id',oid));
   perform pg_temp.assert_ok((r->>'released')::boolean=(product.kind='free'),'free admission releases; unpaid gifts stay private');
-  r:=public.fl_gift('gifts.preview',owner_id,jsonb_build_object('order_id',oid,'_session_hash',encode(extensions.digest(product.template_key,'sha256'),'hex')));
-  perform pg_temp.assert_ok(r->>'url' like '%#preview=%' or r->>'url' like '%/v2/','enabled product produces owner preview');
   if product.kind='free' then
+   r:=public.fl_gift('gifts.link',owner_id,jsonb_build_object('order_id',oid));
+   perform pg_temp.assert_ok(r->>'url' ~ '#gift=[a-f0-9]{64}$','released product produces a recipient link');
    perform pg_temp.assert_ok((select expires_at=released_at+interval '24 hours' from foreverlink_private.orders where id=oid),'free product hosting is exactly 24 hours');
+  else
+   perform pg_temp.expect_domain(format('select public.fl_gift(''gifts.link'',%L,%L::jsonb)',owner_id,jsonb_build_object('order_id',oid)::text),'unpaid product cannot issue a recipient link');
   end if;
  end loop;
 end $$;

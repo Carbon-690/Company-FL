@@ -1,4 +1,4 @@
-import { fail, object, type Payload } from './validation.ts';
+import { fail, object, validateGiftPin, type Payload } from './validation.ts';
 
 type Rpc=(action:string,actor:string|null,payload?:Payload)=>Promise<any>;
 type GiftDeps={rpc:Rpc;storageBase:string;serviceKey:string;fetcher:typeof fetch};
@@ -33,11 +33,12 @@ async function verifyPin(pin:string,encoded:string) {
   let difference=0;for(let i=0;i<actual.length;i++)difference|=actual.charCodeAt(i)^match![2].charCodeAt(i);
   if(difference!==0)fail(401,'PIN_INVALID','That PIN does not match. Please try again.');
 }
-export const productTemplateKeys = ['hold-me-close','promises-i-made','warm-of-kiss','melody-secret','valentine-edition'] as const;
+export const productTemplateKeys = ['hold-me-close','promises-i-made','warm-of-kiss','melody-secret','valentine-edition','night-sky-love'] as const;
 export const supportedGiftTemplate = (key:unknown,version:unknown) => version===2&&productTemplateKeys.includes(key as typeof productTemplateKeys[number]);
 const calendarDate=(value:unknown)=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T00:00:00Z`))&&new Date(`${value}T00:00:00Z`).toISOString().slice(0,10)===value;
 function projection(result:any,session:string,api:URL) {
   authorized(result);
+  if(result.preview===true)fail(404,'GIFT_UNAVAILABLE','This gift is unavailable or access has expired.');
   if(!supportedGiftTemplate(result.template_key,result.template_version)||!Number.isFinite(Date.parse(result.expires_at))||Date.parse(result.expires_at)<=Date.now())fail(404,'GIFT_UNAVAILABLE','This gift version is unavailable.');
   const p=object(result.payload),key=result.template_key;
   const bad=()=>fail(502,'GIFT_UNAVAILABLE','Gift content is temporarily unavailable.');
@@ -46,6 +47,13 @@ function projection(result:any,session:string,api:URL) {
   const photos=()=>{if(!Array.isArray(p.photos)||(key!=='hold-me-close'&&p.photos.length!==5)||new Set(p.photos.map((x:any)=>x?.id)).size!==p.photos.length)return bad();return p.photos.map(media);};
   let payload:Record<string,unknown>;
   if(key==='warm-of-kiss')payload={photos:photos()};
+  else if(key==='night-sky-love') {
+    if(!Array.isArray(p.photos)||p.photos.length<1||p.photos.length>8||p.photos.some((photo:unknown)=>!photo)||
+       new Set(p.photos.map((photo:any)=>photo.id)).size!==p.photos.length)return bad();
+    const dates=p.dates===undefined?[]:p.dates;
+    if(!Array.isArray(dates)||dates.length>12||dates.some(date=>!calendarDate(date)||date.startsWith('0000')))return bad();
+    payload={recipient:text('recipient',120),story:text('story',4000),photos:p.photos.map(media),dates};
+  }
   else if(key==='promises-i-made') {
     if(!Array.isArray(p.promises)||p.promises.length!==5||p.promises.some((v:unknown)=>typeof v!=='string'||!v.trim()||[...v].length>1000))return bad();
     payload={recipient:text('recipient',120),promises:p.promises,photos:photos()};
@@ -63,7 +71,8 @@ function projection(result:any,session:string,api:URL) {
       payload.promise=text('promise',1000);payload.bucket_list=text('bucket_list',2000);
     }
   }
-  return {session,expires_at:result.expires_at,preview:result.preview===true,template_key:key,template_version:result.template_version,payload};
+  // Published v2 renderers expect this field when opening a recipient link.
+  return {session,expires_at:result.expires_at,preview:false,template_key:key,template_version:result.template_version,payload};
 }
 /** Recipient capabilities are separate from Supabase account JWTs. */
 export function giftService({rpc,storageBase,serviceKey,fetcher}:GiftDeps) {
@@ -76,7 +85,7 @@ export function giftService({rpc,storageBase,serviceKey,fetcher}:GiftDeps) {
       if(path.endsWith('/open')) {
         const p=await body(request,['token','pin','template_key','template_version']);const token=capability(p.token);
         if(!supportedGiftTemplate(p.template_key,p.template_version))fail(400,'INVALID_REQUEST','This gift template version is unsupported.');
-        if(p.pin!==undefined&&(typeof p.pin!=='string'||!/^\d{6,12}$/.test(p.pin)))fail(400,'INVALID_REQUEST','PIN must contain 6 to 12 digits.');
+        if(p.pin!==undefined)validateGiftPin(p.pin);
         requestedTemplate=String(p.template_key);
         const common={_share_hash:await giftHash(token),_template_key:p.template_key,_template_version:p.template_version};
         // SQL also limits the artifact independently; IP headers are not sole authority.

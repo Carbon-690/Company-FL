@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test('reviews blend from white into the aura throughout the handoff and reverse with scrolling', async ({ page }) => {
+test('reviews blend from white into the aura throughout the handoff and reverse with scrolling', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
   const reviews = page.locator('[data-reviews]');
@@ -29,7 +30,8 @@ test('reviews blend from white into the aura throughout the handoff and reverse 
 
 // The reviews section should cover a pinned, receding final scene in both
 // scroll directions; without that overlap the section transition is a cut.
-test('step five recedes behind the incoming reviews and reverses on scroll back', async ({ page }) => {
+test('step five recedes behind the incoming reviews and reverses on scroll back', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   const root = page.locator('[data-cinematic-experience]');
   const stage = page.locator('[data-story-stage]');
@@ -65,7 +67,8 @@ test('step five recedes behind the incoming reviews and reverses on scroll back'
   await expect(page.locator('[data-review-aura]')).toBeVisible();
 });
 
-test('enabling reduced motion during the transition restores normal flow', async ({ page }) => {
+test('enabling reduced motion during the transition restores normal flow', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   const root = page.locator('[data-cinematic-experience]');
   const stage = page.locator('[data-story-stage]');
@@ -94,7 +97,8 @@ test('reduced motion keeps the story and reviews in normal document flow', async
   expect(overlap).toBeGreaterThanOrEqual(-1);
 });
 
-test('a direct reviews link remains at the reviews section after initialization', async ({ page }) => {
+test('a direct reviews link remains at the reviews section after initialization', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/#reviews');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-snap-ready', 'true');
   const heading = page.getByRole('heading', { name: 'Some words stay with us.' });

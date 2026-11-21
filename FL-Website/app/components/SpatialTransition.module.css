@@ -29,7 +29,7 @@
 /* Establish identical geometry before hydration, including when a visitor
    follows a link before the motion bundle has loaded. Scripting-disabled
    browsers keep the ordinary, clear document flow. */
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+@media (scripting: enabled) and (min-width: 768px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .sequence[data-spatial-motion='pending'] .spacer { display: block; height: var(--spatial-travel); }
   .sequence[data-spatial-motion='pending'] .arrivalPin {
     position: sticky;
@@ -65,23 +65,6 @@
 .focal span { display: block; margin-bottom: 15px; color: #8a6a6e; text-transform: uppercase; letter-spacing: .28em; font: 400 10px/1.4 'DM Sans', var(--sans); }
 .focal strong { display: block; font: 400 clamp(42px, 6vw, 92px)/1 Georgia, serif; letter-spacing: -.05em; }
 .focal em { color: #d92745; font-weight: 400; }
-@media (max-width: 600px) {
-  .sequence { --spatial-travel: 155svh; }
-  .word { font-size: clamp(18px, 5vw, 28px); }
-  .picture { width: clamp(74px, 23vw, 118px); }
-  .focal { width: 80vw; }
-  .focal strong { font-size: clamp(39px, 11vw, 58px); }
-}
-/* Touch uses the same in-place arrival, with lighter decorative layers. */
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  @media (hover: none), (pointer: coarse) {
-    .item, .focal { will-change: transform, opacity; }
-    .picture { width: clamp(74px, 20vw, 140px); }
-    .picture img { filter: none; }
-    .focal { top: 50%; width: min(74vw, 600px); }
-    .focal strong { font-size: clamp(38px, 6vw, 64px); }
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .sequence[data-spatial-motion='animated'] .spacer, .sequence .transition { display: none; }
   .sequence[data-spatial-motion='animated'] .arrivalPin { position: static; perspective: none; }

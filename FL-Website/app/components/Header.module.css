@@ -165,3 +165,14 @@
 @media (max-width: 360px) {
   .sharedHeader .logo { font-size: 22px; }
 }
+.accountPending { position: fixed; z-index: 120; top: 72px; right: 16px; margin: 0; padding: 10px 16px; border-radius: 8px; background: #fff9f6; }
+@media (max-width: 767px), (hover: none), (pointer: coarse) {
+  .sharedHeader, .homeHeader.cinematicHeader { background: #fff9f6; }
+  .homeHeader.cinematicHeader, .menuLayer, .drawer { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .menuLayer { transition: opacity 180ms ease, visibility 0s 180ms; }
+  .menuLayer[data-open='true'] { transition: opacity 180ms ease, visibility 0s; }
+  .drawer { background: #fafafa; transition: transform 180ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menuLayer, .menuLayer[data-open='true'], .drawer { transition: none; }
+}

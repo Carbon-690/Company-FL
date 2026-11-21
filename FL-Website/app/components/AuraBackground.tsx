@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
+import { useDesktopMotion } from './desktop-motion';
 import styles from './AuraBackground.module.css';
 
 // Each cloud keeps its color; only its position, size and opacity change.
@@ -37,14 +38,14 @@ export function ReviewAuraBackdrop() {
 export function AuraBackground() {
   const mesh = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
+  const desktopMotion = useDesktopMotion();
 
   useEffect(() => {
     const surface = mesh.current;
-    if (!surface) return;
+    if (!surface || !desktopMotion) return;
     const clouds = [...surface.querySelectorAll<HTMLElement>('[data-aura-blob]')];
     const reviewClouds = [...document.querySelectorAll<HTMLElement>('[data-review-aura-blob]')];
     const previousClouds = clouds.map(() => ({ transform: '', opacity: '' }));
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const experience = document.querySelector<HTMLElement>('[data-cinematic-experience]');
     let stops: Stop[] = [];
     let frame = 0;
@@ -80,12 +81,10 @@ export function AuraBackground() {
       frame = 0;
       if (disposed) return;
       if (dirty) measure();
-      const auraMotion = preference.matches ? 'static' : 'scroll';
-      if (surface!.dataset.auraMotion !== auraMotion) surface!.dataset.auraMotion = auraMotion;
       let from: Atmosphere = atmospheres.hero;
       let to: Atmosphere = from;
       let progress = 0;
-      if (!preference.matches && stops.length) {
+      if (stops.length) {
         const position = Math.max(0, window.scrollY);
         let index = 0;
         while (index < stops.length - 1 && position >= stops[index + 1].at) index++;
@@ -117,18 +116,17 @@ export function AuraBackground() {
       if (!disposed && !frame) frame = window.requestAnimationFrame(draw);
     }
     function remeasure() { dirty = true; schedule(); }
-    function onScroll() { if (!preference.matches) schedule(); }
 
     // Recompute only when layout changes; scrolling reads the cached timeline.
     const resize = new ResizeObserver(remeasure);
     document.querySelectorAll('main, footer').forEach(element => resize.observe(element));
     const motion = new MutationObserver(remeasure);
     if (experience) motion.observe(experience, { attributes: true, attributeFilter: ['data-motion'] });
-    window.addEventListener('scroll', onScroll, { passive: true });
+    surface.dataset.auraMotion = 'scroll';
+    window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', remeasure, { passive: true });
     window.addEventListener('pageshow', remeasure);
     window.addEventListener('load', remeasure, true);
-    preference.addEventListener('change', remeasure);
     document.fonts.ready.then(() => { if (!disposed) remeasure(); });
     schedule();
 
@@ -137,13 +135,17 @@ export function AuraBackground() {
       window.cancelAnimationFrame(frame);
       resize.disconnect();
       motion.disconnect();
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', remeasure);
       window.removeEventListener('pageshow', remeasure);
       window.removeEventListener('load', remeasure, true);
-      preference.removeEventListener('change', remeasure);
+      surface.dataset.auraMotion = 'static';
+      [...clouds, ...reviewClouds].forEach(layer => {
+        layer.style.removeProperty('transform');
+        layer.style.removeProperty('opacity');
+      });
     };
-  }, [pathname]);
+  }, [pathname, desktopMotion]);
 
   return <div ref={mesh} className={styles.mesh} data-aura-background data-aura-motion="static" aria-hidden="true">
     {Array.from({ length: 4 }, (_, index) => <div key={index} className={styles.cloud} data-aura-blob />)}

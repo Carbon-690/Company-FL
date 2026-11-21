@@ -1,4 +1,5 @@
 import type { BackendProduct, OrderSummary, PaymentSummary } from '../../lib/backend';
+import { nightSkyLimits } from '../../lib/personalization';
 import { createDraft, gifts, type Draft, type GiftKey } from './model';
 
 export type JourneySession = {
@@ -73,9 +74,12 @@ const strings = (value: unknown, maxItems: number) => Array.isArray(value) && va
 const nullableString = (value: unknown) => value === null || typeof value === 'string';
 
 function validDraft(value: unknown): value is Draft {
-  if (!object(value) || !gifts.some(gift => gift.key === value.giftKey) || !['paid', 'free'].includes(String(value.kind))) return false;
+  if (!object(value) || !['paid', 'free'].includes(String(value.kind))) return false;
+  const gift = gifts.find(gift => gift.key === value.giftKey);
+  if (!gift) return false;
+  if (gift.key === 'night-sky-love' && (typeof value.story !== 'string' || !strings(value.specialDates, nightSkyLimits.dates))) return false;
   if (!['recipient', 'sender', 'message', 'promise', 'bucketList', 'finalMessage', 'instagram', 'pin'].every(key => typeof value[key] === 'string')) return false;
-  if (!strings(value.promises, 5) || !strings(value.photos, 5) || !strings(value.musicIds, 2) || !strings(value.musicNames, 2)) return false;
+  if (!strings(value.promises, 5) || !strings(value.photos, gift.key === 'night-sky-love' ? gift.photoCount : 5) || !strings(value.musicIds, 2) || !strings(value.musicNames, 2)) return false;
   if (!object(value.dates) || !['meeting', 'date', 'proposal'].every(key => typeof value.dates === 'object' && value.dates !== null && typeof (value.dates as Record<string, unknown>)[key] === 'string')) return false;
   if (!object(value.delivery)) return false;
   return typeof value.delivery.emailEnabled === 'boolean' && typeof value.delivery.whatsappEnabled === 'boolean' && typeof value.delivery.email === 'string' && typeof value.delivery.whatsapp === 'string';
@@ -103,11 +107,18 @@ function validSession(value: unknown): value is JourneySession {
   return Object.values(value.files).every(file => typeof File !== 'undefined' && file instanceof File);
 }
 
+function restoreJourneySession(session: JourneySession): JourneySession {
+  // A PIN is only held in the active page, including when reading an older draft.
+  const draft = { ...session.draft, pin: '' };
+  if (draft.giftKey !== 'hold-me-close' || !draft.musicIds.length) return { ...session, draft };
+  const files = { ...session.files };
+  for (const id of draft.musicIds) delete files[id];
+  return { ...session, files, draft: { ...draft, musicIds: [], musicNames: [] } };
+}
+
 export async function loadJourneySession(slug: string): Promise<JourneySession | null> {
   const value: unknown = await useDraftStore('readonly', store => store.get(slug));
-  if (!validSession(value)) return null;
-  // A PIN is only held in the active page, including when reading an older draft.
-  return { ...value, draft: { ...value.draft, pin: '' } };
+  return validSession(value) ? restoreJourneySession(value) : null;
 }
 
 export async function saveJourneySession(slug: string, session: JourneySession): Promise<void> {
@@ -149,7 +160,7 @@ export async function listJourneyDrafts(userId: string): Promise<SavedJourneyDra
         if (typeof entry.key === 'string' && validSession(value) && (!value.ownerUserId || value.ownerUserId === userId)
           && !value.order?.paid_at && !value.order?.released_at && value.payment?.status !== 'captured'
           && !/cancel|refund|delet/i.test(`${value.order?.status || ''} ${value.order?.fulfilment_status || ''}`)) {
-          drafts.push({ key: entry.key, slug: entry.key.split(':')[0], session: { ...value, draft: { ...value.draft, pin: '' } } });
+          drafts.push({ key: entry.key, slug: entry.key.split(':')[0], session: restoreJourneySession(value) });
         }
         entry.continue();
       };

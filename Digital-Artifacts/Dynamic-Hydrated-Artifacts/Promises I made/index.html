@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Promises I Made</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <section id="access-screen" class="screen pin-screen" aria-labelledby="access-heading">
+      <div class="pin-card">
+        <div class="pin-icon" aria-hidden="true">
+          <svg
+            width="25"
+            height="25"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="5" y="10" width="14" height="11" rx="2"></rect>
+            <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+            <circle cx="12" cy="15.5" r="1"></circle>
+          </svg>
+        </div>
+        <h1 id="access-heading" class="title pin-title">Opening your gift…</h1>
+        <p id="access-message" class="subtitle pin-subtitle" role="status">Checking your private gift link.</p>
+        <form id="pin-form" class="pin-form" hidden>
+          <label for="gift-pin" class="pin-label">Gift PIN</label>
+          <input
+            id="gift-pin"
+            class="pin-input"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            minlength="4"
+            maxlength="4"
+            pattern="[0-9]{4}"
+            aria-describedby="pin-hint"
+            required
+          />
+          <p id="pin-hint" class="pin-hint">Use exactly 4 digits.</p>
+          <button id="unlock-btn" class="pin-submit" type="submit">Unlock gift</button>
+        </form>
+        <button id="retry-btn" class="pin-submit" type="button" hidden>Try again</button>
+        <noscript><p>Please enable JavaScript to open this gift.</p></noscript>
+      </div>
+    </section>
+
+    <p id="demo-label" hidden>Demo gift</p>
+    <main id="gift-content" hidden></main>
+
+    <template id="gift-template">
+      <!-- Animated pastel backdrop -->
+      <canvas id="bg-canvas" aria-hidden="true"></canvas>
+      <div class="vignette-overlay" aria-hidden="true"></div>
+
+      <!-- Top Utility Bar -->
+      <header class="top-bar" id="top-bar">
+        <button id="sound-toggle" class="sound-pill" type="button" aria-label="Toggle Sound">
+          <span class="sound-dot"></span>
+          <span id="sound-label">Sound On</span>
+        </button>
+      </header>
+
+      <button id="tap-target" class="hidden" type="button" aria-label="Catch the cat">
+        <span class="cat-ring"></span>
+        <span class="cat-emoji">🐱</span>
+      </button>
+
+      <section id="game-screen" class="screen game-screen">
+        <div class="hud-card" id="hud-card">
+          <h1 class="title">Wait, <span id="dynamic-name"></span>!</h1>
+          <p class="subtitle" id="game-subtitle">
+            Catch the mischievous cat <strong>15 times</strong> to unlock your letter.
+          </p>
+
+          <div class="progress-meta">
+            <span id="cat-quip">Tap the glowing cat below</span>
+            <span id="tap-counter">0 / 15</span>
+          </div>
+          <div class="progress-container">
+            <div id="progress-bar"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACT II: WAX-SEALED ENVELOPE & CARD DECK -->
+      <section id="final-screen" class="screen hidden">
+        <div class="stage-header">
+          <h1 class="title" id="final-title">You Unlocked a Letter</h1>
+          <p class="subtitle" id="final-subtitle">Tap the gold wax seal to open it...</p>
+        </div>
+
+        <div class="scene-container" id="scene-container">
+          <div
+            class="envelope-wrapper"
+            id="the-envelope"
+            role="button"
+            tabindex="0"
+            aria-label="Open envelope"
+          >
+            <div class="envelope">
+              <div class="envelope-back"></div>
+              <div class="envelope-letter-peek">
+                <span>5 Promises Inside</span>
+              </div>
+              <div class="envelope-pocket"></div>
+              <div class="flap"></div>
+              <div class="wax-seal">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+              </div>
+              <div class="envelope-label">For <span id="envelope-recipient"></span></div>
+            </div>
+          </div>
+
+          <div class="card-stack" id="card-stack"></div>
+        </div>
+
+        <!-- ACT III: FINAL READABLE KEEPSAKE GALLERY -->
+        <div id="keepsake-gallery" class="keepsake-gallery hidden">
+          <div id="gallery-grid" class="gallery-grid"></div>
+          <div class="gallery-footer">
+            <p class="sign-off">Made with love ♡</p>
+            <button id="replay-btn" class="replay-btn" type="button">
+              Replay Experience
+            </button>
+          </div>
+        </div>
+      </section>
+    </template>
+
+    <script type="module" src="script.js"></script>
+  </body>
+</html>

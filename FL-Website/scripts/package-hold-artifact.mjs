@@ -1,9 +1,10 @@
 import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Public template files only: no customer data, environment files or credentials.
-const source=resolve(process.argv[2]||'../Digital-Artifacts/Hold Me close');
+const source=resolve(process.argv[2]||fileURLToPath(new URL('../../Digital-Artifacts/Dynamic-Hydrated-Artifacts/Hold Me close/',import.meta.url)));
 const output=resolve(process.argv[3]||'/tmp/fl-hold-me-close-pages');
 const entrypoints=['index.html','style.css','runtime-config.js','gift-loader.js','editMe.js','script.js'];
 const assets=(await readdir(join(source,'assets'))).filter(name=>/^[A-Za-z0-9_.-]+\.(?:gif|jpe?g|png|webp|mp3|m4a|woff2)$/i.test(name)).sort().map(name=>`assets/${name}`);

@@ -104,7 +104,7 @@ test('admin access is denied to a signed-in customer without the server role', a
 test('saving a reviewed checkout uses the returned order and keeps payment disabled', async ({ page }) => {
   await setup(page, { signedIn: true });
   await page.goto('/gifts/valentine-edition');
-  await page.getByRole('button', { name: 'Personalize this gift', exact: true }).click();
+  await page.getByRole('link', { name: 'Personalize this gift', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Their name').fill('Alex');
   await dialog.getByLabel('Your message', { exact: true }).fill('A little memory to keep.');

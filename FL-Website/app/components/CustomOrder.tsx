@@ -42,7 +42,7 @@ function PriceTagIcon() {
 export function CustomOrder() {
   const page = useRef<HTMLDivElement>(null);
   useCustomStudioMotion(page);
-  useDeferredArtwork(page, '[data-studio-hero] img');
+  useDeferredArtwork(page);
   const [request, setRequest] = useState<{ trigger: HTMLButtonElement | null } | null>(null);
   const [interactive, setInteractive] = useState(false);
   useEffect(() => {
@@ -86,7 +86,7 @@ export function CustomOrder() {
       <div data-studio-reveal="principle"><PriceTagIcon /><p><strong>Starting at<br />just ₹199</strong><span>Share your idea. We agree the full price before you pay.</span></p></div>
     </div>
 
-    <section className={styles.inspiration} aria-labelledby="inspiration-title" data-aura-section="discovery">
+    <section className={styles.inspiration} aria-labelledby="inspiration-title" data-aura-section="discovery" data-artwork-observe>
       <h2 id="inspiration-title" data-studio-reveal>A little inspiration.<br /><em>A lot of you.</em></h2>
       <div className={styles.ideas}>
         {inspiration.map(idea => <figure key={idea.title} data-studio-reveal="idea">

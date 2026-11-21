@@ -3,7 +3,7 @@ import { storageService } from './storage.ts';
 import { NotificationError, notificationChannels, notificationTemplate, sendNotification } from './notifications.ts';
 import { notificationWebhook } from './notification-webhooks.ts';
 import { paymentService } from './payments.ts';
-import { giftHash, giftSecret, giftService, supportedGiftTemplate } from './gifts.ts';
+import { giftService, supportedGiftTemplate } from './gifts.ts';
 type Env=Record<string,string|undefined>;
 type Deps={env:Env;fetch?:typeof fetch};
 const encoder=new TextEncoder();
@@ -153,10 +153,7 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         if(action.startsWith('payments.')) {
           result=action==='payments.begin'?await payments.begin(user,p):action==='payments.verify'?await payments.verify(user,p):await payments.status(user,p);
         } else if(action.startsWith('gifts.')) {
-          let previewSession:string|undefined;
-          if(action==='gifts.preview'){previewSession=giftSecret();p._session_hash=await giftHash(previewSession);}
           result=await rpc(action,user,p,'fl_gift');
-          if(previewSession)result={...result,url:`${result.url.replace(/#.*$/,'')}#preview=${previewSession}`};
         } else if(action.startsWith('admin.catalog.media.')) {
           if(action.endsWith('.prepare')) {
             const prepared=await rpc(action,user,{...p,_public_base:base()},'fl_catalog_media');
@@ -206,7 +203,7 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         if(code)result={...result,code};
         if(action==='catalog.list') {
           const channels=notificationChannels(env);
-          result={...result,capabilities:{payments_enabled:paymentsEnabled,...(paymentsEnabled?{payments_mode:payments.mode}:{}),guest_checkout_enabled:paymentsEnabled&&result.capabilities?.guest_checkout_enabled===true,free_claims_enabled:result.capabilities?.free_claims_enabled===true&&channels.includes('email'),artifacts_enabled:result.capabilities?.artifacts_enabled===true,delivery_channels:{email:channels.includes('email'),whatsapp:false}}};
+          result={...result,capabilities:{payments_enabled:paymentsEnabled,...(paymentsEnabled?{payments_mode:payments.mode}:{}),guest_checkout_enabled:paymentsEnabled&&result.capabilities?.guest_checkout_enabled===true,free_claims_enabled:result.capabilities?.free_claims_enabled===true&&channels.includes('email'),artifacts_enabled:result.capabilities?.artifacts_enabled===true,delivery_channels:{email:channels.includes('email'),whatsapp:channels.includes('whatsapp')}}};
         }
       }
       return Response.json({data:result},{headers});

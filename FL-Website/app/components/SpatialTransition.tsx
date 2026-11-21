@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { desktopMotionQuery } from './desktop-motion';
 import styles from './SpatialTransition.module.css';
 
 type SpatialItem = {
@@ -30,106 +31,106 @@ const items: SpatialItem[] = [
   { x: 88, y: 88, start: .08, text: 'Love' },
 ];
 
-const depthMotion = '(prefers-reduced-motion: no-preference)';
-
 export function SpatialTransition({ children }: { children: ReactNode }) {
   const sequence = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const root = sequence.current;
     if (!root) return;
+    const desktopMotion = window.matchMedia(desktopMotionQuery);
     let disposed = false;
+    let requested = false;
     let cleanup: (() => void) | undefined;
 
-    // Reserve the scroll space before router restoration runs. Waiting for
-    // the motion bundle would expand the page underneath a restored position.
-    root.dataset.spatialMotion = window.matchMedia(depthMotion).matches ? 'animated' : 'native';
-
-    void Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(([{ gsap }, { ScrollTrigger }]) => {
-      if (disposed) return;
-      gsap.registerPlugin(ScrollTrigger);
-      const media = gsap.matchMedia();
-      media.add({ motion: depthMotion, touch: '(hover: none), (pointer: coarse)' }, context => {
-        if (!context.conditions?.motion) return;
-        const touch = Boolean(context.conditions.touch);
-        // Share the desktop fade/depth arrival, without painting large blur
-        // layers on touch devices.
-        const itemBlur = touch ? 'none' : 'blur(5px)';
-        const clearBlur = touch ? 'none' : 'blur(0px)';
-        const decoration = root.querySelector<HTMLElement>('[data-spatial-transition]')!;
-        const arrival = root.querySelector<HTMLElement>('[data-spatial-arrival]')!;
-        const spacer = root.querySelector<HTMLElement>('[data-spatial-spacer]')!;
-        root.dataset.spatialMotion = 'animated';
-        const timeline = gsap.timeline({
-          // The arrival finishes exactly where its sticky holding space ends.
-          scrollTrigger: {
-            trigger: decoration,
-            start: 'top bottom',
-            // Use the real holding distance: mobile 100vh and 100svh can differ.
-            end: () => root.getBoundingClientRect().top + window.scrollY + spacer.getBoundingClientRect().height,
-            scrub: true,
-            invalidateOnRefresh: true,
-          },
-        });
-        root.querySelectorAll<HTMLElement>('[data-spatial-item]').forEach(item => {
-          const start = Number(item.dataset.spatialStart);
-          timeline.fromTo(item, { z: touch ? -700 : -850, opacity: 0, filter: itemBlur },
-            { z: 0, opacity: 1, filter: clearBlur, duration: .22, ease: 'none' }, start);
-          timeline.to(item, { z: touch ? 500 : 650, opacity: 0, filter: itemBlur, duration: .22, ease: 'none' }, start + .22);
-        });
-        const focal = root.querySelector<HTMLElement>('[data-spatial-focal]');
-        if (focal) {
-          timeline.fromTo(focal, { z: touch ? -450 : -650, opacity: 0, filter: itemBlur },
-            { z: 0, opacity: 1, filter: clearBlur, duration: .3, ease: 'none' }, .16);
-          timeline.to(focal, { z: touch ? 300 : 430, opacity: 0, filter: itemBlur, duration: .3, ease: 'none' }, .46);
-        }
-        timeline.fromTo(arrival, { z: touch ? -600 : -1400, opacity: 0, filter: touch ? 'none' : 'blur(14px)' },
-          { z: 0, opacity: 1, filter: clearBlur, duration: touch ? .45 : .7, ease: 'none' }, touch ? .55 : .3);
-
-        // Keyboard navigation and direct links should land on clear, usable
-        // content even when they skip the decorative approach.
-        const finishArrival = () => {
-          const trigger = timeline.scrollTrigger;
-          if (trigger && window.scrollY < trigger.end - 1) {
-            window.scrollTo({ top: Math.ceil(trigger.end), behavior: 'instant' });
-            ScrollTrigger.update();
+    const syncMotion = () => {
+      // Match the server's holding space before the bundle finishes loading.
+      root.dataset.spatialMotion = desktopMotion.matches ? 'animated' : 'native';
+      if (!desktopMotion.matches || requested) return;
+      requested = true;
+      void Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(([{ gsap }, { ScrollTrigger }]) => {
+        if (disposed) return;
+        gsap.registerPlugin(ScrollTrigger);
+        const media = gsap.matchMedia();
+        media.add(desktopMotionQuery, () => {
+          const itemBlur = 'blur(5px)';
+          const clearBlur = 'blur(0px)';
+          const decoration = root.querySelector<HTMLElement>('[data-spatial-transition]')!;
+          const arrival = root.querySelector<HTMLElement>('[data-spatial-arrival]')!;
+          const spacer = root.querySelector<HTMLElement>('[data-spatial-spacer]')!;
+          root.dataset.spatialMotion = 'animated';
+          const timeline = gsap.timeline({
+            // The arrival finishes exactly where its sticky holding space ends.
+            scrollTrigger: {
+              trigger: decoration,
+              start: 'top bottom',
+              end: () => root.getBoundingClientRect().top + window.scrollY + spacer.getBoundingClientRect().height,
+              scrub: true,
+              invalidateOnRefresh: true,
+            },
+          });
+          root.querySelectorAll<HTMLElement>('[data-spatial-item]').forEach(item => {
+            const start = Number(item.dataset.spatialStart);
+            timeline.fromTo(item, { z: -850, opacity: 0, filter: itemBlur },
+              { z: 0, opacity: 1, filter: clearBlur, duration: .22, ease: 'none' }, start);
+            timeline.to(item, { z: 650, opacity: 0, filter: itemBlur, duration: .22, ease: 'none' }, start + .22);
+          });
+          const focal = root.querySelector<HTMLElement>('[data-spatial-focal]');
+          if (focal) {
+            timeline.fromTo(focal, { z: -650, opacity: 0, filter: itemBlur },
+              { z: 0, opacity: 1, filter: clearBlur, duration: .3, ease: 'none' }, .16);
+            timeline.to(focal, { z: 430, opacity: 0, filter: itemBlur, duration: .3, ease: 'none' }, .46);
           }
-        };
-        const revealFocus = (event: FocusEvent) => {
-          // A pointer click must keep its target still between down and up.
-          if ((event.target as HTMLElement).matches(':focus-visible')) finishArrival();
-        };
-        const alignHash = () => {
-          const target = document.getElementById(location.hash.slice(1));
-          if (target && arrival.contains(target)) finishArrival();
-        };
-        arrival.addEventListener('focusin', revealFocus);
-        window.addEventListener('hashchange', alignHash);
-        ScrollTrigger.refresh();
-        alignHash();
-        if (arrival.contains(document.activeElement)) finishArrival();
-        return () => {
-          arrival.removeEventListener('focusin', revealFocus);
-          window.removeEventListener('hashchange', alignHash);
-          root.dataset.spatialMotion = 'native';
-        };
-      });
-      // Reviews and catalogue content arrive asynchronously. Their changing
-      // heights must not leave the scroll range at its loading-state position.
-      let refreshFrame = 0;
-      const resize = new ResizeObserver(() => {
-        cancelAnimationFrame(refreshFrame);
-        refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh());
-      });
-      resize.observe(root);
-      if (root.previousElementSibling) resize.observe(root.previousElementSibling);
-      cleanup = () => {
-        resize.disconnect();
-        cancelAnimationFrame(refreshFrame);
-        media.revert();
-      };
-    }, () => { delete root.dataset.spatialMotion; });
-    return () => { disposed = true; cleanup?.(); delete root.dataset.spatialMotion; };
+          timeline.fromTo(arrival, { z: -1400, opacity: 0, filter: 'blur(14px)' },
+            { z: 0, opacity: 1, filter: clearBlur, duration: .7, ease: 'none' }, .3);
+
+          // Keyboard navigation and direct links should land on clear, usable
+          // content even when they skip the decorative approach.
+          const finishArrival = () => {
+            const trigger = timeline.scrollTrigger;
+            if (trigger && window.scrollY < trigger.end - 1) {
+              window.scrollTo({ top: Math.ceil(trigger.end), behavior: 'instant' });
+              ScrollTrigger.update();
+            }
+          };
+          const revealFocus = (event: FocusEvent) => {
+            // A pointer click must keep its target still between down and up.
+            if ((event.target as HTMLElement).matches(':focus-visible')) finishArrival();
+          };
+          const alignHash = () => {
+            const target = document.getElementById(location.hash.slice(1));
+            if (target && arrival.contains(target)) finishArrival();
+          };
+          arrival.addEventListener('focusin', revealFocus);
+          window.addEventListener('hashchange', alignHash);
+          ScrollTrigger.refresh();
+          alignHash();
+          if (arrival.contains(document.activeElement)) finishArrival();
+          // Async reviews and catalogue results can change the holding range.
+          let refreshFrame = 0;
+          const resize = new ResizeObserver(() => {
+            cancelAnimationFrame(refreshFrame);
+            refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh());
+          });
+          resize.observe(root);
+          if (root.previousElementSibling) resize.observe(root.previousElementSibling);
+          return () => {
+            resize.disconnect();
+            cancelAnimationFrame(refreshFrame);
+            arrival.removeEventListener('focusin', revealFocus);
+            window.removeEventListener('hashchange', alignHash);
+            root.dataset.spatialMotion = 'native';
+          };
+        });
+        cleanup = () => media.revert();
+      }, () => { if (!disposed) root.dataset.spatialMotion = 'native'; });
+    };
+    syncMotion();
+    desktopMotion.addEventListener('change', syncMotion);
+    return () => {
+      disposed = true;
+      desktopMotion.removeEventListener('change', syncMotion);
+      cleanup?.();
+    };
   }, []);
 
   return <div ref={sequence} className={styles.sequence} data-spatial-sequence data-spatial-motion="pending">

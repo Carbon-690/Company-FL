@@ -1,11 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useCatalog } from '../lib/useCatalog';
+import { coverSources } from '../lib/cover-sources';
 import { giftFromProduct, giftSlug, type Gift } from '../data/gifts';
 import { GiftIcon, HeartIcon, PencilIcon, PhotoIcon, SearchIcon, WandIcon } from './icons';
+import { GiftFeatureIcon } from './GiftFeatureIcon';
 import styles from './Storefront.module.css';
 import { useCardDissolve } from './useCardDissolve';
 import { useStorefrontMesh } from './useStorefrontMesh';
+import { useDesktopMotion } from './desktop-motion';
 import { ProductLabel } from './ProductLabel';
 import { LoadingSkeleton } from './LoadingSkeleton';
 
@@ -52,22 +55,6 @@ function FilterIcon({ category }: { category: string }) {
   </svg>;
 }
 
-function FeatureIcon({ feature }: { feature: string }) {
-  if (feature === 'Love') return <HeartIcon />;
-  if (feature === 'Gift') return <GiftIcon />;
-  if (feature === 'Photos') return <PhotoIcon />;
-  const paths: Record<string, string> = {
-    Music: 'M9 18V5l10-2v13M9 8l10-2M9 18c0 3-5 3-5 1s5-3 5-1Zm10-2c0 3-5 3-5 1s5-3 5-1Z',
-    Words: 'M5 3h14v18H5zM8 8h8M8 12h8M8 16h6',
-    Reveal: 'M12 2l1.7 5.3L19 9l-5.3 1.7L12 16l-1.7-5.3L5 9l5.3-1.7L12 2ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z',
-    Timeline: 'M12 3v18M8 7h8M8 17h8M9 7c0 3 6 4 6 5s-6 2-6 5',
-    Letter: 'M3 6h18v13H3zM3 7l9 7 9-7',
-    Interactive: 'M8 12V5a2 2 0 0 1 4 0v7-2a2 2 0 0 1 4 0v2-1a2 2 0 0 1 4 0v4c0 4-2 6-6 6h-2c-3 0-4-2-6-5L4 13c-1-2 1-3 2-2l2 2',
-    Playful: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8 10h.01M16 10h.01M8 14c2 3 6 3 8 0',
-  };
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[feature]} /></svg>;
-}
-
 // Match the two-column mobile layout and four-column desktop layout of the catalogue.
 const cardImageSizes = '(max-width: 599px) calc(50vw - 37px), (max-width: 767px) calc(50vw - 56px), (max-width: 1023px) min(calc(45.6vw - 46px), 404px), min(calc(22.8vw - 52px), 333px)';
 
@@ -76,19 +63,18 @@ function GiftCard({ gift, primary = false, position = 0 }: { gift: Gift; primary
   const features = gift.featureBadges || gift.features.map(label => ({ label, icon: label }));
   const description = gift.description;
   const productUrl = `/gifts/${giftSlug(gift)}`;
-  const thumb = gift.cover?.thumbnail;
-  const srcSet = thumb && gift.cover?.width ? `${thumb.url} ${thumb.width}w, ${gift.image} ${gift.cover.width}w` : undefined;
+  const artwork = coverSources(gift.image, gift.cover, cardImageSizes);
   return <article className={styles.card} data-gift={gift.id}>
     <div className={styles.media}>
       <Link className={styles.art} to={productUrl} aria-label={`View ${gift.title}`}>
-        {gift.image ? <img crossOrigin="anonymous" src={thumb?.url || gift.image} srcSet={srcSet} sizes={srcSet ? cardImageSizes : undefined} alt={gift.imageAlt || gift.title} width={736} height={736} loading={primary && position < 2 ? 'eager' : 'lazy'} fetchPriority={primary && position === 0 ? 'high' : undefined} /> : <span className={styles.artPlaceholder}><PhotoIcon /><span>Artwork coming soon</span></span>}
+        {artwork ? <img crossOrigin="anonymous" {...artwork} alt={gift.imageAlt || gift.title} width={736} height={736} decoding="async" loading={primary && position < 2 ? 'eager' : 'lazy'} fetchPriority={primary && position === 0 ? 'high' : undefined} /> : <span className={styles.artPlaceholder}><PhotoIcon /><span>Artwork coming soon</span></span>}
       </Link>
       <ProductLabel label={gift.catalogLabel} />
     </div>
     <div className={styles.cardBody}>
       <Heading><Link to={productUrl}>{gift.title}</Link></Heading>
       <p className={styles.description}>{description}</p>
-      <ul className={styles.features} aria-label={`${gift.title} features`}>{features.map(feature => <li key={feature.label} title={feature.label}><FeatureIcon feature={feature.icon} /><span className="sr-only">{feature.label}</span></li>)}</ul>
+      <ul className={styles.features} aria-label={`${gift.title} features`}>{features.map(feature => <li key={feature.label} title={feature.label}><GiftFeatureIcon icon={feature.icon} /><span className="sr-only">{feature.label}</span></li>)}</ul>
       <Link className={styles.personalize} to={productUrl} aria-label={`Personalize ${gift.title} — ${gift.price}`}>
         <span className={styles.tagContent} aria-hidden="true">
           <span className={`${styles.tagFace} ${styles.price}`}>{gift.price}</span>
@@ -111,9 +97,10 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
   const [query, setQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [category, setCategory] = useState<string>('all');
+  const desktopMotion = useDesktopMotion();
   useStorefrontMesh(sectionRef);
   useEffect(() => {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    if (!desktopMotion) return;
     const intro = introRef.current;
     const navigation = document.querySelector<HTMLElement>('header[role="banner"]');
     const section = intro?.closest<HTMLElement>('#store');
@@ -187,7 +174,7 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
       cancelAnimationFrame(frame);
       clear();
     };
-  }, []);
+  }, [desktopMotion]);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matches = availableGifts.filter(gift => (category === 'all' || gift.categories.includes(category)) && words.every(word => `${gift.title} ${gift.description} ${gift.search} ${gift.categories.join(' ')}`.toLowerCase().includes(word)));
   const visible = matches;
@@ -212,7 +199,7 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
               <span className={styles.searchSparkle} aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.2 9.8 22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z" /></svg></span>
               <label className="sr-only" htmlFor="store-search">Search gifts</label>
               <input id="store-search" type="search" value={query} onChange={event => setQuery(event.target.value)} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} placeholder="Search for a gift they’ll remember..." />
-              {!query && !searchFocused && <SearchPrompt />}
+              {desktopMotion && !query && !searchFocused && <SearchPrompt />}
               {query && <button className={styles.clearSearch} type="button" aria-label="Clear search" onClick={() => setQuery('')}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm3.5 12.1-1.4 1.4-2.1-2.1-2.1 2.1-1.4-1.4 2.1-2.1-2.1-2.1 1.4-1.4 2.1 2.1 2.1-2.1 1.4 1.4-2.1 2.1 2.1 2.1Z" /></svg></button>}
             </div>
             <button className={styles.searchSubmit} type="submit" aria-label="Search gifts"><SearchIcon /></button>

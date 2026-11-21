@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { ArrowIcon, DownIcon, GiftIcon, HeartIcon, PencilIcon, PhotoIcon, PlayIcon } from './icons';
+import { useDesktopMotion } from './desktop-motion';
 import styles from './Hero.module.css';
 
 const features = [
@@ -12,12 +13,11 @@ const features = [
 
 export function Hero({ cinematic = false }: { cinematic?: boolean }) {
   const featuresRef = useRef<HTMLUListElement>(null);
+  const desktopMotion = useDesktopMotion();
 
   useEffect(() => {
     const list = featuresRef.current;
-    if (!list || !('IntersectionObserver' in window)) return;
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (preference.matches) return;
+    if (!desktopMotion || !list || !('IntersectionObserver' in window)) return;
     const animations: Animation[] = [];
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
@@ -30,19 +30,12 @@ export function Hero({ cinematic = false }: { cinematic?: boolean }) {
         ));
       }
     }, { threshold: 0.1 });
-    const stopMotion = () => {
-      if (!preference.matches) return;
-      observer.disconnect();
-      animations.forEach(animation => animation.cancel());
-    };
-    preference.addEventListener('change', stopMotion);
     Array.from(list.children).forEach(item => observer.observe(item));
     return () => {
       observer.disconnect();
-      preference.removeEventListener('change', stopMotion);
       animations.forEach(animation => animation.cancel());
     };
-  }, []);
+  }, [desktopMotion]);
 
   return <section className={`${styles.hero} ${cinematic ? styles.cinematic : ''}`} aria-labelledby="hero-title" data-aura-section="hero">
     <div className={styles.artWrap} data-hero-art aria-hidden="true">

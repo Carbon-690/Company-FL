@@ -9,7 +9,6 @@ const musicId = '4a2463c7-2134-4bfa-b479-d9fc3487bb44';
 const replacementId = '5a2463c7-2134-4bfa-b479-d9fc3487bb45';
 const now = '2026-11-09T10:00:00.000Z';
 const shareUrl = 'https://hold-me-close.example/#gift=private-share-token';
-const previewUrl = 'https://hold-me-close.example/#preview=private-owner-session';
 
 async function selectOrder(page: Page) {
   const card = page.getByRole('article').filter({ hasText: 'FL-O-HOLD123' });
@@ -21,10 +20,10 @@ async function selectOrder(page: Page) {
   return card;
 }
 
-async function setup(page: Page, options: { version?: number; locked?: boolean; released?: boolean; role?: string; failPrepare?: boolean; releaseOnPrepare?: boolean; privateGrace?: boolean; dispatchPending?: boolean } = {}) {
+async function setup(page: Page, options: { version?: number; locked?: boolean; paid?: boolean; released?: boolean; role?: string; failPrepare?: boolean; releaseOnPrepare?: boolean; privateGrace?: boolean; dispatchPending?: boolean } = {}) {
   await setupBackendBoundary(page, { signedIn: true });
   const version = options.version ?? 2;
-  const order = { id: orderId, reference: 'FL-O-HOLD123', product_id: 'xxx3', product_title: 'Hold Me Close', template_key: 'hold-me-close', template_version: version, kind: 'paid', status: options.released ? 'RELEASED' : 'ACCEPTED', fulfilment_status: options.released ? 'released' : options.locked ? 'submitted' : 'draft', role: options.role ?? 'purchaser_owner', amount_minor: 6900, currency: 'INR', created_at: now, paid_at: options.released ? now : null, ready_at: null, delivered_at: null, expires_at: options.released ? '2099-11-09T10:00:00.000Z' : null, released_at: options.released ? now : null, hosting_active: Boolean(options.released), artifact_available: Boolean(options.released) && !options.dispatchPending };
+  const order = { id: orderId, reference: 'FL-O-HOLD123', product_id: 'xxx3', product_title: 'Hold Me Close', template_key: 'hold-me-close', template_version: version, kind: 'paid', status: options.released ? 'RELEASED' : 'ACCEPTED', fulfilment_status: options.released ? 'released' : options.locked ? 'submitted' : 'draft', role: options.role ?? 'purchaser_owner', amount_minor: 6900, currency: 'INR', created_at: now, paid_at: options.released || options.paid ? now : null, ready_at: null, delivered_at: null, expires_at: options.released ? '2099-11-09T10:00:00.000Z' : null, released_at: options.released ? now : null, hosting_active: Boolean(options.released), artifact_available: Boolean(options.released) && !options.dispatchPending };
   if (options.privateGrace) Object.assign(order, { expires_at: '2026-11-01T10:00:00.000Z', retention_until: '2099-11-09T10:00:00.000Z', hosting_active: false, artifact_available: false });
   let locked = Boolean(options.locked);
   let data: Record<string, unknown> = { recipient: 'Alex', sender: 'Sam', message: 'A letter just for you.', photos: [...photoIds], music: musicId };
@@ -47,7 +46,6 @@ async function setup(page: Page, options: { version?: number; locked?: boolean; 
       if (options.releaseOnPrepare) { order.released_at = now; order.hosting_active = true; order.artifact_available = true; }
       return options.failPrepare ? json({ error: { message: 'Your gift could not be prepared. Try again.' } }, 503) : json({ data: { prepared: true, released: Boolean(order.released_at), viewable: order.artifact_available } });
     }
-    if (command.action === 'gifts.preview') return json({ data: { url: previewUrl, preview: true, expires_at: '2099-11-09T10:00:00.000Z' } });
     if (command.action === 'gifts.link') return order.released_at && order.artifact_available ? json({ data: { url: shareUrl } }) : json({ error: { message: 'This gift is not available to share yet.' } }, 409);
     if (command.action === 'personalizations.pin') return json({ data: { updated: true } });
     if (command.action === 'reviews.eligibility') return json({ data: { reviews: [], orders: [] } });
@@ -68,7 +66,7 @@ test('Hold schema 2 saves the letter, optional finale and exactly three ordered 
   await card.getByLabel('Final message (optional)', { exact: true }).fill('One more hug, whenever you need it.');
   await expect(card.getByLabel('Final message (optional)', { exact: true })).toHaveAttribute('maxlength', '1000');
   await expect(card.getByRole('group', { name: /^Photo [123]$/ })).toHaveCount(3);
-  await expect(card.locator('input[type=file]')).toHaveCount(4);
+  await expect(card.locator('input[type=file]')).toHaveCount(3);
   await expect(card.locator('input[type=file][accept*="video"]')).toHaveCount(0);
   const first = card.getByRole('group', { name: 'Photo 1', exact: true });
   const second = card.getByRole('group', { name: 'Photo 2', exact: true });
@@ -115,38 +113,30 @@ test('schema 1 keeps its existing editor and broad private-file upload', async (
   await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toHaveCount(0);
 });
 
-test('private preparation and preview never imply payment, release or a public share link', async ({ page }) => {
+test('locked unpaid orders expose no gift preview or sharing controls', async ({ page }) => {
   const { card, commands } = await setup(page, { locked: true });
-  await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toBeDisabled();
-  await card.getByRole('button', { name: 'Prepare gift', exact: true }).click();
-  await expect(card).toContainText('Gift prepared privately. Hosting has not started.');
-  await card.getByRole('button', { name: 'Preview private gift', exact: true }).click();
-  await expect(card.getByRole('link', { name: 'Open private preview', exact: true })).toHaveAttribute('href', previewUrl);
-  await expect(card).toContainText('Private preview does not start hosting.');
+  await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Copy share link', exact: true })).toHaveCount(0);
-  expect(commands.some(command => command.action === 'gifts.link')).toBe(false);
+  expect(commands.some(command => command.action.startsWith('gifts.'))).toBe(false);
 });
 
 test('reopened submitted orders can prepare without a separate lock timestamp in the order response', async ({ page }) => {
-  const { card } = await setup(page, { locked: true });
+  const { card } = await setup(page, { locked: true, paid: true });
   await page.reload();
   await selectOrder(page);
-  await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toBeEnabled();
-  await card.getByRole('button', { name: 'Prepare gift', exact: true }).click();
-  await card.getByRole('button', { name: 'Preview private gift', exact: true }).click();
-  await expect(card.getByRole('link', { name: 'Open private preview', exact: true })).toHaveAttribute('href', previewUrl);
+  await card.getByRole('button', { name: 'Review options', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Gift preparation' });
+  await dialog.getByRole('button', { name: 'Prepare gift', exact: true }).click();
+  await expect(dialog).toContainText('Gift prepared privately. Hosting has not started.');
 });
 
-test('reopened released orders can preview immediately while public sharing awaits dispatch', async ({ page }) => {
+test('reopened released orders retain PIN management without owner preview', async ({ page }) => {
   const { card, commands } = await setup(page, { locked: true, released: true, dispatchPending: true });
   await page.reload();
   await selectOrder(page);
-  await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toBeEnabled();
-  await card.getByRole('button', { name: 'Preview private gift', exact: true }).click();
-  await expect(card.getByRole('link', { name: 'Open private preview', exact: true })).toHaveAttribute('href', previewUrl);
-  await expect(card.getByRole('button', { name: 'Copy share link', exact: true })).toHaveCount(0);
-  expect(commands.some(command => command.action === 'gifts.prepare' || command.action === 'gifts.link')).toBe(false);
-  await page.screenshot({ path: `/tmp/hold-preview-reopened-${test.info().project.name}.png`, fullPage: false });
+  await expect(card.getByRole('button', { name: 'Manage PIN', exact: true })).toBeEnabled();
+  await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toHaveCount(0);
+  expect(commands.some(command => command.action.startsWith('gifts.'))).toBe(false);
 });
 
 test('released current owners retrieve the stable share link and can change or remove the PIN', async ({ page }) => {
@@ -156,20 +146,21 @@ test('released current owners retrieve the stable share link and can change or r
   await expect(card.getByRole('link', { name: 'Open gift', exact: true })).toHaveAttribute('href', shareUrl);
   await card.getByRole('button', { name: 'Copy share link', exact: true }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { copiedShare: string }).copiedShare)).toBe(shareUrl);
-  await card.getByLabel('New gift PIN', { exact: true }).fill('123456');
+  await card.getByLabel('New gift PIN', { exact: true }).fill('0123');
   await card.getByRole('button', { name: 'Save gift PIN', exact: true }).click();
-  expect(commands.filter(command => command.action === 'personalizations.pin').at(-1)?.payload).toEqual({ order_id: orderId, pin: '123456' });
+  expect(commands.filter(command => command.action === 'personalizations.pin').at(-1)?.payload).toEqual({ order_id: orderId, pin: '0123' });
   await card.getByRole('button', { name: 'Remove gift PIN', exact: true }).click();
   expect(commands.filter(command => command.action === 'personalizations.pin').at(-1)?.payload).toEqual({ order_id: orderId, pin: null });
   await expect(card).toContainText('The gift link stays the same.');
 });
 
-test('failed preparation stays retryable and does not unlock preview', async ({ page }) => {
-  const { card } = await setup(page, { locked: true, failPrepare: true });
-  await card.getByRole('button', { name: 'Prepare gift', exact: true }).click();
-  await expect(card.getByRole('alert')).toContainText('could not be prepared');
-  await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toBeEnabled();
-  await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toBeDisabled();
+test('failed preparation stays retryable', async ({ page }) => {
+  const { card } = await setup(page, { locked: true, paid: true, failPrepare: true });
+  await card.getByRole('button', { name: 'Review options', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Gift preparation' });
+  await dialog.getByRole('button', { name: 'Prepare gift', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('could not be prepared');
+  await expect(dialog.getByRole('button', { name: 'Prepare gift', exact: true })).toBeEnabled();
 });
 
 test('a server-confirmed release during preparation refreshes hosting and share availability', async ({ page }) => {
@@ -181,9 +172,9 @@ test('a server-confirmed release during preparation refreshes hosting and share 
 
 test('released owners can manage the PIN during private grace while viewing and sharing stay closed', async ({ page }) => {
   const { card, commands } = await setup(page, { locked: true, released: true, privateGrace: true });
-  await card.getByLabel('New gift PIN', { exact: true }).fill('654321');
+  await card.getByLabel('New gift PIN', { exact: true }).fill('0421');
   await card.getByRole('button', { name: 'Save gift PIN', exact: true }).click();
-  expect(commands.filter(command => command.action === 'personalizations.pin').at(-1)?.payload).toEqual({ order_id: orderId, pin: '654321' });
+  expect(commands.filter(command => command.action === 'personalizations.pin').at(-1)?.payload).toEqual({ order_id: orderId, pin: '0421' });
   await expect(card.getByRole('button', { name: 'Remove gift PIN', exact: true })).toBeVisible();
   await expect(card).toContainText('Your gift is in private grace. PIN changes do not reopen viewing or sharing.');
   await expect(card.getByRole('button', { name: 'Open gift', exact: true })).toHaveCount(0);

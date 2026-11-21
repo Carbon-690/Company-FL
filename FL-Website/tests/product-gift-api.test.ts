@@ -32,3 +32,26 @@ test('a response from another template cannot satisfy an open request',async()=>
 test('malformed new product payload is rejected rather than initialized',async()=>{
  for(const [key,payload] of [['promises-i-made',{...examples['promises-i-made'],promises:['only one']}],['valentine-edition',{...examples['valentine-edition'],first_date:'2025-02-30'}],['melody-secret',{...examples['melody-secret'],instagram:'javascript:alert(1)'}]] as const)assert.equal((await setup(key,payload).open()).status,502);
 });
+
+test('NightSkyLove projects only its four fields and keeps media and dates in entry order', async () => {
+ const ordered = [photos[3], photos[0], photos[2]];
+ const dates = ['2025-10-04', '2024-02-29', '2025-09-18'];
+ const story = 'We watched the stars.\n\nThe first light was ours.';
+ const response = await setup('night-sky-love', { recipient: 'Avery', story, photos: ordered, dates }).open();
+ assert.equal(response.status, 200);
+ const { data: { payload } } = await response.json();
+ assert.deepEqual(Object.keys(payload).sort(), ['dates', 'photos', 'recipient', 'story']);
+ assert.equal(payload.recipient, 'Avery');
+ assert.equal(payload.story, story);
+ assert.deepEqual(payload.dates, dates);
+ assert.deepEqual(payload.photos.map((item: { id: string }) => item.id), ordered.map(item => item.id));
+});
+
+test('NightSkyLove accepts no dates and rejects invalid or oversized payloads', async () => {
+ const draft = { recipient: 'Avery', story: '🌌'.repeat(4000), photos: photos.slice(0, 1), dates: [] };
+ assert.equal((await setup('night-sky-love', draft).open()).status, 200);
+ for (const patch of [{ story: draft.story + 'x' }, { story: ' \n ' }, { dates: ['2025-02-29'] },
+   { dates: Array(13).fill('2025-01-01') }, { photos: [] }, { photos: [photos[0], photos[0]] }]) {
+  assert.equal((await setup('night-sky-love', { ...draft, ...patch }).open()).status, 502);
+ }
+});

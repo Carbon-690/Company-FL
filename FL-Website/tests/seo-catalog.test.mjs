@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sanitizeCatalog } from '../scripts/build-pages.mjs';
+import { coverSources } from '../app/lib/cover-sources.ts';
 
 const capabilities = { payments_enabled: true, guest_checkout_enabled: true, free_claims_enabled: true, artifacts_enabled: true, private_service_secret: 'excluded' };
 const product = { id: 'public-product', slug: 'thoughtful-gift', title: 'Thoughtful Gift', kind: 'paid', price_minor: 6900, currency: 'INR', published: true, template_key: 'public-template', image_url: '/assets/store/gift-1.webp' };
@@ -44,4 +45,22 @@ test('the public snapshot retains only valid responsive cover metadata', () => {
   assert.deepEqual(snapshot({ ...thumbnail, private_path: 'excluded' }), { ...cover, thumbnail });
   assert.deepEqual(snapshot({ ...thumbnail, width: 961 }), cover);
   assert.deepEqual(snapshot({ ...thumbnail, url: 'https://other.example/test.webp' }), cover);
+});
+
+test('the known catalogue PNG can load a small public WebP without changing the published URL', () => {
+  const original = 'https://catalogue.supabase.co/storage/v1/object/public/foreverlink-catalog/products/gift/823ba014-81c5-44d5-8cd0-d6a3eb633683.png';
+  assert.deepEqual(coverSources(original, null, '88px'), {
+    src: '/assets/store/legacy-covers/hold-me-close-480.webp',
+    srcSet: '/assets/store/legacy-covers/hold-me-close-480.webp 478w, /assets/store/legacy-covers/hold-me-close-960.webp 956w',
+    sizes: '88px',
+  });
+});
+
+test('new artwork uses its own thumbnail and unknown legacy artwork keeps its URL', () => {
+  const src = 'https://catalogue.supabase.co/new-cover.webp';
+  const thumbnail = { url: 'https://catalogue.supabase.co/new-cover-thumb.webp', width: 480 };
+  assert.deepEqual(coverSources(src, { id: 'new', url: src, alt: 'New cover', width: 960, thumbnail }, '50vw'), {
+    src: thumbnail.url, srcSet: `${thumbnail.url} 480w, ${src} 960w`, sizes: '50vw',
+  });
+  assert.deepEqual(coverSources('/different-cover.png', null, '50vw'), { src: '/different-cover.png' });
 });

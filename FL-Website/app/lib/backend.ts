@@ -39,6 +39,7 @@ export type PersonalizationData = {
   recipient?: string; sender?: string; message?: string; final_message?: string;
   photos?: string[]; videos?: string[]; music?: string | string[] | null; document?: string | null;
   promises?: string[]; instagram?: string;
+  story?: string; dates?: string[];
   first_meeting?: string; first_date?: string; proposal_date?: string; promise?: string; bucket_list?: string;
 };
 export type PrivateUpload = { id: string; filename: string; content_type: string; size_bytes: number; status: string };

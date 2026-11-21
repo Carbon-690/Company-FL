@@ -10,6 +10,7 @@ import { OrderTransfer, RedeemTransfer } from './OrderTransfer';
 import { OrderSettingRow, OrderSettingsDialog } from './OrderSettingsDialog';
 import { useCatalog } from '../lib/useCatalog';
 import { orderDeliveryState } from '../lib/order-delivery-state';
+import { giftPinLength, giftPinPattern, isGiftPin } from '../lib/personalization';
 import { deleteJourneySession, listJourneyDrafts, type SavedJourneyDraft } from './personalisation/draft-store';
 import styles from '../styles/backend.module.css';
 import ui from './AccountOrders.module.css';
@@ -86,7 +87,8 @@ function GiftManagementControls({ order, locked, onChanged }: { order: OrderSumm
   const [pending, setPending] = useState('');
   const [active, setActive] = useState<'prepare' | 'pin' | null>(null);
   const [pin, setPin] = useState(''), [notice, setNotice] = useState(''), [error, setError] = useState('');
-  const canManagePin = Boolean(order.released_at && (order.retention_until ? Date.parse(order.retention_until) > Date.now() : order.hosting_active));
+  const validPin = isGiftPin(pin);
+  const canManagePin = order.template_key !== 'night-sky-love' && Boolean(order.released_at && (order.retention_until ? Date.parse(order.retention_until) > Date.now() : order.hosting_active));
   const canPrepare = order.payment_mode !== 'test' && locked && Boolean(order.kind === 'free' || order.paid_at) && (!order.released_at || order.hosting_active && order.artifact_available !== true);
   async function command(action: 'prepare' | 'pin' | 'remove-pin') {
     if (pending) return;
@@ -113,11 +115,11 @@ function GiftManagementControls({ order, locked, onChanged }: { order: OrderSumm
       {error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}
     </div></OrderSettingsDialog>}
     {canManagePin && <><OrderSettingRow icon="pin" title="Gift PIN" description="Manage the PIN used to open your gift." action="Manage PIN" headingLevel={3} onClick={() => { setActive('pin'); setError(''); setNotice(''); }} />
-    <OrderSettingsDialog title="Manage gift PIN" open={active === 'pin'} onClose={() => setActive(null)} busy={Boolean(pending)}><form className={styles.form} onSubmit={event => { event.preventDefault(); if (/^[0-9]{6,12}$/.test(pin)) void command('pin'); }}>
+    <OrderSettingsDialog title="Manage gift PIN" open={active === 'pin'} onClose={() => setActive(null)} busy={Boolean(pending)}><form className={styles.form} onSubmit={event => { event.preventDefault(); if (validPin) void command('pin'); }}>
       <p className={styles.muted}>Add or change the PIN needed to open your delivered gift.</p>
       {!order.hosting_active && <p className={styles.muted}>Gift viewing has ended. You can update the PIN during the remaining retention period, but this will not reopen the gift.</p>}
-      <label>New gift PIN<input aria-label="New gift PIN" type="password" autoComplete="new-password" inputMode="numeric" pattern="[0-9]{6,12}" minLength={6} maxLength={12} value={pin} onChange={event => setPin(event.target.value)} disabled={Boolean(pending)} placeholder="6–12 digits" /></label>
-      <div className={styles.actions}><button className={styles.secondary} disabled={Boolean(pending) || !/^[0-9]{6,12}$/.test(pin)}>{pending === 'pin' ? <LoadingIndicator>Saving gift PIN…</LoadingIndicator> : 'Save gift PIN'}</button><button className={styles.secondary} type="button" disabled={Boolean(pending)} onClick={() => void command('remove-pin')}>{pending === 'remove-pin' ? <LoadingIndicator>Removing gift PIN…</LoadingIndicator> : 'Remove gift PIN'}</button></div>
+      <label>New gift PIN<input aria-label="New gift PIN" type="password" autoComplete="new-password" inputMode="numeric" pattern={giftPinPattern} minLength={giftPinLength} maxLength={giftPinLength} value={pin} onChange={event => setPin(event.target.value)} disabled={Boolean(pending)} placeholder="4 digits" /></label>
+      <div className={styles.actions}><button className={styles.secondary} disabled={Boolean(pending) || !validPin}>{pending === 'pin' ? <LoadingIndicator>Saving gift PIN…</LoadingIndicator> : 'Save gift PIN'}</button><button className={styles.secondary} type="button" disabled={Boolean(pending)} onClick={() => void command('remove-pin')}>{pending === 'remove-pin' ? <LoadingIndicator>Removing gift PIN…</LoadingIndicator> : 'Remove gift PIN'}</button></div>
       <p className={styles.muted}>Changing or removing the PIN closes existing viewing sessions. The gift link stays the same.</p>
     </form>{error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}</OrderSettingsDialog></>}
   </>;
@@ -129,7 +131,7 @@ function AccountOrderCard({ order, payment, imageUrl, now, onChanged }: { order:
   const [personalisationLoaded, setPersonalisationLoaded] = useState(false), [transferring, setTransferring] = useState(false);
   const currentOwner = ['owner', 'purchaser_owner'].includes(order.role || '') && order.can_manage !== false;
   const [contentLocked, setContentLocked] = useState(Boolean(order.personalization_locked_at));
-  const integratedV2 = order.template_version === 2 && ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition'].includes(order.template_key || '');
+  const integratedV2 = order.template_version === 2 && ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition', 'night-sky-love'].includes(order.template_key || '');
   const progress = order.fulfilment_status || order.status;
   const deliveryState = orderDeliveryState(order, now, payment?.status === 'captured');
   const closed = isClosedOrder(order);

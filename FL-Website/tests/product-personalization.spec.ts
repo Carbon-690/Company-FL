@@ -112,7 +112,7 @@ test('Melody validates the optional username and preserves two optional ordered 
   await expect(card.getByRole('group', { name: /^Photo/ })).toHaveCount(0);
   await expect(card.getByLabel('Your name', { exact: true })).toHaveCount(0);
   await expect(card.getByLabel('Your message', { exact: true })).toHaveAttribute('maxlength', '10000');
-  const username = card.getByLabel('Instagram username (optional)', { exact: true });
+  const username = card.getByLabel('Instagram reply username (optional)', { exact: true });
   await expect(username).toHaveAttribute('maxlength', '30');
   await username.fill('https://instagram.com/alex');
   await card.getByRole('checkbox').check();
@@ -153,13 +153,13 @@ test('Valentine requires real calendar dates, promise and bucket list, and keeps
   await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeDisabled();
   await card.getByLabel('Your bucket list', { exact: true }).fill('See the sea together.');
   await card.getByLabel('Final message (optional)', { exact: true }).fill('Every day, I choose you.');
-  await card.getByLabel('Optional gift PIN', { exact: true }).fill('123456');
+  await card.getByLabel('Optional gift PIN', { exact: true }).fill('0123');
   await expect(card.getByRole('button', { name: 'Lock reviewed content' })).toBeEnabled();
   await page.screenshot({ path: `/tmp/valentine-form-${test.info().project.name}.png`, fullPage: true });
   await card.getByRole('button', { name: 'Lock reviewed content' }).click();
   await expect(card).toContainText('Your reviewed content is locked.');
   const update = commands.filter(command => command.action === 'personalizations.update').at(-1)?.payload;
-  expect(update).toMatchObject({ schema_version: 2, pin: '123456', data: { first_meeting: '2024-02-29', first_date: '2025-03-01', proposal_date: '2025-04-01', final_message: 'Every day, I choose you.' } });
+  expect(update).toMatchObject({ schema_version: 2, pin: '0123', data: { first_meeting: '2024-02-29', first_date: '2025-03-01', proposal_date: '2025-04-01', final_message: 'Every day, I choose you.' } });
   expect(update?.data).not.toHaveProperty('pin');
   expect(errors).toEqual([]);
 });

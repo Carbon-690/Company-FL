@@ -1,0 +1,49 @@
+# Gift conversion and release
+
+The standalone gift in [`LOCAL-ARTIFACTS/`](LOCAL-ARTIFACTS/) is the editable source. Its recipient-ready version goes in [`Dynamic-Hydrated-Artifacts/`](Dynamic-Hydrated-Artifacts/). Follow these steps for each gift.
+
+## 1. Map the proposed personalisation fields
+
+Inspect the local gift’s config, HTML, scripts and assets. Trace each proposed field to where it appears in the gift. Give the owner a field list with the buyer-facing label, proposed data key, gift scene or slot, field type, required or optional status, and any limits, ordering or fallback. Review fixed copy and media alongside the list so the owner can decide what buyers should be able to change.
+
+## 2. Serve and revise the local gift
+
+Serve the gift’s folder over HTTP and share the local URL so the owner can review the actual gift. For example, from `Digital-Artifacts/` with Python 3 installed, replace `<gift folder>` with the gift’s folder name.
+
+```sh
+python3 -m http.server --bind 127.0.0.1 --directory "LOCAL-ARTIFACTS/<gift folder>" 8000
+```
+
+Open `http://127.0.0.1:8000/`. Apply all requested final edits in `LOCAL-ARTIFACTS/<gift folder>/` and refresh the preview for review. Update the field list if the edits change what can be personalised.
+
+## 3. Get approval, then convert
+
+Once the owner has finished reviewing the local gift and explicitly approved the final field list, convert that revised source and save the result in `Dynamic-Hydrated-Artifacts/<gift folder>/`. Carry the approved local edits into the hydrated version. If a later change affects the approved fields, update the list and get approval for the changed mapping before proceeding.
+
+Use the existing recipient loader and private API pattern. Wire the approved fields through the website form, server validation, saved payload and renderer. Keep buyer uploads and personal data in private storage. Use synthetic data to check that every approved field reaches the right scene or slot and that optional fields behave as agreed. Preserve the template versions and entrypoints already used by issued gift links. See the [local gift test flow](../FL-Website/docs/LOCAL-GIFT-DEVELOPMENT.md).
+
+### Route the gift by URL fragment
+
+Use the same versioned gift entrypoint and renderer for the demo and the personalised gift. Select the data source before rendering.
+
+| URL fragment | What opens |
+| --- | --- |
+| None | The public demo. Render the gift with its bundled, hardcoded sample data and public demo assets. Show a “Demo gift” label. This path runs without the ForeverLink gift API or a PIN. |
+| `#gift=…` with a well-formed token | The private gift flow. Use ForeverLink’s API to authorise the token and prompt for a PIN if required. Render the buyer’s personalisation only after access succeeds. |
+| Empty or malformed `#gift=`, another non-empty fragment, or a token the API rejects or reports expired | Show an access error. Only the fragmentless URL can open the demo. |
+
+## 4. Publish to the gift’s Cloudflare Pages project
+
+Confirm the gift’s Pages project, custom domain and versioned entrypoint. Package the hydrated version using the [Hold Me Close packager](../FL-Website/scripts/package-hold-artifact.mjs) or the [product packager](../FL-Website/scripts/package-product-artifact.mjs) where supported. Review the public package for template assets and headers, and keep credentials, customer data and private gift links out of it.
+
+Upload the reviewed package to that gift’s Pages project, then verify the intended entrypoint on its custom domain. Record the deployed URL and deployment ID. Coordinate any required storefront, API or template registry release as part of the same rollout so buyers can only select fields the live gift can render.
+
+Set the product’s storefront demo URL (`demo_url`) to the versioned entrypoint without a fragment, such as `https://hold-me-close.foreverlink.online/v2/`.
+
+## 5. Verify the personalisation form against the approved list
+
+Open the storefront’s personalisation form for that gift. Compare the displayed gift fields, labels, required status, limits and media slots with the approved list. Save and reopen a synthetic draft to check that values and media order persist. Check the account editor too when it exposes the same fields.
+
+Open the demo from the storefront and check that the bundled sample gift renders without a private gift API request. Use synthetic private links to check that a valid link renders the saved values, a PIN-protected link prompts before rendering, and empty, invalid and expired tokens show an access error. Use the local gift test flow for any end-to-end checks that require simulated payment or delivery.
+
+Record where each check ran and any mismatch or pending release. The conversion is complete once the form, saved payload and deployed gift agree with the approved field list and both link types behave as documented.

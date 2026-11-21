@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <title>Our Love Story · Valentine Edition</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,500&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <link rel="stylesheet" href="style.css">
+    <script src="confetti.browser.min.js" defer></script>
+</head>
+
+<body>
+    <section id="access-screen" class="pin-lock" aria-labelledby="access-heading">
+        <div class="pin-wrapper">
+            <span class="pin-kicker">Just for you</span>
+            <div class="pin-heart" aria-hidden="true">
+                <i class="fas fa-heart"></i>
+            </div>
+            <h1 id="access-heading">Opening your gift…</h1>
+            <p id="access-message" class="pin-subtitle" role="status">Checking your private gift link.</p>
+            <form id="pin-form" class="pin-card" hidden>
+                <label for="gift-pin" class="pin-label">Gift PIN</label>
+                <input id="gift-pin" class="pin-input" type="password" inputmode="numeric"
+                       pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="off"
+                       placeholder="••••" aria-describedby="access-message pin-error" required>
+                <p id="pin-error" class="pin-error" aria-live="polite"></p>
+                <button id="unlock-btn" class="pin-submit" type="submit">Unlock gift</button>
+            </form>
+            <button id="retry-btn" class="pin-submit" type="button" hidden>Try again</button>
+            <noscript><p>Please enable JavaScript to open this gift.</p></noscript>
+            <p class="pin-footer">Made with love, just for you ♡</p>
+        </div>
+    </section>
+
+    <p id="demo-label" hidden>Demo gift</p>
+    <div id="gift-content" hidden></div>
+
+    <template id="gift-scenes">
+        <!-- Top Story Progress Ribbon -->
+        <div id="scroll-progress"></div>
+
+        <!-- Dynamic Ambient Backdrop & Parallax Bokeh Orbs -->
+        <div class="ambient-canvas" aria-hidden="true">
+            <div class="aurora-orb orb-1" id="orb-1"></div>
+            <div class="aurora-orb orb-2" id="orb-2"></div>
+            <div class="aurora-orb orb-3" id="orb-3"></div>
+            <div class="spotlight-vignette" id="spotlight-vignette"></div>
+            <div class="floating-hearts" id="floating-hearts"></div>
+        </div>
+
+        <!-- Floating Music Controller -->
+        <button type="button" class="music-btn" id="music-toggle" aria-label="Toggle music" title="Toggle background music">
+            <i class="fas fa-music" id="music-icon"></i>
+        </button>
+
+
+
+        <!-- Audio Assets -->
+        <audio id="bg-music" loop></audio>
+        <audio id="sfx-flip" data-template-src="asset/flip.mp3"></audio>
+        <audio id="sfx-pop" data-template-src="asset/pop.mp3"></audio>
+        <audio id="sfx-scratch" data-template-src="asset/scratch.mp3"></audio>
+        <audio id="sfx-open" data-template-src="asset/open.mp3"></audio>
+        <audio id="sfx-boing" data-template-src="asset/boing.mp3"></audio>
+        <audio id="sfx-cheer" data-template-src="asset/Cheer.mp3" preload="auto"></audio>
+
+        <!-- MAIN STORYBOOK CONTAINER -->
+        <main class="container" id="story-container">
+
+            <!-- CHAPTER 1: PROLOGUE & LIVE LOVE TIMER -->
+            <section id="chapter-hero" class="story-chapter chapter-hero active" data-theme="blush">
+                <div class="chapter-stage">
+                    <span class="chapter-kicker">Prologue</span>
+                    <h1 class="hero-title" data-couple-names></h1>
+                    <div class="title-flourish" aria-hidden="true"><span>♥</span></div>
+                    <p class="subtitle">A Valentine's Journey</p>
+
+                    <div id="love-timer" class="timer-3d-grid">
+                        <div class="time-box" style="--stagger: 0"><span id="days">0</span><p>Days</p></div>
+                        <div class="time-box" style="--stagger: 1"><span id="hours">0</span><p>Hours</p></div>
+                        <div class="time-box" style="--stagger: 2"><span id="minutes">0</span><p>Mins</p></div>
+                        <div class="time-box" style="--stagger: 3"><span id="seconds">0</span><p>Secs</p></div>
+                    </div>
+
+                    <button type="button" class="scroll-cue" id="start-journey-btn">
+                        <span>Scroll to unwrap our story</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- CHAPTER 2: OUR JOURNEY (TIMELINE) -->
+            <section id="chapter-timeline" class="story-chapter chapter-timeline" data-theme="rose">
+                <div class="chapter-stage">
+                    <span class="chapter-kicker">Chapter I</span>
+                    <h2>Our Journey</h2>
+                    <div id="timeline-container" class="timeline-container"></div>
+                </div>
+            </section>
+
+            <!-- CHAPTER 3: CAPTURED MOMENTS (FANNED POLAROID GALLERY) -->
+            <section id="chapter-gallery" class="story-chapter chapter-gallery" data-theme="champagne">
+                <div class="chapter-stage">
+                    <span class="chapter-kicker">Chapter II</span>
+                    <h2>Captured Moments</h2>
+                    <p class="instruction">(Tap a card to flip)</p>
+                    <div class="gallery-grid" id="gallery-container"></div>
+                </div>
+            </section>
+
+            <!-- CHAPTER 4: OUR BUCKET LIST -->
+            <section id="chapter-bucket" class="story-chapter chapter-bucket" data-theme="peach">
+                <div class="chapter-stage">
+                    <span class="chapter-kicker">Chapter III</span>
+                    <h2>Our Bucket List</h2>
+                    <p class="instruction">Tap to check off our dreams together</p>
+                    <div class="bucket-list" id="bucket-list"></div>
+                </div>
+            </section>
+
+            <!-- CHAPTER 5: YOUR SURPRISE (3D SCRATCH CARD) -->
+            <section id="chapter-scratch" class="story-chapter chapter-scratch" data-theme="gold">
+                <div class="chapter-stage">
+                    <span class="chapter-kicker">Chapter IV</span>
+                    <h2>Your Surprise</h2>
+                    <div class="scratch-container">
+                        <div class="scratch-card">
+                            <div class="scratch-content">
+                                <h3 id="coupon-title">Prize</h3>
+                                <p id="coupon-text">Loading...</p>
+                            </div>
+                            <canvas id="scratch-canvas"></canvas>
+                        </div>
+                        <p class="instruction" id="scratch-instruction">Scratch to reveal!</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CHAPTER 6: LETTER FOR YOU (WAX-SEALED ENVELOPE) -->
+            <section id="chapter-letter" class="story-chapter chapter-letter" data-theme="velvet">
+                <div class="chapter-stage">
+                    <span class="chapter-kicker">Chapter V</span>
+                    <h2>Letter For You</h2>
+                    <div class="envelope-container">
+                        <div class="envelope-wrapper" id="envelope-wrapper" role="button" tabindex="0" aria-label="Open love letter envelope">
+                            <div class="envelope-flap"></div>
+                            <div class="envelope-pocket"></div>
+                            <div class="envelope-body">
+                                <div class="heart-seal"></div>
+                            </div>
+                            <div class="card-stack" id="card-stack"></div>
+                        </div>
+                    </div>
+                    <p class="instruction" id="envelope-instruction">Tap the seal to open!</p>
+                </div>
+            </section>
+
+            <!-- CHAPTER 7: THE QUESTION (CANDLELIT LIQUID GLASS) -->
+            <section id="chapter-finale" class="story-chapter chapter-finale" data-theme="twilight">
+                <div class="chapter-stage">
+                    <span class="chapter-kicker">Epilogue</span>
+                    <div class="liquid-glass-card" id="question-card">
+                        <div class="liquid-content">
+                            <h2 class="glowing-text" id="final-msg">Will you be my Valentine?</h2>
+                            <div class="btn-group">
+                                <button type="button" class="yes-btn" id="yes-btn">Yes! 💖</button>
+                                <button type="button" class="no-btn" id="no-btn">No 🙈</button>
+                            </div>
+                        </div>
+                        <div class="bubble b1"></div>
+                        <div class="bubble b2"></div>
+                    </div>
+                    <p class="footer-credit">designed by Foreverlink.</p>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- CELEBRATION OVERLAY -->
+        <div id="celebration-overlay" class="modal-hidden" role="dialog" aria-modal="true" aria-labelledby="celebration-title">
+            <div class="celebration-glass-card">
+                <button type="button" class="close-celebration" id="close-celebration" aria-label="Back to story">
+                    <i class="fas fa-times"></i>
+                </button>
+                <h2 class="celebration-title" id="celebration-title">You are my home ❤️</h2>
+                <div class="celebration-divider"></div>
+                <p id="celebration-text"></p>
+                <i class="fas fa-heart pulse-heart final-heart"></i>
+            </div>
+        </div>
+    </template>
+
+    <script type="module" src="script.js"></script>
+</body>
+</html>

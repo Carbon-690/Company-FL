@@ -1,8 +1,9 @@
 import { useEffect, type RefObject } from 'react';
 
 /** CSS handles pinning and footer release; scroll progress drives the custom section's fold. */
-export function useInvitationStack(boundaryRef: RefObject<HTMLDivElement | null>) {
+export function useInvitationStack(boundaryRef: RefObject<HTMLDivElement | null>, desktopMotion: boolean) {
   useEffect(() => {
+    if (!desktopMotion) return;
     const boundary = boundaryRef.current;
     const stack = boundary?.querySelector<HTMLElement>('[data-invitation-stack]');
     const intro = boundary?.querySelector<HTMLElement>('[data-invitation-intro]');
@@ -12,7 +13,6 @@ export function useInvitationStack(boundaryRef: RefObject<HTMLDivElement | null>
     const header = document.querySelector<HTMLElement>('header[role="banner"]');
     if (!boundary || !stack || !intro || !action || !custom || !customCopy || !header) return;
 
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
     let cutoff = 0;
     let headerHeight = 0;
@@ -48,7 +48,7 @@ export function useInvitationStack(boundaryRef: RefObject<HTMLDivElement | null>
       stack.style.setProperty('--custom-copy-height', `${customCopy.scrollHeight}px`);
       const visibleHeight = stack.offsetHeight - cutoff;
       // Keep enough room below the stack to read and interact with the FAQ.
-      enabled = !preference.matches && visibleHeight + headerHeight + 120 <= window.innerHeight;
+      enabled = visibleHeight + headerHeight + 120 <= window.innerHeight;
       stack.dataset.stackEnabled = String(enabled);
       stack.style.setProperty('--invitation-stack-top', `${headerHeight - cutoff}px`);
       window.cancelAnimationFrame(frame);
@@ -61,7 +61,6 @@ export function useInvitationStack(boundaryRef: RefObject<HTMLDivElement | null>
     [intro, header].forEach(element => observer.observe(element));
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    preference.addEventListener('change', measure);
     measure();
     void document.fonts.ready.then(() => { if (!disposed) measure(); });
 
@@ -70,7 +69,6 @@ export function useInvitationStack(boundaryRef: RefObject<HTMLDivElement | null>
       observer.disconnect();
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', scheduleUpdate);
-      preference.removeEventListener('change', measure);
       window.cancelAnimationFrame(frame);
       delete stack.dataset.stackEnabled;
       stack.style.removeProperty('--invitation-stack-top');
@@ -78,5 +76,5 @@ export function useInvitationStack(boundaryRef: RefObject<HTMLDivElement | null>
       stack.style.removeProperty('--custom-copy-height');
       boundary.style.removeProperty('--invitation-intro-height');
     };
-  }, [boundaryRef]);
+  }, [boundaryRef, desktopMotion]);
 }

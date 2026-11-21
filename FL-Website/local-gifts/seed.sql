@@ -59,4 +59,25 @@ begin
  select id into project_secret from vault.secrets where name='foreverlink_project_url';
  if project_secret is not null then perform vault.update_secret(project_secret,'http://127.0.0.1:1'); end if;
 end $$;
+-- A newly added template can be enabled in a previously seeded local stack.
+-- Update only its disabled, unbound placeholder; leave existing releases intact.
+update foreverlink_private.template_releases
+set origin='https://localhost',base_url='https://localhost/templates/night-sky-love/v2/',
+    release_identity='local-dev-night-sky-love-v2',verified_at=clock_timestamp(),enabled=true
+where template_key='night-sky-love' and template_version=2 and not enabled and release_identity='pending-publication';
+
+do $$
+begin
+ if not exists(select 1 from foreverlink_private.template_releases where template_key='night-sky-love' and template_version=2
+   and origin='https://localhost' and base_url='https://localhost/templates/night-sky-love/v2/' and release_identity='local-dev-night-sky-love-v2'
+   and schema_version=2 and adapter_version=1 and verified_at is not null) then
+  raise exception 'Local NightSkyLove template registry drift detected.';
+ end if;
+end $$;
+
+-- Local fixture only. A separate storefront release sets the real listing.
+insert into foreverlink_private.products(id,title,slug,template_key,template_version,kind,price_minor,currency,hosting_months,published,position,tagline,demo_url)
+values('local-night-sky-love','NightSkyLove','night-sky-love','night-sky-love',2,'free',0,'INR',null,true,99,
+       'Follow the stars through your story and memories.','https://localhost/templates/night-sky-love/v2/')
+on conflict(id) do nothing;
 commit;

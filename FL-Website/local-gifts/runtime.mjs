@@ -72,9 +72,22 @@ const timer = setInterval(() => { if (!paused) runWorker().catch(() => { lastWor
 const templates = {
   'hold-me-close': { folder: 'Hold Me close', files: ['index.html', 'style.css', 'script.js', 'editMe.js', 'gift-loader.js', 'runtime-config.js'], assets: ['assets/'] },
   'promises-i-made': { folder: 'Promises I made', files: ['index.html', 'styles.css', 'script.js', 'config.js', 'gift-loader.js', 'runtime-config.js'], assets: ['asset/'] },
+  'night-sky-love': { folder: 'NightSkyLove Template', files: [
+    'index.html', 'style.css', 'constellation.css', 'cosmic-gesture.css', 'envelope.css',
+    'star1.css', 'star2.css', 'star3.css', 'star4.css', 'finale.css',
+    'recipient-entry.js', 'gift-loader.js', 'runtime-config.js', 'scene-settings.js', 'scene-lifecycle.js',
+    'gift.js', 'constellation-core.js', 'cosmic-gesture.js', 'envelope.js', 'star1-story.js',
+    'story-paragraphs.js', 'star2-keepsakes.js', 'star3-memory-orbit.js', 'star4-dates.js', 'finale.js',
+    'assets/cosmic-hand.png',
+    'assets/demo/demo_img-1.webp', 'assets/demo/demo_img-2.webp',
+    'assets/demo/demo_img-3.webp', 'assets/demo/demo_img-4.webp',
+    'assets/demo/demo_img-5.webp', 'assets/demo/demo_img-6.webp',
+    'assets/demo/demo_img-7.webp', 'assets/demo/demo_img-8.webp',
+    'assets/sounds/background.mp3', 'assets/sounds/charge-start.mp3',
+  ], assets: [] },
   'warm-of-kiss': { folder: 'Warm of Kiss', files: ['index.html', 'style.css', 'script.js', 'config.js', 'gsap.min.js', 'gift-loader.js', 'runtime-config.js'], assets: ['assets/'] },
   'melody-secret': { folder: 'Melody Secret', files: ['index.html', 'style.css', 'script.js', 'config.js', 'gift-loader.js', 'runtime-config.js'], assets: ['asset/'] },
-  'valentine-edition': { folder: 'Valentine Edition', files: ['index.html', 'style.css', 'script.js', 'config.js', 'gift-loader.js', 'runtime-config.js'], assets: ['asset/'] },
+  'valentine-edition': { folder: 'Valentine Edition', files: ['index.html', 'style.css', 'script.js', 'config.js', 'gift-loader.js', 'runtime-config.js', 'confetti.browser.min.js'], assets: ['asset/'] },
 };
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.woff2': 'font/woff2' };
 async function templateResponse(path) {
@@ -84,7 +97,7 @@ async function templateResponse(path) {
   const name = decodeURIComponent(match[2] || 'index.html');
   if (name.split('/').some(part => part.startsWith('.') || part.includes('\\')) || (!template.files.includes(name) && !template.assets.some(prefix => name.startsWith(prefix)))) return new Response('Not found', { status: 404 });
   if (name === 'runtime-config.js') return new Response(`export const apiBase = 'https://localhost${apiPath}/gift';`, { headers: { 'content-type': types['.js'] } });
-  const root = await realpath(resolve(directory, '../../Digital-Artifacts/dynamic-hydratiion-ARTIFACTS', template.folder));
+  const root = await realpath(resolve(directory, '../../Digital-Artifacts/Dynamic-Hydrated-Artifacts', template.folder));
   let file;
   try { file = await realpath(resolve(root, name)); } catch { return new Response('Not found', { status: 404 }); }
   if (!file.startsWith(`${root}${sep}`) || !(await stat(file)).isFile()) return new Response('Not found', { status: 404 });

@@ -7,7 +7,7 @@ import { useCatalog } from '../lib/useCatalog';
 import { LocalGiftCheckout, localGiftCheckoutEnabled } from './LocalGiftCheckout';
 import styles from '../styles/backend.module.css';
 
-const supported = ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition'];
+const supported = ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition', 'night-sky-love'];
 export function OrderCheckout({ order, locked, payment: savedPayment, delivery, onChanged, handOffSurface }: {
   order: OrderSummary; locked: boolean; payment?: PaymentSummary | null;
   delivery?: { email?: string; whatsapp?: string }; onChanged?: () => void; handOffSurface?: CheckoutSurfaceHandoff;

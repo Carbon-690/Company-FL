@@ -95,3 +95,14 @@
 @media (prefers-reduced-motion: reduce) { .track { transition: none; will-change: auto; } .card { transition: none; } }
 
 .viewport:has(.card:only-child) { max-width: 470px; }
+
+.nativeViewport { overflow-x: auto; touch-action: auto; margin-right: 0; scroll-snap-type: x proximity; }
+.nativeViewport .track { will-change: auto; transition: none; }
+.nativeViewport .card { scroll-snap-align: start; }
+.nativeArrows { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.nativeArrows button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid #e7dfd9; border-radius: 50%; color: var(--ink); background: #fffaf6; cursor: pointer; }
+.nativeArrows svg { width: 20px; height: 20px; }
+.nativeArrows button[aria-disabled='true'] { opacity: .4; cursor: default; }
+@media (prefers-reduced-motion: no-preference) {
+  .nativeViewport { scroll-behavior: smooth; }
+}

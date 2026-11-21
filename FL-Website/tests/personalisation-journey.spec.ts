@@ -10,8 +10,8 @@ const api = 'https://wbmymigalgpaictdhxhq.supabase.co/functions/v1/foreverlink-a
 const now = '2026-11-14T10:00:00Z';
 const orderId = '9ec568f1-1971-4eba-8ae1-e1ea4b2501f8';
 const templates = {
-  'melody-secret': { id: 'xxx2', title: 'Melody Secret', photos: 0, songs: 2, recipient: true, sender: false, letter: 'Your message' },
-  'hold-me-close': { id: 'xxx3', title: 'Hold Me Close', photos: 3, songs: 1, recipient: true, sender: true, letter: 'Your letter' },
+  'melody-secret': { id: 'xxx2', title: 'Melody Secret', photos: 0, songs: 2, recipient: true, sender: false, letter: 'Proposal message' },
+  'hold-me-close': { id: 'xxx3', title: 'Hold Me Close', photos: 3, songs: 0, recipient: true, sender: true, letter: 'Your letter' },
   'promises-i-made': { id: 'xxx5', title: 'Promises I Made', photos: 5, songs: 0, recipient: true, sender: false, letter: null },
   'warm-of-kiss': { id: 'xxx4', title: 'Warm of Kiss', photos: 5, songs: 0, recipient: false, sender: false, letter: null },
   'valentine-edition': { id: 'xxx1', title: 'Valentine Edition', photos: 5, songs: 0, recipient: true, sender: true, letter: 'Your message' },
@@ -31,7 +31,7 @@ const runtimeErrors = new WeakMap<Page, string[]>();
 test.beforeEach(async ({page}) => { const errors: string[] = []; runtimeErrors.set(page,errors); page.on('pageerror', error => errors.push(error.message)); });
 test.afterEach(async ({page}) => { expect(runtimeErrors.get(page)).toEqual([]); });
 
-async function setup(page: Page, { free = false, signedIn = false, pending = false, template = 'melody-secret', verifyResponseLost = false, dismissFirst = false }: { free?: boolean; signedIn?: boolean; pending?: boolean; template?: Template; verifyResponseLost?: boolean; dismissFirst?: boolean } = {}) {
+async function setup(page: Page, { free = false, signedIn = false, pending = false, template = 'melody-secret', verifyResponseLost = false, dismissFirst = false, whatsappAvailable = true }: { free?: boolean; signedIn?: boolean; pending?: boolean; template?: Template; verifyResponseLost?: boolean; dismissFirst?: boolean; whatsappAvailable?: boolean } = {}) {
   await setupBackendBoundary(page, { signedIn });
   const commands: { action: string; payload: Record<string, any>; guest?: string }[] = [];
   const meta = templates[template];
@@ -51,7 +51,7 @@ async function setup(page: Page, { free = false, signedIn = false, pending = fal
     const command = route.request().postDataJSON(); commands.push({ ...command, guest: route.request().headers()['x-fl-guest-token'] });
     const json = (value: unknown) => route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ data: value }) });
     const record = () => ({ personalization: { data, schema_version: 2, locked_at: order.personalization_locked_at, submitted_at: order.personalization_locked_at }, uploads, template_key: product.template_key, template_version: 2 });
-    if (command.action === 'catalog.list') return json({ products: [product], capabilities: { payments_enabled: true, payments_mode: 'live', guest_checkout_enabled: true, free_claims_enabled: true, artifacts_enabled: true, delivery_channels: { email: true, whatsapp: true } } });
+    if (command.action === 'catalog.list') return json({ products: [product], capabilities: { payments_enabled: true, payments_mode: 'live', guest_checkout_enabled: true, free_claims_enabled: true, artifacts_enabled: true, delivery_channels: { email: true, whatsapp: whatsappAvailable } } });
     if (command.action === 'reviews.list') return json({ reviews: [], total: 0, average: null });
     if (command.action === 'uploads.prepare') { const upload = { id: `1a2463c7-2134-4bfa-b479-${String(uploads.length + 1).padStart(12,'0')}`, filename: command.payload.filename, content_type: command.payload.content_type, size_bytes: command.payload.size_bytes, status: 'reserved' }; uploads.push(upload); return json({ upload: { ...upload, signed_url: `https://upload.journey.test/${upload.id}` } }); }
     if (command.action === 'uploads.complete') { const upload = uploads.find(item => item.id === command.payload.upload_id); if (upload) upload.status = 'ready'; return json({ready:true}); }
@@ -74,12 +74,15 @@ async function setup(page: Page, { free = false, signedIn = false, pending = fal
   return { commands, order, product, uploadedFiles };
 }
 
-async function fillJourney(page: Page) {
+async function openDeliveryStep(page: Page) {
   await page.getByLabel('Their name', { exact: true }).fill('Alex');
-  await page.getByLabel('Your message', { exact: true }).fill('A song for every ordinary Tuesday together.');
+  await page.getByLabel('Proposal message', { exact: true }).fill('A song for every ordinary Tuesday together.');
   await page.getByRole('button', { name: 'Continue to delivery', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Add delivery address', exact: true })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /^WhatsApp/ })).toHaveCount(0);
+}
+
+async function fillJourney(page: Page) {
+  await openDeliveryStep(page);
   await page.getByRole('checkbox', { name: /^Email/ }).check();
   await page.getByLabel('Your delivery email', { exact: true }).fill('buyer@example.com');
   await page.getByRole('button', { name: /Continue to (payment|confirmation)/ }).click();
@@ -129,19 +132,41 @@ test('paid guests complete the three checkpoints using actual catalog totals and
 });
 
 test('drafts survive reload and validation keeps incomplete details at the correct checkpoint', async ({ page }) => {
-  await setup(page);
+  await setup(page, { whatsappAvailable: false });
   await page.getByRole('button', { name: 'Continue to delivery', exact: true }).click();
   await expect(page.getByText('Add the name of the person this is for.', { exact: true })).toBeVisible();
   await page.getByLabel('Their name', { exact: true }).fill('A saved name');
-  await page.getByLabel('Your message', { exact: true }).fill('Words saved before I leave.');
+  await page.getByLabel('Proposal message', { exact: true }).fill('Words saved before I leave.');
   await expect(page.getByRole('status').filter({ hasText: /saved/i }).first()).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Their name', { exact: true })).toHaveValue('A saved name');
   await page.getByRole('button', { name: 'Continue to delivery', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: /^WhatsApp/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
   await expect(page.getByText('Choose at least one available way to deliver the gift.', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await page.screenshot({ path: `/tmp/personalisation-delivery-${test.info().project.name}.png`, fullPage: true, animations: 'disabled' });
+});
+
+test('guests can choose manual WhatsApp delivery without adding email', async ({ page }) => {
+  const { commands } = await setup(page);
+  await openDeliveryStep(page);
+  await expect(page.getByRole('checkbox', { name: /^Email/ })).toBeVisible();
+  await page.getByRole('checkbox', { name: /^WhatsApp/ }).check();
+  await expect(page.getByText('Our team sends WhatsApp gifts manually after preparation.')).toBeVisible();
+  const phone = page.getByLabel('Your WhatsApp number');
+  await phone.fill('91 98765 43210');
+  const continueToPayment = page.getByRole('button', { name: 'Continue to payment', exact: true });
+  await continueToPayment.click();
+  await expect(phone).toHaveAttribute('aria-invalid', 'true');
+  await phone.fill('+91 98765 43210');
+  await continueToPayment.click();
+  await expect(page.getByText('+91 98765 43210', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
+  await expect(page.getByRole('heading', { name: /Your gift is on its way|A little love, on its way/ })).toBeVisible();
+  for (const action of ['checkout.create', 'checkout.delivery']) {
+    expect(commands.find(command => command.action === action)?.payload.delivery).toEqual({ whatsapp: '+919876543210' });
+  }
 });
 
 test('pending payment stays at checkout until provider status confirms capture', async ({ page }) => {
@@ -181,7 +206,17 @@ for (const template of Object.keys(templates) as Template[]) test(`${template} r
   await expect(page.getByLabel('Promise 1', { exact: true })).toHaveCount(template === 'promises-i-made' ? 1 : 0);
   await expect(page.getByLabel('First meeting', { exact: true })).toHaveCount(template === 'valentine-edition' ? 1 : 0);
   await expect(page.getByLabel(/^Gift PIN/)).toBeVisible();
-  if (template === 'melody-secret') await expect(page.getByLabel(/^Their Instagram username/)).toBeVisible();
+  if (template === 'melody-secret') {
+    await expect(page.getByLabel(/^Instagram reply username/)).toBeVisible();
+    const proposal = page.getByLabel('Proposal message', { exact: true });
+    await expect(proposal).toHaveAttribute('maxlength', '2900');
+    await expect(page.getByText('0 / 2,900', { exact: true })).toBeVisible();
+    const atLimit = 'a'.repeat(2900);
+    await proposal.fill(atLimit);
+    await proposal.press('x');
+    await expect(proposal).toHaveValue(atLimit);
+    await expect(page.getByText('2,900 / 2,900', { exact: true })).toBeVisible();
+  }
   if (template === 'hold-me-close' || template === 'valentine-edition') await expect(page.getByLabel(/^One last little message/)).toBeVisible();
   await expect(page.getByText('Review controls', { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
@@ -199,10 +234,10 @@ test('real photos are staged, reordered and restored with their bytes while the 
   await expect(page.locator('.photo-frame img')).toHaveCount(2);
   await page.getByRole('button', { name: 'Move photo 2 earlier', exact: true }).click();
   await expect.poll(async () => (await savedDraft(page, 'hold-me-close'))?.photos.slice(0,2)).toEqual(['second-memory.webp','first-memory.webp']);
-  await page.getByLabel(/^Gift PIN/).fill('123456');
+  await page.getByLabel(/^Gift PIN/).fill('0123');
   await expect(page.getByRole('status').filter({ hasText: 'Draft saved on this device' })).toBeVisible();
   expect((await savedDraft(page, 'hold-me-close'))?.pin).toBe('');
-  await expect(page.getByLabel(/^Gift PIN/)).toHaveValue('123456');
+  await expect(page.getByLabel(/^Gift PIN/)).toHaveValue('0123');
   await page.getByRole('button', { name: 'Save & exit', exact: true }).click();
   await expect(page.getByRole('heading', { name: /Good things/ })).toBeVisible();
   await page.reload();
@@ -293,6 +328,9 @@ test('photos still become WebP when the canvas can only export PNG', async ({ pa
 
 test('a prepared song and an unchanged song resume in order and upload once each', async ({ page }) => {
   const { commands, uploadedFiles } = await setup(page);
+  await page.getByLabel('Their name', { exact: true }).fill('Alex');
+  await page.getByLabel('Proposal message', { exact: true }).fill('A song for every ordinary Tuesday together.');
+  await page.getByLabel(/^Instagram reply username/).fill('fixture.reply');
   const largeSong = await musicWithLargeTag();
   const smallSong = Buffer.from('staged audio two');
   await page.getByLabel('Choose song 1', { exact: true }).setInputFiles({ name: 'first-song.mp3', mimeType: 'audio/mpeg', buffer: largeSong });
@@ -303,11 +341,16 @@ test('a prepared song and an unchanged song resume in order and upload once each
   await page.getByRole('button', { name: 'Move song 2 earlier', exact: true }).click();
   await expect.poll(async () => (await savedDraft(page, 'melody-secret'))?.songs).toEqual(['second-song.m4a','first-song.mp3']);
   await page.reload();
+  await expect(page.getByLabel('Their name', { exact: true })).toHaveValue('Alex');
+  await expect(page.getByLabel('Proposal message', { exact: true })).toHaveValue('A song for every ordinary Tuesday together.');
+  await expect(page.getByLabel(/^Instagram reply username/)).toHaveValue('fixture.reply');
   await expect(page.locator('.music-row strong')).toHaveText(['second-song.m4a','first-song.mp3']);
   await expect(page.locator('audio')).toHaveCount(2);
   await fillJourney(page);
   await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
   await expect(page.getByRole('heading', { name: /Your gift is on its way|A little love, on its way/ })).toBeVisible();
+  expect(commands.find(command => command.action === 'personalizations.update')?.payload.data)
+    .toMatchObject({ recipient: 'Alex', message: 'A song for every ordinary Tuesday together.', instagram: 'fixture.reply' });
   const prepared = commands.filter(command => command.action === 'uploads.prepare');
   expect(prepared.map(command => command.payload.filename)).toEqual(['second-song.m4a', 'first-song.mp3']);
   expect(commands.filter(command => command.action === 'uploads.complete')).toHaveLength(2);
@@ -330,6 +373,17 @@ test('a signed-in free claim uploads five WebP photos and prepares the gift with
     await expect(page.locator('.photo-frame img')).toHaveCount(index);
   }
   await expect.poll(() => page.locator('.photo-frame img').first().evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1600);
+  const expectedPhotoOrder = ['memory-1.webp', 'memory-2.webp', 'memory-3.webp', 'memory-5.webp', 'memory-4.webp'];
+  await page.getByRole('button', { name: 'Move photo 5 earlier', exact: true }).click();
+  await page.getByLabel(/^Gift PIN/).fill('0421');
+  await page.getByRole('button', { name: 'Save & exit', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Continue my gift', exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue my gift', exact: true }).click();
+  await expect(page.locator('.photo-frame img')).toHaveCount(5);
+  expect((await savedDraft(page, 'warm-of-kiss'))?.photos).toEqual(expectedPhotoOrder);
+  await expect(page.getByLabel(/^Gift PIN/)).toHaveValue('');
+  await page.getByLabel(/^Gift PIN/).fill('0421');
   await page.getByRole('button', { name: 'Continue to delivery', exact: true }).click();
   await page.getByRole('checkbox', { name: /^Email/ }).check();
   await page.getByLabel('Your delivery email', { exact: true }).fill('buyer@example.com');
@@ -339,7 +393,7 @@ test('a signed-in free claim uploads five WebP photos and prepares the gift with
   expect(commands.filter(command => command.action === 'orders.draft')).toHaveLength(1);
   expect(commands.filter(command => command.action === 'uploads.complete')).toHaveLength(5);
   const prepared = commands.filter(command => command.action === 'uploads.prepare');
-  expect(prepared.map(command => command.payload.filename)).toEqual(Array.from({ length: 5 }, (_, index) => `memory-${index + 1}.webp`));
+  expect(prepared.map(command => command.payload.filename)).toEqual(expectedPhotoOrder);
   expect(uploadedFiles).toHaveLength(5);
   for (const [index, file] of uploadedFiles.entries()) {
     expect(file.type).toBe('image/webp');
@@ -349,7 +403,11 @@ test('a signed-in free claim uploads five WebP photos and prepares the gift with
   expect(commands.filter(command => command.action === 'personalizations.lock')).toHaveLength(1);
   expect(commands.filter(command => command.action === 'gifts.prepare')).toHaveLength(1);
   expect(commands.some(command => command.action.startsWith('payments.'))).toBe(false);
-  expect(commands.filter(command => command.action === 'personalizations.update').at(-1)?.payload.data.photos).toHaveLength(5);
+  const photoIds = commands.filter(command => command.action === 'uploads.complete').map(command => command.payload.upload_id);
+  expect(commands.filter(command => command.action === 'personalizations.update').at(-1)?.payload).toMatchObject({
+    data: { photos: photoIds }, pin: '0421',
+  });
+  expect(commands.filter(command => command.action === 'personalizations.update').at(-1)?.payload.data).not.toHaveProperty('pin');
   await expect(page.getByText('Keep private order access', { exact: true })).toHaveCount(0);
   await expect(page.getByText('View & download receipt', { exact: true })).toHaveCount(0);
   expect(downloads).toHaveLength(0);
@@ -358,7 +416,7 @@ test('a signed-in free claim uploads five WebP photos and prepares the gift with
 test('the product personalisation button opens the production journey route', async ({ page }) => {
   await setup(page);
   await page.goto('/gifts/melody-secret');
-  await page.getByRole('button', { name: 'Personalize this gift', exact: true }).click();
+  await page.getByRole('link', { name: 'Personalize this gift', exact: true }).click();
   await expect(page).toHaveURL(/\/personalise\/melody-secret$/);
   await expect(page.getByRole('heading', { name: 'Make it personal.', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);

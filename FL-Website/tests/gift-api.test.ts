@@ -17,7 +17,7 @@ function setup(overrides:Record<string,any>={}) {
     if(url.includes('/storage/v1/')) {storageCalls++;assert.equal(new Headers(init?.headers).get('range'),'bytes=0-9');return new Response(new Uint8Array(10),{status:206,headers:{'content-type':'image/jpeg','content-range':'bytes 0-9/30','content-length':'10','etag':'private-storage-etag'}});}
     const body=JSON.parse(String(init?.body));calls.push({action:body.p_action,payload:body.p_payload});
     if(Object.hasOwn(overrides,body.p_action))return Response.json(overrides[body.p_action]);
-    return Response.json(body.p_action==='recipient.inspect'?{pin_hash:null,epoch:1}:body.p_action==='recipient.media'?{upload:data.uploads[0]}:body.p_action==='origin.allowed'?{allowed:true}:body.p_action==='gifts.preview'?{url:'https://gift.example/',expires_at:expiry,preview:true}:data);
+    return Response.json(body.p_action==='recipient.inspect'?{pin_hash:null,epoch:1}:body.p_action==='recipient.media'?{upload:data.uploads[0]}:body.p_action==='origin.allowed'?{allowed:true}:data);
   }});
   const post=(path:string,body:any,origin='https://gift.example')=>handler(new Request(`${api}/gift/${path}`,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)}));
   return {handler,post,calls,storageCalls:()=>storageCalls};
@@ -36,22 +36,24 @@ test('PIN challenge returns no session/content and wrong PIN never opens a sessi
   const hash='pbkdf2-sha256$600000$'+'0'.repeat(32)+'$'+'0'.repeat(64);
   const x=setup({'recipient.inspect':{pin_hash:hash,epoch:1}});
   const missing=await x.post('open',open);assert.equal(missing.status,200);assert.deepEqual(await missing.json(),{data:{pin_required:true}});
-  const wrong=await x.post('open',{...open,pin:'123456'});assert.equal(wrong.status,401);assert.equal((await wrong.json()).error.code,'PIN_INVALID');
+  const wrong=await x.post('open',{...open,pin:'1234'});assert.equal(wrong.status,401);assert.equal((await wrong.json()).error.code,'PIN_INVALID');
   assert.equal(x.calls.some(c=>c.action==='recipient.open'),false);
 });
-test('valid salted PIN is verified and concurrent epoch check is forwarded to SQL',async()=>{
-  const salt=new Uint8Array(16);const key=await crypto.subtle.importKey('raw',new TextEncoder().encode('654321'),'PBKDF2',false,['deriveBits']);
+test('valid salted PIN preserves its leading zero and forwards the concurrent epoch check to SQL',async()=>{
+  const pin='0123';
+  const salt=new Uint8Array(16);const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
   const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},key,256);
   const hex=Array.from(new Uint8Array(bits),v=>v.toString(16).padStart(2,'0')).join('');
   const hash=`pbkdf2-sha256$600000$${'0'.repeat(32)}$${hex}`;
-  const x=setup({'recipient.inspect':{pin_hash:hash,epoch:7}});assert.equal((await x.post('open',{...open,pin:'654321'})).status,200);
+  const x=setup({'recipient.inspect':{pin_hash:hash,epoch:7}});assert.equal((await x.post('open',{...open,pin})).status,200);
   const p=x.calls.find(c=>c.action==='recipient.open')!.payload;assert.equal(p._epoch,7);assert.equal(p._pin_hash,hash);assert.equal(p.pin,undefined);
 });
 test('durable limiter denial remains an error without opening recipient session',async()=>{
   const x=setup({'recipient.inspect':{denied:true,reason:'rate_limited'}});const response=await x.post('open',open);assert.equal(response.status,429);assert.equal(x.calls.some(c=>c.action==='recipient.open'),false);
 });
-test('invalid capability and unknown request fields are rejected before token lookup',async()=>{
-  const x=setup();for(const p of [{...open,token:uid},{...open,token:'x'.repeat(64)},{...open,order_id:uid},{...open,template_key:'unsupported-template'},{...open,pin:123456}])assert.equal((await x.post('open',p,'https://shop.example')).status,400);
+test('invalid capability, unknown fields and malformed PINs are rejected before token lookup',async()=>{
+  const x=setup();for(const p of [{...open,token:uid},{...open,token:'x'.repeat(64)},{...open,order_id:uid},{...open,template_key:'unsupported-template'}])assert.equal((await x.post('open',p,'https://shop.example')).status,400);
+  for(const pin of [1234,'123','12345','123456',' 1234','123a',null])assert.equal((await x.post('open',{...open,pin},'https://shop.example')).status,400);
   assert.equal(x.calls.length,0);
 });
 test('session refresh uses session hash and constructs only current authorized media URLs',async()=>{
@@ -72,10 +74,21 @@ test('denied media session cannot reach Storage and malformed ranges are refused
   const r=await x.handler(new Request(`${api}/gift/media/${uid}?session=${session}`,{headers:{origin:'https://shop.example'}}));assert.equal(r.status,404);assert.equal(x.storageCalls(),0);
   const y=setup();const malformed=await y.handler(new Request(`${api}/gift/media/${uid}?session=${session}`,{headers:{origin:'https://shop.example',range:'bytes=0-1,3-5'}}));assert.equal(malformed.status,416);assert.equal(y.storageCalls(),0);
 });
-test('unapproved artifact origins fail and owner preview never contains a share token',async()=>{
+test('unapproved artifact origins fail',async()=>{
   const x=setup({'origin.allowed':{allowed:false}});assert.equal((await x.post('open',open)).status,403);
-  const y=setup();const response=await y.handler(new Request(api,{method:'POST',headers:{origin:'https://shop.example',authorization:'Bearer customer','content-type':'application/json'},body:JSON.stringify({action:'gifts.preview',payload:{order_id:uid}})}));assert.equal(response.status,200);
-  const b=await response.json();assert.match(b.data.url,/#preview=[a-f0-9]{64}$/);assert.doesNotMatch(b.data.url,/#gift=/);
+});
+test('a verified owner cannot mint a retired preview link',async()=>{
+  const x=setup({'gifts.preview':{url:'https://gift.example/',expires_at:expiry,preview:true}});
+  const response=await x.handler(new Request(api,{method:'POST',headers:{origin:'https://shop.example',authorization:'Bearer customer','content-type':'application/json'},body:JSON.stringify({action:'gifts.preview',payload:{order_id:uid}})}));
+  assert.equal(response.status,400);
+  assert.equal((await response.json()).error.code,'UNKNOWN_ACTION');
+  assert.equal(x.calls.length,0);
+});
+test('a legacy owner-preview session response is rejected at the API boundary',async()=>{
+  const x=setup({'recipient.session':{...data,preview:true}});
+  const response=await x.post('session',{session});
+  assert.equal(response.status,404);
+  assert.deepEqual(Object.keys(await response.json()),['error']);
 });
 test('supported queued generation invokes the private preparation boundary before successful completion',async()=>{
   const x=setup({'jobs.claim':{jobs:[{id:uid,kind:'artifact.fulfil',lease_token:uid}]},'jobs.prepare':{order_id:uid,template_key:'hold-me-close',template_version:2},'gifts.prepare_internal':{prepared:true,released:true}});

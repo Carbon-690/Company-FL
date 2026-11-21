@@ -75,8 +75,20 @@ test('draft commands normalize private contacts, refuse client price, and hash P
   assert.equal((await x.request('orders.draft',{...input,amount_minor:1})).status,400);
   assert.equal((await x.request('orders.draft',input)).status,200);
   assert.deepEqual(x.calls.at(-1)?.body.p_payload.delivery,{email:'buyer@example.invalid',whatsapp:'+919876543210'});
-  assert.equal((await x.request('personalizations.update',{order_id:actor,schema_version:1,data:{recipient:'Alex',sender:'Me',message:'Hi'},pin:'482953'})).status,200);
+  const update={order_id:actor,schema_version:1,data:{recipient:'Alex',sender:'Me',message:'Hi'}};
+  assert.equal((await x.request('personalizations.update',update)).status,200);
+  assert.equal(x.calls.at(-1)?.body.p_payload._pin_hash,undefined);
+  assert.equal((await x.request('personalizations.update',{...update,pin:'4829'})).status,200);
   const payload=x.calls.at(-1)?.body.p_payload; assert.match(payload._pin_hash,/^pbkdf2-sha256\$600000\$/); assert.equal(payload.pin,undefined);
+  for(const pin of [1234,'123','123456',' 1234','123a']){
+    assert.equal((await x.request('personalizations.update',{...update,pin})).status,400);
+    assert.equal((await x.request('personalizations.pin',{order_id:actor,pin})).status,400);
+  }
+  assert.equal((await x.request('personalizations.pin',{order_id:actor,pin:'0123'})).status,200);
+  assert.equal(x.calls.at(-1)?.body.p_action,'orders.pin.update');
+  assert.match(x.calls.at(-1)?.body.p_payload._pin_hash,/^pbkdf2-sha256\$600000\$/);
+  assert.equal((await x.request('personalizations.pin',{order_id:actor,pin:null})).status,200);
+  assert.equal(x.calls.at(-1)?.body.p_payload._pin_hash,null);
 });
 test('transfer credentials are random once, hashed before storage, and never accept browser hashes',async()=>{
   const x=setup(); const response=await x.request('transfers.create',{order_id:actor}); assert.equal(response.status,200);
@@ -163,15 +175,18 @@ test('WhatsApp handshake and signed delivery statuses require configured sender 
 });
 
  test('draft intake refuses PIN fields; PIN setup uses the dedicated personalization save',async()=>{
-  const x=setup();assert.equal((await x.request('orders.draft',{product_id:'xxx2',request_key:'pin-draft-test',pin:'123456'})).status,400);assert.equal(x.calls.filter(c=>c.body?.p_action).length,0);
+  const x=setup();assert.equal((await x.request('orders.draft',{product_id:'xxx2',request_key:'pin-draft-test',pin:'1234'})).status,400);assert.equal(x.calls.filter(c=>c.body?.p_action).length,0);
  });
 
-test('catalogue reports database free eligibility and configured email rollout without advertising WhatsApp',async()=>{
+test('catalogue reports database free eligibility and configured delivery channels',async()=>{
   const extra={FL_EMAIL_DELIVERY_ENABLED:'true',RESEND_API_KEY:'fixture-key',FL_EMAIL_FROM:'gifts@example.invalid',RESEND_WEBHOOK_SECRET:'fixture-signing-key'};
   const x=setup({extra,rpc:()=>({products:[],capabilities:{free_claims_enabled:true,artifacts_enabled:true}})});
   const {data}=await(await x.request('catalog.list',{}, {authorization:''})).json();
   assert.equal(data.capabilities.free_claims_enabled,true);assert.equal(data.capabilities.artifacts_enabled,true);
   assert.deepEqual(data.capabilities.delivery_channels,{email:true,whatsapp:false});
+  const manual=setup({extra:{...extra,FL_WHATSAPP_MANUAL_DELIVERY_ENABLED:'true'}});
+  const manualData=(await(await manual.request('catalog.list',{}, {authorization:''})).json()).data;
+  assert.deepEqual(manualData.capabilities.delivery_channels,{email:true,whatsapp:true});
   const paused=setup({rpc:()=>({products:[],capabilities:{free_claims_enabled:true,artifacts_enabled:true}})});
   const pausedData=(await(await paused.request('catalog.list',{}, {authorization:''})).json()).data;
   assert.equal(pausedData.capabilities.free_claims_enabled,false);

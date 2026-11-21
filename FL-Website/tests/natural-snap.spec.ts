@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { selectStoryChapter } from './helpers/story-navigation';
 
-test('scrolling out of the hero reveals step 1 before advancing to step 2', async ({ page }) => {
+test('scrolling out of the hero reveals step 1 before advancing to step 2', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-snap-ready', 'true');
   const { top, viewport, readingEnd } = await page.locator('[data-story-start]').evaluate(element => ({
@@ -22,7 +23,8 @@ test('scrolling out of the hero reveals step 1 before advancing to step 2', asyn
   await expect(page.locator('[data-story-scene][data-active="true"]')).toHaveAttribute('data-index', '1');
 });
 
-test('native scrolling stops at complete chapters and reverses through the same dissolve', async ({ page }) => {
+test('native scrolling stops at complete chapters and reverses through the same dissolve', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
   await expect(page.locator('html')).toHaveCSS('scroll-snap-type', 'y mandatory');
@@ -43,7 +45,8 @@ test('native scrolling stops at complete chapters and reverses through the same 
   }
 });
 
-test('native snapping leaves the final invitation and footer reachable', async ({ page }) => {
+test('native snapping leaves the final invitation and footer reachable', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
   await page.locator('#final-invitation').scrollIntoViewIfNeeded();
@@ -53,7 +56,8 @@ test('native snapping leaves the final invitation and footer reachable', async (
   await expect(page.locator('footer')).toBeVisible();
 });
 
-test('section 03 uses ordinary scrolling and snapping resumes when returning to the story', async ({ page }) => {
+test('section 03 uses ordinary scrolling and snapping resumes when returning to the story', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-snap-ready', 'true');
   await page.locator('[data-reviews]').evaluate(element => window.scrollTo({
@@ -70,7 +74,8 @@ test('section 03 uses ordinary scrolling and snapping resumes when returning to 
   await expect(page.locator('html')).toHaveCSS('scroll-snap-type', 'y mandatory');
 });
 
-test('the final chapter exits without an extra snap acceleration', async ({ page }) => {
+test('the final chapter exits without an extra snap acceleration', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/#discover');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-snap-ready', 'true');
   const { top, viewport } = await page.locator('[data-story-start]').evaluate(element => ({
@@ -92,14 +97,12 @@ test('the final chapter exits without an extra snap acceleration', async ({ page
 test('short-phone hero stays readable and static layouts have no snap enforcement', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
-  await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
+  await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'static');
+  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+  await expect(page.locator('html')).toHaveCSS('scroll-snap-type', 'none');
   await page.mouse.move(100, 150);
   await page.mouse.wheel(0, 40);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(10);
-  const readableEnd = await page.locator('[data-cinematic-experience]').evaluate(element => (
-    parseFloat(getComputedStyle(element).getPropertyValue('--cinematic-hero-height')) - window.innerHeight
-  ));
-  expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(readableEnd + 1);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'static');
   await expect(page.locator('html')).toHaveCSS('scroll-snap-type', 'none');

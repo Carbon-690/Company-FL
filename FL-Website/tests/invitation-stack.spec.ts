@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test('invitation CTA and custom section stack below the header and release together at the footer', async ({ page }) => {
+test('invitation CTA and custom section stack below the header and release together at the footer', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
   await page.evaluate(() => document.fonts.ready);

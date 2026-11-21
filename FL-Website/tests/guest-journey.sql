@@ -9,7 +9,7 @@ begin
  raise exception 'Expected access/domain rejection: %',label;
 end $$;
 do $$
-declare buyer uuid; recipient uuid:=gen_random_uuid(); oid uuid; oid2 uuid; uid uuid; pid uuid; r jsonb; first jsonb; lease text; preview jsonb;
+declare buyer uuid; recipient uuid:=gen_random_uuid(); oid uuid; oid2 uuid; uid uuid; pid uuid; r jsonb; first jsonb; lease text;
  guest text:=repeat('a',64); other text:=repeat('b',64); manual_job uuid;
  access jsonb:=jsonb_build_object('_guest_hash',repeat('a',64));
  binding jsonb:='{"_mode":"live","_key_id":"rzp_live_GuestFixture","_account_id":"acc_GuestFixture"}'::jsonb;
@@ -50,10 +50,8 @@ begin
  r:=public.fl_payment('payment.attach',null,binding||access||jsonb_build_object('payment_id',pid,'claim_token',lease,'provider_order_id','order_GuestJourneyFixture'));
  r:=public.fl_payment('payment.begin',null,binding||access||jsonb_build_object('order_id',oid));
  perform pg_temp.assert_ok(r->'payment'->>'id'=pid::text and r->'payment'->>'provider_order_id'='order_GuestJourneyFixture' and not (r?'claim_token'),'payment retries reuse the same provider order');
- preview:=public.fl_gift('gifts.prepare',null,access||jsonb_build_object('order_id',oid));
- perform pg_temp.assert_ok((preview->>'prepared')::boolean and not (preview->>'released')::boolean,'guest private preparation confers no payment entitlement');
- perform pg_temp.expect_domain(format('select public.fl_gift(''gifts.preview'',null,%L::jsonb)',(access||jsonb_build_object('order_id',oid))::text),'guest content preview remains account-owner-only');
- perform pg_temp.expect_domain(format('select public.fl_gift(''gifts.preview'',%L,%L::jsonb)',buyer,(access||jsonb_build_object('order_id',oid))::text),'signing in without claim does not grant owner preview');
+ r:=public.fl_gift('gifts.prepare',null,access||jsonb_build_object('order_id',oid));
+ perform pg_temp.assert_ok((r->>'prepared')::boolean and not (r->>'released')::boolean,'guest private preparation confers no payment entitlement');
  perform pg_temp.expect_domain(format('select public.fl_gift(''gifts.link'',null,%L::jsonb)',(access||jsonb_build_object('order_id',oid))::text),'unpaid guest gets no recipient gift link');
  perform public.fl_payment('payment.event',null,binding||jsonb_build_object('provider_order_id','order_GuestJourneyFixture','provider_payment_id','pay_GuestJourneyFixture','provider_event_id','verify:pay_GuestJourneyFixture:captured','amount_minor',6900,'currency','INR','status','captured'));
  -- Advance this synthetic capture past the preparation and delivery windows;

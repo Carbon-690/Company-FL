@@ -29,7 +29,8 @@ const fixture = (definition: Definition, overrides: Record<string, unknown> = {}
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 async function serve(page: Page, definition: Definition) {
-  const directory = resolve(process.cwd(), '../Digital-Artifacts', definition.folder);
+  const source = resolve(process.cwd(), '../Digital-Artifacts/Dynamic-Hydrated-Artifacts');
+  const directory = resolve(source, definition.folder);
   const headers = await readFile(resolve(directory, '_headers'), 'utf8').catch(() => '');
   const csp = /^  Content-Security-Policy: (.+)$/m.exec(headers)?.[1];
   for (const host of ['https://fonts.googleapis.com/**', 'https://cdnjs.cloudflare.com/**', 'https://cdn.jsdelivr.net/**']) {
@@ -37,33 +38,115 @@ async function serve(page: Page, definition: Definition) {
   }
   await page.route(`${definition.shell}/**`, async route => {
     const pathname = new URL(route.request().url()).pathname;
-    const name = pathname === '/' ? 'index.html' : pathname.slice(1);
+    const name = pathname.replace(/^\/(?:v2\/)?/, '') || 'index.html';
     if (name.includes('..')) return route.fulfill({ status: 404 });
     try {
       const body = await readFile(resolve(directory, name));
-      const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4' };
+      const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4' };
       await route.fulfill({ body, contentType: types[extname(name)] || 'application/octet-stream', ...(csp ? { headers: { 'Content-Security-Policy': csp, 'Referrer-Policy': 'no-referrer' } } : {}) });
     } catch { await route.fulfill({ status: 404 }); }
   });
-  const photo = await readFile(resolve(process.cwd(), '../Digital-Artifacts/Valentine Edition/asset/mene1.jpg'));
-  const audio = await readFile(resolve(process.cwd(), '../Digital-Artifacts/Melody Secret/asset/music1.mp3'));
-  await page.route(`${api}/media/**`, route => route.fulfill({ body: definition.key === 'melody-secret' ? audio : photo, contentType: definition.key === 'melody-secret' ? 'audio/mpeg' : 'image/jpeg' }));
+  const isMelody = definition.key === 'melody-secret';
+  const mediaBytes = await readFile(resolve(directory, isMelody ? 'asset/music1.mp3' : 'asset/mene1.jpg'));
+  await page.route(`${api}/media/**`, route => route.fulfill({ body: mediaBytes, contentType: isMelody ? 'audio/mpeg' : 'image/jpeg' }));
 }
 
-for (const definition of definitions) {
-  test(`${definition.key}: missing capability stays private without reload polling`, async ({ page }) => {
-    await serve(page, definition);
-    let calls = 0;
-    await page.route(`${api}/**`, route => { calls++; return json(route, fixture(definition)); });
-    await page.goto(definition.shell);
-    await expect(page.locator('#access-message')).toContainText('gift link');
-    await expect(page.locator('#gift-content')).toBeHidden();
-    expect(calls).toBe(0);
-    expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+test('valentine-edition: only a fragmentless URL opens the bundled demo', async ({ page }) => {
+  const definition = definitions[1];
+  await serve(page, definition);
+  let calls = 0;
+  await page.route(`${api}/open`, route => {
+    calls++;
+    return json(route, { error: { code: 'GIFT_UNAVAILABLE' } }, 404);
   });
+  const entrypoint = `${definition.shell}/v2/`;
+  const demo = page.getByText('Demo gift', { exact: true });
+  await page.goto(entrypoint);
+  await expect(demo).toBeVisible();
+  await expect(page.locator('#pin-form')).toBeHidden();
+  await expect(page.locator('[data-couple-names]')).toHaveText('Veer & My Love');
+  await expect(page.locator('.gallery-card img')).toHaveCount(5);
+  await expect(page.locator('.letter-card')).toHaveCount(3);
+  for (const fragment of ['#gift=', '#gift=invalid', '#preview=old', '#']) {
+    await page.goto(entrypoint + fragment);
+    await expect(page.getByRole('heading', { name: 'Gift unavailable' })).toBeVisible();
+    await expect(page.locator('#gift-content')).toBeHidden();
+    await expect(demo).toBeHidden();
+  }
+  expect(calls).toBe(0);
+  await page.goto(`${entrypoint}#gift=${token}`);
+  await expect(page.getByRole('heading', { name: 'Gift unavailable' })).toBeVisible();
+  await expect(page.locator('#gift-content')).toBeHidden();
+  await expect(demo).toBeHidden();
+  expect(calls).toBe(1);
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+});
 
+test('melody-secret: fragmentless /v2/ renders the bundled demo without a PIN or gift API', async ({ page }) => {
+  const definition = definitions[0];
+  await serve(page, definition);
+  await page.route(`${definition.shell}/v2/runtime-config.js*`, route => route.fulfill({
+    contentType: 'text/javascript', body: "export const apiBase = '';",
+  }));
+  let calls = 0;
+  await page.route(`${api}/**`, route => { calls++; return route.abort(); });
+  await page.goto(`${definition.shell}/v2/`);
+  await expect(page.getByText('Demo gift', { exact: true })).toBeVisible();
+  await expect(page.locator('#pin-form')).toBeHidden();
+  await expect(page).toHaveTitle('A message for My Love');
+  await page.clock.install();
+  await page.getByRole('button', { name: 'Tap to Open' }).click();
+  await page.clock.runFor(27000);
+  await expect(page.locator('#text-2')).toHaveText('My Love 💓');
+  await page.locator('#text-4-container').click({ force: true });
+  await page.clock.runFor(2600);
+  await expect(page.locator('#lyric-wrapper')).toContainText('Every moment with you feels like my favorite song on repeat.');
+  await expect(page.locator('#track-name')).toHaveText('Samjho Na');
+  await page.locator('#btn-next').click();
+  await expect(page.locator('#track-name')).toHaveText('Paro');
+  expect(calls).toBe(0);
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+});
+
+test('melody-secret: invalid fragments and rejected gift links cannot fall back to the demo', async ({ page }) => {
+  const definition = definitions[0];
+  await serve(page, definition);
+  const entrypoint = `${definition.shell}/v2/`;
+  let calls = 0;
+  await page.route(`${api}/open`, route => {
+    calls++;
+    return json(route, { error: { code: 'GIFT_UNAVAILABLE' } }, 404);
+  });
+  await page.goto(entrypoint);
+  await expect(page.getByText('Demo gift', { exact: true })).toBeVisible();
+  for (const fragment of ['#gift=', '#gift=invalid', '#other', '#']) {
+    await page.goto(entrypoint + fragment);
+    await expect(page.getByRole('heading', { name: 'Gift unavailable' })).toBeVisible();
+    await expect(page.locator('#gift-content')).toBeHidden();
+    await expect(page.getByText('Demo gift', { exact: true })).toBeHidden();
+  }
+  expect(calls).toBe(0);
+  await page.goto(`${entrypoint}#gift=${token}`);
+  await expect.poll(() => calls).toBe(1);
+  await expect(page.getByRole('heading', { name: 'Gift unavailable' })).toBeVisible();
+  await expect(page.locator('#gift-content')).toBeHidden();
+  await expect(page.getByText('Demo gift', { exact: true })).toBeHidden();
+});
+
+for (const definition of definitions) {
   test(`${definition.key}: server PIN and delayed hydration gate the native scene`, async ({ page }) => {
     await serve(page, definition);
+    if (definition.key === 'melody-secret') {
+      await page.addInitScript(() => {
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function () {
+          if (this instanceof HTMLAudioElement && this.src.includes('/gift/media/')) {
+            Object.defineProperty(window, 'fixtureGiftAudio', { value: this, configurable: true });
+          }
+          return play.call(this);
+        };
+      });
+    }
     let release!: () => void;
     const delayed = new Promise<void>(resolve => { release = resolve; });
     const errors: string[] = [];
@@ -77,17 +160,18 @@ for (const definition of definitions) {
       const body = route.request().postDataJSON();
       expect(body).toMatchObject({ token, template_key: definition.key, template_version: 2 });
       if (!body.pin) return json(route, { data: { pin_required: true } });
-      if (body.pin !== '654321') return json(route, { error: { code: 'PIN_INVALID' } }, 401);
+      if (body.pin !== '0421') return json(route, { error: { code: 'PIN_INVALID' } }, 401);
       await delayed; return json(route, fixture(definition));
     });
     await page.goto(`${definition.shell}/#gift=${token}`);
     await expect(page.locator('#pin-form')).toBeVisible();
-    await page.getByLabel('Gift PIN', { exact: true }).fill('123456');
-    await page.getByRole('button', { name: 'Unlock gift' }).click();
-    await expect(page.locator('#access-message')).toContainText('PIN');
+    const unlock = page.getByRole('button', { name: definition.key === 'melody-secret' ? 'Open gift' : 'Unlock gift' });
+    await page.getByLabel('Gift PIN', { exact: true }).fill('1234');
+    await unlock.click();
+    await expect(page.locator('#pin-error')).toContainText('Incorrect PIN');
     await expect(page.locator('#gift-content')).toBeHidden();
-    await page.getByLabel('Gift PIN', { exact: true }).fill('654321');
-    await page.getByRole('button', { name: 'Unlock gift' }).click();
+    await page.getByLabel('Gift PIN', { exact: true }).fill('0421');
+    await unlock.click();
     await expect(page.locator('#gift-content')).toBeHidden();
     release();
     await expect(page.locator('#gift-content')).toBeVisible();
@@ -95,13 +179,16 @@ for (const definition of definitions) {
     await page.screenshot({ path: `/tmp/${definition.key}-opening-${test.info().project.name}.png`, fullPage: false, animations: 'disabled' });
     if (definition.key === 'valentine-edition') {
       await expect(page.locator('[data-couple-names]')).toHaveText('Fixture sender & Fixture recipient');
-      await expect(page.locator('.gallery-card img')).toHaveCount(5);
-      await expect(page.locator('.gallery-card img').first()).toHaveAttribute('src', `${api}/media/${ids[0]}?session=${session}`);
-      await expect(page.locator('.date-badge').first()).toContainText('29 February 2024');
+      await expect.poll(() => page.locator('.gallery-card img').evaluateAll(images => images.map(img => img.getAttribute('src'))))
+        .toEqual(ids.map(id => `${api}/media/${id}?session=${session}`));
+      await expect(page.locator('.date-badge')).toHaveText(['29 February 2024', '1 March 2024', '2 April 2024']);
+      await expect(page.locator('#days')).toHaveText(String(Math.floor((Date.now() - Date.UTC(2024, 1, 29)) / 86_400_000)));
       await expect(page.locator('#bucket-list')).toContainText('<script>window.injected=true</script>');
+      await expect(page.locator('#coupon-text')).toHaveText('A private promise.');
       await page.locator('.gallery-card').first().click();
       await expect(page.locator('.gallery-card').first()).toHaveClass(/flipped/);
-      await page.locator('#envelope-wrapper').click();
+      // The closed envelope floats continuously, so open it by keyboard.
+      await page.locator('#envelope-wrapper').press('Enter');
       await expect(page.locator('#envelope-wrapper')).toHaveClass(/open/);
       await expect(page.locator('.letter-card')).toContainText('<img src=x onerror="window.injected=true">');
       // Its existing pulse continuously changes the button's bounding box.
@@ -113,28 +200,42 @@ for (const definition of definitions) {
       await page.clock.install();
       await page.locator('#start-overlay').click();
       await page.clock.runFor(27000);
-      await expect(page.locator('#text-2')).toContainText('Fixture recipient');
+      await expect(page.locator('#text-2')).toHaveText('Fixture recipient 💓');
       await page.locator('#text-4-container').click({ force: true });
       await page.clock.runFor(2600);
       await expect(page.locator('#music-card-container')).toHaveClass(/active/);
+      await expect(page.locator('.sealed-letter')).toHaveJSProperty('complete', true);
       await expect(page.locator('#lyric-wrapper')).toContainText('<img src=x onerror="window.injected=true">');
       await expect(page.locator('#track-name')).toHaveText('Forever yours');
       await page.locator('#btn-next').click();
       await expect(page.locator('#track-name')).toHaveText('Wanna be yours');
+      await page.getByRole('button', { name: 'Play', exact: true }).click();
+      await page.evaluate(expectedUrl => {
+        const audio = (window as Window & { fixtureGiftAudio?: HTMLAudioElement }).fixtureGiftAudio;
+        if (audio?.src !== expectedUrl) throw new Error('Wrong private track URL');
+        // Advance the media clock independently of the scene clock.
+        Object.defineProperty(audio, 'currentTime', { value: 20 });
+        audio.dispatchEvent(new Event('timeupdate'));
+      }, media(ids[1]).url);
+      await page.clock.runFor(27000);
+      await expect(page.getByRole('button', { name: 'I need some time to think' })).toBeVisible();
     }
     expect(await page.evaluate(() => (window as Window & { injected?: boolean }).injected)).toBeUndefined();
     expect(errors).toEqual([]);
     await page.screenshot({ path: `/tmp/${definition.key}-${test.info().project.name}.png`, fullPage: false, animations: 'disabled' });
+    if (definition.key === 'melody-secret') {
+      const instagram = 'https://ig.me/m/fixture.person';
+      await page.route(instagram, route => route.fulfill({ contentType: 'text/html', body: '<title>Reply fixture</title>' }));
+      await page.getByRole('button', { name: 'I feel the same way' }).click();
+      await expect(page).toHaveURL(instagram);
+    }
   });
 
-  test(`${definition.key}: owner preview revocation clears private text and media`, async ({ page }) => {
+  test(`${definition.key}: recipient session revocation clears private text and media`, async ({ page }) => {
     await serve(page, definition);
-    let calls = 0;
-    await page.route(`${api}/session`, route => ++calls === 1
-      ? json(route, fixture(definition, { preview: true }))
-      : json(route, { error: { code: 'SESSION_REVOKED' } }, 403));
-    await page.goto(`${definition.shell}/#preview=${session}`);
-    await expect(page.locator('#preview-label')).toBeVisible();
+    await page.route(`${api}/open`, route => json(route, fixture(definition)));
+    await page.route(`${api}/session`, route => json(route, { error: { code: 'SESSION_REVOKED' } }, 403));
+    await page.goto(`${definition.shell}/#gift=${token}`);
     await expect(page.locator('#gift-content')).toBeVisible();
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(page.locator('#gift-content')).toBeHidden();
@@ -186,6 +287,16 @@ test('valentine-edition: invalid calendar dates cannot initialize a gift', async
   await expect(page.locator('#access-message')).toContainText('unavailable');
   await expect(page.locator('#gift-content')).toBeHidden();
   await expect(page.locator('.gallery-card')).toHaveCount(0);
+});
+
+test('valentine-edition: an omitted final message uses the default celebration', async ({ page }) => {
+  const definition = definitions[1];
+  await serve(page, definition);
+  const payload = { ...definition.payload, final_message: undefined };
+  await page.route(`${api}/open`, route => json(route, fixture(definition, { payload })));
+  await page.goto(`${definition.shell}/v2/#gift=${token}`);
+  await page.locator('#yes-btn').click({ force: true });
+  await expect(page.locator('#celebration-text')).toHaveText('You make every day feel special. Thank you for choosing us. 💖');
 });
 
 test('melody-secret: omitted music keeps fixed tracks and invalid Instagram fails closed', async ({ page }) => {

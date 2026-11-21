@@ -10,6 +10,7 @@ const templates = [
   ['valentine-edition', 'Valentine Edition'],
   ['melody-secret', 'Melody Secret'],
   ['warm-of-kiss', 'Warm of Kiss'],
+  ['night-sky-love', 'Constellation Love'],
   ['promises-i-made', 'Promises I Made'],
 ] as const;
 const slugFor = (title: string) => title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100).replace(/-$/g, '');

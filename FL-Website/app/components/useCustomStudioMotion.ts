@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { desktopMotionQuery } from './desktop-motion';
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
@@ -7,7 +8,7 @@ export function useCustomStudioMotion(root: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const page = root.current;
     if (!page) return;
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const desktopMotion = window.matchMedia(desktopMotionQuery);
     let dispose = () => {};
 
     function setup() {
@@ -15,7 +16,7 @@ export function useCustomStudioMotion(root: RefObject<HTMLDivElement | null>) {
       dispose = () => {};
       cleanup();
       if (!page) return;
-      if (preference.matches) {
+      if (!desktopMotion.matches) {
         page.dataset.studioMotion = 'static';
         return;
       }
@@ -137,7 +138,7 @@ export function useCustomStudioMotion(root: RefObject<HTMLDivElement | null>) {
     }
 
     setup();
-    preference.addEventListener('change', setup);
-    return () => { dispose(); preference.removeEventListener('change', setup); };
+    desktopMotion.addEventListener('change', setup);
+    return () => { dispose(); desktopMotion.removeEventListener('change', setup); };
   }, [root]);
 }

@@ -49,6 +49,10 @@
 
 @keyframes loading-shimmer { to { background-position: -220% 0; } }
 
+@media (max-width: 767px), (hover: none), (pointer: coarse) {
+  .loading-shape { animation: none; background: #eee8e7; }
+}
+
 .wireframe-loading { width: 100%; min-width: 0; padding-block: 20px; }
 .wireframe-loading-content { display: grid; gap: 24px; }
 .wireframe-loading-item { min-width: 0; }

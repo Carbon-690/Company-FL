@@ -59,39 +59,41 @@ function DeliveryNote() {
 
 function StoryScene({ index }: { index: number }) {
   const chapter = chapters[index];
-  return <li className={styles.scene} data-story-scene data-index={index} data-aura-section={chapter.id}>
+  const image = `/assets/story/${chapter.image}`;
+  const base = image.slice(0, -5);
+  const srcSet = `${base}-720.webp 720w, ${base}-1080.webp 1080w, ${image} 1536w`;
+  const sizes = '(max-width: 760px) 87vw, 56vw';
+  return <li id={`chapter-${chapter.id}`} className={styles.scene} data-story-scene data-index={index} data-aura-section={chapter.id}>
     <div className={styles.sceneCopy} data-scene-copy>
       <span className={styles.sceneNumber} aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
       <h2 className={styles.heading}>{chapter.title}</h2>
       <p className={styles.description}>{chapter.description}</p>
       {chapter.deliveryNote && <DeliveryNote />}
     </div>
-    <div className={styles.sceneArt} data-scene-art aria-hidden="true">
-      <img data-artwork-src={`/assets/story/${chapter.image}`} width="1536" height="1024" alt="" decoding="async" />
-      <noscript><img src={`/assets/story/${chapter.image}`} width="1536" height="1024" alt="" loading="lazy" decoding="async" /></noscript>
+    <div className={styles.sceneArt} data-scene-art data-artwork-observe aria-hidden="true">
+      <img data-artwork-src={image} data-artwork-srcset={srcSet} sizes={sizes} width="1536" height="1024" alt="" decoding="async" fetchPriority="low" />
+      <noscript><img src={image} srcSet={srcSet} sizes={sizes} width="1536" height="1024" alt="" loading="lazy" decoding="async" /></noscript>
     </div>
   </li>;
 }
 
-export function RedThreadJourney({ onChapterChange }: { onChapterChange?: (index: number) => void }) {
+export function RedThreadJourney({ onChapterChange }: { onChapterChange?: (index: number) => boolean }) {
   const section = useRef<HTMLElement>(null);
-  useDeferredArtwork(section, '[data-hero-art] img');
+  useDeferredArtwork(section);
   return <section ref={section} id="discover" className={styles.surface} aria-label="The Red Thread Journey">
     <div className={styles.track} data-story-track>
       <span className={styles.storyStart} data-story-start aria-hidden="true" />
       <div className={styles.stage} data-story-stage>
+        <nav className={styles.chapterNav} aria-label="Story chapters">
+          {chapters.map((chapter, index) => <a key={chapter.id} href={`#chapter-${chapter.id}`} data-chapter-control={index}
+            aria-label={`Go to chapter ${index + 1}: ${chapter.label}`} onClick={event => {
+              if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && onChapterChange?.(index)) event.preventDefault();
+            }}>{String(index + 1).padStart(2, '0')}</a>)}
+        </nav>
         <ol className={styles.chapters} role="list">
           {chapters.map((chapter, index) => <StoryScene key={chapter.id} index={index} />)}
         </ol>
         <div className={styles.chapterProgress} aria-hidden="true"><span data-chapter-progress /></div>
-        <nav className={styles.chapterNav} aria-label="Story chapters">
-          {chapters.map((chapter, index) => <button key={chapter.id} type="button" data-chapter-control={index} data-chapter-label={chapter.label} aria-label={`Go to chapter ${index + 1}: ${chapter.label}`} aria-current={index === 0 ? 'true' : 'false'} onClick={() => onChapterChange?.(index)}>{String(index + 1).padStart(2, '0')}</button>)}
-        </nav>
-        <div hidden data-mobile-chapter-nav>
-          {/* The scroll controller keeps this value synchronized; numbered
-              buttons now provide navigation at every viewport. */}
-          <input type="range" min="1" max={chapters.length} step="1" defaultValue="1" aria-label="Story chapter" aria-valuetext="Step 1 of 5: Feeling" data-chapter-range tabIndex={-1} />
-        </div>
       </div>
     </div>
   </section>;

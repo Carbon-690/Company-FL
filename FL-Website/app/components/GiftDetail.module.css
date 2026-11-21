@@ -71,7 +71,7 @@
 .facts li { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #59433e; }
 .facts svg { width: 20px; height: 20px; color: #8a2842; flex: none; }
 .primary, .previewButton { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; min-height: 52px; padding: 12px 23px; border: 1px solid var(--gift-wine); border-radius: 999px; font: 400 22px/1.15 'Times New Roman', var(--serif); text-align: center; transition: background .2s, transform .2s; }
-.primary { background: var(--gift-wine); color: #fff8f0; }
+.primary { background: var(--gift-wine); color: #fff8f0; text-decoration: none; }
 .primary:hover { background: #7d243d; transform: translateY(-1px); }
 .primary svg { width: 24px; height: 24px; }
 .previewButton { margin-top: 12px; color: var(--gift-wine); background: #fffaf445; }
@@ -190,3 +190,6 @@
   .steps li > svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .page *, .dialog * { transition: none; } }
+@media (max-width: 767px), (hover: none), (pointer: coarse) {
+  .dialog::backdrop { backdrop-filter: none; }
+}

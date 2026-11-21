@@ -8,7 +8,7 @@ test('gift gallery works without saving while guest message preview requires sig
   await expect(page.getByRole('region', { name: 'Melody Secret photos', exact: true })).toBeVisible();
   await expect(page.getByRole('tablist', { name: 'Gift preview views' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Save Melody Secret', exact: true })).toHaveCount(0);
-  const trigger = page.getByRole('button', { name: 'Personalize this gift', exact: true });
+  const trigger = page.getByRole('link', { name: 'Personalize this gift', exact: true });
   await trigger.click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Their name').fill('Alex');
@@ -50,19 +50,17 @@ test('support search and review preserve the draft until explicit authenticated 
   await expect(dialog).toBeHidden();
 });
 
-test('reviews retain working keyboard and side controls', async ({ page, isMobile }) => {
+test('reviews retain working keyboard and arrow controls in native mode', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const reviews = page.locator('[data-reviews]');
   const viewport = reviews.getByRole('group', { name: 'Review cards; use left and right arrow keys' });
-  await expect.poll(() => viewport.locator('ol').evaluate(element => parseFloat((element as HTMLElement).style.getPropertyValue('--review-offset')))).toBeLessThan(0);
+  await expect(viewport).toHaveCSS('overflow-x', 'auto');
   await viewport.focus();
   await expect(viewport).toBeFocused();
-  const leading = () => reviews.locator('[data-review-card][aria-hidden="false"]').first().getAttribute('aria-label');
-  const first = await leading();
+  const scrollLeft = () => viewport.evaluate(element => element.scrollLeft);
   await page.keyboard.press('ArrowRight');
-  await expect.poll(leading).not.toBe(first);
-  if (isMobile) await page.keyboard.press('ArrowLeft');
-  else await reviews.getByRole('button', { name: 'Previous review, side control', exact: true }).click();
-  await expect.poll(leading).toBe(first);
+  await expect.poll(scrollLeft).toBeGreaterThan(0);
+  await reviews.getByRole('button', { name: 'Previous review', exact: true }).click();
+  await expect.poll(scrollLeft).toBe(0);
 });

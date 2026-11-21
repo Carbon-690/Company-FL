@@ -86,7 +86,7 @@ test('hydrated catalogue navigation reaches product and private personalisation 
   await expect(page.locator('h1')).toHaveText(product.title);
   await expect(page).toHaveTitle(new RegExp(product.title));
   await expectCanonical(page, `/gifts/${product.slug}`);
-  await page.getByRole('button', { name: /Personalize this gift/i }).click();
+  await page.getByRole('link', { name: /Personalize this gift/i }).click();
   await expect(page).toHaveURL(new RegExp(`/personalise/${product.slug}/?$`));
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);

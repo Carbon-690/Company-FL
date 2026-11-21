@@ -132,7 +132,7 @@ async function setupDashboard(page: Page, options: {
         return json({ data: { order: saved, personalization: { data: { recipient: 'Saved recipient' }, schema_version: 2, locked_at: saved.personalization_locked_at || null, submitted_at: null }, uploads: [], payment: null } });
       }
       if (action === 'personalizations.pin') {
-        expect(payload).toEqual({ order_id: 'ac69f0aa-fd5c-4b19-917f-48a0cba8a303', pin: '123456' });
+        expect(payload).toEqual({ order_id: 'ac69f0aa-fd5c-4b19-917f-48a0cba8a303', pin: '0123' });
         return json({ data: { saved: true } });
       }
       if (action === 'personalizations.get') {
@@ -286,8 +286,12 @@ test('order details reconcile saved receipts and show the order actions', async 
     await page.screenshot({ path: `/tmp/foreverlink-order-details-${width}.png`, fullPage: true });
   }
   await page.getByRole('button', { name: 'Manage PIN', exact: true }).click();
-  await page.getByLabel('New gift PIN', { exact: true }).fill('123456');
-  await page.getByRole('button', { name: 'Save gift PIN', exact: true }).click();
+  const pinInput = page.getByLabel('New gift PIN', { exact: true });
+  const savePin = page.getByRole('button', { name: 'Save gift PIN', exact: true });
+  await pinInput.fill('012');
+  await expect(savePin).toBeDisabled();
+  await pinInput.fill('0123');
+  await savePin.click();
   await expect(page.getByRole('status')).toContainText('Gift PIN saved');
   expect(state.commands).toContain('personalizations.pin');
   await page.getByRole('dialog', { name: 'Manage gift PIN', exact: true }).getByRole('button', { name: 'Close dialog', exact: true }).click();

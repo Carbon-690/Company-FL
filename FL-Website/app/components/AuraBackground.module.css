@@ -36,9 +36,10 @@
 .cloud:nth-child(2) { --cloud-color: #b9d4ff; transform: translate3d(96vw, 72lvh, 0) scale(1.05); opacity: .60; }
 .cloud:nth-child(3) { --cloud-color: #cfc0f5; transform: translate3d(82vw, 94lvh, 0) scale(.9); opacity: .52; }
 .cloud:nth-child(4) { --cloud-color: #ffdabd; transform: translate3d(-6vw, 85lvh, 0) scale(.8); opacity: .42; }
-@media (max-width: 600px) {
-  .cloud { left: -70vw; width: 140vw; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cloud { will-change: auto; }
+@media (max-width: 767px), (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .mesh {
+    background: radial-gradient(ellipse at 0% 15%, #fbe6ed, transparent 58%),
+      radial-gradient(ellipse at 100% 75%, #eeeafa, transparent 58%), #faf9f7;
+  }
+  .cloud { display: none; }
 }

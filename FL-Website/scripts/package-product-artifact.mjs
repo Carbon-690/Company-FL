@@ -9,11 +9,25 @@ import { spawn } from 'node:child_process';
 // metadata from silently entering a recipient deployment.
 const products = {
   'promises-i-made': { folder: 'Promises I made', style: 'styles.css', assets: 'asset' },
+  'night-sky-love': { folder: 'NightSkyLove Template', entrypoints: [
+    'index.html', 'style.css', 'constellation.css', 'cosmic-gesture.css', 'envelope.css',
+    'star1.css', 'star2.css', 'star3.css', 'star4.css', 'finale.css',
+    'recipient-entry.js', 'gift-loader.js', 'runtime-config.js', 'scene-settings.js', 'scene-lifecycle.js',
+    'gift.js', 'constellation-core.js', 'cosmic-gesture.js', 'envelope.js', 'star1-story.js',
+    'story-paragraphs.js', 'star2-keepsakes.js', 'star3-memory-orbit.js', 'star4-dates.js', 'finale.js',
+    'assets/cosmic-hand.png',
+    'assets/demo/demo_img-1.webp', 'assets/demo/demo_img-2.webp',
+    'assets/demo/demo_img-3.webp', 'assets/demo/demo_img-4.webp',
+    'assets/demo/demo_img-5.webp', 'assets/demo/demo_img-6.webp',
+    'assets/demo/demo_img-7.webp', 'assets/demo/demo_img-8.webp',
+    'assets/sounds/background.mp3', 'assets/sounds/charge-start.mp3',
+  ] },
   'warm-of-kiss': { folder: 'Warm of Kiss', style: 'style.css', assets: 'assets', vendor: 'gsap.min.js' },
   'melody-secret': { folder: 'Melody Secret', style: 'style.css', assets: 'asset' },
-  'valentine-edition': { folder: 'Valentine Edition', style: 'style.css', assets: 'asset' },
+  'valentine-edition': { folder: 'Valentine Edition', style: 'style.css', assets: 'asset', vendor: 'confetti.browser.min.js' },
 };
-const defaultSources = resolve(dirname(fileURLToPath(import.meta.url)), '../../Digital-Artifacts');
+const artifactsDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '../../Digital-Artifacts');
+const defaultSources = join(artifactsDirectory, 'Dynamic-Hydrated-Artifacts');
 const publicExtensions = new Set(['.gif', '.jpg', '.jpeg', '.png', '.webp', '.avif', '.ico', '.mp3', '.m4a', '.ogg', '.wav', '.aac', '.flac', '.mp4', '.webm', '.mov', '.woff', '.woff2', '.ttf', '.otf']);
 const publicName = /^[A-Za-z0-9][A-Za-z0-9 ._-]*$/;
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -89,7 +103,7 @@ export async function packageProductArtifact({ templateKey, sourceRoot = default
   if (sourceInfo.isSymbolicLink()) throw new Error('Symbolic link is not a template source directory');
   if (!sourceInfo.isDirectory()) throw new Error('Expected template source directory');
   const date = new Date().toISOString().slice(0, 10).replaceAll('-', '');
-  output = resolve(output || join(defaultSources, 'releases', `${templateKey}-v2-${date}`));
+  output = resolve(output || join(artifactsDirectory, 'releases', `${templateKey}-v2-${date}`));
   const withinSource = relative(source, output);
   if (!withinSource || (!isAbsolute(withinSource) && !withinSource.startsWith('..'))) throw new Error('Output must be outside the source directory');
   const manifestPath = `${output}.manifest.json`;
@@ -99,9 +113,9 @@ export async function packageProductArtifact({ templateKey, sourceRoot = default
   if (zipPath) await newPath(zipPath);
 
   const files = new Map();
-  const entrypoints = ['index.html', product.style, 'config.js', 'script.js', 'gift-loader.js', 'runtime-config.js', ...(product.vendor ? [product.vendor] : [])];
+  const entrypoints = product.entrypoints ?? ['index.html', product.style, 'config.js', 'script.js', 'gift-loader.js', 'runtime-config.js', ...(product.vendor ? [product.vendor] : [])];
   for (const file of [...entrypoints, '_headers']) files.set(file, await regularFile(join(source, file)));
-  await collectAssets(source, product.assets, files);
+  if (product.assets) await collectAssets(source, product.assets, files);
   const sourceHashes = sortedObject([...files].map(([path, bytes]) => [path, hash(bytes)]));
   const deployFiles = new Map(files);
   for (const [path, bytes] of files) if (path !== '_headers') deployFiles.set(`v2/${path}`, bytes);
