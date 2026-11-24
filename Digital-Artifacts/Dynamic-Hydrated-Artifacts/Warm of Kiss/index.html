@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=20261119" />
+  <link rel="stylesheet" href="style.css?v=20261123-3" />
 </head>
 <body>
   <section id="access-screen" class="overlay pin-lock" aria-labelledby="access-heading">
@@ -50,7 +50,6 @@
           <span class="eyebrow">A Little Something For You</span>
           <div class="overlay-emoji" aria-hidden="true">🫠🫣</div>
           <h1 class="overlay-title">Warm of Kiss</h1>
-          <p class="overlay-sub">Turn up your volume, take a breath, and hold the vibe.</p>
           <button id="startBtn" class="btn btn-primary" type="button">Unwrap Gift 💋</button>
         </div>
       </div>
@@ -60,7 +59,6 @@
         <div id="scene1" class="scene active">
           <div class="card glass big-card center">
             <h2>Charge the Kiss</h2>
-            <p class="muted">Tap rapidly or press &amp; hold anywhere to build the warmth</p>
 
             <div class="charge-stage">
               <svg class="charge-ring" viewBox="0 0 120 120" aria-hidden="true">
@@ -80,8 +78,6 @@
               </div>
               <div id="meterTips" class="meter-tips">0%</div>
             </div>
-
-            <div id="chargeHint" class="hint muted">Reach 100% to unseal your envelope</div>
           </div>
         </div>
 
@@ -118,11 +114,6 @@
             <div id="deck" class="deck" aria-live="polite"></div>
 
             <p class="muted">Tap or swipe the top photo to reveal the next</p>
-
-            <div class="controls">
-              <button id="undoCardBtn" class="btn glass subtle" type="button" disabled>↺ Previous</button>
-              <button id="resetBtn" class="btn glass subtle" type="button">Restart</button>
-            </div>
           </div>
         </div>
 
@@ -136,13 +127,13 @@
       </section>
 
       <!-- KEEPSAKE FINALE OVERLAY -->
-      <div id="finalOverlay" aria-hidden="true">
+      <div id="finalOverlay" aria-hidden="true" inert>
         <div class="final-msg-card">
           <span class="eyebrow">Forever Yours</span>
           <div class="gold-divider" aria-hidden="true"></div>
           <div id="finalText" class="final-text"></div>
           <div class="gold-divider" aria-hidden="true"></div>
-          <button id="replayBtn" class="btn btn-primary replay-btn" type="button">Replay Experience ↻</button>
+          <a id="finalCredit" class="final-credit" href="https://foreverlink.online/gifts">Crafted by ForeverLink</a>
         </div>
       </div>
 
@@ -153,6 +144,6 @@
   </template>
 
   <script src="gsap.min.js"></script>
-  <script type="module" src="script.js?v=20261119"></script>
+  <script type="module" src="script.js?v=20261123-3"></script>
 </body>
 </html>

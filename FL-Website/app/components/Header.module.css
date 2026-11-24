@@ -27,9 +27,7 @@
 .menuRootActive { position: relative; z-index: 100; }
 .menuRootFixed { position: fixed; inset: 0; }
 /* Stick the full header root: its child header alone has a short containing block. */
-.stickyRoot { position: sticky; top: 0; z-index: 50; transition: top 220ms ease; }
-.stickyRoot[data-scroll-hidden='true'] { top: calc(-1 * var(--storefront-header-height)); }
-@media (prefers-reduced-motion: reduce) { .stickyRoot { transition: none; } }
+.stickyRoot { position: sticky; top: 0; z-index: 50; }
 .stickyRoot.menuRootActive { z-index: 100; }
 .menuLayer { position: fixed; inset: 0; z-index: 100; visibility: hidden; opacity: 0; pointer-events: none; background: rgba(250, 250, 250, .4); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: opacity .4s ease, visibility 0s .6s; }
 .menuLayer[data-open='true'] { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity .4s ease, visibility 0s; }

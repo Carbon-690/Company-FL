@@ -7,15 +7,24 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
 });
 
-test('the storefront header stays at the top throughout the page', async ({ page }) => {
-  const header = page.locator('header');
-  const originalHeroTop = await page.locator('#shop-title').evaluate(element => element.getBoundingClientRect().top + window.scrollY);
-  for (const y of [250, 800, 1500]) {
-    await page.evaluate(top => window.scrollTo(0, top), y);
-    await expect.poll(async () => (await header.boundingBox())!.y).toBeCloseTo(0, 0);
+test('the storefront header stays pinned when scrolling in either direction', async ({ page }) => {
+  const header = page.locator('[data-forever-header]');
+  const search = page.getByRole('search');
+  const initialSearchTop = (await search.boundingBox())!.y;
+  const headerHeight = (await header.boundingBox())!.height;
+  const dockAt = initialSearchTop - headerHeight;
+
+  for (const top of [dockAt + 50, dockAt + 120, dockAt + 70]) {
+    await page.evaluate(async y => {
+      window.scrollTo({ top: y, behavior: 'instant' });
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    }, top);
+    expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(top, 0);
+    expect((await header.boundingBox())!.y).toBeCloseTo(0, 0);
+    expect((await search.boundingBox())!.y).toBeCloseTo(headerHeight + 10, 0);
   }
-  await page.evaluate(() => window.scrollTo(0, 0));
-  expect(await page.locator('#shop-title').evaluate(element => element.getBoundingClientRect().top + window.scrollY)).toBeCloseTo(originalHeroTop, 0);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  expect((await search.boundingBox())!.y).toBeCloseTo(initialSearchTop, 0);
 });
 
 test('search and filters dock together below the header and release after the collection', async ({ page }) => {

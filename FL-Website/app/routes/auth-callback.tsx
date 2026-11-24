@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
+import { signInReturn } from '../auth/sign-in-return';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import styles from './account.module.css';
 
@@ -33,7 +34,7 @@ export default function AuthCallbackPage() {
         try {
           const saved = window.sessionStorage.getItem('foreverlink:auth-return');
           window.sessionStorage.removeItem('foreverlink:auth-return');
-          if (saved && (/^\/personalise\/[a-z0-9-]+$/.test(saved) || saved === '/custom#request')) returnTo = saved;
+          if (saved) returnTo = signInReturn(saved) ?? returnTo;
         } catch { /* Account is a safe fallback if storage is unavailable. */ }
         navigate(returnTo, { replace: true });
       }

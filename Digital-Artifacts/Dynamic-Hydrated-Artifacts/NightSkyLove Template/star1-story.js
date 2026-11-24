@@ -123,7 +123,7 @@ export function createStoryScene({ story, presentation, onComplete, lifecycle })
             }
             renderWarp();
 
-            setTimeout(() => { document.getElementById('flash-overlay-s1').style.opacity = '1'; }, 1000);
+            setTimeout(() => { document.getElementById('flash-overlay-s1').style.opacity = '0.5'; }, 1000);
             
             setTimeout(() => {
                 Physics.targetSpeed = 0.4; 

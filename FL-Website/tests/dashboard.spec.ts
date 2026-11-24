@@ -417,7 +417,7 @@ test('settings save account details and update the greeting across navigation an
   await navigation(page).getByRole('link', { name: 'Account settings', exact: true }).click();
   await expect(page.getByLabel('Your username', { exact: true })).toHaveValue('alex_gifts');
   await expect(page.getByLabel('Your name', { exact: false })).toHaveValue('Alex');
-  await expect(page.getByLabel('WhatsApp number', { exact: false })).toHaveValue('+919876543210');
+  await expect(page.getByLabel('WhatsApp number', { exact: false })).toHaveValue('9876543210');
   expect(state.unexpected).toEqual([]);
 });
 

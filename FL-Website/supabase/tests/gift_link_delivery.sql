@@ -50,7 +50,7 @@ begin
  perform pg_temp.expect_domain(format('select public.fl_production(''admin.delivery.consent'',%L,%L::jsonb)',buyer,jsonb_build_object('order_id',oid,'evidence','Purchaser assertion')::text),'purchaser cannot establish recipient opt-in');
  update foreverlink_private.jobs set status='running',lease_token=lease,lease_until=clock_timestamp()+interval '5 minutes',attempts=1 where id=wa_jid;
  r:=public.fl_production('jobs.prepare',null,jsonb_build_object('job_id',wa_jid,'lease_token',lease,'_message_template',jsonb_build_object('version','manual-whatsapp-v1')));
- perform pg_temp.assert_ok(r->'delivery'->>'channel'='email' and r->'delivery'->>'destination'='rudr137p@gmail.com','WhatsApp preparation creates an internal manual delivery request');
+ perform pg_temp.assert_ok(r->'delivery'->>'channel'='email' and r->'delivery'->>'destination'='mail-admin@foreverlink.online','WhatsApp preparation creates an internal manual delivery request');
  perform public.fl_production('jobs.dispatch',null,jsonb_build_object('job_id',jid,'lease_token',lease));
  perform public.fl_production('jobs.finish',null,jsonb_build_object('job_id',jid,'lease_token',lease,'success',false,'_uncertain',true,'error','Synthetic ambiguous provider outcome'));
  perform pg_temp.expect_domain(format('select public.fl_production(''delivery.resend'',%L,%L::jsonb)',buyer,jsonb_build_object('order_id',oid,'channel','email','request_key','blocked-resend-uncertain')::text),'ambiguous send blocks resend');

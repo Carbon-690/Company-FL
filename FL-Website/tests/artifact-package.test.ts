@@ -35,6 +35,7 @@ async function fixture(key = 'melody-secret') {
     [`${definition[3]}/track.mp3`]: 'public audio fixture',
   };
   if (key === 'warm-of-kiss') files['gsap.min.js'] = '/* public vendor fixture */';
+  if (key === 'valentine-edition') files['confetti.browser.min.js'] = '/* public vendor fixture */';
   for (const [file, content] of Object.entries(files)) await writeFile(join(source, file), content);
   await writeFile(join(source, '.env'), 'DO_NOT_PACKAGE_PRIVATE_CONFIGURATION');
   await writeFile(join(source, 'README.md'), 'DO_NOT_PACKAGE_INTERNAL_DOCUMENTS');
@@ -78,6 +79,31 @@ for (const [key, , style, assetDirectory] of definitions) {
     assert.notEqual(changed.source_release_identity, result.source_release_identity);
   });
 }
+
+test('link preview packaging keeps the verified renderer and its identity intact', async t => {
+  const f = await fixture();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  const { packageProductArtifact } = await load();
+  const original = await packageProductArtifact({ templateKey: 'melody-secret', sourceRoot: f.sourceRoot, output: f.output });
+  const preview = join(f.root, 'preview');
+  const script = new URL('../scripts/package-gift-link-preview.mjs', import.meta.url);
+  const args = [script.pathname, f.output, preview, 'https://melody-secret.foreverlink.online/v2/'];
+  await execute(process.execPath, args);
+  const manifest = JSON.parse(await readFile(`${preview}.preview-manifest.json`, 'utf8'));
+  const routes = JSON.parse(await readFile(join(preview, '_routes.json'), 'utf8'));
+  assert.equal(manifest.renderer_release_identity, original.release_identity);
+  assert.deepEqual(routes.include, ['/', '/index.html', '/v2', '/v2/', '/v2/index.html']);
+  for (const [name, digest] of Object.entries(manifest.renderer_files)) {
+    assert.equal(hash(await readFile(join(preview, name))), digest, name);
+  }
+  for (const [name, digest] of Object.entries(manifest.preview_files)) {
+    assert.equal(hash(await readFile(join(preview, name))), digest, name);
+  }
+  await writeFile(join(f.output, 'v2/index.html'), 'unverified deployment content');
+  const badOutput = join(f.root, 'bad');
+  await assert.rejects(execute(process.execPath, [args[0], f.output, badOutput, args[3]]), /Renderer file hash differs/);
+  assert.ok(!(await readdir(f.root)).includes('bad'));
+});
 
 test('unknown templates, unsafe public filenames and selected symlinks fail before creating output', async t => {
   const f = await fixture();

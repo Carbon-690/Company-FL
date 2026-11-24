@@ -29,6 +29,21 @@ for(const [key,input] of Object.entries(examples))test(`${key} projects its own 
  if(key==='melody-secret')assert.equal(data.payload.instagram,'alex.example');
 });
 test('a response from another template cannot satisfy an open request',async()=>{assert.equal((await setup('warm-of-kiss').open('promises-i-made')).status,404);});
+test('Valentine carries optional notes and at most two additional bucket items without changing existing gifts', async () => {
+ const original = examples['valentine-edition'];
+ for (const extra of [undefined, ['A second item'], ['A second item', 'A third item']]) {
+  const result = await setup('valentine-edition', { ...original, first_date_note: 'Coffee at the station.', bucket_list_extra: extra }).open();
+  assert.equal(result.status, 200);
+  const { data: { payload } } = await result.json();
+  assert.equal(payload.bucket_list, original.bucket_list);
+  assert.deepEqual(payload.bucket_list_extra, extra);
+  assert.equal(payload.first_date_note, 'Coffee at the station.');
+  assert.equal(payload.first_meeting_note, undefined);
+ }
+ for (const patch of [{ bucket_list_extra: ['Two', 'Three', 'Four'] }, { bucket_list_extra: ['  '] }, { proposal_note: 'x'.repeat(241) }]) {
+  assert.equal((await setup('valentine-edition', { ...original, ...patch }).open()).status, 502);
+ }
+});
 test('malformed new product payload is rejected rather than initialized',async()=>{
  for(const [key,payload] of [['promises-i-made',{...examples['promises-i-made'],promises:['only one']}],['valentine-edition',{...examples['valentine-edition'],first_date:'2025-02-30'}],['melody-secret',{...examples['melody-secret'],instagram:'javascript:alert(1)'}]] as const)assert.equal((await setup(key,payload).open()).status,502);
 });

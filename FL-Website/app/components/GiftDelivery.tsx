@@ -1,23 +1,15 @@
 import { LoadingIndicator } from './LoadingSkeleton';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useCatalog } from '../lib/useCatalog';
 import { backendRequest, type OrderSummary } from '../lib/backend';
-import { orderDeliveryState, type OrderDeliveryState } from '../lib/order-delivery-state';
+import { normalizeWhatsAppNumber, whatsAppNumberError, whatsAppNumberForInput, whatsAppNumberHint } from '../lib/whatsapp-number';
+import { deliveryLabels, orderDeliveryState, type OrderDeliveryState } from '../lib/order-delivery-state';
 import styles from '../styles/backend.module.css';
 import panelStyles from './GiftDelivery.module.css';
 import { OrderSettingRow, OrderSettingsDialog } from './OrderSettingsDialog';
 
 const channelName = (channel: string) => channel === 'whatsapp' ? 'WhatsApp' : 'Email';
-const deliveryLabels: Record<string, string> = {
-  queued: 'Queued', pending: 'Queued', prepared: 'Preparing message', running: 'Preparing message',
-  sending: 'Sending', accepted: 'Sent; awaiting delivery confirmation', delivered: 'Delivered',
-  failed: 'Needs attention', uncertain: 'Provider outcome needs review', cancelled: 'Cancelled',
-  awaiting_consent: 'Recipient opt-in needed', blocked_opt_in: 'Recipient opt-in needed', awaiting_configuration: 'Delivery setup needed',
-  blocked: 'Needs attention',
-  awaiting_manual_delivery: 'Awaiting manual WhatsApp delivery', manually_sent: 'Sent manually',
-};
-
 export function giftDeliveryProgress(order: OrderSummary): string | null {
   const channels = order.delivery_status || [];
   return order.released_at && order.hosting_active && channels.length && channels.some(item => !['delivered', 'manually_sent'].includes(item.status))
@@ -35,16 +27,17 @@ export function GiftDeliveryStatus({ order }: { order: OrderSummary }) {
       {item.manual_sent_at && <span> · {new Date(item.manual_sent_at).toLocaleString()}</span>}
     </li>)}</ul>
     {channels.every(item => item.status === 'delivered') && <p className={styles.success}>All selected channels delivered.</p>}
-    {channels.some(item => item.status === 'manually_sent') && channels.every(item => ['delivered', 'manually_sent'].includes(item.status)) && <p className={styles.success}>All selected channels sent. WhatsApp was marked as sent manually.</p>}
+    {channels.some(item => item.status === 'manually_sent') && channels.every(item => ['delivered', 'manually_sent'].includes(item.status)) && <p className={styles.success}>All selected channels sent.</p>}
     <p className={styles.muted}>Message delivery and opening the gift are separate events.</p>
   </>;
 }
 
 export function GiftDelivery({ order, onChanged, state = orderDeliveryState(order) }: { order: OrderSummary; onChanged: () => void; state?: OrderDeliveryState }) {
+  const whatsAppHintId = useId();
   const { catalog } = useCatalog();
   const whatsappAvailable = catalog?.capabilities.delivery_channels?.whatsapp !== false;
   const [email, setEmail] = useState(order.delivery?.email || '');
-  const [whatsapp, setWhatsapp] = useState(order.delivery?.whatsapp || '');
+  const [whatsapp, setWhatsapp] = useState(() => whatsAppNumberForInput(order.delivery?.whatsapp));
   const [pending, setPending] = useState(''), [notice, setNotice] = useState(''), [error, setError] = useState('');
   const [open, setOpen] = useState(false);
   const [resendSnapshot, setResendSnapshot] = useState(() => order.delivery_resend ? { allowance: order.delivery_resend, receivedAt: Date.now() } : null);
@@ -104,7 +97,12 @@ export function GiftDelivery({ order, onChanged, state = orderDeliveryState(orde
   }
   function update(event: FormEvent) {
     event.preventDefault();
-    void command('delivery.update', { delivery: { ...(email.trim() ? { email: email.trim() } : {}), ...(whatsappAvailable && whatsapp.trim() ? { whatsapp: whatsapp.trim() } : {}) } }, 'Delivery queued for the listed contacts.');
+    const whatsappDestination = whatsappAvailable ? normalizeWhatsAppNumber(whatsapp) : null;
+    if (whatsappAvailable && whatsapp.trim() && !whatsappDestination) {
+      setNotice(''); setError(whatsAppNumberError);
+      return;
+    }
+    void command('delivery.update', { delivery: { ...(email.trim() ? { email: email.trim() } : {}), ...(whatsappDestination ? { whatsapp: whatsappDestination } : {}) } }, 'Delivery queued for the listed contacts.');
   }
   return <section aria-label="Gift delivery">
     <OrderSettingRow icon="delivery" title="Delivery status" description={state.label} action="View status" headingLevel={3} onClick={() => setOpen(true)} />
@@ -125,7 +123,7 @@ export function GiftDelivery({ order, onChanged, state = orderDeliveryState(orde
       {channels.map(item => {
         const manual = item.channel === 'whatsapp' && (item.delivery_mode === 'manual_whatsapp' || ['manually_sent', 'awaiting_manual_delivery'].includes(item.status));
         const timestamp = manual ? item.manual_sent_at : item.delivered_at || item.failed_at || item.accepted_at;
-        const timestampLabel = manual ? 'Marked sent' : item.delivered_at ? 'Delivered' : item.failed_at ? 'Failed' : 'Sent';
+        const timestampLabel = manual ? 'Sent' : item.delivered_at ? 'Delivered' : item.failed_at ? 'Failed' : 'Sent';
         return <li className={panelStyles.channel} key={item.channel}>
           <div className={panelStyles.destination}>
             <strong>{channelName(item.channel)}</strong>
@@ -153,8 +151,10 @@ export function GiftDelivery({ order, onChanged, state = orderDeliveryState(orde
           {allowance.remaining === 0 ? <p>Daily limit reached. Try again tomorrow. Available again <time dateTime={allowance.available_at}>{availableTime}</time> ({allowance.timezone}).</p> : cooldownSeconds > 0 ? <p>Wait {Math.floor(cooldownSeconds / 60)}:{String(cooldownSeconds % 60).padStart(2, '0')} before another resend. Available again <time dateTime={allowance.available_at}>{availableTime}</time> ({allowance.timezone}).</p> : <p>Up to {allowance.limit} requests per order each day, at least 10 minutes apart. Resets at midnight ({allowance.timezone}).</p>}
         </div>}
         <label>Delivery email<input type="email" value={email} maxLength={254} onChange={event => setEmail(event.target.value)} disabled={Boolean(pending) || uncertain} /></label>
-        {whatsappAvailable && <label>Delivery WhatsApp number<input type="tel" value={whatsapp} maxLength={32} placeholder="+919876543210" onChange={event => setWhatsapp(event.target.value)} disabled={Boolean(pending) || uncertain} /></label>}
-        {whatsappAvailable && <p className={styles.muted}>Our team sends WhatsApp gifts manually after preparation. Your account shows when the message is marked as sent.</p>}
+        {whatsappAvailable && <div>
+          <label>Delivery WhatsApp number<input type="tel" value={whatsapp} maxLength={32} placeholder="98765 43210" aria-describedby={whatsAppHintId} onChange={event => setWhatsapp(event.target.value)} disabled={Boolean(pending) || uncertain} /></label>
+          <small id={whatsAppHintId} className={styles.muted}>{whatsAppNumberHint}</small>
+        </div>}
         <button className={styles.secondary} disabled={Boolean(pending) || uncertain || resendBlocked || (!email.trim() && (!whatsappAvailable || !whatsapp.trim()))}>{pending === 'contacts' ? <LoadingIndicator>Queuing…</LoadingIndicator> : 'Resend delivery'}</button>
       </form></section>
     </>}

@@ -85,63 +85,6 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
   }, [storefront]);
 
   useEffect(() => {
-    const element = menuContainerRef.current;
-    const controls = document.querySelector<HTMLElement>('[data-store-controls]');
-    if (!storefront || !element || !controls) return;
-    const root = document.documentElement;
-    let previousY = window.scrollY;
-    let travel = 0;
-    let frame = 0;
-    let threshold = 0;
-    const reveal = () => {
-      element.dataset.scrollHidden = 'false';
-      root.style.setProperty('--storefront-header-visible-height', 'var(--storefront-header-height)');
-    };
-    const measure = () => {
-      let top = 0;
-      let node: HTMLElement | null = controls;
-      while (node) { top += node.offsetTop; node = node.offsetParent as HTMLElement | null; }
-      threshold = top - element.offsetHeight;
-      travel = 0;
-      reveal();
-    };
-    const update = () => {
-      frame = 0;
-      const y = Math.max(0, Math.min(window.scrollY, root.scrollHeight - window.innerHeight));
-      const delta = y - previousY;
-      previousY = y;
-      if (menuMounted || accountOpen || y <= threshold || element.querySelector(':focus-visible')) {
-        travel = 0;
-        reveal();
-        return;
-      }
-      travel = Math.sign(delta) === Math.sign(travel) ? travel + delta : delta;
-      if (Math.abs(travel) < 8) return;
-      const hidden = travel > 0;
-      element.dataset.scrollHidden = String(hidden);
-      root.style.setProperty('--storefront-header-visible-height', hidden ? '0px' : 'var(--storefront-header-height)');
-      travel = 0;
-    };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    observer.observe(controls);
-    measure();
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', measure);
-    element.addEventListener('focusin', reveal);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', measure);
-      element.removeEventListener('focusin', reveal);
-      delete element.dataset.scrollHidden;
-      root.style.removeProperty('--storefront-header-visible-height');
-    };
-  }, [storefront, menuMounted, accountOpen]);
-
-  useEffect(() => {
     if (previousPath.current === location.pathname) return;
     previousPath.current = location.pathname;
     setMenuOpen(false);

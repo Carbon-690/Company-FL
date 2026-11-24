@@ -31,6 +31,9 @@ begin
    insert into foreverlink_private.uploads(id,order_id,path,filename,content_type,size_bytes,status,verified_at,upload_expires_at) values(ids[i],oid,'orders/'||oid||'/'||ids[i],'photo-'||i||'.jpg','image/jpeg',32,'ready',now(),now()-interval '1 minute');
  end loop;
  d:=jsonb_build_object('recipient','Synthetic recipient','sender','Synthetic sender','message','A private synthetic letter','final_message','Synthetic final message','photos',to_jsonb(ids),'music',null);
+ r:=public.fl_production('personalizations.update',owner_id,jsonb_build_object('order_id',oid,'schema_version',2,'data',d||jsonb_build_object('message',repeat('a',3000))));
+ perform pg_temp.assert_ok(char_length(r->'personalization'->'data'->>'message')=3000,'3,000-character letter is accepted');
+ perform pg_temp.expect_domain(format('select public.fl_production(''personalizations.update'',%L,%L::jsonb)',owner_id,jsonb_build_object('order_id',oid,'schema_version',2,'data',d||jsonb_build_object('message',repeat('a',3001)))::text),'3,001-character letter is rejected');
  perform public.fl_production('personalizations.update',owner_id,jsonb_build_object('order_id',oid,'schema_version',2,'data',d-'photos'));
  perform pg_temp.expect_domain(format('select public.fl_production(''personalizations.lock'',%L,%L::jsonb)',owner_id,jsonb_build_object('order_id',oid)::text),'exactly three photos required at lock');
  perform pg_temp.expect_domain(format('select public.fl_production(''personalizations.update'',%L,%L::jsonb)',owner_id,jsonb_build_object('order_id',oid,'schema_version',2,'data',d||'{"videos":[]}'::jsonb)::text),'unsupported media rejected');

@@ -8,6 +8,8 @@ import { AdminProductEditor } from './AdminProductEditor';
 import { AdminProductCreator } from './AdminProductCreator';
 import { AdminMembers, AdminReviews } from './AdminCommunity';
 import { AdminOperations } from './AdminOperations';
+import { AdminWhatsAppTask } from './AdminWhatsAppTask';
+import { orderIdPattern } from '../auth/sign-in-return';
 import { CustomEditor, SupportEditor } from './AdminRecordEditors';
 import { ArrowIcon, SearchIcon } from './icons';
 import styles from './AdminWorkspace.module.css';
@@ -51,6 +53,7 @@ export function AdminWorkspace() {
   const location = useLocation();
   const navigate = useNavigate();
   const section = sections.find(item => item.id === location.hash.slice(1)) ?? sections[0];
+  const deliveryJob = new URLSearchParams(location.search).get('deliveryJob');
   const [data, setData] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -119,7 +122,9 @@ export function AdminWorkspace() {
         {section.id === 'custom-orders' && (activeTicket ? <>{back('Back to custom orders')}<div className={styles.editorSurface}><CustomEditor ticket={activeTicket} payments={data.payments} onChange={updateTicket} /></div></> : <>{search('Search custom orders')}<div className={styles.requestList}>{data.tickets.filter(ticket => matches(ticket.reference, ticket.brief, ticket.status)).map(ticket => <article key={ticket.id}><div><span className={styles.reference}>{ticket.reference}</span><h2>{ticket.brief || 'Custom gift request'}</h2><p>{adminDate(ticket.created_at)} · {formatMoney(ticket.amount_minor, ticket.currency)}</p></div><Status value={ticket.status} /><button type="button" className={styles.secondary} aria-label={`View request ${ticket.reference}`} onClick={() => setSelection({ kind: 'ticket', id: ticket.id })}>View request <ArrowIcon /></button></article>)}</div>{!data.tickets.some(ticket => matches(ticket.reference, ticket.brief, ticket.status)) && empty('No custom requests found.', 'Saved requests and quotes will appear here.')}</>)}
         {section.id === 'support' && (activeSupport ? <>{back('Back to support requests')}<div className={styles.editorSurface}><SupportEditor key={activeSupport.id} request={activeSupport} onChange={request => setData(previous => previous ? { ...previous, support_requests: previous.support_requests.map(item => item.id === request.id ? request : item) } : previous)} /></div></> : <>{search('Search support requests')}<div className={styles.requestList}>{data.support_requests.filter(request => matches(request.reference, request.subject, request.status, request.order_reference)).map(request => <article key={request.id}><div><span className={styles.reference}>{request.reference}</span><h2>{request.subject}</h2><p>{adminDate(request.created_at)}{request.order_reference ? ` · ${request.order_reference}` : ''}</p></div><Status value={request.status} /><button type="button" className={styles.secondary} aria-label={`View request ${request.reference}`} onClick={() => setSelection({ kind: 'support', id: request.id })}>View request <ArrowIcon /></button></article>)}</div>{!data.support_requests.some(request => matches(request.reference, request.subject, request.status, request.order_reference)) && empty('No support requests found.', 'Customer enquiries will appear here.')}</>)}
         {section.id === 'reviews' && <AdminReviews />}
-        {section.id === 'operations' && <AdminOperations />}
+        {section.id === 'operations' && (deliveryJob && orderIdPattern.test(deliveryJob)
+          ? <AdminWhatsAppTask key={deliveryJob} jobId={deliveryJob} />
+          : <AdminOperations />)}
         {section.id === 'access' && <AdminMembers />}
       </div>}
       <footer className={styles.footer}><p>Payment confirmation, gift release, delivery, and hosting are separate states.</p><Link to="/account">Back to my account <ArrowIcon /></Link></footer>

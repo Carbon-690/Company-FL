@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self' blob:; media-src blob:; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Valentine Edition · Personalisation prototype</title>
+  <link rel="icon" href="assets/cover.webp">
+  <style>
+    @font-face {
+      font-family: "DM Sans";
+      src: url("assets/dm-sans.woff2") format("woff2");
+      font-weight: 100 1000;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "DM Serif Display";
+      src: url("assets/dm-serif.woff2") format("woff2");
+      font-display: swap;
+    }
+    :root {
+      color-scheme: light;
+      --paper: #faf7f3;
+      --surface: #fffdfa;
+      --ink: #392d35;
+      --muted: #6e5d65;
+      --accent: #74344c;
+      --accent-dark: #552438;
+      --blush: #f8eeed;
+      --border: #e5d9d5;
+      --field-border: #c6b5b9;
+      --error: #9d2942;
+      --serif: "DM Serif Display", Georgia, serif;
+      font: 15px/1.5 "DM Sans", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2 { font: 400 2rem/1.12 var(--serif); }
+    h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); letter-spacing: -.025em; }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button, summary { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .4; }
+    a { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    .shell { width: min(1080px, calc(100% - 48px)); margin-inline: auto; }
+    .topbar { background: var(--surface); border-bottom: 1px solid var(--border); }
+    .topbar .shell {
+      min-height: 66px;
+      display: grid;
+      grid-template-columns: 1fr minmax(0, 240px) 1fr;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand { font: 1.55rem/1 var(--serif); white-space: nowrap; }
+    .brand span { color: var(--accent); }
+    .prototype-label {
+      justify-self: end;
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      padding: 5px 12px;
+      color: var(--muted);
+      font-size: .8rem;
+    }
+    .intro { padding: 32px 0 26px; }
+    .steps {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin: 0 0 18px;
+      padding: 0;
+      list-style: none;
+      color: var(--muted);
+      font-size: .88rem;
+    }
+    .steps li { display: flex; align-items: center; gap: 9px; }
+    .steps li + li::before { content: "›"; color: var(--muted); }
+    .steps [aria-current] { color: var(--accent); font-weight: 700; }
+    .intro-row {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .intro p { margin-top: 8px; color: var(--muted); }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 9px 15px;
+      border: 1px solid var(--field-border);
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--accent);
+      font-weight: 650;
+    }
+    .button:hover { background: var(--blush); }
+    .button-primary { border-color: var(--accent); background: var(--accent); color: white; }
+    .button-primary:hover { background: var(--accent-dark); }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 282px;
+      align-items: start;
+      gap: 24px;
+      padding-bottom: 36px;
+    }
+    form, .gift-card, .section-nav {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+    form { min-width: 0; }
+    .form-section { padding: 25px 28px 28px; scroll-margin-top: 16px; }
+    .form-section + .form-section { border-top: 1px solid var(--border); }
+    .section-head { margin-bottom: 16px; }
+    .section-head p { margin-top: 6px; color: var(--muted); }
+    .section-head.split { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+    .fields { display: grid; gap: 16px; }
+    .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .field { display: grid; gap: 5px; min-width: 0; }
+    label, summary { font-weight: 650; }
+    label .optional { margin-left: 4px; }
+    .optional, .hint { color: var(--muted); font-size: .85rem; font-weight: 400; }
+    .required { color: var(--accent); }
+    input:not([type="file"], [type="checkbox"]), textarea, select {
+      min-width: 0;
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 11px;
+      border: 1px solid var(--field-border);
+      border-radius: 8px;
+      background: white;
+      scroll-margin: 24px 0 110px;
+    }
+    input::placeholder, textarea::placeholder { color: #75646d; opacity: 1; }
+    input[type="date"] { display: block; }
+    textarea { resize: vertical; }
+    .gift-switcher { color: var(--accent); font-weight: 650; cursor: pointer; }
+    .character-count { text-align: right; }
+    .pin { max-width: 12rem; }
+    [aria-invalid="true"] { border-color: var(--error) !important; }
+    .error { color: var(--error); font-size: .88rem; }
+    .error:empty { display: none; }
+    .milestones { display: grid; gap: 9px; }
+    .milestone {
+      min-width: 0;
+      margin: 0;
+      padding: 12px 14px 10px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: #fcf7f5;
+    }
+    .milestone .date-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 185px);
+      gap: 8px 12px;
+      align-items: center;
+    }
+    .date-row .error { grid-column: 1 / -1; }
+    .milestone summary, .bucket-fields summary, .optional-fields > summary {
+      width: fit-content;
+      min-height: 36px;
+      padding: 7px 0;
+      color: var(--accent);
+      font-size: .88rem;
+    }
+    .milestone summary .optional, .bucket-fields summary .optional { margin-left: 3px; }
+    .milestone .field { margin: 2px 0 6px; }
+    .optional-fields > .fields { margin-top: 8px; }
+    .timeline-hint { margin-top: 10px; }
+    .bucket-fields {
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      scroll-margin-top: 16px;
+    }
+    .bucket-fields legend { padding: 0; font-weight: 650; }
+    .bucket-fields > .hint { margin: 4px 0 10px; }
+    .bucket-fields details { margin-top: 3px; }
+    .bucket-fields details .fields { margin-top: 4px; }
+    .count {
+      flex: none;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: var(--blush);
+      color: var(--accent);
+      font-size: .83rem;
+      font-weight: 650;
+    }
+    .photos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+    .photos[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 480px; }
+    .promise-pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(84px, 22%);
+      align-items: start;
+      gap: 14px;
+    }
+    .promise-pair + .promise-pair { padding-top: 16px; border-top: 1px solid var(--border); }
+    .photo-preview {
+      position: relative;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      aspect-ratio: 1;
+      border: 1px dashed var(--field-border);
+      border-radius: 9px;
+      background: var(--blush);
+    }
+    .photo-preview:has(img:not([hidden])) { border-style: solid; }
+    .photo-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .photo-preview .plus { color: var(--accent); font-size: 1.55rem; font-weight: 400; }
+    .photo-number {
+      position: absolute;
+      z-index: 1;
+      top: 6px;
+      left: 6px;
+      display: grid;
+      min-width: 22px;
+      min-height: 22px;
+      place-items: center;
+      padding-inline: 4px;
+      border-radius: 50%;
+      background: var(--surface);
+      color: var(--accent);
+      font-size: .76rem;
+      font-weight: 700;
+    }
+    .photo-choose {
+      position: relative;
+      display: block;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .photo-choose-text {
+      display: grid;
+      place-items: center;
+      min-height: 44px;
+      margin-top: 4px;
+      border-radius: 7px;
+      color: var(--accent);
+      font-size: .86rem;
+    }
+    .photo-choose:hover .photo-choose-text { background: var(--blush); }
+    .photo-choose:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+    .photo-actions { display: flex; justify-content: space-between; gap: 1px; }
+    .photo-actions button {
+      flex: 1;
+      min-width: 0;
+      min-height: 36px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--accent);
+    }
+    .photo-actions button:not(:disabled):hover { background: var(--blush); }
+    .photo-tile:has(input[aria-invalid="true"]) .photo-preview { border-color: var(--error); }
+    .photo-help { margin-top: 8px; }
+    .choice, .date-heading { display: flex; align-items: center; gap: 12px; }
+    .choice input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+    .repeatable-date { display: grid; gap: 5px; min-width: 0; }
+    .date-heading { justify-content: space-between; }
+    .date-parts { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; align-items: start; max-width: 24rem; }
+    .song-slot { min-width: 0; }
+    .song-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
+    .song-name { overflow-wrap: anywhere; }
+    .song-slot label.button { position: relative; cursor: pointer; }
+    .song-slot:has(input[aria-invalid="true"]) { border-color: var(--error); }
+    .song-slot label:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .song-slot audio { display: block; width: 100%; margin-top: 10px; }
+    .song-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .right-col { display: grid; gap: 14px; }
+    .gift-card { overflow: hidden; }
+    .gift-card img { display: block; width: 100%; height: auto; }
+    .gift-card h2 { padding: 15px 18px 17px; font-size: 1.55rem; }
+    .section-nav { padding: 14px 18px; }
+    .section-nav h2 { font: 650 .92rem/1.4 "DM Sans", system-ui, sans-serif; }
+    .section-nav ul { margin: 4px 0 0; padding: 0; list-style: none; }
+    .section-nav a {
+      display: flex;
+      align-items: center;
+      min-height: 36px;
+      width: fit-content;
+      font-size: .9rem;
+      text-underline-offset: 4px;
+    }
+    .footer {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+    }
+    .footer .shell { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .footer .button { flex: none; }
+    .footer .hint { display: block; }
+    .footer .error:not(:empty) + .hint { display: none; }
+    dialog {
+      width: min(518px, calc(100% - 30px));
+      max-height: calc(100% - 32px);
+      padding: 24px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    dialog::backdrop { background: #392d357d; }
+    dialog > p { margin-top: 8px; color: var(--muted); }
+    .timeline-preview { margin: 18px 0; padding: 0; list-style: none; }
+    .timeline-preview li { padding: 10px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+    .timeline-preview h3 { font-size: .96rem; }
+    .timeline-preview time { display: block; margin: 3px 0; color: var(--accent); font-size: .83rem; }
+    .bucket-preview-heading { font-size: .96rem; }
+    .bucket-preview { margin: 5px 0 18px; padding-inline-start: 20px; overflow-wrap: anywhere; }
+    .bucket-preview li + li { margin-top: 4px; }
+    .review-details { display: grid; gap: 10px; margin: 18px 0; }
+    .review-details > div { padding-top: 8px; border-top: 1px solid var(--border); }
+    .review-details dt { font-weight: 650; }
+    .review-details dd { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .gift-review {
+      width: min(980px, calc(100% - 20px));
+      height: min(820px, calc(100% - 20px));
+      max-height: none;
+      padding: 0;
+      overflow: hidden;
+    }
+    .gift-review[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+    .gift-review-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .gift-review-bar h2 { font-size: 1.25rem; }
+    .gift-review-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .right-col { display: none; }
+    }
+    @media (max-width: 560px) {
+      .shell { width: calc(100% - 32px); }
+      .topbar .shell { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-block: 12px; }
+      .gift-switcher { grid-area: 2 / 1 / 3 / -1; font-size: 16px; }
+      .prototype-label { grid-area: 1 / 2; }
+      .intro { padding: 19px 0 18px; }
+      .intro h1 { text-wrap: balance; }
+      .steps { margin-bottom: 12px; }
+      .form-section { padding: 20px 15px; }
+      .pair { grid-template-columns: minmax(0, 1fr); }
+      .photos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .milestone .date-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+      .footer .shell { gap: 8px; }
+      .footer .button { padding-inline: 10px; font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell">
+      <span class="brand">Forever Link<span>.</span></span>
+      <select class="gift-switcher" id="gift-switcher" aria-label="Switch gift form">
+        <option value="valentine-edition">Valentine Edition</option>
+      </select>
+      <span class="prototype-label">Local form prototype</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <ol class="steps" aria-label="Checkout steps">
+        <li aria-current="step">Personalisation</li>
+        <li>Delivery</li>
+        <li>Payment</li>
+      </ol>
+      <div class="intro-row">
+        <div>
+          <h1 id="form-heading" tabindex="-1">Make it personal.</h1>
+          <p id="form-intro">Your words, your memories. Something only you could give.</p>
+        </div>
+        <button type="button" class="button" id="sample">Fill with sample details</button>
+      </div>
+      <p id="sample-status" class="sr-only" role="status"></p>
+    </div>
+
+    <div class="layout">
+      <form id="gift-form" novalidate>
+        <section id="names" class="form-section" aria-labelledby="names-heading">
+          <div class="section-head">
+            <h2 id="names-heading">Your names</h2>
+            <p>These appear together on the opening screen.</p>
+          </div>
+          <div class="fields pair">
+            <div class="field">
+              <label for="sender">Your name <span class="required" aria-hidden="true">*</span></label>
+              <input id="sender" required maxlength="120" autocomplete="off" aria-describedby="sender-error">
+              <p class="error" id="sender-error"></p>
+            </div>
+            <div class="field">
+              <label for="recipient">Their name <span class="required" aria-hidden="true">*</span></label>
+              <input id="recipient" required maxlength="120" autocomplete="off" aria-describedby="recipient-error">
+              <p class="error" id="recipient-error"></p>
+            </div>
+          </div>
+        </section>
+
+        <section id="timeline" class="form-section" aria-labelledby="timeline-heading">
+          <div class="section-head">
+            <h2 id="timeline-heading">Your timeline</h2>
+            <p>Your first meeting date starts the live counter in the gift.</p>
+          </div>
+          <div class="milestones">
+            <div class="milestone" role="group" aria-labelledby="meeting-label">
+              <div class="date-row">
+                <label id="meeting-label" for="meeting">First meeting <span class="required" aria-hidden="true">*</span></label>
+                <input id="meeting" type="date" min="0001-01-01" max="9999-12-31" required aria-describedby="meeting-error">
+                <p class="error" id="meeting-error"></p>
+              </div>
+              <details>
+                <summary>Add a note <span class="optional">(optional)</span></summary>
+                <div class="field">
+                  <label for="meeting-note">First meeting note</label>
+                  <p class="hint" id="meeting-note-hint">What do you remember about the day you met?</p>
+                  <textarea id="meeting-note" rows="2" maxlength="240" aria-describedby="meeting-note-hint"></textarea>
+                </div>
+              </details>
+            </div>
+            <div class="milestone" role="group" aria-labelledby="date-label">
+              <div class="date-row">
+                <label id="date-label" for="date">First date <span class="required" aria-hidden="true">*</span></label>
+                <input id="date" type="date" min="0001-01-01" max="9999-12-31" required aria-describedby="date-error">
+                <p class="error" id="date-error"></p>
+              </div>
+              <details>
+                <summary>Add a note <span class="optional">(optional)</span></summary>
+                <div class="field">
+                  <label for="date-note">First date note</label>
+                  <p class="hint" id="date-note-hint">What made your first date memorable?</p>
+                  <textarea id="date-note" rows="2" maxlength="240" aria-describedby="date-note-hint"></textarea>
+                </div>
+              </details>
+            </div>
+            <div class="milestone" role="group" aria-labelledby="proposal-label">
+              <div class="date-row">
+                <label id="proposal-label" for="proposal">Proposal day <span class="required" aria-hidden="true">*</span></label>
+                <input id="proposal" type="date" min="0001-01-01" max="9999-12-31" required aria-describedby="proposal-error">
+                <p class="error" id="proposal-error"></p>
+              </div>
+              <details>
+                <summary>Add a note <span class="optional">(optional)</span></summary>
+                <div class="field">
+                  <label for="proposal-note">Proposal day note</label>
+                  <p class="hint" id="proposal-note-hint">What did one of you say or do in that moment?</p>
+                  <textarea id="proposal-note" rows="2" maxlength="240" aria-describedby="proposal-note-hint"></textarea>
+                </div>
+              </details>
+            </div>
+          </div>
+          <p class="hint timeline-hint">Each note appears below its date. If you skip one, the gift uses the template description.</p>
+        </section>
+
+        <section id="photo-section" class="form-section" aria-labelledby="photos-heading">
+          <div class="section-head split">
+            <div>
+              <h2 id="photos-heading">Your photos</h2>
+              <p>Choose five different photos in the order you want them to appear.</p>
+            </div>
+            <span class="count" id="photo-count" role="status">0 of 5 added</span>
+          </div>
+          <div class="photos" id="photos"></div>
+          <p class="error" id="photos-error" aria-live="polite"></p>
+          <p class="hint photo-help" id="photos-hint">JPG, PNG or WebP, up to 10 MB each.</p>
+        </section>
+
+        <section id="words" class="form-section" aria-labelledby="words-heading">
+          <div class="section-head"><h2 id="words-heading">Your words</h2></div>
+          <div class="fields">
+            <div class="field">
+              <label for="letter">Letter inside the envelope <span class="required" aria-hidden="true">*</span></label>
+              <textarea id="letter" rows="5" required maxlength="10000" aria-describedby="letter-error"></textarea>
+              <p class="error" id="letter-error"></p>
+            </div>
+            <div class="field">
+              <label for="promise">Message under the scratch card <span class="required" aria-hidden="true">*</span></label>
+              <p class="hint" id="promise-hint">Write a promise or a little surprise for them to uncover.</p>
+              <textarea id="promise" rows="2" required maxlength="1000" aria-describedby="promise-hint promise-error"></textarea>
+              <p class="error" id="promise-error"></p>
+            </div>
+            <fieldset class="bucket-fields" id="bucket-list">
+              <legend>Your bucket list</legend>
+              <p class="hint" id="bucket-hint">Add one to three things you’d love to do together. The gift shows only the items you fill in.</p>
+              <div class="field">
+                <label for="bucket">Item 1 <span class="required" aria-hidden="true">*</span></label>
+                <input id="bucket" required maxlength="2000" placeholder="Watch the sunrise together" aria-describedby="bucket-hint bucket-error">
+                <p class="error" id="bucket-error"></p>
+              </div>
+              <details id="extra-bucket-items">
+                <summary>Add more items <span class="optional">(optional)</span></summary>
+                <div class="fields">
+                  <div class="field">
+                    <label for="bucket-2">Item 2 <span class="optional">(optional)</span></label>
+                    <input id="bucket-2" maxlength="2000" placeholder="Try a new café">
+                  </div>
+                  <div class="field">
+                    <label for="bucket-3">Item 3 <span class="optional">(optional)</span></label>
+                    <input id="bucket-3" maxlength="2000" placeholder="Make a playlist together">
+                  </div>
+                </div>
+              </details>
+            </fieldset>
+          </div>
+        </section>
+
+        <section id="finishing" class="form-section" aria-labelledby="finishing-heading">
+          <div class="section-head"><h2 id="finishing-heading">Finishing touches</h2></div>
+          <div class="fields">
+            <div class="field">
+              <label for="final-note">Message after they tap Yes <span class="optional">(optional)</span></label>
+              <p class="hint" id="final-note-hint">This appears below the celebration heading. Leave it blank to use the default message.</p>
+              <textarea id="final-note" rows="2" maxlength="1000" aria-describedby="final-note-hint"></textarea>
+            </div>
+            <div class="field">
+              <label for="pin">4-digit gift PIN <span class="optional">(optional)</span></label>
+              <p class="hint" id="pin-hint">They’ll enter this PIN before opening the gift.</p>
+              <input id="pin" class="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" aria-describedby="pin-hint pin-error">
+              <p class="error" id="pin-error"></p>
+            </div>
+          </div>
+        </section>
+      </form>
+
+      <aside class="right-col">
+        <div class="gift-card">
+          <img id="gift-cover" src="assets/cover.webp" width="480" height="480" alt="">
+          <h2 id="gift-title">Valentine Edition</h2>
+        </div>
+        <nav class="section-nav" aria-labelledby="sections-heading">
+          <h2 id="sections-heading">On this page</h2>
+          <ul id="section-links"></ul>
+        </nav>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="shell">
+      <div>
+        <p class="error" id="form-status" role="status"></p>
+        <p class="hint">* Required fields</p>
+      </div>
+      <button type="submit" form="gift-form" class="button button-primary">Continue to delivery <span aria-hidden="true">→</span></button>
+    </div>
+  </footer>
+
+  <dialog id="review" aria-labelledby="review-heading">
+    <h2 id="review-heading">Personalisation complete</h2>
+    <p id="review-intro"></p>
+    <div id="valentine-review" hidden>
+      <ol class="timeline-preview" id="timeline-preview"></ol>
+      <h3 class="bucket-preview-heading">Your bucket list</h3>
+      <ul class="bucket-preview" id="bucket-preview"></ul>
+    </div>
+    <dl class="review-details" id="review-details" hidden></dl>
+    <div class="review-actions">
+      <button class="button button-primary" id="open-gift-preview" type="button">Open gift preview</button>
+      <button class="button" id="back-to-form" type="button">Back to form</button>
+    </div>
+  </dialog>
+
+  <dialog class="gift-review" id="gift-review" aria-labelledby="gift-review-heading">
+    <div class="gift-review-bar">
+      <h2 id="gift-review-heading">Gift preview</h2>
+      <button class="button" id="close-gift-preview" type="button">Back to form</button>
+    </div>
+    <div class="gift-review-frame" id="gift-preview-frame"></div>
+  </dialog>
+
+  <template id="photo-template">
+    <div class="photo-tile">
+      <label class="photo-choose">
+        <span class="photo-preview">
+          <img alt="" hidden>
+          <span class="photo-number" aria-hidden="true"></span>
+          <span class="plus" aria-hidden="true">+</span>
+        </span>
+        <span class="photo-choose-text">Add photo</span>
+        <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" aria-describedby="photos-hint photos-error">
+      </label>
+      <div class="photo-actions" hidden>
+        <button type="button" data-move="-1"><span aria-hidden="true">←</span></button>
+        <button type="button" data-move="1"><span aria-hidden="true">→</span></button>
+        <button type="button" data-remove><span aria-hidden="true">✕</span></button>
+      </div>
+    </div>
+  </template>
+
+  <script type="module" src="./prototype.js"></script>
+</body>
+</html>

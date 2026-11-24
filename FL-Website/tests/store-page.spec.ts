@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { gifts, giftSlug } from '../app/data/gifts';
 
 test('Gift Store navigation opens at the top instead of animating from the old scroll position', async ({ page, isMobile }) => {
@@ -103,9 +103,7 @@ test('the storefront page uses the approved catalogue and filters', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('the replacement keeps one cover, gift navigation and responsive sticky controls', async ({ page, isMobile }) => {
-  const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+async function mockStoreCatalogue(page: Page) {
   await page.route('**/functions/v1/foreverlink-api', async route => {
     if (route.request().method() !== 'POST' || route.request().postDataJSON().action !== 'catalog.list') return route.continue();
     await route.fulfill({ json: { data: {
@@ -121,6 +119,38 @@ test('the replacement keeps one cover, gift navigation and responsive sticky con
       capabilities: { payments_enabled: false, guest_checkout_enabled: false, free_claims_enabled: false, artifacts_enabled: false },
     } } });
   });
+}
+
+test('an empty category keeps the filters and empty message in view', async ({ page }) => {
+  await mockStoreCatalogue(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/gifts');
+  const store = page.locator('#store');
+  const cards = store.getByRole('article');
+  const birthday = store.getByRole('button', { name: 'Birthday', exact: true });
+  await expect(cards).toHaveCount(gifts.length);
+  await page.evaluate(() => document.fonts.ready);
+  await store.evaluate(element => {
+    const bottom = element.getBoundingClientRect().bottom + window.scrollY;
+    window.scrollTo({ top: bottom - Math.min(window.innerHeight * .65, 460), behavior: 'instant' });
+  });
+  await birthday.scrollIntoViewIfNeeded();
+  expect(await cards.first().evaluate(element => element.getBoundingClientRect().top)).toBeLessThan(0);
+
+  await birthday.click();
+  await expect(birthday).toHaveAttribute('aria-pressed', 'true');
+  await expect(birthday).toBeInViewport();
+  await expect(store.getByRole('heading', { name: 'Couldn’t find the right gift?' })).toBeInViewport();
+  await expect(page.getByRole('contentinfo')).not.toBeInViewport();
+
+  await store.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(cards).toHaveCount(gifts.length);
+});
+
+test('the replacement keeps one cover, gift navigation and responsive sticky controls', async ({ page, isMobile }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await mockStoreCatalogue(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/gifts');
   const store = page.locator('#store');

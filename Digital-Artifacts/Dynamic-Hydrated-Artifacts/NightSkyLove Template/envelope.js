@@ -189,7 +189,7 @@ export function createEnvelope({ envelope, letter, onComplete, gesture, lifecycl
 
         noteEl.innerHTML = `
             <div class="note-moonlight-wash"></div>
-            <div class="note-content-inner night-sky-layout" tabindex="0" role="region" aria-label="Letter">
+            <div class="note-content-inner night-sky-layout" tabindex="0" role="region" aria-label="Letter" aria-description="Scroll down to continue.">
                 <div class="note-greeting"></div>
                 <div class="note-body poetic-body"></div>
                 <button class="night-sky-cta" type="button"></button>
@@ -198,22 +198,64 @@ export function createEnvelope({ envelope, letter, onComplete, gesture, lifecycl
 
         noteEl.querySelector('.note-greeting').textContent = letter.greeting ?? '';
         noteEl.querySelector('.note-body').textContent = letter.message ?? '';
+        const content = noteEl.querySelector('.night-sky-layout');
         const button = noteEl.querySelector('.night-sky-cta');
         button.textContent = letter.cta || 'Open Night Sky';
         button.addEventListener('click', openSky);
         container.replaceChildren(noteEl);
 
+        lifecycle.listen(noteEl, 'animationend', gesture.updatePosition, { once: true });
         requestAnimationFrame(() => {
             requestAnimationFrame(() => {
                 noteEl.classList.add('revealed');
-                noteEl.querySelector('.night-sky-layout').focus({ preventScroll: true });
+                content.focus({ preventScroll: true });
+                guideLetter(content, button);
             });
         });
+    }
+
+    function guideLetter(content, button) {
+        let pointerId = null;
+        let hasScrolled = false;
+
+        const showHint = () => {
+            if (!isSkyOpening && !hasScrolled && content.scrollTop <= 0) {
+                gesture.show('scroll-down', content);
+            }
+        };
+
+        lifecycle.listen(content, 'scroll', () => {
+            if (isSkyOpening || hasScrolled || content.scrollTop <= 0) return;
+            hasScrolled = true;
+            gesture.hide();
+        }, { passive: true });
+
+        lifecycle.listen(content, 'pointerdown', event => {
+            if (event.isPrimary && event.button === 0 && !button.contains(event.target)) {
+                pointerId = event.pointerId;
+            }
+        });
+
+        lifecycle.listen(window, 'pointerup', event => {
+            if (event.pointerId !== pointerId) return;
+            pointerId = null;
+            if (!button.contains(event.target)) showHint();
+        });
+
+        lifecycle.listen(window, 'pointercancel', event => {
+            if (event.pointerId !== pointerId) return;
+            pointerId = null;
+            // Native touch scrolling can cancel the pointer before the letter moves.
+            requestAnimationFrame(() => requestAnimationFrame(showHint));
+        });
+
+        gesture.schedule('scroll-down', content, 6000);
     }
 
     function openSky() {
         if (isSkyOpening) return;
         isSkyOpening = true;
+        gesture.hide();
 
         const currentNote = document.querySelector('.love-note');
         if (currentNote) {

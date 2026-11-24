@@ -1,0 +1,9 @@
+Your sign-in code
+
+Enter this one-time code in Forever Link to finish signing in.
+
+{{ .Token }}
+
+Use the code once and keep it private. If you didn’t request it, you can ignore this email.
+
+Contact support: https://foreverlink.online/help#contact-support

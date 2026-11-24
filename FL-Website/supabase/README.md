@@ -32,7 +32,7 @@ Google's OAuth redirect URI is separately:
 https://wbmymigalgpaictdhxhq.supabase.co/auth/v1/callback
 ```
 
-Enable Google and email OTP with email confirmation required and anonymous accounts disabled. In the Magic Link and Confirm Signup email templates, preserve literal `{{ .Token }}` from [email-otp.html](templates/email-otp.html). The UI accepts 6–10 digit codes and uses PKCE for Google. Configure SMTP privately in Supabase; transactional order notifications use separate Edge Function provider settings.
+Enable Google and email OTP with email confirmation required and anonymous accounts disabled. Use [email-otp.html](templates/email-otp.html) for Magic Link and [email-confirmation.html](templates/email-confirmation.html) for Confirm Signup, preserving the literal `{{ .Token }}` in each. The UI accepts 6–10 digit codes and uses PKCE for Google. Configure SMTP privately in Supabase. Transactional order notifications use separate Edge Function provider settings. [Email design system and template generation](../docs/EMAIL-DESIGN-SYSTEM.md)
 
 The account authority is the immutable Auth UUID with a verified Auth email. Profiles contain an optional-until-chosen username, display name and optional normalized E.164 WhatsApp contact. Usernames normalize to lowercase, use 3–24 ASCII letters/digits/underscores, start with a letter and are case-insensitively unique. Reserved operational names are blocked. The app never associates orders or merges accounts by matching contact strings. No WhatsApp verification is required.
 

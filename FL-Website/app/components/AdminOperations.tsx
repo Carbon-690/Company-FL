@@ -5,7 +5,7 @@ import { backendRequest, statusLabel } from '../lib/backend';
 import { AdminDeliveryRecovery } from './AdminDeliveryRecovery';
 import styles from './AdminPanels.module.css';
 
-type Job = { id: string; kind: string; status: string; attempts: number; order_id?: string; channel?: string; available_at?: string; last_error?: string | null; delivery_mode?: string; can_mark_sent?: boolean; manual_sent_at?: string | null; order_reference?: string };
+type Job = { id: string; kind: string; status: string; attempts: number; order_id?: string; channel?: string; available_at?: string; last_error?: string | null; delivery_mode?: string; can_mark_sent?: boolean; manual_sent_at?: string | null; order_reference?: string; whatsapp_task?: boolean };
 type Delivery = { id: string; job_id?: string; order_id: string; channel: string; purpose: string; status: string; provider_reference?: string | null; destination_masked?: string; accepted_at: string | null; delivered_at?: string | null; failed_at?: string | null; created_at: string; delivery_mode?: string };
 type Operations = { jobs: Job[]; delivery_attempts: Delivery[]; counters: Record<string, number>; settings: Record<string, unknown> };
 

@@ -411,7 +411,7 @@ function initializeGift({ recipient, promises }) {
   const backdrop = initCosmicBackground(signal);
   const sfx = createSoundFX(catSound, schedule);
 
-  const TOTAL_TAPS = 15;
+  const TOTAL_TAPS = 10;
   let taps = 0;
   let collectedCount = 0;
   let envelopeOpened = false;

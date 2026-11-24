@@ -104,7 +104,7 @@ try {
   assert.equal((await open(link, 'valentine-edition')).status, 404);
   assert.equal((await open(link.replace(/#gift=.*/, `#gift=${'0'.repeat(64)}`), 'melody-secret')).status, 404);
   messages = (await state()).messages;
-  const whatsapp = messages.find(item => item.gift_url === link && item.destination === 'rudr137p@gmail.com');
+  const whatsapp = messages.find(item => item.gift_url === link && item.destination === 'mail-admin@foreverlink.online');
   assert.ok(whatsapp); assert.equal(whatsapp.channel, 'email');
   const draft = new URL(whatsapp.html.match(/href="(https:\/\/wa\.me\/[^\"]+)"/)[1].replaceAll('&amp;', '&'));
   assert.equal(draft.pathname, '/919876543210');assert.ok(draft.searchParams.get('text').endsWith(link));

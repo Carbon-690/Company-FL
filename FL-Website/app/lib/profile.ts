@@ -1,4 +1,5 @@
 import type { Profile } from './database.types';
+import { normalizeWhatsAppNumber, whatsAppNumberError } from './whatsapp-number';
 export type { Profile };
 
 export function normalizeProfileInput(input: { username?: string; displayName: string; whatsappNumber: string }) {
@@ -8,9 +9,7 @@ export function normalizeProfileInput(input: { username?: string; displayName: s
   }
   const displayName = input.displayName.trim();
   if ([...displayName].length > 80) throw new Error('Please keep your name to 80 characters or fewer.');
-  const whatsappNumber = input.whatsappNumber.trim().replace(/[\s().-]/g, '');
-  if (whatsappNumber && !/^\+[1-9][0-9]{7,14}$/.test(whatsappNumber)) {
-    throw new Error('Enter a valid WhatsApp number with + and your country code, or leave it blank.');
-  }
-  return { ...(username === undefined ? {} : { username }), display_name: displayName || null, whatsapp_number: whatsappNumber || null };
+  const whatsappNumber = normalizeWhatsAppNumber(input.whatsappNumber);
+  if (input.whatsappNumber.trim() && !whatsappNumber) throw new Error(whatsAppNumberError);
+  return { ...(username === undefined ? {} : { username }), display_name: displayName || null, whatsapp_number: whatsappNumber };
 }

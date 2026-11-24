@@ -11,6 +11,7 @@ import { OrderSettingRow, OrderSettingsDialog } from './OrderSettingsDialog';
 import { useCatalog } from '../lib/useCatalog';
 import { orderDeliveryState } from '../lib/order-delivery-state';
 import { giftPinLength, giftPinPattern, isGiftPin } from '../lib/personalization';
+import { normalizeWhatsAppNumber, whatsAppNumberError, whatsAppNumberForInput } from '../lib/whatsapp-number';
 import { deleteJourneySession, listJourneyDrafts, type SavedJourneyDraft } from './personalisation/draft-store';
 import styles from '../styles/backend.module.css';
 import ui from './AccountOrders.module.css';
@@ -20,7 +21,7 @@ function TicketNotifications({ ticket, onChanged }: { ticket: CustomTicket; onCh
   const initial = ticket.notification_channels == null ? '' : ticket.notification_channels.length === 2 ? 'both' : ticket.notification_channels[0] || 'none';
   const [choice, setChoice] = useState(initial);
   const [email, setEmail] = useState(ticket.notification_delivery?.email || user?.email || '');
-  const [whatsapp, setWhatsapp] = useState(ticket.notification_delivery?.whatsapp || profile?.whatsapp_number || '');
+  const [whatsapp, setWhatsapp] = useState(() => whatsAppNumberForInput(ticket.notification_delivery?.whatsapp || profile?.whatsapp_number));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   async function save(event: FormEvent) {
@@ -28,7 +29,10 @@ function TicketNotifications({ ticket, onChanged }: { ticket: CustomTicket; onCh
     setBusy(true); setNotice('');
     try {
       const channels = choice === 'none' ? [] : choice === 'both' ? ['email', 'whatsapp'] : [choice];
-      await backendRequest('custom.notifications.update', { ticket_id: ticket.id, channels, delivery: { ...(channels.includes('email') ? { email } : {}), ...(channels.includes('whatsapp') ? { whatsapp } : {}) } });
+      const whatsappSelected = channels.includes('whatsapp');
+      const whatsappDestination = whatsappSelected ? normalizeWhatsAppNumber(whatsapp) : null;
+      if (whatsappSelected && !whatsappDestination) throw new Error(whatsAppNumberError);
+      await backendRequest('custom.notifications.update', { ticket_id: ticket.id, channels, delivery: { ...(channels.includes('email') ? { email } : {}), ...(whatsappDestination ? { whatsapp: whatsappDestination } : {}) } });
       setNotice('Release notification preference saved.'); onChanged();
     } catch (failure) { setNotice(failure instanceof Error ? failure.message : 'Your preference could not be saved.'); }
     finally { setBusy(false); }
@@ -39,7 +43,7 @@ function TicketNotifications({ ticket, onChanged }: { ticket: CustomTicket; onCh
     <form className={styles.form} onSubmit={save}>
       <label>Notify me when released<select value={choice} onChange={event => setChoice(event.target.value)} required><option value="">Choose a preference</option><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="both">Email and WhatsApp</option><option value="none">No notification</option></select></label>
       {(choice === 'email' || choice === 'both') && <label>Your delivery email<input type="email" value={email} maxLength={254} required onChange={event => setEmail(event.target.value)} /></label>}
-      {(choice === 'whatsapp' || choice === 'both') && <label>Your WhatsApp number<input type="tel" value={whatsapp} maxLength={32} required placeholder="+919876543210" onChange={event => setWhatsapp(event.target.value)} /></label>}
+      {(choice === 'whatsapp' || choice === 'both') && <label>Your WhatsApp number<input type="tel" value={whatsapp} maxLength={32} required placeholder="98765 43210" onChange={event => setWhatsapp(event.target.value)} /></label>}
       <p className={styles.muted}>Use contacts you control. Your gift is released to your account independently of this optional notification.</p>
       <button className={styles.secondary} type="submit" disabled={!choice || busy}>{busy ? <LoadingIndicator>Saving…</LoadingIndicator> : 'Save preference'}</button>
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
@@ -88,7 +92,7 @@ function GiftManagementControls({ order, locked, onChanged }: { order: OrderSumm
   const [active, setActive] = useState<'prepare' | 'pin' | null>(null);
   const [pin, setPin] = useState(''), [notice, setNotice] = useState(''), [error, setError] = useState('');
   const validPin = isGiftPin(pin);
-  const canManagePin = order.template_key !== 'night-sky-love' && Boolean(order.released_at && (order.retention_until ? Date.parse(order.retention_until) > Date.now() : order.hosting_active));
+  const canManagePin = Boolean(order.released_at && (order.retention_until ? Date.parse(order.retention_until) > Date.now() : order.hosting_active));
   const canPrepare = order.payment_mode !== 'test' && locked && Boolean(order.kind === 'free' || order.paid_at) && (!order.released_at || order.hosting_active && order.artifact_available !== true);
   async function command(action: 'prepare' | 'pin' | 'remove-pin') {
     if (pending) return;

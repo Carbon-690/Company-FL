@@ -14,6 +14,7 @@ export const fields:Record<string,string[]>={
   'delivery.update':['order_id','delivery','request_key'],'delivery.resend':['order_id','channel','request_key'],
   'admin.delivery.consent':['order_id','evidence'],
   'admin.delivery.mark_sent':['job_id'],
+  'admin.delivery.whatsapp_task':['job_id','intent'],
   'admin.delivery.reconcile':['job_id','outcome','provider_reference','accepted_at','evidence'],
   'catalog.list':[], 'orders.list':[], 'orders.get':['order_id'], 'orders.draft':['product_id','request_key','personalization','delivery'], 'orders.cancel':['order_id'],
   'checkout.create':['product_id','request_key','personalization','delivery'], 'checkout.status':['order_id'],
@@ -66,7 +67,7 @@ function email(value:unknown,required=false) {
   const result=text(value,'Email',254,required).toLowerCase();
   if(result&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result)) fail(400,'INVALID_REQUEST','Enter a valid email address.'); return result;
 }
-export const uploadMimes:Record<string,number>={'image/jpeg':10*1024*1024,'image/png':10*1024*1024,'image/webp':10*1024*1024,'audio/mpeg':20*1024*1024,'audio/mp4':20*1024*1024,'video/mp4':30*1024*1024,'application/pdf':10*1024*1024};
+export const uploadMimes:Record<string,number>={'image/jpeg':10*1024*1024,'image/png':10*1024*1024,'image/webp':10*1024*1024,'audio/mpeg':20*1024*1024,'video/mp4':30*1024*1024,'application/pdf':10*1024*1024};
 export function normalize(action:string,input:Payload):Payload {
   untrusted(input); if(Object.keys(input).some(key=>!fields[action].includes(key))) fail(400,'INVALID_REQUEST','Unexpected request fields.');
   const p={...input};
@@ -102,6 +103,7 @@ export function normalize(action:string,input:Payload):Payload {
     }
   }
   if(action==='admin.delivery.mark_sent'&&!p.job_id)fail(400,'INVALID_REQUEST','Choose a manual WhatsApp request.');
+  if(action==='admin.delivery.whatsapp_task'&&(!p.job_id||(p.intent!=='review'&&p.intent!=='open')))fail(400,'INVALID_REQUEST','Choose a WhatsApp request and an action.');
   if(action==='custom.create') {
     if(p.accepted!==true) fail(400,'INVALID_REQUEST','Accept the custom request terms first.'); p.terms_version=text(p.terms_version,'Terms version',80); p.brief=text(p.brief,'Request brief',5000);
   }

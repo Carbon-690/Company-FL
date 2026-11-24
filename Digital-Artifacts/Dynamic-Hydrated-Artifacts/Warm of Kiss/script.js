@@ -1,7 +1,7 @@
 import { adaptWarmGift, demoGift } from './config.js?v=20261119';
 import { loadRecipientGift } from './gift-loader.js?v=20261119';
 
-function initializeGift(CONFIG, restart) {
+function mountGift(CONFIG) {
   if (!window.gsap) throw new Error('Animation unavailable');
   const content = document.getElementById('gift-content');
   const template = document.getElementById('gift-template');
@@ -46,12 +46,11 @@ function initializeGift(CONFIG, restart) {
   const finalGif = document.getElementById('finalGif');
   const finalOverlay = document.getElementById('finalOverlay');
   const finalText = document.getElementById('finalText');
-  const replayBtn = document.getElementById('replayBtn');
+  const finalCredit = document.getElementById('finalCredit');
 
   const chargeRingProgress = document.getElementById('chargeRingProgress');
   const chargeHeart = document.getElementById('chargeHeart');
   const chargeStatus = document.getElementById('chargeStatus');
-  const chargeHint = document.getElementById('chargeHint');
   const meterTrack = document.getElementById('meterTrack');
   const meterFill = document.getElementById('meterFill');
   const meterTips = document.getElementById('meterTips');
@@ -60,8 +59,6 @@ function initializeGift(CONFIG, restart) {
   const envelope = document.getElementById('envelope');
   const deckEl = document.getElementById('deck');
   const deckCounter = document.getElementById('deckCounter');
-  const undoCardBtn = document.getElementById('undoCardBtn');
-  const resetBtn = document.getElementById('resetBtn');
 
   // --- STATE ---
   const RING_CIRCUMFERENCE = 2 * Math.PI * 52;
@@ -70,7 +67,6 @@ function initializeGift(CONFIG, restart) {
   let isMuted = false;
   let isPlaying = false;
   let cardsStack = [];
-  let dismissedCards = [];
   let totalCards = 0;
   let envelopeOpened = false;
   let burstInterval = null;
@@ -330,7 +326,6 @@ function initializeGift(CONFIG, restart) {
       stopHoldCharge();
       setMeter(100);
       haptic([25, 40, 35]);
-      chargeHint.textContent = 'Envelope unlocked! Preparing your surprise…';
       gsap.to(meterWrap, { scale: 1.03, duration: 0.25, yoyo: true, repeat: 1, ease: 'power1.inOut' });
       later(() => showEnvelope(), CONFIG.envelopeAppearDelay * 1000);
     }
@@ -387,12 +382,11 @@ function initializeGift(CONFIG, restart) {
     });
   }
 
-  // --- CARDS (TAP OR SWIPE + UNDO) ---
-  function updateDeckControls() {
+  // --- CARDS (TAP OR SWIPE) ---
+  function updateDeckCounter() {
     const remaining = deckEl.children.length;
     const current = Math.min(totalCards, totalCards - remaining + 1);
     deckCounter.textContent = `${current} / ${totalCards}`;
-    undoCardBtn.disabled = dismissedCards.length === 0;
   }
 
   function restackRemainingCards() {
@@ -456,13 +450,11 @@ function initializeGift(CONFIG, restart) {
       el.append(meta);
     }
 
-    el._cardData = card;
     return el;
   }
 
   function emitDeck() {
     cardsStack = [...CONFIG.cards].slice(0, CONFIG.maxCardsShown).reverse();
-    dismissedCards = [];
     totalCards = cardsStack.length;
     deckEl.replaceChildren();
 
@@ -490,7 +482,7 @@ function initializeGift(CONFIG, restart) {
       );
     });
 
-    updateDeckControls();
+    updateDeckCounter();
     enableTopCard();
   }
 
@@ -499,7 +491,6 @@ function initializeGift(CONFIG, restart) {
     el._dismissed = true;
     el.style.pointerEvents = 'none';
     haptic(14);
-    dismissedCards.push(el._cardData);
 
     gsap.to(el, {
       rotationY: direction * -105,
@@ -513,7 +504,7 @@ function initializeGift(CONFIG, restart) {
       onComplete: () => {
         el.remove();
         if (deckEl.children.length > 0) {
-          updateDeckControls();
+          updateDeckCounter();
           restackRemainingCards();
           enableTopCard();
         } else {
@@ -521,23 +512,6 @@ function initializeGift(CONFIG, restart) {
         }
       },
     });
-  }
-
-  function undoLastCard() {
-    if (dismissedCards.length === 0 || !scene3.classList.contains('active')) return;
-    const prevCard = dismissedCards.pop();
-    const newIndex = deckEl.children.length;
-    const el = buildCardElement(prevCard, newIndex, 0);
-    deckEl.appendChild(el);
-
-    updateDeckControls();
-    restackRemainingCards();
-    gsap.fromTo(
-      el,
-      { x: 240, y: -40, opacity: 0, rotationZ: 12, scale: 0.94 },
-      { x: 0, y: 0, opacity: 1, rotationZ: 0, scale: 1, duration: 0.45, ease: 'back.out(1.2)' }
-    );
-    enableTopCard();
   }
 
   function enableTopCard() {
@@ -623,6 +597,7 @@ function initializeGift(CONFIG, restart) {
     finalText.textContent = CONFIG.finalMessage;
     finalOverlay.classList.add('visible');
     finalOverlay.setAttribute('aria-hidden', 'false');
+    finalOverlay.inert = false;
     gsap.to(finalOverlay, { opacity: 1, duration: 1.5, delay: 0.35 });
 
     gsap.fromTo(
@@ -631,7 +606,7 @@ function initializeGift(CONFIG, restart) {
       { scale: 1, opacity: 1, duration: 1.25, delay: 0.65, ease: 'elastic.out(1, 0.55)' }
     );
     gsap.fromTo(
-      replayBtn,
+      finalCredit,
       { y: 12, opacity: 0 },
       { y: 0, opacity: 1, duration: 0.8, delay: 1.35, ease: 'power2.out' }
     );
@@ -749,9 +724,6 @@ function initializeGift(CONFIG, restart) {
     { signal: listeners.signal }
   );
 
-  undoCardBtn.addEventListener('click', undoLastCard, { signal: listeners.signal });
-  resetBtn.addEventListener('click', restart, { signal: listeners.signal });
-  replayBtn.addEventListener('click', restart, { signal: listeners.signal });
   setMeter(0);
 
   return () => {
@@ -770,16 +742,6 @@ function initializeGift(CONFIG, restart) {
       audioEl.load();
     }
   };
-}
-
-function mountGift(config) {
-  let dispose;
-  const restart = () => {
-    dispose?.();
-    dispose = initializeGift(config, restart);
-  };
-  restart();
-  return () => dispose?.();
 }
 
 loadRecipientGift({

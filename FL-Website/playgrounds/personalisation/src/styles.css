@@ -21,3 +21,18 @@ dialog{color:var(--ink);border:1px solid var(--line);background:var(--paper);pad
 
 .memory-image{display:block;width:100%;height:100%;min-width:0;object-fit:cover;background-color:#e8dbd3}.memory-image--sample{background-repeat:no-repeat;background-size:500% auto}.memory-image--empty{background:#e8dbd3}
 .stage-delivery h1{margin-bottom:28px}
+
+.promise-photo-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(84px, 26%, 112px);
+  gap: 12px;
+  align-items: start;
+}
+.promise-photo-pair + .promise-photo-pair {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 760px) {
+  .promise-fields textarea { font-size: 16px; }
+}

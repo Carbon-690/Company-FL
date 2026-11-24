@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,500&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=10">
     <script src="confetti.browser.min.js" defer></script>
 </head>
 
@@ -98,7 +98,6 @@
             <!-- CHAPTER 2: OUR JOURNEY (TIMELINE) -->
             <section id="chapter-timeline" class="story-chapter chapter-timeline" data-theme="rose">
                 <div class="chapter-stage">
-                    <span class="chapter-kicker">Chapter I</span>
                     <h2>Our Journey</h2>
                     <div id="timeline-container" class="timeline-container"></div>
                 </div>
@@ -107,7 +106,6 @@
             <!-- CHAPTER 3: CAPTURED MOMENTS (FANNED POLAROID GALLERY) -->
             <section id="chapter-gallery" class="story-chapter chapter-gallery" data-theme="champagne">
                 <div class="chapter-stage">
-                    <span class="chapter-kicker">Chapter II</span>
                     <h2>Captured Moments</h2>
                     <p class="instruction">(Tap a card to flip)</p>
                     <div class="gallery-grid" id="gallery-container"></div>
@@ -117,7 +115,6 @@
             <!-- CHAPTER 4: OUR BUCKET LIST -->
             <section id="chapter-bucket" class="story-chapter chapter-bucket" data-theme="peach">
                 <div class="chapter-stage">
-                    <span class="chapter-kicker">Chapter III</span>
                     <h2>Our Bucket List</h2>
                     <p class="instruction">Tap to check off our dreams together</p>
                     <div class="bucket-list" id="bucket-list"></div>
@@ -127,7 +124,6 @@
             <!-- CHAPTER 5: YOUR SURPRISE (3D SCRATCH CARD) -->
             <section id="chapter-scratch" class="story-chapter chapter-scratch" data-theme="gold">
                 <div class="chapter-stage">
-                    <span class="chapter-kicker">Chapter IV</span>
                     <h2>Your Surprise</h2>
                     <div class="scratch-container">
                         <div class="scratch-card">
@@ -145,7 +141,6 @@
             <!-- CHAPTER 6: LETTER FOR YOU (WAX-SEALED ENVELOPE) -->
             <section id="chapter-letter" class="story-chapter chapter-letter" data-theme="velvet">
                 <div class="chapter-stage">
-                    <span class="chapter-kicker">Chapter V</span>
                     <h2>Letter For You</h2>
                     <div class="envelope-container">
                         <div class="envelope-wrapper" id="envelope-wrapper" role="button" tabindex="0" aria-label="Open love letter envelope">
@@ -164,10 +159,9 @@
             <!-- CHAPTER 7: THE QUESTION (CANDLELIT LIQUID GLASS) -->
             <section id="chapter-finale" class="story-chapter chapter-finale" data-theme="twilight">
                 <div class="chapter-stage">
-                    <span class="chapter-kicker">Epilogue</span>
                     <div class="liquid-glass-card" id="question-card">
                         <div class="liquid-content">
-                            <h2 class="glowing-text" id="final-msg">Will you be my Valentine?</h2>
+                            <h2 class="glowing-text" id="final-msg"></h2>
                             <div class="btn-group">
                                 <button type="button" class="yes-btn" id="yes-btn">Yes! 💖</button>
                                 <button type="button" class="no-btn" id="no-btn">No 🙈</button>
@@ -176,7 +170,6 @@
                         <div class="bubble b1"></div>
                         <div class="bubble b2"></div>
                     </div>
-                    <p class="footer-credit">designed by Foreverlink.</p>
                 </div>
             </section>
 
@@ -188,14 +181,15 @@
                 <button type="button" class="close-celebration" id="close-celebration" aria-label="Back to story">
                     <i class="fas fa-times"></i>
                 </button>
-                <h2 class="celebration-title" id="celebration-title">You are my home ❤️</h2>
+                <h2 class="celebration-title" id="celebration-title"></h2>
                 <div class="celebration-divider"></div>
                 <p id="celebration-text"></p>
                 <i class="fas fa-heart pulse-heart final-heart"></i>
             </div>
+            <p class="celebration-credit">Crafted by ForeverLink</p>
         </div>
     </template>
 
-    <script type="module" src="script.js"></script>
+    <script type="module" src="script.js?v=9"></script>
 </body>
 </html>

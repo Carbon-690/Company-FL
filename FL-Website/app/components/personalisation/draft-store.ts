@@ -1,5 +1,5 @@
 import type { BackendProduct, OrderSummary, PaymentSummary } from '../../lib/backend';
-import { nightSkyLimits } from '../../lib/personalization';
+import { nightSkyLimits, valentineLimits, valentineMilestones } from '../../lib/personalization';
 import { createDraft, gifts, type Draft, type GiftKey } from './model';
 
 export type JourneySession = {
@@ -78,8 +78,13 @@ function validDraft(value: unknown): value is Draft {
   const gift = gifts.find(gift => gift.key === value.giftKey);
   if (!gift) return false;
   if (gift.key === 'night-sky-love' && (typeof value.story !== 'string' || !strings(value.specialDates, nightSkyLimits.dates))) return false;
+  if (gift.key === 'valentine-edition' && (
+    (value.valentineNotes !== undefined && !strings(value.valentineNotes, valentineMilestones.length)) ||
+    (value.bucketListExtra !== undefined && !strings(value.bucketListExtra, valentineLimits.extraItems))
+  )) return false;
   if (!['recipient', 'sender', 'message', 'promise', 'bucketList', 'finalMessage', 'instagram', 'pin'].every(key => typeof value[key] === 'string')) return false;
   if (!strings(value.promises, 5) || !strings(value.photos, gift.key === 'night-sky-love' ? gift.photoCount : 5) || !strings(value.musicIds, 2) || !strings(value.musicNames, 2)) return false;
+  if (value.useExistingSongs !== undefined && typeof value.useExistingSongs !== 'boolean') return false;
   if (!object(value.dates) || !['meeting', 'date', 'proposal'].every(key => typeof value.dates === 'object' && value.dates !== null && typeof (value.dates as Record<string, unknown>)[key] === 'string')) return false;
   if (!object(value.delivery)) return false;
   return typeof value.delivery.emailEnabled === 'boolean' && typeof value.delivery.whatsappEnabled === 'boolean' && typeof value.delivery.email === 'string' && typeof value.delivery.whatsapp === 'string';

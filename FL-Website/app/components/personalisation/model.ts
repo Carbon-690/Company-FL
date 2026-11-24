@@ -1,8 +1,12 @@
 import type { PersonalizationData, PrivateUpload } from '../../lib/backend';
-import { calendarDate, isGiftPin, nightSkyLimits, type PersonalizationTemplate } from '../../lib/personalization';
+import { calendarDate, holdLetterCharacterLimit, isGiftPin, nightSkyLimits, valentineLimits, valentineMilestones, type PersonalizationTemplate } from '../../lib/personalization';
+import { normalizeWhatsAppNumber, whatsAppNumberError, whatsAppNumberForInput } from '../../lib/whatsapp-number';
 
 export type GiftKey = PersonalizationTemplate;
-export const messageCharacterLimit = (giftKey: GiftKey) => giftKey === 'melody-secret' ? 2900 : 10000;
+export function messageCharacterLimit(giftKey: GiftKey) {
+  if (giftKey === 'hold-me-close') return holdLetterCharacterLimit;
+  return giftKey === 'melody-secret' ? 2900 : 10000;
+}
 export type Gift = { key: GiftKey; photoCount: number; hasLetter: boolean; hasSender: boolean; musicCount: number };
 export const gifts: Gift[] = [
   { key: 'hold-me-close', photoCount: 3, hasLetter: true, hasSender: true, musicCount: 0 },
@@ -17,11 +21,16 @@ export type Draft = {
   giftKey: GiftKey; kind: 'paid' | 'free'; recipient: string; sender: string; message: string;
   promises: string[]; dates: { meeting: string; date: string; proposal: string };
   promise: string; bucketList: string; finalMessage: string; instagram: string; pin: string;
+  valentineNotes?: string[]; bucketListExtra?: string[];
   story?: string; specialDates?: string[];
-  photos: string[]; musicIds: string[]; musicNames: string[];
+  photos: string[]; musicIds: string[]; musicNames: string[]; useExistingSongs?: boolean;
   delivery: { emailEnabled: boolean; whatsappEnabled: boolean; email: string; whatsapp: string };
 };
 export type DeliveryAvailability = { email: boolean; whatsapp: boolean };
+
+export function usesExistingSongs(draft: Draft) {
+  return draft.giftKey === 'melody-secret' && (draft.useExistingSongs ?? !draft.musicIds.some(Boolean));
+}
 
 export function createDraft(giftKey: GiftKey, kind: Draft['kind']): Draft {
   return {
@@ -36,17 +45,19 @@ export function createDraft(giftKey: GiftKey, kind: Draft['kind']): Draft {
 export function validatePersonalisation(draft: Draft): Record<string, string> {
   const errors: Record<string, string> = {};
   const gift = gifts.find(item => item.key === draft.giftKey)!;
+  const hold = draft.giftKey === 'hold-me-close';
   const required = (key: string, value: string, limit: number, message: string) => {
     if (!value.trim()) errors[key] = message;
     else if (value.length > limit) errors[key] = `Use no more than ${limit.toLocaleString()} characters.`;
   };
-  if (draft.giftKey !== 'warm-of-kiss') required('recipient', draft.recipient, 120, 'Add the name of the person this is for.');
-  if (gift.hasSender) required('sender', draft.sender, 120, 'Add your name so they know who it is from.');
-  if (gift.hasLetter) required('message', draft.message, messageCharacterLimit(draft.giftKey), 'Write a little something from the heart.');
+  if (draft.giftKey !== 'warm-of-kiss') required('recipient', draft.recipient, 120, hold ? 'Enter their name.' : 'Add the name of the person this is for.');
+  if (gift.hasSender) required('sender', draft.sender, 120, hold ? 'Enter your name.' : 'Add your name so they know who it is from.');
+  if (gift.hasLetter) required('message', draft.message, messageCharacterLimit(draft.giftKey), hold ? 'Write a letter for the envelope.' : 'Write a little something from the heart.');
   if (draft.giftKey === 'promises-i-made') {
     for (let index = 0; index < 5; index++) required(`promises.${index}`, draft.promises[index] || '', 1000, `Add promise ${index + 1}.`);
   }
   const photos = draft.photos.filter(Boolean);
+  if (draft.pin && !isGiftPin(draft.pin)) errors.pin = 'Use exactly 4 digits for your optional PIN.';
   if (draft.giftKey === 'night-sky-love') {
     if (photos.length < 1 || photos.length > gift.photoCount || new Set(photos).size !== photos.length) errors.photos = 'Choose one to eight different memory photos.';
     if (!draft.story?.trim()) errors.story = 'Write your story.';
@@ -58,16 +69,20 @@ export function validatePersonalisation(draft: Draft): Record<string, string> {
   if (photos.length !== gift.photoCount || new Set(photos).size !== gift.photoCount) errors.photos = `Choose ${gift.photoCount} different photos to complete this gift.`;
   const music = draft.musicIds.filter(Boolean);
   if (music.length > gift.musicCount || new Set(music).size !== music.length) errors.musicNames = `Choose up to ${gift.musicCount} different music files.`;
+  else if (draft.giftKey === 'melody-secret' && !usesExistingSongs(draft) && !music.length) errors.musicNames = 'Add a song or choose Use existing songs.';
   if (draft.giftKey === 'valentine-edition') {
-    for (const [key, label] of [['meeting', 'first meeting'], ['date', 'first date'], ['proposal', 'proposal']] as const) {
-      if (!calendarDate(draft.dates[key])) errors[`dates.${key}`] = `Add a valid ${label} date.`;
+    for (const [index, { key, label }] of valentineMilestones.entries()) {
+      if (!calendarDate(draft.dates[key])) errors[`dates.${key}`] = `Add a valid date for ${label.toLowerCase()}.`;
+      if ((draft.valentineNotes?.[index]?.length || 0) > valentineLimits.note) errors[`valentineNotes.${index}`] = 'Use no more than 240 characters.';
     }
     required('promise', draft.promise, 1000, 'Add a promise for your next chapter.');
-    required('bucketList', draft.bucketList, 2000, 'Add something you would love to do together.');
+    required('bucketList', draft.bucketList, valentineLimits.bucketItem, 'Add something you would love to do together.');
+    for (const [index, item] of (draft.bucketListExtra || []).entries()) {
+      if (item.length > valentineLimits.bucketItem) errors[`bucketListExtra.${index}`] = 'Use no more than 2,000 characters.';
+    }
   }
   if (draft.finalMessage.length > 1000) errors.finalMessage = 'Use no more than 1,000 characters.';
   if (draft.giftKey === 'melody-secret' && draft.instagram && !/^[A-Za-z0-9._]{1,30}$/.test(draft.instagram)) errors.instagram = 'Enter the reply username without @ or a link.';
-  if (draft.pin && !isGiftPin(draft.pin)) errors.pin = 'Use exactly 4 digits for your optional PIN.';
   return errors;
 }
 
@@ -76,7 +91,7 @@ export function validateDelivery(draft: Draft, availability: DeliveryAvailabilit
   const emailEnabled = delivery.emailEnabled && availability.email, whatsappEnabled = delivery.whatsappEnabled && availability.whatsapp;
   if (!emailEnabled && !whatsappEnabled) errors.delivery = 'Choose at least one available way to deliver the gift.';
   if (emailEnabled && (delivery.email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(delivery.email.trim()))) errors.email = 'Enter a valid email address.';
-  if (whatsappEnabled && !/^\+[1-9]\d{7,14}$/.test(delivery.whatsapp.replace(/[\s()-]/g, ''))) errors.whatsapp = 'Enter a valid WhatsApp number starting with + and your country code.';
+  if (whatsappEnabled && !normalizeWhatsAppNumber(delivery.whatsapp)) errors.whatsapp = whatsAppNumberError;
   return errors;
 }
 
@@ -93,11 +108,24 @@ export function toPersonalizationData(draft: Draft): PersonalizationData {
   if (gift.hasLetter) data.message = draft.message;
   if (draft.giftKey === 'promises-i-made') data.promises = draft.promises.slice(0, 5);
   if (draft.giftKey === 'melody-secret') {
-    data.music = draft.musicIds.filter(Boolean);
+    const existingSongs = usesExistingSongs(draft);
+    // When using bundled songs, keep already-uploaded selections in the server draft.
+    data.music = draft.musicIds.filter(id => id && (!existingSongs || !id.startsWith('local-')));
+    if (existingSongs && data.music.length) data.use_existing_songs = true;
     data.instagram = draft.instagram;
   }
   if (gift.hasSender) data.final_message = draft.finalMessage;
-  if (draft.giftKey === 'valentine-edition') Object.assign(data, { first_meeting: draft.dates.meeting, first_date: draft.dates.date, proposal_date: draft.dates.proposal, promise: draft.promise, bucket_list: draft.bucketList });
+  if (draft.giftKey === 'valentine-edition') {
+    for (const [index, { key, date, note }] of valentineMilestones.entries()) {
+      data[date] = draft.dates[key];
+      const description = draft.valentineNotes?.[index]?.trim();
+      if (description) data[note] = description;
+    }
+    data.promise = draft.promise;
+    data.bucket_list = draft.bucketList.trim();
+    const extra = (draft.bucketListExtra || []).map(item => item.trim()).filter(Boolean);
+    if (extra.length) data.bucket_list_extra = extra;
+  }
   return data;
 }
 
@@ -109,8 +137,13 @@ export function fromPersonalizationData(giftKey: GiftKey, kind: Draft['kind'], d
     ...(giftKey === 'night-sky-love' ? { story: data.story || '', specialDates: data.dates || [] } : {}),
     promises: Array.from({ length: 5 }, (_, index) => data.promises?.[index] || ''),
     photos: data.photos || [], musicIds, musicNames: musicIds.map(id => uploads.find(file => file.id === id)?.filename || 'Your song'),
+    ...(giftKey === 'melody-secret' && data.use_existing_songs !== undefined ? { useExistingSongs: data.use_existing_songs } : {}),
     dates: { meeting: data.first_meeting || '', date: data.first_date || '', proposal: data.proposal_date || '' },
     promise: data.promise || '', bucketList: data.bucket_list || '', finalMessage: data.final_message || '', instagram: data.instagram || '',
-    delivery: { emailEnabled: Boolean(delivery?.email), whatsappEnabled: Boolean(delivery?.whatsapp), email: delivery?.email || '', whatsapp: delivery?.whatsapp || '' },
+    ...(giftKey === 'valentine-edition' ? {
+      valentineNotes: valentineMilestones.map(({ note }) => data[note] || ''),
+      bucketListExtra: data.bucket_list_extra || [],
+    } : {}),
+    delivery: { emailEnabled: Boolean(delivery?.email), whatsappEnabled: Boolean(delivery?.whatsapp), email: delivery?.email || '', whatsapp: whatsAppNumberForInput(delivery?.whatsapp) },
   };
 }

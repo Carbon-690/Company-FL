@@ -91,6 +91,7 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
   const sectionRef = useRef<HTMLElement>(null);
   const introRef = useRef<HTMLElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const cardLineRef = useRef<HTMLSpanElement>(null);
   const customDialogRef = useRef<HTMLDialogElement>(null);
   const customDialogId = useId();
@@ -179,6 +180,20 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
   const matches = availableGifts.filter(gift => (category === 'all' || gift.categories.includes(category)) && words.every(word => `${gift.title} ${gift.description} ${gift.search} ${gift.categories.join(' ')}`.toLowerCase().includes(word)));
   const visible = matches;
   useCardDissolve(controlsRef, cardLineRef, visible.map(gift => gift.id).join(','));
+
+  const selectCategory = (value: string) => {
+    if (value === category) return;
+    const controls = controlsRef.current;
+    const results = resultsRef.current;
+    if (controls && results) {
+      // Bring the results into view before a shorter list can push the viewport into the footer.
+      const dockedBottom = parseFloat(getComputedStyle(controls).top) + controls.offsetHeight;
+      const offset = results.getBoundingClientRect().top - dockedBottom;
+      if (offset < -1) window.scrollBy({ top: offset, behavior: 'instant' });
+    }
+    setCategory(value);
+  };
+
   return <section id="store" ref={sectionRef} className={`${styles.section}${standalone ? '' : ` ${styles.withHeader}`}${entrance ? ` ${styles.opening}` : ''}`} aria-labelledby="store-heading" data-aura-section="storefront">
     <div className={styles.mesh} data-storefront-mesh aria-hidden="true">
       <span className={`${styles.meshOrb} ${styles.meshGold}`} />
@@ -192,7 +207,7 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
         {entrance ? <h1 id="store-heading">Gifts for every <em>feeling.</em></h1> : <h2 id="store-heading">Gifts for every <em>feeling.</em></h2>}
         <p className={styles.lead}>Discover digital gifts that turn your moments into something unforgettable.</p>
       </header>
-      <div className={styles.controls} ref={controlsRef} data-store-controls>
+      <div className={styles.controls} ref={controlsRef}>
         <form className={styles.search} role="search" onSubmit={event => { event.preventDefault(); event.currentTarget.querySelector('input')?.focus(); }}>
           <div className={styles.searchInterior}>
             <div className={styles.searchField}>
@@ -206,12 +221,12 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
           </div>
         </form>
         <div className={styles.filterScroll}><div className={styles.filters} aria-label="Gift categories">
-          {filters.map(([value, label], index) => <span key={value} className={styles.filterItem}><button type="button" aria-pressed={category === value} className={category === value ? styles.active : undefined} onClick={() => setCategory(value)}><FilterIcon category={value} /><span>{label}</span></button>{index === 0 && <Link to="/custom" aria-haspopup="dialog" onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); customDialogRef.current?.showModal(); } }}><PencilIcon /><span>Custom order</span></Link>}</span>)}
+          {filters.map(([value, label], index) => <span key={value} className={styles.filterItem}><button type="button" aria-pressed={category === value} className={category === value ? styles.active : undefined} onClick={() => selectCategory(value)}><FilterIcon category={value} /><span>{label}</span></button>{index === 0 && <Link to="/custom" aria-haspopup="dialog" onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); customDialogRef.current?.showModal(); } }}><PencilIcon /><span>Custom order</span></Link>}</span>)}
         </div></div>
         <span className={styles.cardColorLine} ref={cardLineRef} aria-hidden="true" />
       </div>
       <p className="sr-only" aria-live="polite">{!loading && `${visible.length} ${visible.length === 1 ? 'gift' : 'gifts'} shown.`}</p>
-      <div className={styles.results}>
+      <div className={styles.results} ref={resultsRef}>
         {loading ? <LoadingSkeleton variant="cards" count={4} label="Loading gifts…" /> : visible.length ? <div className={styles.grid}>{visible.map((gift, position) => <GiftCard gift={gift} primary={entrance} position={position} key={gift.id} />)}</div> : <div className={styles.empty} data-store-empty>
           <img className={styles.emptyIcon} src="/assets/storefront-custom-gift.webp" alt="" aria-hidden="true" width="112" height="112" />
           <h3>{error ? 'The gift store is temporarily unavailable.' : 'Couldn’t find the right gift?'}</h3>

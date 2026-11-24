@@ -4,10 +4,11 @@
 
 ## Behavior
 
-- A customer may supply an international WhatsApp number when the manual channel is enabled.
-- Authorized gift release creates the normal logical WhatsApp job. Its actual transport is a Resend email to **rudr137p@gmail.com**. The inbox is server-bound and cannot be selected by the browser.
-- The email includes the order reference, product title, frozen sender/recipient names where the gift supports them, WhatsApp number, contact revision and the existing gift link. It does not include the PIN, private personalization message, uploaded media or payment details.
-- **Open WhatsApp to deliver** uses `https://wa.me/<international digits>?text=<encoded draft>`. The complete existing gift link, including its `#gift=` fragment, is encoded inside the draft. The operator selects Forever Link's WhatsApp Business account, reviews the message and presses Send. The website cannot choose the sending account or observe that press.
+- The purchaser may supply their own international WhatsApp number when the manual channel is enabled. They receive the prepared gift link and choose when to share it.
+- Authorized gift release creates the normal logical WhatsApp job. Its actual transport is a Resend email to **mail-admin@foreverlink.online**. The inbox is server-bound and cannot be selected by the browser.
+- The email includes the order reference, product title, personalized sender and recipient names where available, the purchaser’s WhatsApp number, contact revision and the existing gift link. It excludes the PIN, private personalization message, uploaded media and payment details.
+- **Open WhatsApp draft** uses `https://wa.me/<international digits>?text=<encoded draft>` to open the purchaser’s chat. The draft includes the complete gift link and its `#gift=` fragment. The operator selects Forever Link's WhatsApp Business account, reviews the message and presses Send.
+- Newly prepared paid Constellation Love, Melody Secret and Valentine Edition requests also include a QR card PNG for the same link. Send the draft and the attached PNG in the same chat before marking the request as sent. Free gifts and other products continue to use the gift link.
 - A Resend acceptance/delivery callback describes the internal request email. It does **not** set the order's delivery timestamp or claim a WhatsApp delivery receipt.
 - In Admin → Operations, find the matching order reference and press **Mark as sent** after sending. The server records the verified administrator and server time, with an audit entry. The customer sees **Sent manually**; it remains distinct from confirmed delivery.
 - Pending manual work blocks another explicit WhatsApp resend. A failed request email permits an explicit replacement. Duplicate command requests remain idempotent, including when a worker finishes between retries.
@@ -15,6 +16,55 @@
 - Ordinary customer email delivery remains independent. Expiry, cancelled gifts, release authorization, live-payment requirements and stable gift tokens keep their existing controls. Test Mode cannot create real delivery work.
 
 The manual route covers standard prepared template gifts (`notification.gift_ready`). Legacy custom WhatsApp account notices remain paused; enabling this switch cannot wake a Meta API send. Old signed receipt/reconciliation support remains available for historical attempts.
+
+## Purchaser handoff
+
+With the purchaser handoff enabled, new requests use the purchaser’s saved delivery contact and the contact revision recorded on the job. The order supplies the gift title. A signed-in purchaser’s profile supplies the greeting when available, and guests or purchasers without a display name see “Hi there,”. The link and any QR card use the same version-bound URL from preparation.
+
+1. Open **Review delivery in Admin** from the operator email. Sign in to the authorized account if needed.
+2. Check the order, purchaser number, and contact revision. Use **Open WhatsApp draft** to check the request again and open WhatsApp Business. Confirm the active account and number before pressing Send.
+3. For eligible paid Constellation Love, Melody Secret, and Valentine Edition gifts, use **Copy QR caption** and send the attached PNG as its own image message. If the link already went out, retry just the image.
+4. Return to the task and select **Mark as sent** after sending all listed items. Admin records the operator’s confirmation as **Sent manually**.
+
+Example for an eligible paid gift
+
+```text
+*Your gift is ready.*
+
+Hi Kabir,
+
+Your personalized digital gift, *Melody Secret*, is ready for its special moment.
+
+*Gift link*
+https://melody-secret.foreverlink.online/v2/#gift=<demo-token>
+
+Your personalized QR card follows in this chat.
+
+Share your gift with someone special, whenever and however you choose.
+
+_We made the gift. You make the moment._
+
+With care,
+*Forever Link.*
+```
+
+## Purchaser handoff rollout
+
+1. Compare the production function and migrations with the checkout. Apply `20261124092147_whatsapp_gift_handoff.sql` after its dependencies, then deploy the version-aware function and publish the matching Admin UI. Keep Resend click tracking disabled for the sender domain. Review the pending backlog and check the current revision in Admin for any older email that still has a direct draft link.
+2. Set `FL_WHATSAPP_TEMPLATE_V2_ENABLED=true` for new preparation once Admin is ready. The version, greeting, and QR choice are bound on first preparation. To pause the rollout, turn this flag off and keep the version-aware function running for existing requests. Keep the existing manual WhatsApp and Resend settings in place.
+3. Check a controlled synthetic order through the operator inbox, the Admin task, draft, QR caption and manual completion. Use approved test contacts for any real-device check. Track failed preparations and jobs awaiting manual send in Operations.
+
+## Gift link preview package
+
+Publish `public/assets/gift-delivery/whatsapp-preview-v1.png` with the storefront, then build the Melody Secret Pages preview from the verified deployed renderer and its adjacent manifest. Pass that release’s registry base URL to the packager.
+
+```sh
+node scripts/package-gift-link-preview.mjs VERIFIED_RENDERER_DIR PREVIEW_OUTPUT_DIR https://melody-secret.foreverlink.online/v2/
+```
+
+The output keeps the base package byte for byte and adds a Pages `_worker.js` plus `_routes.json`. The adjacent preview manifest records both sets of hashes. Use the output directory for Pages and retain the manifest with the release evidence. Set the preview-only Pages function to fail open so a runtime limit falls back to the static renderer. Verify both entry paths and their security headers before enabling the pilot. Repeat with each active renderer’s verified bundle and registry URL.
+
+The shared metadata is served in initial HTML. Test gift opening, PIN and expiry behavior as well as the preview. WhatsApp Android, iOS, and Web are separate checks. Confirm the PNG can be scanned after sending it in the app.
 
 ## Activation after deployment
 

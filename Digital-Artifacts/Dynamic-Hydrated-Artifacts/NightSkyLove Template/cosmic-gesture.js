@@ -23,9 +23,11 @@ export function createCosmicGesture(scene, lifecycle) {
         const bounds = target.getBoundingClientRect();
         const swipe = hint.dataset.gesture.startsWith('swipe');
         const tap = hint.dataset.gesture === 'tap';
-        const x = bounds.left - stage.left + bounds.width / 2;
-        const y = bounds.top - stage.top + bounds.height * (swipe ? .66 : .5);
+        const scroll = hint.dataset.gesture === 'scroll-down';
+        const x = (scroll ? bounds.right - 22 : bounds.left + bounds.width / 2) - stage.left;
+        const y = (scroll ? bounds.bottom - 66 : bounds.top + bounds.height * (swipe ? .66 : .5)) - stage.top;
         hint.hidden = scene.hidden || scene.inert || !bounds.width
+            || (scroll && target.scrollHeight <= target.clientHeight)
             || x < 0 || x > stage.width || y < 0 || y > stage.height;
         if (hint.hidden) return;
 
@@ -47,6 +49,7 @@ export function createCosmicGesture(scene, lifecycle) {
         clearTimeout(timer);
         target = element;
         hint.dataset.gesture = mode;
+        hint.style.removeProperty('--distance');
         play();
     }
 

@@ -480,11 +480,12 @@ body, html {
 }
 
 .lyric-mask {
+    --lyric-fade: 14%;
     position: absolute;
     inset: 0;
     overflow: hidden;
-    -webkit-mask-image: linear-gradient(to bottom, transparent, black 14% 86%, transparent);
-    mask-image: linear-gradient(to bottom, transparent, black 14% 86%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--lyric-fade) calc(100% - var(--lyric-fade)), transparent);
+    mask-image: linear-gradient(to bottom, transparent, black var(--lyric-fade) calc(100% - var(--lyric-fade)), transparent);
 }
 
 .lyric-wrapper {
@@ -764,10 +765,11 @@ body, html {
     flex: 1;
     min-height: 0;
     display: grid;
+    /* Center the heading and reserve room below it on short screens. */
+    grid-template-rows: minmax(0, 1fr) auto minmax(min-content, 1fr);
     place-items: center;
     align-items: safe center;
     width: 100%;
-    padding: 0 30px;
     overflow: auto;
     perspective: 1000px;
     z-index: 10;
@@ -775,7 +777,6 @@ body, html {
 
 .reveal-container.hidden,
 .romantic-reveal-overlay.hidden,
-.cta-container.hidden,
 .take-time-msg.hidden {
     display: none;
 }
@@ -783,10 +784,10 @@ body, html {
 .reveal-line {
     --mask-inner: 95%;
     --mask-outer: 150%;
-    grid-area: 1 / 1;
+    grid-area: 2 / 1;
     margin: 0;
     padding: clamp(12px, 3vw, 20px) clamp(10px, 5vw, 44px);
-    max-width: 100%;
+    max-width: calc(100% - 60px);
     overflow-wrap: anywhere;
     text-align: center;
     -webkit-mask-image: radial-gradient(ellipse at center, black var(--mask-inner), transparent var(--mask-outer));
@@ -814,7 +815,6 @@ body, html {
 .bold-love-text-glow {
     font-size: clamp(2rem, min(10vw, 16vh), 4.5rem);
     color: #ffffff;
-    margin-top: 10px;
 }
 
 .reveal-line.appear {
@@ -845,17 +845,34 @@ body, html {
                 visibility 0s linear 2.2s;
 }
 
+.reveal-footer {
+    grid-area: 3 / 1;
+    align-self: start;
+    display: grid;
+    width: 100%;
+    padding-block: 6px 16px;
+}
+
+#rev-line3:not(.appear) + .reveal-footer {
+    display: none;
+}
+
+.cta-container,
+.take-time-msg {
+    grid-area: 1 / 1;
+    align-self: start;
+}
+
+.cta-container.hidden {
+    visibility: hidden;
+}
+
 .cta-container {
-    flex: none;
     display: flex;
     flex-direction: column;
     gap: 20px;
     align-items: center;
     width: 100%;
-    margin-bottom: 15vh;
-    margin-bottom: 15dvh;
-    padding-top: 8px;
-    z-index: 20;
 }
 
 .btn-primary {
@@ -896,27 +913,23 @@ body, html {
     border-color: #FFDDE1;
 }
 
-.anim-fade-in {
-    animation: simpleFade 1.5s ease-in-out forwards;
-    opacity: 0;
+.responses-ready .cta-container:not(.hidden) {
+    animation: simpleFade 1.5s ease-in-out;
 }
 
 @keyframes simpleFade {
-    0% { opacity: 0; transform: translateY(15px); }
-    100% { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .take-time-msg {
-    flex: none;
-    margin-bottom: 20vh;
-    margin-bottom: 20dvh;
+    justify-self: center;
     padding-inline: 16px;
     color: #FFDDE1;
     font-size: 1.3rem;
     font-style: italic;
     opacity: 0;
     transition: opacity 1.5s ease;
-    z-index: 20;
 }
 
 .take-time-msg.show {
@@ -926,13 +939,15 @@ body, html {
 .word-reveal {
     display: inline-block;
     max-width: 100%;
-    opacity: 0;
-    filter: blur(12px);
-    transform: translateY(15px) scale(0.9);
-    animation: magicalWordFade 2.5s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+    animation: magicalWordFade 2.5s cubic-bezier(0.25, 0.8, 0.25, 1) both;
 }
 
 @keyframes magicalWordFade {
+    from {
+        opacity: 0;
+        filter: blur(12px);
+        transform: translateY(15px) scale(0.9);
+    }
     to {
         opacity: 1;
         filter: blur(0px);
@@ -955,63 +970,14 @@ body, html {
     }
 
     .landscape-card {
-        height: min(88dvh, 710px);
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: 36% minmax(0, 1fr);
-    }
-
-    .canvas-section {
-        border-right: 0;
-        border-bottom: 1px solid #d179673f;
-    }
-
-    .lyric-line {
-        font-size: clamp(1.2rem, min(7cqw, 5cqh), 2.4rem);
-    }
-
-    .control-section {
-        padding: 3cqh 10cqw 4.5cqh;
-    }
-
-    .device-info {
-        font-size: clamp(0.57rem, 2.9cqw, 0.9rem);
-    }
-
-    .song-info,
-    .controls {
-        margin-top: 2.2cqh;
-    }
-
-    .song-title {
-        font-size: clamp(1.55rem, min(8cqw, 6cqh), 2.65rem);
-    }
-
-    .artist-name {
-        font-size: clamp(0.9rem, 4.2cqw, 1.25rem);
-    }
-
-    .player-art {
-        gap: 1cqh;
-    }
-
-    .sealed-letter {
-        width: min(44%, 17cqh);
-    }
-
-    .player-waveform {
-        height: 4cqh;
-    }
-
-    .btn-play {
-        width: clamp(44px, 7.5cqh, 62px);
-    }
-
-    .btn-skip {
-        width: 44px;
+        width: min(90dvh, 1450px);
+        height: min(90vw, 57.8dvh, 930px);
+        border-radius: clamp(20px, 3.35dvh, 54px);
+        rotate: 90deg;
     }
 }
 
-@media (orientation: landscape) and (max-height: 480px) {
+@media (orientation: landscape) and (max-height: 480px), (orientation: portrait) and (max-width: 480px) {
     .control-section {
         padding-block: 6cqh 8cqh;
     }
@@ -1020,16 +986,11 @@ body, html {
     .controls {
         margin-top: 3cqh;
     }
+}
 
+@media (orientation: landscape) and (max-height: 480px) {
     .cta-container {
-        margin-bottom: 8vh;
-        margin-bottom: 8dvh;
         gap: 10px;
-    }
-
-    .take-time-msg {
-        margin-bottom: 12vh;
-        margin-bottom: 12dvh;
     }
 }
 

@@ -20,7 +20,7 @@ export function createConstellation(gift, gesture, lifecycle) {
             lifecycle,
             onComplete: completeChapter,
         }),
-        createKeepsakesScene({ lifecycle, onComplete: completeChapter }),
+        createKeepsakesScene({ onComplete: completeChapter }),
         createMemoryOrbitScene({
             photos: gift.photos,
             prompt: gift.memoryPrompt,
@@ -28,7 +28,7 @@ export function createConstellation(gift, gesture, lifecycle) {
             onComplete: completeChapter,
         }),
         datesScene,
-        createFinaleScene({ message: gift.letter.message, lifecycle }),
+        createFinaleScene({ message: gift.finaleMessage, lifecycle }),
     ];
     const starNodes = chapters.map((_, index) => document.getElementById(`star-${index + 1}`));
     const threads = starNodes.slice(1).map((_, index) => document.getElementById(`line-${index + 1}-${index + 2}`));

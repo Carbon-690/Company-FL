@@ -25,14 +25,19 @@
 
     <section class="pin-lock" id="access-screen" aria-labelledby="access-heading">
         <div class="pin-lock-form">
-            <span class="pin-lock-star" aria-hidden="true">✦</span>
+            <div class="pin-lock-emblem" aria-hidden="true">
+                <span class="pin-lock-moon"></span>
+                <span class="pin-lock-star">✦</span>
+            </div>
+            <p class="pin-lock-gift-name">Constellation Love</p>
             <h1 id="access-heading">Opening your gift…</h1>
             <p id="access-message" role="status"></p>
             <form id="pin-form" hidden>
-                <label for="gift-pin">Enter the 4-digit PIN</label>
+                <label for="gift-pin">Gift PIN</label>
                 <input id="gift-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
-                       autocomplete="off" enterkeyhint="go" required>
-                <button id="unlock-btn" type="submit">Unlock</button>
+                       autocomplete="off" enterkeyhint="go" aria-describedby="access-message"
+                       placeholder="••••" required>
+                <button id="unlock-btn" type="submit">Unlock gift</button>
             </form>
             <button id="retry-btn" type="button" hidden>Try again</button>
         </div>
@@ -200,6 +205,7 @@
                 <span class="gesture-spark">✧</span>
                 <img class="gesture-hand" src="assets/cosmic-hand.png" alt="" draggable="false">
             </div>
+            <span class="gesture-caption">Scroll down</span>
         </div>
     </main>
 

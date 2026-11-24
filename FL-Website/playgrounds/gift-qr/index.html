@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; form-action 'none'; base-uri 'none'">
+  <title>Gift QR cards</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/qrcode.js"></script>
+  <script defer src="template-data.js"></script>
+  <script defer src="qr-card.js"></script>
+</head>
+<body>
+  <main>
+    <section class="controls" aria-labelledby="title">
+      <h1 id="title">Gift QR cards</h1>
+      <form novalidate>
+        <label for="template">Card template</label>
+        <select id="template" disabled>
+          <option value="cosmic">Cosmic Moonlit Glow</option>
+          <option value="vinyl">Maroon Vinyl</option>
+          <option value="valentine">Me &amp; My Love Valentine</option>
+        </select>
+        <label for="gift-url">Gift link</label>
+        <input id="gift-url" type="url" placeholder="https://…" required
+          autocomplete="off" autocapitalize="off" spellcheck="false">
+        <p class="hint">Use the complete link, including its <code>#gift=</code> fragment.</p>
+        <div class="actions">
+          <button id="generate" type="submit" disabled>Generate card</button>
+          <button id="download" type="button" disabled>Download PNG</button>
+        </div>
+        <p id="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <canvas id="card" width="1254" height="1254" role="img"
+      aria-label="Gift QR card preview"></canvas>
+  </main>
+</body>
+</html>

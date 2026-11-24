@@ -1,4 +1,4 @@
-import { adaptValentineGift, valentineDemo } from './config.js';
+import { adaptValentineGift, valentineDemo } from './config.js?v=6';
 import { loadRecipientGift } from './gift-loader.js';
 
 function initializeGift(CONFIG) {
@@ -245,6 +245,7 @@ function initializeGift(CONFIG) {
             element.textContent = CONFIG.coupleNames;
         });
         document.getElementById('final-msg').innerText = CONFIG.finalMsg;
+        document.getElementById('celebration-title').textContent = CONFIG.celebrationTitle;
 
         // Timeline
         const tContainer = document.getElementById('timeline-container');

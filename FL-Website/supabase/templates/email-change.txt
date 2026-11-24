@@ -1,0 +1,9 @@
+Confirm your new email
+
+Confirm {{ .NewEmail }} as the new email address for your Forever Link account.
+
+Confirm new email address: {{ .ConfirmationURL }}
+
+If you didn’t request this change, you can ignore this email.
+
+Contact support: https://foreverlink.online/help#contact-support

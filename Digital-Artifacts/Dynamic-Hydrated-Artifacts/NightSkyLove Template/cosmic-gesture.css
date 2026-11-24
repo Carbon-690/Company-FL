@@ -8,6 +8,7 @@
 }
 #gesture-hint[data-gesture^="swipe"] { --duration: 2.56s; }
 #gesture-hint[data-gesture="tap"] { --duration: 1.65s; }
+#gesture-hint[data-gesture="scroll-down"] { --duration: 2.56s; --distance: 30px; }
 .gesture-hand-anchor {
     position: absolute;
     width: 0;
@@ -76,7 +77,7 @@
 [data-gesture^="swipe"] .gesture-hand-anchor {
     animation: demonstrate-swipe var(--duration) ease-in-out;
 }
-[data-gesture^="swipe"] .gesture-contact {
+:is([data-gesture^="swipe"], [data-gesture="scroll-down"]) .gesture-contact {
     width: 8px;
     height: 8px;
     left: -4px;
@@ -85,8 +86,8 @@
     box-shadow: 0 0 10px 2px #9c91ff;
     opacity: .8;
 }
-[data-gesture^="swipe"] .gesture-spark { display: none; }
-[data-gesture^="swipe"] .gesture-trail {
+:is([data-gesture^="swipe"], [data-gesture="scroll-down"]) .gesture-spark { display: none; }
+:is([data-gesture^="swipe"], [data-gesture="scroll-down"]) .gesture-trail {
     animation: show-trail var(--duration) ease-out;
 }
 [data-gesture="swipe-left"] {
@@ -109,6 +110,29 @@
 [data-gesture="tap"] .gesture-contact {
     animation: flash-contact var(--duration) ease-out;
 }
+[data-gesture="scroll-down"] .gesture-hand-anchor {
+    animation: demonstrate-scroll var(--duration) ease-in-out;
+}
+[data-gesture="scroll-down"] .gesture-hand {
+    width: 64px;
+}
+[data-gesture="scroll-down"] .gesture-trail {
+    transform: rotate(90deg);
+}
+.gesture-caption {
+    display: none;
+    position: absolute;
+    top: 72px;
+    right: 28px;
+    padding: 4px 12px;
+    border: 1px solid rgba(200, 190, 255, .35);
+    border-radius: 20px;
+    background: #0a0e1c;
+    color: #f0ebff;
+    font: .9rem/1.4 'Spectral', Georgia, serif;
+    white-space: nowrap;
+}
+[data-gesture="scroll-down"] .gesture-caption { display: block; }
 @keyframes demonstrate-tap {
     0% { transform: translate(calc(17px * var(--tap-side, 1)), calc(17px * var(--tap-vertical, 1))); opacity: 0; }
     35%, 55% { transform: translate(0, 0); opacity: 1; }
@@ -136,6 +160,12 @@
     65%, 79% { transform: translate(var(--end-x), 0); opacity: 1; }
     100% { transform: translate(var(--end-x), 14px); opacity: 0; }
 }
+@keyframes demonstrate-scroll {
+    0% { transform: translateY(var(--distance)); opacity: 0; }
+    22% { transform: translateY(var(--distance)); opacity: 1; }
+    65%, 79% { transform: translateY(calc(-1 * var(--distance))); opacity: 1; }
+    100% { transform: translateY(calc(-1 * var(--distance))); opacity: 0; }
+}
 @keyframes show-trail {
     0%, 27% { opacity: 0; }
     62%, 79% { opacity: .85; }
@@ -149,5 +179,5 @@
     #gesture-hint[data-gesture="hold"] .gesture-contact,
     #gesture-hint[data-gesture="tap"] .gesture-contact { opacity: 1; }
     #gesture-hint[data-gesture^="swipe"] .gesture-hand-anchor { transform: translateX(var(--start-x)); }
-    #gesture-hint[data-gesture^="swipe"] .gesture-trail { opacity: .85; }
+    #gesture-hint:is([data-gesture^="swipe"], [data-gesture="scroll-down"]) .gesture-trail { opacity: .85; }
 }

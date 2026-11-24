@@ -5,6 +5,8 @@ const rawCapability = /^[a-f0-9]{64}$/i;
 const uploadId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const trustedOrigin = 'https://wbmymigalgpaictdhxhq.supabase.co';
 const trustedPath = '/functions/v1/foreverlink-api/gift';
+const pinHeading = 'Open your night sky';
+const pinPrompt = 'Enter the 4-digit PIN shared by the sender.';
 
 export async function loadRecipientGift({ templateKey, templateVersion, hydrate, mountDemo }) {
     if (document.readyState === 'loading') await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
@@ -49,16 +51,20 @@ export async function loadRecipientGift({ templateKey, templateVersion, hydrate,
         content.hidden = false;
     }
 
-    function show(title, detail, { needsPin = false, canRetry = false, busy = false } = {}) {
+    function show(title, detail, { needsPin = false, canRetry = false, busy = false, invalidPin = false } = {}) {
         heading.textContent = title;
         message.textContent = detail;
         access.hidden = false;
         form.hidden = !needsPin;
+        form.setAttribute('aria-busy', String(busy));
         retry.hidden = !canRetry;
         unlock.disabled = busy;
         retry.disabled = busy;
         pin.disabled = busy;
+        if (invalidPin) pin.setAttribute('aria-invalid', 'true');
+        else pin.removeAttribute('aria-invalid');
         if (needsPin && !busy) pin.focus();
+        if (canRetry && !busy) retry.focus();
     }
 
     function unavailable(detail = 'This gift is unavailable. Please ask the sender to check the link.') {
@@ -139,7 +145,8 @@ export async function loadRecipientGift({ templateKey, templateVersion, hydrate,
     async function openGift(enteredPin) {
         const current = ++generation;
         clearGift();
-        show('Opening your gift…', 'Checking your private gift link.', { busy: true });
+        if (enteredPin) show(pinHeading, 'Checking your PIN…', { needsPin: true, busy: true });
+        else show('Opening your gift…', 'Checking your private gift link.', { busy: true });
         try {
             const data = await request('/open', {
                 token, ...(enteredPin ? { pin: enteredPin } : {}),
@@ -147,7 +154,7 @@ export async function loadRecipientGift({ templateKey, templateVersion, hydrate,
             });
             if (current !== generation) return;
             if (data?.pin_required === true) {
-                show('A little privacy for your gift', 'Enter the gift PIN shared by the sender.', { needsPin: true });
+                show(pinHeading, pinPrompt, { needsPin: true });
                 return;
             }
             expiresAt = validate(data);
@@ -161,7 +168,7 @@ export async function loadRecipientGift({ templateKey, templateVersion, hydrate,
             if (current !== generation) return;
             clearGift();
             if (['PIN_INVALID', 'INVALID_PIN', 'PIN_REQUIRED'].includes(error.code)) {
-                show('Check the gift PIN', 'That PIN did not unlock the gift. Please try again.', { needsPin: true });
+                show(pinHeading, 'That PIN did not unlock the gift. Please try again.', { needsPin: true, invalidPin: true });
             } else if (error.code === 'TOO_MANY_ATTEMPTS') {
                 show('Too many attempts', 'Please wait before trying to open the gift again.', { canRetry: true });
             } else if (error.code === 'NETWORK_ERROR') {
@@ -197,6 +204,11 @@ export async function loadRecipientGift({ templateKey, templateVersion, hydrate,
         openGift();
     }
 
+    pin.addEventListener('input', () => {
+        if (!pin.hasAttribute('aria-invalid')) return;
+        pin.removeAttribute('aria-invalid');
+        message.textContent = pinPrompt;
+    });
     form.addEventListener('submit', event => {
         event.preventDefault();
         if (!token || unlock.disabled) return;

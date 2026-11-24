@@ -1,6 +1,6 @@
 import { ApiError, fail, fields, guestActions, normalize, object, publicActions, type Payload } from './validation.ts';
 import { storageService } from './storage.ts';
-import { NotificationError, notificationChannels, notificationTemplate, sendNotification } from './notifications.ts';
+import { NotificationError, isManualWhatsAppVersion, manualWhatsAppTaskResponse, notificationChannels, notificationTemplate, sendNotification } from './notifications.ts';
 import { notificationWebhook } from './notification-webhooks.ts';
 import { paymentService } from './payments.ts';
 import { giftService, supportedGiftTemplate } from './gifts.ts';
@@ -76,9 +76,11 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
       if(job.kind.startsWith('notification.')&&(!channels.includes(job.payload?.channel??'email')||(job.payload?.channel==='whatsapp'&&job.kind!=='notification.gift_ready'))) {results.push({id:job.id,paused:true});continue;}
       const lease={job_id:job.id,lease_token:job.lease_token};let dispatched=false;
       try {
-        const prepared=await rpc('jobs.prepare',null,{...lease,...(job.kind.startsWith('notification.')?{_message_template:notificationTemplate(env,job.kind,job.payload?.channel)}:{})});
+        const prepared=await rpc('jobs.prepare',null,{...lease,
+          ...(job.kind.startsWith('notification.')?{_message_template:notificationTemplate(env,job.kind,job.payload?.channel)}:{}),
+          ...(job.kind==='notification.gift_ready'?{_gift_qr_v1:true}:{})});
         if(prepared.skip||prepared.cancelled){results.push({id:job.id,skipped:true});continue;}
-        if(job.payload?.channel==='whatsapp'&&(prepared.delivery?.channel!=='email'||prepared.delivery?.message_template?.version!=='manual-whatsapp-v1'))throw new NotificationError('A manual WhatsApp request email must be prepared before dispatch.');
+        if(job.payload?.channel==='whatsapp'&&(prepared.delivery?.channel!=='email'||!isManualWhatsAppVersion(prepared.delivery?.message_template?.version)))throw new NotificationError('A manual WhatsApp request email must be prepared before dispatch.');
         if(['content.delete','upload.delete','content.cleanup','upload.cleanup'].includes(job.kind)) {
           await storage().remove(prepared.paths??[]);
           await rpc('jobs.finish',null,{...lease,success:true});results.push({id:job.id,completed:true});
@@ -196,6 +198,14 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         else if(action==='uploads.read') {const prepared=await rpc(action,user,p);result=await storage().signRead(prepared.upload);}
         else if(['reviews.list','reviews.featured','reviews.helpful'].includes(action))result=await rpc(action,user,p,'fl_reviews');
         else if(['admin.operations','admin.settings.update'].includes(action))result=await rpc(action,user,p,'fl_operations');
+        else if(action==='admin.delivery.whatsapp_task') {
+          const task=await rpc(action,user,p);
+          try {result=manualWhatsAppTaskResponse(task,p.intent==='open');}
+          catch(error) {
+            if(error instanceof NotificationError)fail(409,'WHATSAPP_TASK_UNAVAILABLE',error.message);
+            throw error;
+          }
+        }
         else result=await rpc(action==='checkout.create'?'orders.draft':action==='personalizations.pin'?'orders.pin.update':action,user,p);
         if(action==='admin.delivery.reconcile'&&p.outcome==='accepted'&&result?.channel&&p.provider_reference) {
           try {await rpc('notification.replay',null,{channel:result.channel,provider_reference:p.provider_reference},'fl_delivery');} catch { /* Scheduled inbox sweep retries correlation. */ }

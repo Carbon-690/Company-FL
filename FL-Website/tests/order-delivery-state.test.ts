@@ -62,5 +62,5 @@ test('manual sends complete the workflow without claiming a provider delivery re
   const state = orderDeliveryState(sent, paidAt + 300001);
   assert.equal(state.stage, 'delivered');
   assert.equal(state.label, 'Sent');
-  assert.match(state.helper, /marked as sent manually/);
+  assert.equal(state.helper, 'Your gift has been sent to all selected contacts.');
 });

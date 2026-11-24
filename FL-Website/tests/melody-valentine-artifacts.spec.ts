@@ -64,9 +64,11 @@ test('valentine-edition: only a fragmentless URL opens the bundled demo', async 
   await page.goto(entrypoint);
   await expect(demo).toBeVisible();
   await expect(page.locator('#pin-form')).toBeHidden();
-  await expect(page.locator('[data-couple-names]')).toHaveText('Veer & My Love');
+  await expect(page.locator('[data-couple-names]')).toHaveText('Kabir & Aashi');
   await expect(page.locator('.gallery-card img')).toHaveCount(5);
-  await expect(page.locator('.letter-card')).toHaveCount(3);
+  await expect(page.locator('.letter-card')).toHaveCount(1);
+  await expect(page.locator('#final-msg')).toHaveText('Aashi, will you be my Valentine?');
+  await expect(page.locator('#celebration-title')).toHaveText('Okay, I’m blushing');
   for (const fragment of ['#gift=', '#gift=invalid', '#preview=old', '#']) {
     await page.goto(entrypoint + fragment);
     await expect(page.getByRole('heading', { name: 'Gift unavailable' })).toBeVisible();
@@ -101,11 +103,49 @@ test('melody-secret: fragmentless /v2/ renders the bundled demo without a PIN or
   await page.locator('#text-4-container').click({ force: true });
   await page.clock.runFor(2600);
   await expect(page.locator('#lyric-wrapper')).toContainText('Every moment with you feels like my favorite song on repeat.');
+  await expect(page.locator('#lyric-wrapper')).toContainText('Would you go on a date with me?');
   await expect(page.locator('#track-name')).toHaveText('Samjho Na');
   await page.locator('#btn-next').click();
   await expect(page.locator('#track-name')).toHaveText('Paro');
   expect(calls).toBe(0);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+});
+
+test('melody-secret: narrow music card groups clauses and fits intact text', async ({ page }) => {
+  const definition = definitions[0];
+  const chinese = '和你在一起的每一个平凡瞬间都让我觉得很幸福我想陪你听喜欢的歌一起走过更多四季';
+  const family = '👨‍👩‍👧';
+  const message = ['Your laugh, your kindness, the way you listen.', chinese.repeat(2), family.repeat(16)].join('\n\n');
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serve(page, definition);
+  await page.route(`${api}/open`, route => json(route, fixture(definition, {
+    payload: { ...definition.payload, message },
+  })));
+  await page.goto(`${definition.shell}/v2/#gift=${token}`);
+  await expect(page.locator('#start-overlay')).toBeVisible();
+  await page.clock.install();
+  await page.locator('#start-overlay').click();
+  await page.clock.runFor(27000);
+  await page.locator('#text-4-container').click({ force: true });
+  await expect(page.locator('#music-card-container')).toHaveClass(/active/);
+
+  const { cues, readableHeight } = await page.locator('#canvas-section').evaluate(canvas => ({
+    cues: Array.from(canvas.querySelectorAll<HTMLElement>('.lyric-line[data-time]'), line => ({
+      text: line.textContent ?? '',
+      height: line.offsetHeight,
+    })),
+    // The top and bottom 14% of the mask are faded.
+    readableHeight: canvas.clientHeight * 0.72,
+  }));
+  const text = cues.map(cue => cue.text);
+  const tallestCue = Math.max(...cues.map(cue => cue.height));
+  expect(text.some(cue => cue.includes('Your laugh, your kindness,'))).toBe(true);
+  expect(text.join('').replace(/\s/gu, '')).toBe(message.replace(/\s/gu, ''));
+  expect(text.every(cue => !/[👨👩👧\u200d]/u.test(cue.replaceAll(family, '')))).toBe(true);
+  expect(tallestCue).toBeGreaterThan(0);
+  expect(tallestCue).toBeLessThanOrEqual(readableHeight + 1);
 });
 
 test('melody-secret: invalid fragments and rejected gift links cannot fall back to the demo', async ({ page }) => {
@@ -296,7 +336,25 @@ test('valentine-edition: an omitted final message uses the default celebration',
   await page.route(`${api}/open`, route => json(route, fixture(definition, { payload })));
   await page.goto(`${definition.shell}/v2/#gift=${token}`);
   await page.locator('#yes-btn').click({ force: true });
+  await expect(page.locator('#celebration-title')).toHaveText('You are my home');
   await expect(page.locator('#celebration-text')).toHaveText('You make every day feel special. Thank you for choosing us. 💖');
+});
+
+test('valentine-edition: specific timeline notes and filled bucket items reach the gift in order', async ({ page }) => {
+  const definition = definitions[1];
+  await serve(page, definition);
+  let bucket_list_extra: string[] = [];
+  await page.route(`${api}/open`, route => json(route, fixture(definition, { payload: {
+    ...definition.payload, first_date_note: 'A rainy coffee date.', bucket_list_extra,
+  } })));
+  for (const extras of [[], ['Momos after class'], ['Momos after class', 'Make a playlist']]) {
+    bucket_list_extra = extras;
+    if (extras.length) await page.reload();
+    else await page.goto(`${definition.shell}/v2/#gift=${token}`);
+    await expect(page.locator('#timeline-container')).toContainText('A rainy coffee date.');
+    await expect(page.locator('#timeline-container')).toContainText('The moment our eyes met');
+    await expect(page.locator('#bucket-list .bucket-item')).toHaveText([definition.payload.bucket_list!, ...extras]);
+  }
 });
 
 test('melody-secret: omitted music keeps fixed tracks and invalid Instagram fails closed', async ({ page }) => {

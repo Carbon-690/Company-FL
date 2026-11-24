@@ -49,7 +49,9 @@ test('invitation CTA and custom section stack below the header and release toget
   await move(pin + 260);
   await expect.poll(top).toBeCloseTo(await headerBottom() + 24, 0);
   await action.click();
-  await expect(page).toHaveURL(/#store$/);
+  await expect(page).toHaveURL('/gifts');
+  await page.goBack();
+  await expect(page).toHaveURL('/');
   await move(pin + 260);
   await custom.getByRole('link', { name: 'Explore Custom Gifts' }).click();
   await expect(page).toHaveURL(/\/custom$/);

@@ -4,8 +4,8 @@ const defaultMessage = 'Distance means so little when someone means so much. Unt
 const memoryCard = (img, index) => ({ text: captions[index], img, alt: `Memory ${index + 1}` });
 
 export const demoGift = {
-    receiverName: 'Jamie',
-    senderName: 'Alex',
+    receiverName: 'Jiya',
+    senderName: 'Aaryan',
     message: defaultMessage,
     letter: {
         title: letterTitle,

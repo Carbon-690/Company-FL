@@ -9,23 +9,31 @@ const config={
   WHATSAPP_GIFT_TEMPLATE_NAME:'gift_link_notice',WHATSAPP_GIFT_TEMPLATE_LANGUAGE:'en_GB',
 };
 const gift=(channel='email')=>({idempotency_key:'fl-job-gift-fixture',delivery:{
-  channel,destination:channel==='email'?'recipient@example.invalid':'+919876543210',purpose:'notification.gift_ready',
+  channel,destination:channel==='email'?'buyer@example.invalid':'+919876543210',purpose:'notification.gift_ready',
   order_reference:'100001',gift_url:giftURL,message_template:{version:'gift-link-v1',whatsapp_name:'gift_link_notice',whatsapp_language:'en_GB'},
 }});
-const manualGift=()=>({...gift(),delivery:{...gift().delivery,destination:'rudr137p@gmail.com',whatsapp_destination:'+919876543210',
+const manualGift=()=>({...gift(),delivery:{...gift().delivery,destination:'mail-admin@foreverlink.online',whatsapp_destination:'+919876543210',
   recipient_name:'Alex',sender_name:'Sam',gift_title:'Hold Me Close',delivery_revision:3,
   message_template:{version:'manual-whatsapp-v1'},
 }});
 
-test('manual WhatsApp request emails the operator with an encoded chat draft and exact gift link',async()=>{
+test('manual WhatsApp request gives the operator a purchaser handoff draft with the exact gift link',async()=>{
   let fenced=false;
   await sendNotification(config,async(input,init)=>{
     assert.equal(fenced,true);assert.equal(input,'https://api.resend.com/emails');
-    const sent=JSON.parse(String(init?.body));assert.deepEqual(sent.to,['rudr137p@gmail.com']);
-    assert.match(sent.subject,/WhatsApp/);assert.match(sent.html,/Open WhatsApp to deliver/);
+    const sent=JSON.parse(String(init?.body));assert.deepEqual(sent.to,['mail-admin@foreverlink.online']);
+    assert.match(sent.subject,/WhatsApp/);assert.match(sent.html,/Open WhatsApp draft/);
+    assert.match(sent.html,/class="email-brand"/);assert.match(sent.html,/Awaiting purchaser handoff/);
+    assert.match(sent.html,/Purchaser’s WhatsApp number/);assert.match(sent.html,/Gift recipient/);
+    assert.match(sent.html,/<th[^>]*scope="row"[^>]*>Contact revision<\/th>/);
+    assert.match(sent.html,/Admin → Operations/);assert.match(sent.html,/Check the current order and contact revision/);
     const href=sent.html.match(/href="(https:\/\/wa\.me\/[^\"]+)"/)?.[1];assert.ok(href);
     const chat=new URL(href.replaceAll('&amp;','&'));assert.equal(chat.pathname,'/919876543210');assert.equal(chat.hash,'');
-    assert.equal(chat.searchParams.get('text'),'Hi Alex, Sam has sent you a Forever Link gift! 🎁\n\nHold Me Close\n\nOpen your gift:\n'+giftURL);
+    assert.equal(chat.searchParams.get('text'),[
+      'Hi! Your Forever Link gift for Alex is ready to share.',
+      'Gift: Hold Me Close', 'Gift sender: Sam', '',
+      'Open it now or share the link whenever you’re ready.', '', giftURL,
+    ].join('\n'));
     for(const detail of ['Alex','Sam','Hold Me Close','100001','+919876543210',giftURL])assert.ok(sent.text.includes(detail),detail);
     assert.match(sent.text,/manually/i);assert.match(sent.text,/revision: 3/i);
     assert.doesNotMatch(`${sent.html} ${sent.text}`,/Recipient opt-in needed/);
@@ -35,7 +43,7 @@ test('manual WhatsApp request emails the operator with an encoded chat draft and
 
 test('manual requests reject an alternate inbox, invalid phone or missing phone before sending',async()=>{
   let calls=0;
-  for(const patch of [{destination:'attacker@example.invalid'},{whatsapp_destination:'javascript:alert(1)'},{whatsapp_destination:undefined},{channel:'whatsapp'}]) {
+  for(const patch of [{destination:'attacker@example.invalid'},{destination:'rudr137p@gmail.com'},{whatsapp_destination:'javascript:alert(1)'},{whatsapp_destination:undefined},{channel:'whatsapp'}]) {
     await assert.rejects(()=>sendNotification(config,async()=>{calls++;return Response.json({id:'unexpected'});},
       {...manualGift(),delivery:{...manualGift().delivery,...patch}},async()=>{calls++;}));
   }
@@ -62,17 +70,26 @@ test('manual WhatsApp channel uses only enabled email configuration and needs no
   assert.deepEqual(notificationTemplate({},'notification.gift_ready','whatsapp'),{version:'manual-whatsapp-v1'});
 });
 
-test('gift email sends the exact released path and fragment in HTML and plain text after its durable fence',async()=>{
+test('gift email hands the purchaser the exact gift link to share on their own time',async()=>{
   let fenced=false;
   const accepted=await sendNotification({...config,FL_PUBLIC_SITE_URL:undefined},async(input,init)=>{
     assert.equal(fenced,true);assert.equal(input,'https://api.resend.com/emails');
     assert.equal(new Headers(init?.headers).get('idempotency-key'),'fl-job-gift-fixture');
     const sent=JSON.parse(String(init?.body));
-    assert.deepEqual(sent.to,['recipient@example.invalid']);
+    assert.deepEqual(sent.to,['buyer@example.invalid']);
     assert.ok(sent.text.includes(giftURL));assert.ok(sent.html.includes(`href="${giftURL}"`));
-    assert.match(sent.html,/Open your gift/);assert.doesNotMatch(`${sent.text} ${sent.html}`,/\/account/);
+    assert.match(sent.html,/class="email-brand"/);assert.match(sent.html,/<table role="presentation"/);
+    assert.match(sent.html,/\/assets\/store\/email-covers\/hold-me-close\.jpg/);
+    assert.ok(!sent.html.replace(/<[^>]*>/g,'').includes(giftURL));
+    for(const body of [sent.html,sent.text]) {
+      assert.match(body,/the gift you made for Alex/);
+      assert.match(body,/Gift sender: Sam/);
+      assert.match(body,/Share it when the moment feels right/);
+      assert.doesNotMatch(body,/Hello Alex|sent something just for you|\/account/);
+    }
+    assert.match(sent.html,/Open gift/);
     return Response.json({id:'gift-email-accepted'});
-  },gift(),async()=>{fenced=true;});
+  },{...gift(),delivery:{...gift().delivery,gift_title:'Hold Me Close',recipient_name:'Alex',sender_name:'Sam'}},async()=>{fenced=true;});
   assert.equal(accepted.provider_reference,'gift-email-accepted');assert.ok(Number.isFinite(Date.parse(accepted.accepted_at)));
 });
 
@@ -195,6 +212,10 @@ test('payment and legacy custom notices retain account links and their approved 
     const prepared={idempotency_key:'fl-job-account-fixture',delivery:{channel:'email',destination:'buyer@example.invalid',order_reference:'100002',purpose,message_template:{version:'account-v1'}}};
     await sendNotification(config,async(_input,init)=>{
       const sent=JSON.parse(String(init?.body));assert.match(sent.text,/https:\/\/shop.example\/account/);assert.doesNotMatch(sent.text,/#gift=/);
+      assert.match(sent.html,/class="email-brand"/);assert.match(sent.html,/href="https:\/\/shop\.example\/account"/);
+      assert.match(sent.html,purpose==='notification.payment_confirmed'?/Payment status/:/Gift status/);
+      if(purpose==='notification.custom_release')assert.match(sent.text,/share it when you’re ready/);
+      assert.match(sent.html,/100002/);assert.doesNotMatch(sent.html,/#gift=/);
       return Response.json({id:'account-email-accepted'});
     },prepared,async()=>{});
     await sendNotification(config,async(_input,init)=>{

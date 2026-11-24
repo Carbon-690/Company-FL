@@ -1,0 +1,9 @@
+Verify your identity
+
+Enter this code in Forever Link to continue. It expires shortly.
+
+{{ .Token }}
+
+Use the code once and keep it private. If you didn’t request it, you can ignore this email.
+
+Contact support: https://foreverlink.online/help#contact-support

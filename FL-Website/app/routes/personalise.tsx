@@ -2,18 +2,20 @@ import { LoadingIndicator, LoadingSkeleton } from '../components/LoadingSkeleton
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
+import { orderIdPattern } from '../auth/sign-in-return';
 import { backendRequest, formatMoney, type BackendProduct, type Catalog, type OrderSummary, type PaymentSummary, type PersonalizationRecord, type PrivateUpload } from '../lib/backend';
 import { convertImage } from '../lib/image-conversion';
 import { prepareMusicFile } from '../lib/music-preparation';
 import { payForOrder, refreshPayment, type PaymentMode, type PaymentResult } from '../lib/payments.client';
 import { useCatalog } from '../lib/useCatalog';
-import { GiftDeliveryStatus } from '../components/GiftDelivery';
+import { normalizeWhatsAppNumber } from '../lib/whatsapp-number';
 import { SignInForm } from '../components/SignInForm';
-import { PersonalisationStep } from '../components/personalisation/PersonalisationStep';
+import { CheckoutConfirmation, CompletedCheckoutSteps } from '../components/personalisation/CheckoutConfirmation';
+import { FormSectionNavigation, PersonalisationStep } from '../components/personalisation/PersonalisationStep';
 import { DeliveryStep, PaymentStep } from '../components/personalisation/JourneySteps';
 import { ProductSummary } from '../components/personalisation/ProductSummary';
 import { Icon } from '../components/personalisation/icons';
-import { gifts, fromPersonalizationData, toPersonalizationData, validateDelivery, validatePersonalisation, type Draft } from '../components/personalisation/model';
+import { gifts, fromPersonalizationData, toPersonalizationData, usesExistingSongs, validateDelivery, validatePersonalisation, type Draft } from '../components/personalisation/model';
 import { loadJourneySession, newJourneySession, preserveJourneySession, saveJourneySession, type JourneySession } from '../components/personalisation/draft-store';
 import '../components/personalisation/styles.css';
 
@@ -24,29 +26,37 @@ const stages: Step[] = ['personalisation', 'delivery', 'payment'];
 const message = (failure: unknown) => failure instanceof Error ? failure.message : 'Something went wrong. Your draft is safe; please try again.';
 const locked = (session: JourneySession) => Boolean(session.order?.personalization_locked_at || session.order?.fulfilment_status === 'submitted' || session.order?.released_at || session.order?.paid_at);
 const paid = (session: JourneySession) => Boolean(session.order?.paid_at || session.payment?.status === 'captured');
+const confirmed = (session: JourneySession) => paid(session) || session.order?.kind === 'free' && Boolean(session.order.released_at || locked(session) && ['success', 'tracking'].includes(session.step));
 const receiptDownloadKey = (orderId: string) => `foreverlink-receipt-auto-download-v1:${orderId}`;
 
 export default function PersonalisePage() {
   const { slug } = useParams();
   const { catalog, error, loading } = useCatalog();
-  const product = catalog?.products.find(item => item.slug === slug && item.published);
+  const availableProducts = catalog?.products.filter(item => item.published && item.template_version === 2 && gifts.some(gift => gift.key === item.template_key)) ?? [];
+  const product = availableProducts.find(item => item.slug === slug);
   if (loading) return <section className="personalisation-journey"><div className="landing-page"><LoadingSkeleton variant="detail" label="Finding your gift…" /></div></section>;
-  if (!catalog || !product || product.template_version !== 2 || !gifts.some(gift => gift.key === product.template_key)) return <section className="personalisation-journey"><div className="landing-page"><div><h1>This gift is unavailable.</h1><p role={error ? 'alert' : 'status'}>{error || 'Please choose an available gift from our collection.'}</p><Link to="/gifts">Back to gifts</Link></div></div></section>;
-  return <Journey key={product.id} product={product} capabilities={catalog.capabilities} />;
+  if (!catalog || !product) return <section className="personalisation-journey"><div className="landing-page"><div><h1>This gift is unavailable.</h1><p role={error ? 'alert' : 'status'}>{error || 'Please choose an available gift from our collection.'}</p><Link to="/gifts">Back to gifts</Link></div></div></section>;
+  return <Journey key={product.id} product={product} availableProducts={availableProducts} capabilities={catalog.capabilities} />;
 }
 
-function Journey({ product, capabilities }: { product: BackendProduct; capabilities: Catalog['capabilities'] }) {
+function Journey({ product, availableProducts, capabilities }: { product: BackendProduct; availableProducts: BackendProduct[]; capabilities: Catalog['capabilities'] }) {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate(), location = useLocation();
   const [session, setSession] = useState<JourneySession | null>(null);
   const latest = useRef<JourneySession | null>(null), inFlight = useRef(false), alive = useRef(true);
+  const activeUserId = useRef(user?.id);
+  activeUserId.current = user?.id;
   const writes = useRef<Promise<void>>(Promise.resolve());
   const storageKey = useRef(product.slug);
   const [saveState, setSaveState] = useState('saving'), [error, setError] = useState(''), [busy, setBusy] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
-  const [loginOpen, setLoginOpen] = useState(false), [helpOpen, setHelpOpen] = useState(false), [giftUrl, setGiftUrl] = useState(''), [managementUrl, setManagementUrl] = useState('');
+  const [loginOpen, setLoginOpen] = useState(false), [helpOpen, setHelpOpen] = useState(false);
+  const [trackedOrder, setTrackedOrder] = useState<{ orderId: string; userId: string } | null>(null);
+  const [lastStatusCheck, setLastStatusCheck] = useState<string>();
   const [receiptBusy, setReceiptBusy] = useState(false);
+  const [receiptOrderId, setReceiptOrderId] = useState<string>();
+  const [receiptError, setReceiptError] = useState('');
   const receiptInFlight = useRef(false), automaticReceiptAttempts = useRef(new Set<string>());
   const availability = { email: capabilities.delivery_channels?.email === true, whatsapp: capabilities.delivery_channels?.whatsapp === true };
 
@@ -71,18 +81,51 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     const isLocked = Boolean(result.personalization?.locked_at);
     return { ...current, order: { ...result.order, personalization_locked_at: result.personalization?.locked_at || null }, payment: result.payment,
       draft: isLocked || useServerDraft ? fromPersonalizationData(current.draft.giftKey, current.draft.kind, result.personalization?.data || {}, result.uploads, result.order.delivery) : current.draft,
+      files: isLocked && Object.keys(current.files).length ? {} : current.files,
       paymentNeedsCheck: result.payment?.status === 'captured' ? false : current.paymentNeedsCheck || result.payment?.status === 'authorized' || ['creating', 'unknown'].includes(result.payment?.setup_state || '') || Boolean(useServerDraft && result.payment && !['failed', 'cancelled'].includes(result.payment.status)),
     };
+  }
+
+  async function readTrackedOrder(current: JourneySession, userId: string, claimGuest = false) {
+    const orderId = current.order!.id;
+    let claimFailure: unknown;
+    if (claimGuest && current.order?.role === 'guest') {
+      try {
+        await backendRequest('checkout.claim', { order_id: orderId }, { expectedUserId: userId, guestToken: current.guestToken });
+      } catch (failure) {
+        // The claim may have committed before its response was interrupted.
+        claimFailure = failure;
+      }
+    }
+    const { order, payments } = await backendRequest<{ order: OrderSummary; payments: PaymentSummary[] }>('orders.get', { order_id: orderId }, { expectedUserId: userId })
+      .catch(failure => { throw claimFailure ?? failure; });
+    if (order.id !== orderId || order.product_id !== product.id || !['purchaser_owner', 'purchaser'].includes(order.role || '')) {
+      throw new Error('Order not found or access denied.');
+    }
+    return { ...current, order: { ...order, personalization_locked_at: order.personalization_locked_at ?? current.order?.personalization_locked_at },
+      payment: payments.find(payment => payment.order_id === orderId && payment.purpose === 'purchase') ?? null };
   }
 
   useEffect(() => {
     if (authLoading) return;
     alive.current = true;
     let active = true;
+    setTrackedOrder(null);
+    setLastStatusCheck(undefined);
+    setSession(null);
+    latest.current = null;
     void (async () => {
       let current: JourneySession;
+      let replacedSession: { key: string; session: JourneySession } | undefined;
       const params = new URLSearchParams(window.location.search);
       const requestedDraft = params.get('draft');
+      const accountOrderId = params.get('order');
+      if (accountOrderId && !orderIdPattern.test(accountOrderId)) { if (active) setError('Order not found or access denied.'); return; }
+      if (accountOrderId && !user) {
+        if (active && window.location.hash !== '#tracking') setError('Sign in to open this saved order.');
+        return;
+      }
+      if (active) setError('');
       if (requestedDraft && requestedDraft !== product.slug && !requestedDraft.startsWith(`${product.slug}:`)) { if (active) setError('This saved draft belongs to a different gift.'); return; }
       storageKey.current = requestedDraft || product.slug;
       try {
@@ -91,6 +134,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         current = saved || newJourneySession(product);
       }
       catch (failure) { if (active) { setError(message(failure)); setSaveState('error'); } return; }
+      if (!active) return;
       if (current.ownerUserId && current.ownerUserId !== user?.id) {
         if (requestedDraft) { if (active) setError('Sign in to the account that saved this draft.'); return; }
         try { await preserveJourneySession(storageKey.current, current); } catch (failure) { if (active) setError(message(failure)); return; }
@@ -98,12 +142,10 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       }
       const fragment = new URLSearchParams(window.location.hash.slice(1));
       const orderId = fragment.get('manage'), key = fragment.get('key');
-      const accountOrderId = params.get('order');
       const useServerDraft = Boolean(orderId || accountOrderId && current.order?.id !== accountOrderId);
-      if (accountOrderId) {
-        if (!user || !/^[a-f0-9-]{36}$/i.test(accountOrderId)) { if (active) setError('Sign in to open this saved order.'); return; }
+      if (accountOrderId && user) {
         if (current.order?.id !== accountOrderId) {
-          try { await preserveJourneySession(storageKey.current, current); } catch (failure) { if (active) setError(message(failure)); return; }
+          replacedSession = { key: storageKey.current, session: current };
           storageKey.current = product.slug;
           current = { ...newJourneySession(product), ownerUserId: user.id, order: { id: accountOrderId } as OrderSummary };
         }
@@ -117,19 +159,37 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         // Private access keys stay out of subsequent navigation and referrers.
         window.history.replaceState(window.history.state, '', window.location.pathname);
       }
+      const hash = window.location.hash.slice(1) as Step;
+      const requestingTracking = hash === 'tracking' || hash !== 'success' && current.step === 'tracking';
+      if (!active) return;
       if (current.order) {
         try {
-          current = await resume(current, useServerDraft);
-          if (current.order?.product_id !== product.id) throw new Error('That private access link belongs to a different gift.');
-          if (paid(current) || (current.order.kind === 'free' && current.order.released_at)) current.step = current.step === 'tracking' ? 'tracking' : 'success';
+          const requestingAccountOrder = current.order.role !== 'guest' && (requestingTracking || hash === 'success' && accountOrderId || current.order.role === 'purchaser' && confirmed(current));
+          if (user && (requestingAccountOrder || requestingTracking && confirmed(current))) {
+            const tracked = await readTrackedOrder(current, user.id, requestingTracking);
+            current = tracked;
+            if (active) setTrackedOrder({ orderId: tracked.order.id, userId: user.id });
+          } else {
+            current = await resume(current, useServerDraft);
+            if (active && requestingTracking && user && confirmed(current)) {
+              const tracked = await readTrackedOrder(current, user.id, true);
+              current = tracked;
+              if (active) setTrackedOrder({ orderId: tracked.order.id, userId: user.id });
+            }
+          }
+          if (confirmed(current)) current.step = requestingTracking ? 'tracking' : 'success';
+          else if (accountOrderId && (hash === 'tracking' || hash === 'success')) throw new Error('This order has not been confirmed yet.');
           else if (locked(current)) current.step = 'payment';
         } catch (failure) { if (active) setError(message(failure)); if (orderId || accountOrderId) return; }
       }
-      const hash = window.location.hash.slice(1) as Step;
       if (!paid(current) && !locked(current) && stages.includes(hash)) current.step = hash;
       if (!locked(current) && current.step !== 'drafts') {
         if (Object.keys(validatePersonalisation(current.draft)).length) current.step = 'personalisation';
         else if (current.step === 'payment' && Object.keys(validateDelivery(current.draft, availability)).length) current.step = 'delivery';
+      }
+      if (active && replacedSession) {
+        try { await preserveJourneySession(replacedSession.key, replacedSession.session); }
+        catch (failure) { if (active) setError(message(failure)); return; }
       }
       if (active) { change(current); setSaveState('saved'); }
     })();
@@ -168,41 +228,66 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     const current = latest.current;
     if (!current || inFlight.current) return;
     const step = location.hash.slice(1) as Step;
+    if (confirmed(current) && (step === 'success' || step === 'tracking') && step !== current.step) {
+      if (step === 'tracking') void viewOrder();
+      else change({ ...current, step });
+      return;
+    }
     if (!stages.includes(step) || step === current.step || paid(current) || ['success', 'tracking'].includes(current.step)) return;
     if (step !== 'personalisation' && Object.keys(validatePersonalisation(current.draft)).length) return;
     if (step === 'payment' && Object.keys(validateDelivery(current.draft, availability)).length) return;
     change({ ...current, step });
   }, [location.hash, change]);
   useEffect(() => {
-    if (!session) return;
+    if (!session || session.step === 'tracking' && !user) return;
     window.scrollTo({ top: 0 });
     document.getElementById('screen-heading')?.focus({ preventScroll: true });
-  }, [session?.step]);
+  }, [session?.step, user?.id]);
   // Poll only an actually completed order. Server delivery states stay authoritative.
   useEffect(() => {
     if (!session?.order || !['success', 'tracking'].includes(session.step)) return;
     let cancelled = false;
     const timer = window.setInterval(() => {
       if (document.visibilityState !== 'visible' || inFlight.current) return;
-      void resume(latest.current!).then(next => { if (!cancelled) change(next); }).catch(() => {});
+      const current = latest.current;
+      if (!current?.order) return;
+      const refresh = user && trackedOrder?.userId === user.id && trackedOrder.orderId === current.order?.id
+        ? readTrackedOrder(current, user.id) : resume(current);
+      void refresh.then(next => {
+        if (!cancelled && !inFlight.current && latest.current === current) change(next);
+      }).catch(() => {});
     }, 15000);
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [session?.step, session?.order?.id]);
+  }, [session?.step, session?.order?.id, trackedOrder, user?.id]);
   useEffect(() => { if (user) setLoginOpen(false); }, [user?.id]);
 
   async function go(step: Step) {
     if (inFlight.current) return;
-    try { const next = change(current => ({ ...current, step })); await persist(next); setErrors({}); navigate({ search: location.search, hash: `#${step}` }); }
+    try { const next = change(current => ({ ...current, step })); await persist(next); setErrors({}); if (location.hash !== `#${step}`) navigate({ search: location.search, hash: `#${step}` }); }
     catch (failure) { setError(message(failure)); }
+  }
+  function refreshFieldErrors({ draft, step }: JourneySession) {
+    setErrors(previous => {
+      const fields = Object.keys(previous);
+      if (!fields.length) return previous;
+      const current = step === 'personalisation' ? validatePersonalisation(draft) : validateDelivery(draft, availability);
+      return Object.fromEntries(fields.filter(field => current[field]).map(field => [field, current[field]]));
+    });
+  }
+  function showFieldErrors(found: Record<string, string>) {
+    setErrors(found);
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('#journey-form [aria-invalid="true"]:not(:disabled)')?.focus();
+    });
   }
   function patchDraft(draft: Draft) {
     if (inFlight.current || locked(latest.current!)) return;
     const selected = new Set([...draft.photos, ...draft.musicIds]);
-    change(current => {
+    const next = change(current => {
       const entries = Object.entries(current.files).filter(([id]) => selected.has(id));
       return { ...current, draft, files: entries.length === Object.keys(current.files).length ? current.files : Object.fromEntries(entries) };
     });
-    setErrors({});
+    refreshFieldErrors(next);
   }
   async function chooseFile(file: File, index: number, music: boolean) {
     if (inFlight.current || locked(latest.current!)) return;
@@ -214,29 +299,44 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         : (await convertImage(file, 'photo')).primary.file;
       const id = `local-${crypto.randomUUID()}`;
       const current = latest.current!, draft = { ...current.draft };
-      if (music) { draft.musicIds = [...draft.musicIds]; draft.musicNames = [...draft.musicNames]; draft.musicIds[index] = id; draft.musicNames[index] = prepared.name; }
+      if (music) {
+        draft.musicIds = [...draft.musicIds]; draft.musicNames = [...draft.musicNames];
+        draft.musicIds[index] = id; draft.musicNames[index] = prepared.name;
+        draft.useExistingSongs = false;
+      }
       else if (draft.giftKey === 'night-sky-love') {
         draft.photos = [...draft.photos.filter((photo, slot) => photo && slot !== index), id];
       } else { draft.photos = Array.from({ length: gifts.find(gift => gift.key === draft.giftKey)!.photoCount }, (_, slot) => slot === index ? id : draft.photos[slot] || ''); }
       const selected = new Set([...draft.photos, ...draft.musicIds]);
       const next = { ...current, draft, files: Object.fromEntries(Object.entries({ ...current.files, [id]: prepared }).filter(([key]) => selected.has(key))) };
       // Commit only once the actual bytes have been saved on this device.
-      await persist(next); change(next); setErrors({});
+      await persist(next); refreshFieldErrors(change(next));
     } finally { inFlight.current = false; setBusy(''); }
   }
   function nextStep() {
     if (busy || !session) return;
     const found = session.step === 'personalisation' ? validatePersonalisation(session.draft) : validateDelivery(session.draft, availability);
-    if (Object.keys(found).length) { setErrors(found); requestAnimationFrame(() => (document.querySelector<HTMLElement>('.personalisation-journey [aria-invalid=true]') || document.getElementById('validation-summary'))?.focus()); return; }
+    if (Object.keys(found).length) {
+      showFieldErrors(found);
+      return;
+    }
     void go(session.step === 'personalisation' ? 'delivery' : 'payment');
   }
-  const contacts = (draft: Draft) => ({ ...(availability.email && draft.delivery.emailEnabled ? { email: draft.delivery.email.trim() } : {}), ...(availability.whatsapp && draft.delivery.whatsappEnabled ? { whatsapp: draft.delivery.whatsapp.replace(/[\s()-]/g, '') } : {}) });
+  const contacts = (draft: Draft) => {
+    const whatsapp = availability.whatsapp && draft.delivery.whatsappEnabled ? normalizeWhatsAppNumber(draft.delivery.whatsapp) : null;
+    return { ...(availability.email && draft.delivery.emailEnabled ? { email: draft.delivery.email.trim() } : {}), ...(whatsapp ? { whatsapp } : {}) };
+  };
   async function finalise() {
     let current = latest.current!;
     if (inFlight.current || !current || ['success', 'tracking'].includes(current.step)) return;
     if (!locked(current)) {
       const personalErrors = validatePersonalisation(current.draft), deliveryErrors = validateDelivery(current.draft, availability);
-      if (Object.keys(personalErrors).length || Object.keys(deliveryErrors).length) { await go(Object.keys(personalErrors).length ? 'personalisation' : 'delivery'); setErrors({ ...personalErrors, ...deliveryErrors }); return; }
+      const personalisationInvalid = Object.keys(personalErrors).length > 0;
+      if (personalisationInvalid || Object.keys(deliveryErrors).length) {
+        await go(personalisationInvalid ? 'personalisation' : 'delivery');
+        showFieldErrors(personalisationInvalid ? personalErrors : deliveryErrors);
+        return;
+      }
     }
     if (current.draft.kind === 'free' && !user) { setLoginOpen(true); return; }
     if (current.draft.kind === 'free' && capabilities.free_claims_enabled !== true) { setError('Free gifts are temporarily unavailable. Please check back soon.'); return; }
@@ -261,9 +361,24 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       if (!alive.current) return;
       if (!locked(current)) {
         const replaced: Record<string, string> = {};
-        for (const id of [...current.draft.photos, ...current.draft.musicIds].filter(Boolean)) {
+        const existingSongs = usesExistingSongs(current.draft);
+        const selectedMusic = existingSongs ? [] : current.draft.musicIds;
+        for (const id of [...current.draft.photos, ...selectedMusic].filter(Boolean)) {
           if (!alive.current) return;
-          const file = current.files[id]; if (!file || replaced[id]) continue;
+          let file = current.files[id]; if (!file || replaced[id]) continue;
+          // Drafts saved before MP3 normalization can still contain local M4A files.
+          if (current.draft.musicIds.includes(id) && file.type !== 'audio/mpeg') {
+            setBusy('Preparing your song…');
+            file = await prepareMusicFile(file);
+            if (!alive.current) return;
+            const next = {
+              ...current,
+              files: { ...current.files, [id]: file },
+              draft: { ...current.draft, musicNames: current.draft.musicIds.map((value, index) => value === id ? file.name : current.draft.musicNames[index]) },
+            };
+            await persist(next);
+            current = change(next);
+          }
           setBusy('Uploading your private memories…');
           const result = await request<{ upload: PrivateUpload & { signed_url: string } }>('uploads.prepare', { order_id: current.order!.id, filename: file.name, content_type: file.type, size_bytes: file.size }, current);
           const response = await fetch(result.upload.signed_url, { method: 'PUT', headers: { 'content-type': file.type, 'x-upsert': 'false' }, body: file, signal: AbortSignal.timeout(60000), credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -276,10 +391,17 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         }
         if (!alive.current) return;
         setBusy('Finalising your gift…');
-        await request('checkout.delivery', { order_id: current.order!.id, delivery: contacts(current.draft) }, current);
-        await request('personalizations.update', { order_id: current.order!.id, schema_version: 2, data: toPersonalizationData(current.draft), ...(current.draft.giftKey !== 'night-sky-love' && current.draft.pin ? { pin: current.draft.pin } : {}) }, current);
+        const { order: deliveryOrder } = await request<{ order?: OrderSummary }>('checkout.delivery', { order_id: current.order!.id, delivery: contacts(current.draft) }, current);
+        await request('personalizations.update', { order_id: current.order!.id, schema_version: 2, data: toPersonalizationData(current.draft), ...(current.draft.pin ? { pin: current.draft.pin } : {}) }, current);
         await request('personalizations.lock', { order_id: current.order!.id }, current);
-        current = change({ ...current, order: { ...current.order!, personalization_locked_at: new Date().toISOString(), fulfilment_status: 'submitted' }, draft: { ...current.draft, pin: '' } });
+        const retainedSongSlots = current.draft.musicIds.map((id, index) => ({ id, name: current.draft.musicNames[index] }))
+          .filter(song => song.id && !song.id.startsWith('local-'));
+        current = change({
+          ...current,
+          order: { ...(deliveryOrder ?? current.order!), personalization_locked_at: new Date().toISOString(), fulfilment_status: 'submitted' },
+          draft: { ...current.draft, musicIds: retainedSongSlots.map(song => song.id), musicNames: retainedSongSlots.map(song => song.name), pin: '' },
+          files: {},
+        });
         await persist(current);
       }
       if (!alive.current) return;
@@ -307,30 +429,48 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     if (captured && alive.current) { try { const refreshed = await resume(current); change({ ...refreshed, step: 'success' }); } catch { /* Captured response remains verified even if a status refresh fails. */ } }
   }
   async function refreshOrder() {
-    if (inFlight.current || !latest.current?.order) return;
+    const current = latest.current;
+    if (inFlight.current || !current?.order) return;
     inFlight.current = true; setBusy('Checking your gift…'); setError('');
-    try { const next = await resume(latest.current); change(next); await persist(next); }
-    catch (failure) { setError(message(failure)); }
-    finally { inFlight.current = false; setBusy(''); }
+    try {
+      const next = user && trackedOrder?.orderId === current.order.id && trackedOrder.userId === user.id
+        ? await readTrackedOrder(current, user.id) : await resume(current);
+      if (alive.current && latest.current === current) {
+        change(next); setLastStatusCheck(new Date().toISOString()); await persist(next);
+      }
+    } catch (failure) { if (alive.current && latest.current === current) setError(message(failure)); }
+    finally { inFlight.current = false; if (alive.current) setBusy(''); }
   }
-  async function openGift() {
-    if (inFlight.current || !session?.order) return;
-    inFlight.current = true; setBusy('Finding your gift…'); setError('');
-    try { const result = await request<{ url: string }>('gifts.link', { order_id: session.order.id }); setGiftUrl(result.url); }
-    catch (failure) { setError(message(failure)); }
-    finally { inFlight.current = false; setBusy(''); }
-  }
-  async function linkAccount() {
-    if (!user) { setLoginOpen(true); return; }
-    if (inFlight.current || !session?.order) return;
-    inFlight.current = true; setBusy('Linking your order…'); setError('');
-    try { const result = await request<{ order: OrderSummary }>('checkout.claim', { order_id: session.order.id }); const next = change(current => ({ ...current, order: result.order })); await persist(next); navigate('/account#orders'); }
-    catch (failure) { setError(message(failure)); }
-    finally { inFlight.current = false; setBusy(''); }
+  async function viewOrder() {
+    const current = latest.current;
+    if (inFlight.current || !current?.order) return;
+    if (!user) { await go('tracking'); return; }
+    const userId = user.id;
+    inFlight.current = true; setBusy('Opening your order…'); setError('');
+    try {
+      const loaded = await readTrackedOrder(current, userId, true);
+      if (!alive.current || activeUserId.current !== userId || latest.current !== current) return;
+      const next = change({ ...loaded, step: 'tracking' });
+      setTrackedOrder({ orderId: loaded.order.id, userId });
+      await persist(next);
+      if (alive.current && activeUserId.current === userId && location.hash !== '#tracking') navigate({ search: location.search, hash: '#tracking' });
+    } catch (failure) { if (alive.current && activeUserId.current === userId) setError(message(failure)); }
+    finally { inFlight.current = false; if (alive.current) setBusy(''); }
   }
   async function leave() {
     if (inFlight.current) return;
     try { await persist(); navigate(`/gifts/${product.slug}`); } catch (failure) { setError(message(failure)); }
+  }
+  async function switchGift(slug: string) {
+    if (inFlight.current || slug === product.slug) return;
+    inFlight.current = true;
+    setBusy('Switching gifts…');
+    setError('');
+    try {
+      await persist();
+      await navigate(`/personalise/${encodeURIComponent(slug)}#personalisation`);
+    } catch (failure) { setError(message(failure)); }
+    finally { inFlight.current = false; if (alive.current) setBusy(''); }
   }
   async function startAnother() {
     if (inFlight.current) return;
@@ -342,23 +482,26 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         if (otherDraft) await preserveJourneySession(product.slug, otherDraft);
         storageKey.current = product.slug;
       }
-      const next = newJourneySession(product); await persist(next); change(next); setGiftUrl(''); setManagementUrl(''); setError(''); navigate({ search: '', hash: '#personalisation' });
+      const next = newJourneySession(product); await persist(next); change(next); setTrackedOrder(null); setLastStatusCheck(undefined); setError(''); navigate({ search: '', hash: '#personalisation' });
     } catch (failure) { setError(message(failure)); }
   }
   const downloadReceipt = useCallback(async () => {
     const current = latest.current;
-    if (receiptInFlight.current || current?.order?.kind !== 'paid' || current.payment?.status !== 'captured') return;
+    if (receiptInFlight.current || current?.order?.kind !== 'paid' || current.payment?.status !== 'captured' || current.payment.order_id !== current.order.id) return;
     receiptInFlight.current = true;
-    setReceiptBusy(true); setError('');
+    setReceiptBusy(true); setReceiptError(''); setReceiptOrderId(undefined);
     try {
       const { createOrderReceipt } = await import('../lib/order-receipt.client');
       const { blob, filename } = await createOrderReceipt(current.order, current.payment);
-      if (!alive.current) return;
+      if (!alive.current || latest.current?.order?.id !== current.order.id) return;
       const url = URL.createObjectURL(blob), anchor = document.createElement('a');
       anchor.href = url; anchor.download = filename; document.body.append(anchor); anchor.click(); anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setReceiptOrderId(current.order.id);
       try { window.localStorage.setItem(receiptDownloadKey(current.order.id), '1'); } catch { /* Manual download still works when storage is unavailable. */ }
-    } catch (failure) { if (alive.current) setError(message(failure)); }
+    } catch (failure) {
+      if (alive.current && latest.current?.order?.id === current.order.id) setReceiptError(message(failure));
+    }
     finally { receiptInFlight.current = false; if (alive.current) setReceiptBusy(false); }
   }, []);
 
@@ -374,39 +517,74 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     void downloadReceipt();
   }, [session?.step, session?.order?.id, session?.order?.kind, session?.payment?.id, session?.payment?.status, downloadReceipt]);
 
-  if (!session) return <section className="personalisation-journey"><div className="landing-page"><div>{error ? <><h1>Your saved draft could not be opened.</h1><p role="alert">{error}</p><button type="button" className="primary-button" onClick={() => window.location.reload()}>Try opening my draft again</button></> : <LoadingSkeleton variant="form" label="Opening your little details…" />}</div></div></section>;
+  const requestedAccountOrder = new URLSearchParams(location.search).get('order');
+  if (!authLoading && !user && location.hash === '#tracking' && requestedAccountOrder && orderIdPattern.test(requestedAccountOrder)) {
+    return <section className="personalisation-journey"><div className="landing-page">
+      <section className="journey-login" aria-labelledby="order-sign-in-heading">
+        <h1 id="order-sign-in-heading">Sign in to view your order</h1>
+        <SignInForm />
+      </section>
+    </div></section>;
+  }
+  if (!session || session.ownerUserId && session.ownerUserId !== user?.id) return <section className="personalisation-journey"><div className="landing-page"><div>{error ? <><h1>Your saved draft could not be opened.</h1><p role="alert">{error}</p><button type="button" className="primary-button" onClick={() => window.location.reload()}>Try opening my draft again</button></> : <LoadingSkeleton variant="form" label="Opening your little details…" />}</div></div></section>;
   const d = session.draft, step = session.step, isJourney = stages.includes(step), isLocked = locked(session);
-  const stepIndex = ['success', 'tracking'].includes(step) ? 3 : stages.indexOf(step);
+  const tracking = step === 'tracking' && Boolean(user && trackedOrder?.userId === user.id && trackedOrder.orderId === session.order?.id);
+  const orderLoginOpen = step === 'tracking' && !user;
+  if (session.order && (step === 'success' || step === 'tracking')) return <div className="checkout-complete">
+    <CompletedCheckoutSteps free={session.order.kind === 'free'} />
+    {error && <p className="checkout-notice" role="alert">{error}</p>}
+    {busy && <div className="checkout-notice" role="status"><LoadingIndicator>{busy}</LoadingIndicator></div>}
+    <CheckoutConfirmation order={session.order} payment={session.payment} tracking={tracking}
+      signedIn={Boolean(user)} showSignIn={orderLoginOpen && !user} busy={Boolean(busy)}
+      receiptBusy={receiptBusy} receiptDownloadStarted={receiptOrderId === session.order.id} receiptError={receiptError}
+      lastStatusCheck={lastStatusCheck} onRefreshOrder={() => void refreshOrder()} onDownloadReceipt={() => void downloadReceipt()}
+      onDismissReceiptError={() => setReceiptError('')} onViewOrder={() => void viewOrder()}
+    />
+    <footer className="journey-footer">
+      <div className="journey-links">
+        {tracking && <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => void go('success')}>Back to confirmation</button>}
+        <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => { setReceiptError(''); void startAnother(); }}>Create another gift</button>
+        <Link className="text-button" to="/gifts">Explore more gifts</Link>
+        <button type="button" className="text-button" aria-expanded={helpOpen} onClick={() => setHelpOpen(!helpOpen)}>Help with your gift</button>
+      </div>
+      {helpOpen && <aside className="help-panel" aria-labelledby="checkout-help-heading">
+        <h2 id="checkout-help-heading">Help with your gift</h2>
+        <p>Sign in to view your order details and check each delivery.</p>
+        <Link className="text-button" to="/help">Get help with your gift</Link>
+      </aside>}
+    </footer>
+  </div>;
+  const stepIndex = stages.indexOf(step);
   const pending = session.paymentNeedsCheck || session.payment?.status === 'authorized';
   const lastLabel = d.kind === 'free' ? 'Confirm gift' : 'Payment';
   const buttonLabel = busy || (step === 'personalisation' ? 'Continue to delivery' : step === 'delivery' ? `Continue to ${d.kind === 'free' ? 'confirmation' : 'payment'}` : pending ? 'Check payment status' : d.kind === 'free' ? 'Create my free gift' : `Pay ${formatMoney(session.order?.amount_minor ?? product.price_minor, product.currency)} securely`);
-  const heading = step === 'personalisation' ? 'Make it personal.' : step === 'delivery' ? 'Add delivery address' : 'One last little look.';
-  const guest = session.order?.role === 'guest' || session.order?.role === undefined && d.kind === 'paid' && !user;
+  const holdPersonalisation = step === 'personalisation' && d.giftKey === 'hold-me-close';
+  const valentinePersonalisation = step === 'personalisation' && d.giftKey === 'valentine-edition';
+  const canSwitchGift = step === 'personalisation' && !isLocked && availableProducts.length > 1;
+  const heading = step === 'personalisation' ? (holdPersonalisation ? `Personalise ${product.title}` : 'Make it personal.') : step === 'delivery' ? 'Add delivery address' : 'One last little look.';
+  const description = step === 'personalisation'
+    ? (valentinePersonalisation ? 'Add the names, dates and memories they’ll see in Valentine Edition.' : holdPersonalisation ? 'Add the names, photos and words they’ll see in their gift.' : 'Your words, your memories. Something only you could give.')
+    : 'Check the details, then we’ll take it from here.';
   return <div className="personalisation-journey">
-    <header className="brand-header"><Link className="brand" to="/">Forever Link<span>.</span></Link><span className="header-gift">{product.title}</span><div className="header-actions"><button type="button" className="help-button" aria-label="Help with your gift" onClick={() => setHelpOpen(!helpOpen)}><Icon name="help" size={19} /></button>{isJourney && <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => void go('drafts')}>Save & exit</button>}</div></header>
+    <header className={`brand-header${canSwitchGift ? ' has-gift-switcher' : ''}`}>
+      <Link className="brand" to="/">Forever Link<span>.</span></Link>
+      {canSwitchGift ? <select className="gift-form-switcher" aria-label="Switch gift form" value={product.slug} disabled={Boolean(busy) || authLoading} onChange={event => void switchGift(event.target.value)}>
+        {availableProducts.map(gift => <option key={gift.id} value={gift.slug}>{gift.title}</option>)}
+      </select> : <span className="header-gift">{product.title}</span>}
+      <div className="header-actions"><button type="button" className="help-button" aria-label="Help with your gift" onClick={() => setHelpOpen(!helpOpen)}><Icon name="help" size={19} /></button>{isJourney && <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => void go('drafts')}>Save & exit</button>}</div>
+    </header>
     {helpOpen && <aside className="help-panel"><strong>A little help</strong><p>Your draft is saved in this browser, including your selected files. Use your own delivery contacts; you’ll share the surprise when it’s ready.</p><p>Paid gifts support guest checkout. Free gifts need a verified account to check your allowance.</p><Link to="/help">Get help with your gift</Link><button type="button" className="text-button" onClick={() => setHelpOpen(false)}>Got it<Icon name="check" size={15} /></button></aside>}
-    {(isJourney || ['success', 'tracking'].includes(step)) && <nav className="stepper" aria-label="Your gift journey"><ol>{['Personalisation', 'Delivery', lastLabel].map((label, index) => <li key={label} className={`${stepIndex === index ? 'active' : ''} ${stepIndex > index ? 'done' : ''}`}><button type="button" disabled={Boolean(busy) || ['success', 'tracking'].includes(step) || index > 0 && Object.keys(validatePersonalisation(d)).length > 0 || index > 1 && Object.keys(validateDelivery(d, availability)).length > 0} aria-current={stepIndex === index ? 'step' : undefined} onClick={() => void go(stages[index])}><span className="step-circle">{stepIndex > index ? <Icon name="check" size={17} /> : index + 1}</span><span>{label}</span></button>{index < 2 && <span className="step-line" />}</li>)}</ol></nav>}
+    {isJourney && <nav className="stepper" aria-label="Your gift journey"><ol>{['Personalisation', 'Delivery', lastLabel].map((label, index) => <li key={label} className={`${stepIndex === index ? 'active' : ''} ${stepIndex > index ? 'done' : ''}`}><button type="button" disabled={Boolean(busy) || index > 0 && Object.keys(validatePersonalisation(d)).length > 0 || index > 1 && Object.keys(validateDelivery(d, availability)).length > 0} aria-current={stepIndex === index ? 'step' : undefined} onClick={() => void go(stages[index])}><span className="step-circle">{stepIndex > index ? <Icon name="check" size={17} /> : index + 1}</span><span>{label}</span></button>{index < 2 && <span className="step-line" />}</li>)}</ol></nav>}
     {error && <div className="journey-feedback notice error-notice" role="alert"><Icon name="help" /><p>{error}</p><button className="icon-button" type="button" aria-label="Dismiss error" onClick={() => setError('')}><Icon name="close" /></button></div>}
     {isJourney ? <>
-      <div className={`journey-layout stage-${step}`}><div className="journey-main" key={step}><button type="button" className="back-link" disabled={Boolean(busy)} onClick={() => step === 'personalisation' ? void leave() : void go(step === 'delivery' ? 'personalisation' : 'delivery')}><Icon name="back" size={17} />{step === 'personalisation' ? 'Back to gift' : step === 'delivery' ? 'Back to personalisation' : 'Back to delivery'}</button><h1 id="screen-heading" tabIndex={-1}>{heading}</h1>{step !== 'delivery' && <p className="screen-description">{step === 'personalisation' ? 'Your words, your memories. Something only you could give.' : 'Check the details, then we’ll take it from here.'}</p>}
-      {Object.keys(errors).length > 0 && <p id="validation-summary" tabIndex={-1} className="validation-summary" role="alert">A few little details need your attention. Check the fields below.</p>}
+      <div className={`journey-layout stage-${step}${holdPersonalisation ? ' hold-personalisation' : ''}${valentinePersonalisation ? ' valentine-personalisation' : ''}`}><div className="journey-main" key={step}><button type="button" className="back-link" disabled={Boolean(busy)} onClick={() => step === 'personalisation' ? void leave() : void go(step === 'delivery' ? 'personalisation' : 'delivery')}><Icon name="back" size={17} />{step === 'personalisation' ? 'Back to gift' : step === 'delivery' ? 'Back to personalisation' : 'Back to delivery'}</button><h1 id="screen-heading" tabIndex={-1}>{heading}</h1>{step !== 'delivery' && <p className="screen-description">{description}</p>}
       {d.kind === 'free' && capabilities.free_claims_enabled === false && <p className="notice" role="status">Free gifts are temporarily unavailable. Your draft can still be saved.</p>}
       <form id="journey-form" noValidate onSubmit={event => { event.preventDefault(); if (step !== 'payment') nextStep(); }}>
         {step === 'personalisation' ? <PersonalisationStep draft={d} onChange={patchDraft} errors={errors} locked={isLocked} onPhoto={(file, index) => chooseFile(file, index, false)} onMusic={(file, index) => chooseFile(file, index, true)} photoUrls={mediaUrls} musicUrls={mediaUrls} busyMedia={Boolean(busy)} /> : step === 'delivery' ? <DeliveryStep draft={d} onChange={patchDraft} errors={errors} locked={isLocked || Boolean(busy)} availability={availability} /> : <PaymentStep draft={d} product={{ ...product, price_minor: session.order?.amount_minor ?? product.price_minor }} locked={isLocked} paymentState={pending ? 'pending' : session.payment?.status === 'failed' ? 'failed' : 'idle'} edit={go} />}
       </form>
       {loginOpen && !user && <section className="journey-login"><h2>{d.kind === 'free' ? 'Sign in to confirm your free gift' : 'Sign in to continue'}</h2><p>{d.kind === 'free' ? 'Your details are saved. We’ll check your free-gift allowance after verification.' : 'Your draft stays here while you sign in.'}</p><SignInForm /></section>}
-      </div><aside className="product-column"><ProductSummary product={product} /></aside></div>
-      <footer className="action-footer"><div className="action-footer-inner"><div className={`save-status ${saveState}`} role="status"><span className="saved-icon">{saveState !== 'saving' && <Icon name={saveState === 'error' ? 'help' : 'check'} size={15} />}</span><span>{saveState === 'saving' ? <LoadingIndicator>Saving your little details…</LoadingIndicator> : saveState === 'error' ? 'Couldn’t save on this device' : 'Draft saved on this device'}<small>{isLocked ? 'Your personalisation is finalised.' : 'You can edit it before placing your order.'}</small></span></div><button type={step === 'payment' ? 'button' : 'submit'} form="journey-form" className="primary-button" aria-busy={Boolean(busy)} disabled={Boolean(busy) || authLoading} onClick={step === 'payment' ? () => void finalise() : undefined}>{busy || authLoading ? <LoadingIndicator>{busy || 'Checking your account…'}</LoadingIndicator> : buttonLabel}<Icon name={step === 'payment' && d.kind === 'paid' ? 'lock' : 'arrow'} size={18} /></button></div></footer>
-    </> : step === 'drafts' ? <div className="landing-page"><div className="landing-copy"><h1 id="screen-heading" tabIndex={-1}>Good things<br /><em>take a little time.</em></h1><p>Your draft is saved on this device. Come back when the words feel right.</p><button type="button" className="primary-button" onClick={() => void go(isLocked ? 'payment' : 'personalisation')}>Continue my gift<Icon name="arrow" /></button><Link className="back-link" to={`/gifts/${product.slug}`}>Back to gift</Link></div><ProductSummary product={product} /></div> : <div className="success-page"><div className="success-mark"><svg className="success-outline" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" pathLength="283" fill="none" stroke="#b78d9c" strokeWidth="1.3" /></svg><Icon name="check" size={34} /><span aria-hidden="true" /></div><h1 id="screen-heading" tabIndex={-1}>{step === 'tracking' ? <>A little closer to ready.<br /><em>Made with your love.</em></> : <>Your gift is on its way.<br /><em>A little magic is in motion.</em></>}</h1><p className="success-description">{session.order?.payment_mode === 'test' ? 'Test payment confirmed. No real money was charged and your gift has not been released.' : d.kind === 'paid' ? 'Payment confirmed. We’ll take care of the finishing touches.' : 'Your gift is being prepared, ready for you to share.'}</p><p className="order-reference"><span>{session.order?.reference}</span> · {product.title}</p>
-      <div className="success-status"><Icon name={session.order?.released_at ? 'gift' : 'clock'} size={24} /><div><strong>{session.order?.content_deleted_at ? 'Gift content has been removed' : session.order?.expires_at && Date.parse(session.order.expires_at) < Date.now() ? 'Gift hosting has ended' : session.order?.released_at ? 'Your gift is ready' : 'Your gift is being prepared'}</strong><GiftDeliveryStatus order={session.order!} /></div></div>
-      {busy && <p><LoadingIndicator>{busy}</LoadingIndicator></p>}
-      <div className="success-contacts">{d.delivery.emailEnabled && <span><Icon name="mail" size={17} />{d.delivery.email}</span>}{d.delivery.whatsappEnabled && <span><Icon name="whatsapp" size={17} />{d.delivery.whatsapp}</span>}</div>
-      {step === 'tracking' && <div className="progress-timeline">{['Payment confirmed', 'Preparing your gift', 'Ready to share'].map((label, index) => <div key={label} className={index < 2 || session.order?.artifact_available ? 'complete' : ''}><span>{index === 0 || session.order?.artifact_available ? <Icon name="check" size={14} /> : index === 1 ? <span className="status-dot" /> : null}</span><p>{label}</p></div>)}</div>}
-      <div className="success-actions">{d.kind === 'paid' && <button type="button" className="primary-button" disabled={Boolean(busy)} onClick={() => void go(step === 'tracking' ? 'success' : 'tracking')}>{step === 'tracking' ? 'Back to confirmation' : 'Track your gift'}<Icon name="arrow" /></button>}<button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => void refreshOrder()}>Refresh order status</button>{session.order?.artifact_available && <button type="button" className="primary-button" disabled={Boolean(busy)} onClick={() => void openGift()}>Get your gift link<Icon name="gift" /></button>}{giftUrl && <a className="primary-button" href={giftUrl} target="_blank" rel="noreferrer">Open your gift<Icon name="external" /></a>}</div>
-      {session.payment?.status === 'captured' && <details className="receipt"><summary><Icon name="download" size={18} /><span>View & download receipt</span><Icon name="chevron" size={17} /></summary><div className="receipt-inner"><div><span>Order reference</span><strong>{session.order?.reference}</strong></div><div><span>Gift</span><strong>{session.order?.product_title || product.title}</strong></div><div><span>Amount paid</span><strong>{formatMoney(session.payment.amount_minor, session.payment.currency)}</strong></div><div><span>Payment</span><strong>{session.payment.provider_mode === 'test' ? 'Test payment' : 'Confirmed'}</strong></div><button type="button" className="text-button" onClick={downloadReceipt} disabled={receiptBusy} aria-busy={receiptBusy}><Icon name="download" size={16} />{receiptBusy ? <LoadingIndicator>Preparing your receipt…</LoadingIndicator> : 'Download PDF receipt'}</button></div></details>}
-      {d.kind === 'paid' && guest && <details className="receipt"><summary><Icon name="lock" size={18} /><span>Keep private order access</span><Icon name="chevron" size={17} /></summary><div className="receipt-inner"><p>This browser can track your gift without an account. Keep a private access link to return from another device. Anyone with it can manage this order.</p><button type="button" className="text-button" onClick={() => setManagementUrl(`${window.location.origin}/personalise/${product.slug}#manage=${session.order!.id}&key=${session.guestToken}`)}>Show private access link</button>{managementUrl && <label>Private order access<input readOnly value={managementUrl} onFocus={event => event.currentTarget.select()} /></label>}</div></details>}
-      <div className="account-invitation"><Icon name="heart" size={24} /><h2>Keep the lovely things close.</h2>{guest ? <><p>An account gives your gift a place to come back to. It’s completely optional.</p><button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => void linkAccount()}>{user ? 'Link this order to my account' : 'Log in to view your order'}<Icon name="arrow" size={16} /></button>{loginOpen && !user && <div className="journey-login"><SignInForm /></div>}</> : <Link className="text-button" to="/account#orders">View your order in your account<Icon name="arrow" size={16} /></Link>}</div>
-      <div className="success-actions"><button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => void startAnother()}>Create another gift<Icon name="plus" size={16} /></button><Link className="back-link" to="/gifts">Explore more gifts<Icon name="arrow" size={16} /></Link></div>
-    </div>}
+      </div><aside className="product-column"><ProductSummary product={product} />{(holdPersonalisation || valentinePersonalisation) && <FormSectionNavigation valentine={valentinePersonalisation} />}</aside></div>
+      <footer className="action-footer"><div className="action-footer-inner"><div className={`save-status ${saveState}`} role="status"><span className="saved-icon">{saveState !== 'saving' && <Icon name={saveState === 'error' ? 'help' : 'check'} size={15} />}</span><span>{saveState === 'saving' ? <LoadingIndicator>Saving your little details…</LoadingIndicator> : saveState === 'error' ? 'Couldn’t save on this device' : 'Draft saved on this device'}<small>{isLocked ? 'Your personalisation is finalised.' : (holdPersonalisation || valentinePersonalisation) ? 'Fields marked * are required.' : 'You can edit it before placing your order.'}</small></span></div><button type={step === 'payment' ? 'button' : 'submit'} form="journey-form" className="primary-button" aria-busy={Boolean(busy)} disabled={Boolean(busy) || authLoading} onClick={step === 'payment' ? () => void finalise() : undefined}>{busy || authLoading ? <LoadingIndicator>{busy || 'Checking your account…'}</LoadingIndicator> : buttonLabel}<Icon name={step === 'payment' && d.kind === 'paid' ? 'lock' : 'arrow'} size={18} /></button></div></footer>
+    </> : step === 'drafts' ? <div className="landing-page"><div className="landing-copy"><h1 id="screen-heading" tabIndex={-1}>Good things<br /><em>take a little time.</em></h1><p>Your draft is saved on this device. Come back when the words feel right.</p><button type="button" className="primary-button" onClick={() => void go(isLocked ? 'payment' : 'personalisation')}>Continue my gift<Icon name="arrow" /></button><Link className="back-link" to={`/gifts/${product.slug}`}>Back to gift</Link></div><ProductSummary product={product} /></div> : null}
   </div>;
 }

@@ -181,22 +181,23 @@ test('email code verification handles expired codes and signs out to the guest f
 
 test('profile updates normalize contacts and persist after reload while optional fields can be removed', async ({ page }, testInfo) => {
   const state = await interceptSupabase(page);
+  state.profile.username = 'alex_gifts';
   await signIn(page);
   await page.getByLabel('Your name', { exact: false }).fill('  Alex  ');
-  await page.getByLabel('WhatsApp number', { exact: false }).fill('+91 98765 43210');
+  await page.getByLabel('WhatsApp number', { exact: false }).fill('98765 43210');
   await page.getByRole('button', { name: 'Save details', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Your details have been saved.');
-  expect(state.patches).toEqual([{ display_name: 'Alex', whatsapp_number: '+919876543210' }]);
+  expect(state.patches).toEqual([{ username: 'alex_gifts', display_name: 'Alex', whatsapp_number: '+919876543210' }]);
   await page.reload();
   await expect(page.getByLabel('Your name', { exact: false })).toHaveValue('Alex');
-  await expect(page.getByLabel('WhatsApp number', { exact: false })).toHaveValue('+919876543210');
+  await expect(page.getByLabel('WhatsApp number', { exact: false })).toHaveValue('9876543210');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: `/tmp/foreverlink-auth-profile-${testInfo.project.name}.png`, fullPage: true });
   await page.getByLabel('Your name', { exact: false }).fill('');
   await page.getByLabel('WhatsApp number', { exact: false }).fill('');
   await page.getByRole('button', { name: 'Save details', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Your details have been saved.');
-  expect(state.patches.at(-1)).toEqual({ display_name: null, whatsapp_number: null });
+  expect(state.patches.at(-1)).toEqual({ username: 'alex_gifts', display_name: null, whatsapp_number: null });
   await page.reload();
   await expect(page.getByLabel('Your name', { exact: false })).toHaveValue('');
   await expect(page.getByLabel('WhatsApp number', { exact: false })).toHaveValue('');
@@ -204,8 +205,9 @@ test('profile updates normalize contacts and persist after reload while optional
 
 test('invalid numbers and rejected database writes cannot report a successful profile save', async ({ page }) => {
   const state = await interceptSupabase(page);
+  state.profile.username = 'alex_gifts';
   await signIn(page);
-  await page.getByLabel('WhatsApp number', { exact: false }).fill('9876543210');
+  await page.getByLabel('WhatsApp number', { exact: false }).fill('987654321');
   await page.getByRole('button', { name: 'Save details', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   expect(state.patches).toEqual([]);

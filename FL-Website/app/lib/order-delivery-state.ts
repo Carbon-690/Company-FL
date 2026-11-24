@@ -1,5 +1,14 @@
 import type { OrderSummary } from './backend';
 
+export const deliveryLabels: Record<string, string> = {
+  queued: 'Queued', pending: 'Queued', prepared: 'Preparing message', running: 'Preparing message',
+  sending: 'Sending', accepted: 'Sent, awaiting delivery confirmation', delivered: 'Delivered',
+  failed: 'Needs attention', uncertain: 'Provider outcome needs review', cancelled: 'Cancelled',
+  awaiting_consent: 'Recipient opt-in needed', blocked_opt_in: 'Recipient opt-in needed',
+  awaiting_configuration: 'Delivery setup needed', blocked: 'Needs attention',
+  awaiting_manual_delivery: 'Awaiting delivery', manually_sent: 'Sent',
+};
+
 export type OrderDeliveryStage = 'draft' | 'preparing' | 'delivering' | 'delivered' | 'delayed' | 'closed' | 'test';
 export type OrderDeliveryState = { stage: OrderDeliveryStage; label: string; helper: string; tone: 'draft' | 'progress' | 'ready' | 'archived' | 'delayed' };
 
@@ -13,7 +22,7 @@ export function orderDeliveryState(order: OrderSummary, now = Date.now(), paymen
   const completed = channels.length ? selected.length ? selected.every(channel => channels.some(item => item.channel === channel && ['delivered', 'manually_sent'].includes(item.status)))
     : channels.every(item => ['delivered', 'manually_sent'].includes(item.status)) : Boolean(order.delivered_at);
   if (completed) return channels.some(item => item.status === 'manually_sent')
-    ? { stage: 'delivered', label: 'Sent', helper: 'Your gift has been sent to all selected contacts. WhatsApp was marked as sent manually.', tone: 'ready' }
+    ? { stage: 'delivered', label: 'Sent', helper: 'Your gift has been sent to all selected contacts.', tone: 'ready' }
     : { stage: 'delivered', label: 'Delivered', helper: 'Your gift has been delivered.', tone: 'ready' };
   if (order.content_deleted_at || order.released_at && order.hosting_active === false || /expired|archived/.test(lifecycle)) {
     return { stage: 'closed', label: 'Hosting ended', helper: 'Gift viewing has ended. Your order reference remains available for support.', tone: 'archived' };

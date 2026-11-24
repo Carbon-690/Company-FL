@@ -1,11 +1,12 @@
 import { LoadingIndicator } from './LoadingSkeleton';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { backendRequest } from '../lib/backend';
 import styles from './AdminPanels.module.css';
 
-export function AdminDeliveryRecovery({ job, ambiguous, disabled, onSaved }: {
-  job: { id: string; order_id?: string; channel?: string; delivery_mode?: string; can_mark_sent?: boolean; manual_sent_at?: string | null };
-  ambiguous: boolean; disabled: boolean; onSaved: (notice: string) => Promise<void>;
+export function AdminDeliveryRecovery({ job, ambiguous, disabled, insideTask = false, onSaved }: {
+  job: { id: string; order_id?: string; channel?: string; delivery_mode?: string; can_mark_sent?: boolean; manual_sent_at?: string | null; whatsapp_task?: boolean };
+  ambiguous: boolean; disabled: boolean; insideTask?: boolean; onSaved: (notice: string) => Promise<void>;
 }) {
   const [mode, setMode] = useState<'consent' | 'reconcile' | null>(null);
   const [evidence, setEvidence] = useState(''), [outcome, setOutcome] = useState('not_sent');
@@ -37,11 +38,15 @@ export function AdminDeliveryRecovery({ job, ambiguous, disabled, onSaved }: {
   }
   return <>
     <div className={styles.recordActions}>
-      {job.delivery_mode === 'manual_whatsapp' && job.can_mark_sent && <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => void markSent()}>{busy ? <LoadingIndicator>Saving…</LoadingIndicator> : 'Mark as sent'}</button>}
+      {job.delivery_mode === 'manual_whatsapp' && job.can_mark_sent && (
+        job.whatsapp_task && !insideTask
+          ? <Link className={styles.secondary} to={`/admin?deliveryJob=${job.id}#operations`}>Review delivery</Link>
+          : <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => void markSent()}>{busy ? <LoadingIndicator>Saving…</LoadingIndicator> : 'Mark as sent'}</button>
+      )}
       {job.order_id && job.channel === 'whatsapp' && job.delivery_mode !== 'manual_whatsapp' && <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => { setMode('consent'); setEvidence(''); setError(''); }}>Record WhatsApp opt-in</button>}
       {ambiguous && <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => { setMode('reconcile'); setEvidence(''); setError(''); }}>Reconcile provider outcome</button>}
     </div>
-    {job.delivery_mode === 'manual_whatsapp' && <p className={styles.footnote}>{job.manual_sent_at ? `Sent manually · ${new Date(job.manual_sent_at).toLocaleString()}` : 'Use the request email to open the recipient’s chat in Forever Link’s WhatsApp Business account. Mark as sent only after pressing Send in WhatsApp.'}</p>}
+    {job.delivery_mode === 'manual_whatsapp' && (job.manual_sent_at || !job.whatsapp_task) && <p className={styles.footnote}>{job.manual_sent_at ? `Sent manually · ${new Date(job.manual_sent_at).toLocaleString()}` : 'Check the current contact in Operations, then use the request email to open the purchaser’s chat in Forever Link’s WhatsApp Business account. Mark as sent only after pressing Send in WhatsApp.'}</p>}
     {mode && <form className={styles.settingForm} onSubmit={save}>
       {mode === 'consent' ? <label>Opt-in evidence reference<input value={evidence} required minLength={10} maxLength={500} disabled={busy} onChange={event => setEvidence(event.target.value)} placeholder="Recipient request or support ticket reference" /></label> : <>
         <label>Verified provider outcome<select aria-label="Verified provider outcome" value={outcome} disabled={busy} onChange={event => setOutcome(event.target.value)}><option value="not_sent">Provider confirmed no message was accepted</option><option value="accepted">Provider confirmed message acceptance</option></select></label>

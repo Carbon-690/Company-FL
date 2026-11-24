@@ -1,0 +1,9 @@
+Your local sign-in code
+
+Enter this code in the local Forever Link website.
+
+{{ .Token }}
+
+This is a development email captured in your local inbox.
+
+Contact support: https://foreverlink.online/help#contact-support

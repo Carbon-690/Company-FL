@@ -97,8 +97,13 @@ for (const product of products) {
       }));
       expect(startFilter).toBe('blur(0px) brightness(1)');
       await expect(page.locator('#finalText')).toHaveText('You make my world blurry with love 👀✨ ..');
-      await page.getByRole('button', { name: /Replay Experience/ }).click();
-      await expect(page.locator('#startBtn')).toBeVisible();
+      const giftsUrl = 'https://foreverlink.online/gifts';
+      const credit = page.getByRole('link', { name: 'Crafted by ForeverLink', exact: true });
+      await expect(credit).toHaveAttribute('href', giftsUrl);
+      await expect(page.getByRole('button', { name: /Replay Experience/ })).toHaveCount(0);
+      await page.route(giftsUrl, route => route.fulfill({ contentType: 'text/html', body: '<title>ForeverLink Gifts</title>' }));
+      await credit.click();
+      await expect(page).toHaveURL(giftsUrl);
     }
     for (const fragment of ['#', '#gift=', '#gift=invalid', `#preview=${session}`]) {
       await page.goto(`${shell}${fragment}`);
@@ -169,12 +174,12 @@ for (const product of products) {
       for (const [index, id] of ids.entries()) {
         await expect(cards.nth(4 - index).locator('img')).toHaveAttribute('src', `${api}/media/${id}?session=${session}`);
       }
+      await expect(page.getByRole('button', { name: /Previous/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Restart', exact: true })).toHaveCount(0);
       await cards.last().click();
       await expect(cards).toHaveCount(4);
+      await expect(page.locator('#deckCounter')).toHaveText('2 / 5');
       await page.screenshot({ path: `/tmp/${product.key}-deck-${test.info().project.name}.png`, fullPage: false });
-      await page.getByRole('button', { name: 'Restart', exact: true }).click();
-      await expect(page.locator('#startOverlay')).toBeVisible();
-      await expect(cards).toHaveCount(0);
     }
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     expect(opens).toBe(1);

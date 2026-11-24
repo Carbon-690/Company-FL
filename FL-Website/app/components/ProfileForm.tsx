@@ -1,6 +1,7 @@
 import { LoadingSkeleton, LoadingIndicator } from './LoadingSkeleton';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthProvider';
+import { whatsAppNumberForInput } from '../lib/whatsapp-number';
 import styles from './AccountDialog.module.css';
 
 export function ProfileForm({ showSignOut = true }: { showSignOut?: boolean } = {}) {
@@ -8,7 +9,7 @@ export function ProfileForm({ showSignOut = true }: { showSignOut?: boolean } = 
   const id = useId();
   const [username, setUsername] = useState(profile?.username?.startsWith('fl_') && profile.username.length === 35 ? '' : profile?.username ?? '');
   const [displayName, setDisplayName] = useState(profile?.display_name ?? '');
-  const [whatsappNumber, setWhatsappNumber] = useState(profile?.whatsapp_number ?? '');
+  const [whatsappNumber, setWhatsappNumber] = useState(() => whatsAppNumberForInput(profile?.whatsapp_number));
   const [pending, setPending] = useState<'save' | 'signout' | 'retry' | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -16,7 +17,7 @@ export function ProfileForm({ showSignOut = true }: { showSignOut?: boolean } = 
   useEffect(() => {
     setUsername(profile?.username?.startsWith('fl_') && profile.username.length === 35 ? '' : profile?.username ?? '');
     setDisplayName(profile?.display_name ?? '');
-    setWhatsappNumber(profile?.whatsapp_number ?? '');
+    setWhatsappNumber(whatsAppNumberForInput(profile?.whatsapp_number));
   }, [profile?.id, profile?.username, profile?.display_name, profile?.whatsapp_number]);
 
   async function save(event: FormEvent) {
@@ -59,8 +60,8 @@ export function ProfileForm({ showSignOut = true }: { showSignOut?: boolean } = 
         <label htmlFor={`${id}-name`}>Your name <span className={styles.optional}>(optional)</span></label>
         <input id={`${id}-name`} name="displayName" autoComplete="name" maxLength={80} value={displayName} onChange={event => { setDisplayName(event.target.value); setNotice(''); }} disabled={!!pending || profileLoading} />
         <label className={styles.spacedLabel} htmlFor={`${id}-whatsapp`}>WhatsApp number <span className={styles.optional}>(optional)</span></label>
-        <input id={`${id}-whatsapp`} name="whatsappNumber" type="tel" autoComplete="tel" maxLength={32} placeholder="+91 98765 43210" value={whatsappNumber} onChange={event => { setWhatsappNumber(event.target.value); setNotice(''); }} aria-describedby={`${id}-whatsapp-help`} disabled={!!pending || profileLoading} />
-        <p id={`${id}-whatsapp-help`}>Include your country code, starting with +. You can leave this blank or remove it later. Saving a number does not verify it.</p>
+        <input id={`${id}-whatsapp`} name="whatsappNumber" type="tel" autoComplete="tel-national" maxLength={32} placeholder="98765 43210" value={whatsappNumber} onChange={event => { setWhatsappNumber(event.target.value); setNotice(''); }} aria-describedby={`${id}-whatsapp-help`} disabled={!!pending || profileLoading} />
+        <p id={`${id}-whatsapp-help`}>You can leave this blank or remove it later. Saving a number does not verify it.</p>
         <button className={styles.primary} type="submit" disabled={!!pending || profileLoading}>{pending === 'save' ? <LoadingIndicator>Saving…</LoadingIndicator> : 'Save details'}</button>
       </form>
     </> : !profileLoading ? <>

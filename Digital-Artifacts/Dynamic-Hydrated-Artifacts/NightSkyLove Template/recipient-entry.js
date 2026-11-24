@@ -9,48 +9,31 @@ const envelope = {
     sender: 'From : my Heart ',
 };
 const letter = {
-    message: 'You are my calm, my home, my forever.\nEvery single star in this sky was made just for you.\n\nI will always choose you.',
+    message: `I made this for the nights I can’t reach over and hold your hand.
+
+Every single star in this sky was just made for you.
+
+Follow the lights, love. I tucked a few of my favourite memories up there.`,
     cta: 'Open Night Sky',
 };
+const finaleMessage = 'You are my home, my calm, my forever.\nIn the sky full of stars, I will still choose you.';
 
-const storyIntroduction = 'Some stories begin quietly, yet become the most beautiful part of our lives.';
-const storyPromise = "That when I look back on those days, you'll be there in the memories too.";
-const storyClosing = "And if I could go back to that first day, I'd still lend you that pen. Every single time. ♡";
+const storyIntroduction = 'You were halfway through saying bye when I told you I wanted to kiss you. I’d been thinking about it since you took my hand on the walk back.';
+const storyClosing = '“Haan,” I wrote. “Can I see you tomorrow?”';
 
 const demo = {
-    recipient: 'Avery',
+    recipient: 'Aditi',
     story: `${storyIntroduction}
 
-I still remember the day we met. Not because something extraordinary happened, but because neither of us knew how much that ordinary day would eventually mean.
+You went quiet for a second. Then you said, “I was hoping you would.” You came a little closer, and I remember the feel of your fingers on my sleeve when you kissed me. It had stopped raining. I could still hear water dripping off the shop awning.
 
-It started with a borrowed pen, a random conversation outside our college classroom, and two people who had absolutely no idea they were about to become so important to each other.
-
-At first, you were just another name in my notifications. Then came the silly conversations, the unexpected calls, the teasing, and those little “ghar pahunch gaye?” messages. Somewhere between sharing memes and telling each other about our days, talking to you became my favourite part of the evening.
-
-I don't remember the exact moment I fell for you. Maybe it was when you remembered something I'd mentioned weeks ago. Maybe it was that rainy afternoon when we shared chai and talked about absolutely nothing. Or maybe it happened slowly, in a hundred little moments I didn't realise were turning into memories.
-
-I remember our first proper outing, how we both pretended not to be nervous. The crowded streets, the terrible pictures we took, the way we kept finding excuses to walk a little longer because neither of us wanted to say goodbye yet.
-
-Of course, not every chapter has been easy. We've misunderstood each other, had our stubborn moments, and sometimes struggled to find the right words. But we've also learned to listen, apologise, and choose kindness even when things aren't perfect.
-
-And that's what makes us special to me.
-
-It's not just the birthdays, the surprises, or the beautiful pictures. It's knowing your coffee order, recognising your mood from a single message, celebrating your smallest achievements, and being able to sit together in comfortable silence.
-
-We started as two strangers with separate worlds. Now, somehow, your stories have become part of mine.
-
-I don't know exactly what the future looks like. There are so many places we haven't visited, conversations we haven't had, and memories we haven't made.
-
-But whenever I think about the chapters still waiting to be written, there's one thing I quietly hope for.
-
-${storyPromise}
+Later, when your “ghar pahunch gaye?” came through, I was sitting on the edge of my bed, still thinking about it.
 
 ${storyClosing}`,
     storyPresentation: {
         title: 'Our Story ♡',
         emphasis: new Map([
             [storyIntroduction, 'em'],
-            [storyPromise, 'strong'],
             [storyClosing, 'em'],
         ]),
     },
@@ -60,7 +43,11 @@ ${storyClosing}`,
         'assets/demo/demo_img-5.webp', 'assets/demo/demo_img-6.webp',
         'assets/demo/demo_img-7.webp', 'assets/demo/demo_img-8.webp',
     ],
-    dates: ['2025-09-18', '2025-10-04'],
+    dates: [
+        '2025-09-18', '2025-10-04', '2025-10-25', '2025-11-16',
+        '2025-12-21', '2026-01-11', '2026-02-14', '2026-03-22',
+        '2026-04-19', '2026-05-10', '2026-06-20', '2026-07-12',
+    ],
 };
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -82,6 +69,7 @@ function mount({ recipient, story, storyPresentation, photos, dates }) {
     const gift = {
         envelope,
         letter: { ...letter, greeting: recipient },
+        finaleMessage,
         story,
         storyPresentation,
         photos,

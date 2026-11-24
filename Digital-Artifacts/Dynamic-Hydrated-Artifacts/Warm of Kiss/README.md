@@ -6,8 +6,8 @@ the storefront demo URL.
 
 `config.js` maps five distinct private photo objects to the five card slots in
 saved order. Card captions, music and the teddy finale come from the template.
-Restart and Replay start a fresh scene in the same viewing session. The GSAP
-3.12.2 runtime is included in both package entrypoints.
+The finale links to the ForeverLink gift store. The GSAP 3.12.2 runtime is
+included in both package entrypoints.
 
 Without a fragment, `gift-loader.js` mounts the labeled demo using bundled
 sample photos. A `#gift=` capability must be authorized by the API before the

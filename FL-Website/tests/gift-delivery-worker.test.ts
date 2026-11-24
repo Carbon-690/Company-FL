@@ -4,7 +4,7 @@ import { createHandler } from '../supabase/functions/foreverlink-api/handler.ts'
 
 const id='11111111-1111-4111-8111-111111111111';
 const config={SUPABASE_URL:'https://db.example',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',FL_WORKER_SECRET:'fixture-worker',FL_EMAIL_DELIVERY_ENABLED:'true',RESEND_WEBHOOK_SECRET:'fixture-signing-key',RESEND_API_KEY:'fixture-mail',FL_EMAIL_FROM:'Forever Link <gifts@example.invalid>'};
-function boundary(options:{replayFails?:boolean;claimIgnoresChannels?:boolean;manual?:boolean;legacyPreparation?:boolean;env?:Record<string,string|undefined>}={}) {
+function boundary(options:{replayFails?:boolean;claimIgnoresChannels?:boolean;manual?:boolean;legacyPreparation?:boolean;qrTemplate?:string;manualVersion?:'manual-whatsapp-v2';taskForbidden?:boolean;env?:Record<string,string|undefined>}={}) {
   const calls:{action:string;payload:any}[]=[],sent:any[]=[];
   const handler=createHandler({env:{...config,...options.env},fetch:async(input,init)=>{
     const url=String(input),body=init?.body?JSON.parse(String(init.body)):null;
@@ -12,7 +12,14 @@ function boundary(options:{replayFails?:boolean;claimIgnoresChannels?:boolean;ma
     if(url.includes('/rpc/')){
       calls.push({action:body.p_action,payload:body.p_payload});
       if(body.p_action==='jobs.claim')return Response.json({jobs:(options.claimIgnoresChannels||body.p_payload._notification_channels?.includes(options.manual?'whatsapp':'email'))?[{id,kind:'notification.gift_ready',payload:{channel:options.manual?'whatsapp':'email'},lease_token:id}]:[]});
-      if(body.p_action==='jobs.prepare')return Response.json({idempotency_key:'fl-job-fixture',delivery:{channel:options.legacyPreparation?'whatsapp':'email',destination:options.manual?'rudr137p@gmail.com':'recipient@example.invalid',...(options.manual?{whatsapp_destination:'+919876543210'}:{}),purpose:'notification.gift_ready',order_reference:'100001',gift_url:`https://gift.example/v2/#gift=${'a'.repeat(64)}`,message_template:{version:options.manual&&!options.legacyPreparation?'manual-whatsapp-v1':'gift-link-v1',...(options.legacyPreparation?{whatsapp_name:'gift_notice',whatsapp_language:'en'}:{})}}});
+      if(body.p_action==='jobs.prepare')return Response.json({idempotency_key:'fl-job-fixture',delivery:{channel:options.legacyPreparation?'whatsapp':'email',destination:options.manual?'mail-admin@foreverlink.online':'recipient@example.invalid',...(options.manual?{whatsapp_destination:'+919876543210'}:{}),purpose:'notification.gift_ready',order_reference:'100001',gift_url:`https://gift.example/v2/#gift=${'a'.repeat(64)}`,message_template:{version:options.manual&&!options.legacyPreparation?(options.manualVersion??'manual-whatsapp-v1'):'gift-link-v1',...(options.legacyPreparation?{whatsapp_name:'gift_notice',whatsapp_language:'en'}:{}),...(options.qrTemplate?{qr_template:options.qrTemplate}:{}),...(options.manualVersion?{purchaser_first_name:'Kabir'}:{})},...(options.manualVersion?{job_id:id,gift_title:'Melody Secret',delivery_revision:2}:{})}});
+      if(body.p_action==='admin.delivery.whatsapp_task') {
+        if(options.taskForbidden)return Response.json({code:'P0001',message:'Administrator access is required.'},{status:400});
+        assert.equal(body.p_actor,id);
+        return Response.json({status:'ready',order_reference:'100001',gift_title:'Melody *Secret*',purchaser_first_name:'José\n_*',
+          whatsapp_destination:'+919876543210',delivery_revision:2,has_qr_card:true,
+          ...(body.p_payload.intent==='open'?{gift_url:`https://gift.example/v2/#gift=${'a'.repeat(64)}`}:{})});
+      }
       if(body.p_action==='notification.replay'&&options.replayFails)return Response.json({code:'XX000'},{status:503});
       return Response.json({ok:true});
     }
@@ -27,9 +34,103 @@ function boundary(options:{replayFails?:boolean;claimIgnoresChannels?:boolean;ma
 test('manual WhatsApp worker submits only an operator email and replays its email receipts',async()=>{
   const x=boundary({manual:true,env:{FL_WHATSAPP_MANUAL_DELIVERY_ENABLED:'true'}});
   assert.equal((await x.worker()).status,200);assert.equal(x.sent.length,1);
-  assert.deepEqual(x.sent[0].to,['rudr137p@gmail.com']);assert.match(x.sent[0].html,/https:\/\/wa.me\/919876543210\?text=/);
+  assert.deepEqual(x.sent[0].to,['mail-admin@foreverlink.online']);assert.match(x.sent[0].html,/https:\/\/wa.me\/919876543210\?text=/);
+  assert.equal(x.sent[0].attachments,undefined);
   assert.equal(x.calls.find(c=>c.action==='jobs.prepare')?.payload._message_template.version,'manual-whatsapp-v1');
   assert.deepEqual(x.calls.find(c=>c.action==='notification.replay')?.payload,{channel:'email',provider_reference:'mail-1'});
+});
+
+test('new WhatsApp email opens Admin and includes the bound QR while legacy retries keep their draft',async()=>{
+  const env={FL_WHATSAPP_MANUAL_DELIVERY_ENABLED:'true',FL_WHATSAPP_TEMPLATE_V2_ENABLED:'true',FL_PUBLIC_SITE_URL:'https://shop.example'};
+  const modern=boundary({manual:true,manualVersion:'manual-whatsapp-v2',qrTemplate:'vinyl',env});
+  await modern.worker();
+  assert.deepEqual(modern.calls.find(c=>c.action==='jobs.prepare')?.payload._message_template,{version:'manual-whatsapp-v2'});
+  assert.equal(modern.sent.length,1);
+  const [mail]=modern.sent;
+  assert.match(mail.html,new RegExp(`https://shop\\.example/admin\\?deliveryJob=${id}#operations`));
+  assert.match(mail.text,/Kabir/);
+  assert.match(mail.text,/#gift=a{64}/);
+  assert.doesNotMatch(`${mail.html} ${mail.text}`,/https:\/\/wa\.me\//);
+  assert.equal(mail.attachments.length,1);
+
+  const legacy=boundary({manual:true,env});
+  await legacy.worker();
+  const before=boundary({manual:true,env:{...env,FL_WHATSAPP_TEMPLATE_V2_ENABLED:'false'}});
+  await before.worker();
+  assert.equal(legacy.sent.length,1);
+  assert.deepEqual(legacy.sent,before.sent);
+});
+
+test('admin task review withholds the capability and opening returns an encoded purchaser draft',async()=>{
+  const x=boundary();
+  assert.equal((await x.request('admin.delivery.whatsapp_task',{job_id:id,intent:'send'})).status,400);
+  const response=await x.request('admin.delivery.whatsapp_task',{job_id:id,intent:'review'});
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  const review=(await response.json()).data;
+  assert.equal(review.purchaser_first_name,'José');
+  assert.equal(review.delivery_revision,2);
+  assert.match(review.qr_caption,/Your personalized QR card\./);
+  assert.doesNotMatch(JSON.stringify(review),/#gift=|wa\.me/);
+
+  const opened=await x.request('admin.delivery.whatsapp_task',{job_id:id,intent:'open'});
+  assert.equal(opened.status,200);
+  const result=(await opened.json()).data;
+  assert.equal(result.gift_url,undefined);
+  const chat=new URL(result.draft_url);
+  assert.equal(chat.origin,'https://wa.me');
+  assert.equal(chat.pathname,'/919876543210');
+  assert.equal(chat.hash,'');
+  assert.equal(chat.searchParams.get('text'),[
+    '*Your gift is ready.*','','Hi José,','','Your personalized digital gift, *Melody Secret*, is ready for its special moment.','',
+    '*Gift link*',`https://gift.example/v2/#gift=${'a'.repeat(64)}`,'','Your personalized QR card follows in this chat.','',
+    'Share your gift with someone special, whenever and however you choose.','','_We made the gift. You make the moment._','',
+    'With care,','*Forever Link.*',
+  ].join('\n'));
+  assert.deepEqual(x.calls.map(call=>call.action),['admin.delivery.whatsapp_task','admin.delivery.whatsapp_task']);
+  assert.equal(x.sent.length,0);
+
+  const rejected=await boundary({taskForbidden:true}).request('admin.delivery.whatsapp_task',{job_id:id,intent:'open'});
+  assert.equal(rejected.status,403);
+  assert.doesNotMatch(await rejected.text(),/#gift=|wa\.me/);
+});
+
+test('a bound QR card reaches only the prepared Resend destination alongside the exact link',async()=>{
+  const link=`https://gift.example/v2/#gift=${'a'.repeat(64)}`;
+  for(const qrTemplate of ['cosmic','vinyl','valentine']) {
+    const manual=qrTemplate==='vinyl';
+    const x=boundary({manual,qrTemplate,env:{FL_WHATSAPP_MANUAL_DELIVERY_ENABLED:'true'}});
+    assert.equal((await x.worker()).status,200);
+    assert.equal(x.calls.find(c=>c.action==='jobs.prepare')?.payload._gift_qr_v1,true);
+    assert.equal(x.calls.find(c=>c.action==='jobs.dispatch')!==undefined,true);
+    assert.equal(x.sent.length,1);
+    const [email]=x.sent;
+    assert.deepEqual(email.to,[manual?'mail-admin@foreverlink.online':'recipient@example.invalid']);
+    assert.ok(email.text.includes(link));
+    assert.ok(email.html.includes(`href="${link}"`));
+    assert.match(email.html,/QR card attached/);
+    assert.match(email.text,manual?/send the attached QR card PNG/:/QR card attached/);
+    assert.equal(email.attachments.length,1);
+    assert.match(email.attachments[0].filename,/\.png$/);
+    assert.equal(Buffer.from(email.attachments[0].content,'base64').subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+    if(manual) {
+      const draft=new URL(email.text.split('\n').find((line:string)=>line.startsWith('https://wa.me/'))!);
+      const message=draft.searchParams.get('text')!;
+      assert.ok(message.endsWith(link));
+      assert.match(message,/share the link whenever you’re ready/);
+      assert.match(message,/receive a QR card in this chat to share or print/);
+    } else {
+      assert.match(email.text,/Share the attached QR card or print it for the occasion/);
+    }
+  }
+});
+
+test('an unknown bound QR template fails before dispatch',async()=>{
+  const x=boundary({qrTemplate:'unsupported'});
+  assert.equal((await x.worker()).status,200);
+  assert.equal(x.sent.length,0);
+  assert.equal(x.calls.some(c=>c.action==='jobs.dispatch'),false);
+  assert.match(x.calls.find(c=>c.action==='jobs.finish')?.payload.error,/QR template is unavailable/);
 });
 
 test('manual send completion requires a valid job identifier before reaching the database',async()=>{
@@ -52,6 +153,7 @@ test('worker binds a versioned gift message, fences send, records acceptance, an
   const x=boundary();assert.equal((await x.worker()).status,200);
   assert.equal(x.calls.find(c=>c.action==='jobs.prepare')?.payload._message_template.version,'gift-link-v1');
   assert.equal(x.sent.length,1);assert.match(x.sent[0].text,/#gift=a{64}/);
+  assert.equal(x.sent[0].attachments,undefined);
   const actions=x.calls.map(c=>c.action);
   assert.ok(actions.indexOf('jobs.dispatch')<actions.indexOf('jobs.finish'));
   assert.deepEqual(x.calls.find(c=>c.action==='notification.replay')?.payload,{channel:'email',provider_reference:'mail-1'});

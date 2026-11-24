@@ -209,23 +209,93 @@ function initializeGift(CONFIG) {
         let isConfessionTriggered = false;
 
         const lyricWrapper = document.getElementById('lyric-wrapper');
-        const phrases = CONFIG.musicCardText.fakePersonalText.match(/.+?(?:[。！？；，]+|[.,!?;:]+["'”’»)]*(?=\s|$)|$)/gmu) || [];
-        let nextLyricTime = 1;
-        const lyricLines = phrases.flatMap(phrase => {
-            // Prefer word boundaries and keep each block readable in the small player.
-            const chunks = phrase.trim().match(/.{1,72}(?:\s+|$)|.{1,72}/gu) || [];
-            return chunks.map(chunk => {
-                const line = document.createElement('p');
-                const message = chunk.trim();
-                line.className = 'lyric-line';
-                line.dataset.time = nextLyricTime.toFixed(1);
-                line.textContent = message;
-                nextLyricTime += Math.max(Array.from(message).length * 0.065, 3.5);
-                return line;
-            });
-        });
+        const lyricMask = lyricWrapper.parentElement;
+        const maskStyle = getComputedStyle(lyricMask);
+        const fadePercent = Number.parseFloat(maskStyle.getPropertyValue('--lyric-fade'));
+        const activeScale = Number(maskStyle.getPropertyValue('--lyric-active-scale') || 1);
+        const segmenterAvailable = typeof Intl.Segmenter === 'function';
+        const graphemeSegmenter = segmenterAvailable ? new Intl.Segmenter() : null;
+        const sentenceSegmenter = segmenterAvailable ? new Intl.Segmenter(undefined, { granularity: 'sentence' }) : null;
+
+        function splitLyricBlock(text, fits) {
+            const units = graphemeSegmenter
+                ? Array.from(graphemeSegmenter.segment(text), ({ segment }) => segment)
+                // Keep combining marks and common emoji sequences with their base on older browsers.
+                : text.match(/(?:\p{Regional_Indicator}{2}|.)(?:\p{Mark}|\p{Emoji_Modifier}|[\u{E0020}-\u{E007F}]|\u200D.)*/gu);
+            const blocks = [];
+            let start = 0;
+            while (start < units.length) {
+                const through = end => units.slice(start, end).join('').trim();
+                let end = Math.min(start + 72, units.length);
+                if (!fits(through(end))) {
+                    let low = start + 1;
+                    let high = end - 1;
+                    while (low < high) {
+                        const middle = Math.ceil((low + high) / 2);
+                        if (fits(through(middle))) low = middle;
+                        else high = middle - 1;
+                    }
+                    end = low;
+                }
+                if (end < units.length) {
+                    let boundary = end;
+                    while (boundary > start && !/\s/u.test(units[boundary]) &&
+                        !/^[\s,;:，；：、]$/u.test(units[boundary - 1])) boundary--;
+                    if (boundary > start && boundary < end && fits(through(boundary))) end = boundary;
+                }
+                const block = through(end);
+                if (block) blocks.push(block);
+                start = end;
+                while (start < units.length && /^\s$/u.test(units[start])) start++;
+            }
+            return blocks;
+        }
+
+        function createLyricLine(text) {
+            const line = document.createElement('p');
+            line.className = 'lyric-line';
+            line.textContent = text;
+            return line;
+        }
+
+        function lyricHeightLimit() {
+            return Math.floor(lyricMask.clientHeight * (100 - 2 * fadePercent) / (100 * activeScale));
+        }
+
+        function withLyricMeasurement(heightLimit, format) {
+            if (!heightLimit) return format(() => true);
+            const probe = createLyricLine('');
+            probe.style.visibility = 'hidden';
+            lyricWrapper.append(probe);
+            try {
+                return format(text => {
+                    probe.textContent = text;
+                    return probe.offsetHeight <= heightLimit;
+                });
+            } finally {
+                probe.remove();
+            }
+        }
+
+        function scheduleLyricLines(lines, startTime) {
+            let nextTime = startTime;
+            for (const line of lines) {
+                line.dataset.time = nextTime.toFixed(1);
+                nextTime += Math.max(Array.from(line.textContent).length * 0.065, 3.5);
+            }
+            return nextTime + (lines.length ? 1.5 : 0);
+        }
+
+        const paragraphs = CONFIG.musicCardText.fakePersonalText.split(/\r\n?|[\n\u2028\u2029]/u)
+            .map(paragraph => paragraph.trim().replace(/\s+/gu, ' '))
+            .filter(Boolean);
+        const sentences = paragraphs.flatMap(paragraph => sentenceSegmenter
+            ? Array.from(sentenceSegmenter.segment(paragraph), ({ segment }) => segment.trim())
+            : paragraph.match(/.+?(?:[。！？]+|[.!?]+["'”’»)]*(?=\s|$)|$)/gu).map(sentence => sentence.trim()));
+        const lyricLines = withLyricMeasurement(lyricHeightLimit(), fits =>
+            sentences.flatMap(sentence => splitLyricBlock(sentence, fits)).map(createLyricLine));
         lyricWrapper.append(...lyricLines);
-        const confessionTriggerTime = nextLyricTime + (lyricLines.length ? 1.5 : 0);
+        let confessionTriggerTime = scheduleLyricLines(lyricLines, 1);
 
         const btnPlayPause = document.getElementById('btn-play-pause');
         const btnNext = document.getElementById('btn-next');
@@ -441,6 +511,8 @@ function initializeGift(CONFIG) {
                 if (index > 0) revLine3.append(' ');
                 revLine3.appendChild(span);
             });
+            // A cached page may still mark the footer hidden or omit its ID.
+            document.getElementById('reveal-footer')?.removeAttribute('hidden');
             revLine3.classList.add('appear');
             if (finalWords.length) announce(finalWords.join(' '));
 
@@ -451,7 +523,7 @@ function initializeGift(CONFIG) {
 
             const ctaContainer = document.getElementById('cta-container');
             ctaContainer.classList.remove('hidden');
-            ctaContainer.classList.add('anim-fade-in');
+            revealOverlay.classList.add('responses-ready');
 
             const btnYes = document.getElementById('btn-yes');
             const btnTime = document.getElementById('btn-time');
@@ -490,10 +562,42 @@ function initializeGift(CONFIG) {
             lyricWrapper.style.transform = `translateY(${offset}px)`;
         }
 
+        function lyricElapsed() {
+            return previousPlaybackTime + audio.currentTime + silentElapsed();
+        }
+
+        function fitRemainingLyrics() {
+            if (isConfessionTriggered || !lyricWrapper.isConnected) return;
+            const heightLimit = lyricHeightLimit();
+            if (!heightLimit) return;
+            const firstPending = Math.max(0, currentLyricIndex);
+            const pending = lyricLines.slice(firstPending);
+            const oversized = new Set(pending.filter(line => line.offsetHeight > heightLimit));
+            if (oversized.size) {
+                let startTime = Number(pending[0].dataset.time);
+                const fitted = withLyricMeasurement(heightLimit, fits => pending.flatMap(line => {
+                    if (!oversized.has(line)) return [line];
+                    const parts = splitLyricBlock(line.textContent, fits).map(createLyricLine);
+                    if (parts.length <= 1) return [line];
+                    if (line === lyricLines[currentLyricIndex]) {
+                        // Give a split active block time to finish without replaying completed text.
+                        startTime = lyricElapsed();
+                        parts[0].classList.add('active');
+                        announce(parts[0].textContent);
+                    }
+                    line.replaceWith(...parts);
+                    return parts;
+                }));
+                lyricLines.splice(firstPending, pending.length, ...fitted);
+                confessionTriggerTime = scheduleLyricLines(fitted, startTime);
+            }
+            centerActiveLyric();
+        }
+
         function syncLyrics() {
             if (!isPlaying || isConfessionTriggered) return;
 
-            const elapsed = previousPlaybackTime + audio.currentTime + silentElapsed();
+            const elapsed = lyricElapsed();
             if (elapsed >= confessionTriggerTime) {
                 triggerConfessionSequence().catch(reportError);
                 return;
@@ -514,10 +618,10 @@ function initializeGift(CONFIG) {
             centerActiveLyric();
         }
 
-        const lyricObserver = new ResizeObserver(centerActiveLyric);
+        const lyricObserver = new ResizeObserver(fitRemainingLyrics);
         controller.signal.addEventListener('abort', () => lyricObserver.disconnect(), { once: true });
         lyricObserver.observe(canvasSection);
-        lyricObserver.observe(lyricWrapper);
+        document.fonts?.ready.then(fitRemainingLyrics);
 
         on(audio, 'durationchange', updatePlayer);
         on(audio, 'playing', () => {

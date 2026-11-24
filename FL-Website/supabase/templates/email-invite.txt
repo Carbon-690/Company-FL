@@ -1,0 +1,9 @@
+You’re invited
+
+Accept your invitation to create a Forever Link account.
+
+Accept invitation: {{ .ConfirmationURL }}
+
+If you weren’t expecting this invitation, you can ignore this email.
+
+Contact support: https://foreverlink.online/help#contact-support

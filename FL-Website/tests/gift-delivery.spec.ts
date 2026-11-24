@@ -5,12 +5,12 @@ import type { DeliveryResend } from '../app/lib/backend';
 
 const host='https://wbmymigalgpaictdhxhq.supabase.co';
 const id='11111111-1111-4111-8111-111111111111',jobId='22222222-2222-4222-8222-222222222222';
-test('manual request email renders its recipient chat button without overflow',async({page},info)=>{
+test('manual request email renders the purchaser chat button without overflow',async({page},info)=>{
   let html='';
   await sendNotification({RESEND_API_KEY:'fixture',FL_EMAIL_FROM:'Forever Link <gifts@example.invalid>'},async(_input,init)=>{html=JSON.parse(String(init?.body)).html;return Response.json({id:'fixture-mail'});},
-    {idempotency_key:'fixture-manual',delivery:{channel:'email',destination:'rudr137p@gmail.com',whatsapp_destination:'+919876543210',order_reference:'100001',purpose:'notification.gift_ready',gift_url:`https://gift.example/v2/#gift=${'a'.repeat(64)}`,message_template:{version:'manual-whatsapp-v1'},recipient_name:'Alex',sender_name:'Sam',gift_title:'Hold Me Close',delivery_revision:1}},async()=>{});
+    {idempotency_key:'fixture-manual',delivery:{channel:'email',destination:'mail-admin@foreverlink.online',whatsapp_destination:'+919876543210',order_reference:'100001',purpose:'notification.gift_ready',gift_url:`https://gift.example/v2/#gift=${'a'.repeat(64)}`,message_template:{version:'manual-whatsapp-v1'},recipient_name:'Alex',sender_name:'Sam',gift_title:'Hold Me Close',delivery_revision:1}},async()=>{});
   await page.setContent(html);
-  const button=page.getByRole('link',{name:'Open WhatsApp to deliver',exact:true});
+  const button=page.getByRole('link',{name:'Open WhatsApp draft',exact:true});
   await expect(button).toBeVisible();await expect(button).toHaveAttribute('href',/^https:\/\/wa.me\/919876543210\?text=/);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
   await page.screenshot({path:`/tmp/fl-manual-email-${info.project.name}.png`,fullPage:true});
@@ -85,15 +85,17 @@ test('authoritative daily rejection also blocks contact correction and resets at
   expect(x.calls.filter(c=>c.action==='orders.list').length).toBeGreaterThan(callsBefore);
   expect(x.calls.filter(c=>c.action==='delivery.update')).toHaveLength(1);expect(x.errors).toEqual([]);
 });
-test('manual WhatsApp remains pending until sent and never claims a provider delivery receipt',async({page})=>{
+test('customers see WhatsApp pending and sent statuses without internal delivery wording',async({page})=>{
   const x=await setup(page,false,true,true);await page.goto('/account#orders');await page.getByRole('button',{name:/^View order/}).click();
   await page.getByRole('button',{name:'View status',exact:true}).click();
   const delivery=page.getByRole('dialog',{name:'Delivery status',exact:true});
-  await expect(delivery).toContainText('Awaiting manual WhatsApp delivery');
-  await expect(delivery).toContainText('Our team sends WhatsApp gifts manually');
+  const whatsapp=delivery.getByRole('listitem').filter({hasText:'WhatsApp'});
+  await expect(whatsapp.getByText('Awaiting delivery',{exact:true})).toBeVisible();
+  await expect(delivery).not.toContainText(/manual|operator/i);
   await expect(delivery).not.toContainText('opt-in');
   x.markManualSent();await page.reload();await page.getByRole('button',{name:/^View order/}).click();await page.getByRole('button',{name:'View status',exact:true}).click();
-  await expect(delivery).toContainText('Sent manually');
+  await expect(whatsapp.getByText('Sent',{exact:true})).toBeVisible();
+  await expect(delivery).not.toContainText(/manual|operator|marked sent/i);
   await expect(delivery).not.toContainText('All selected channels delivered');
   await expect(delivery).not.toContainText('Status unavailable');expect(x.errors).toEqual([]);
 });
@@ -109,6 +111,62 @@ test('admin marks a manual WhatsApp request sent with one explicit action',async
   expect(x.calls.find(c=>c.action==='admin.delivery.mark_sent')?.payload).toEqual({job_id:jobId});
   await page.screenshot({path:`/tmp/fl-manual-whatsapp-${info.project.name}.png`,fullPage:true});
   expect(x.errors).toEqual([]);
+});
+
+test('Admin task rechecks the contact before opening a draft and records a separate confirmation', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const fixture = await setup(page, true, true, true);
+  const intents: string[] = [];
+  let stale = false;
+  let sent = false;
+  const draft = 'https://wa.me/919876543210?text=synthetic';
+  await context.route('https://wa.me/**', route => route.fulfill({ body: 'Synthetic WhatsApp landing' }));
+  await page.route(`${host}/functions/v1/foreverlink-api`, async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const command = route.request().postDataJSON();
+    if (command.action === 'admin.delivery.mark_sent') sent = true;
+    if (command.action !== 'admin.delivery.whatsapp_task') return route.fallback();
+    expect(command.payload.job_id).toEqual(jobId);
+    intents.push(command.payload.intent);
+    const headers = { 'access-control-allow-origin': '*' };
+    if (command.payload.intent === 'open') {
+      return stale
+        ? route.fulfill({ status: 409, headers, json: { error: { message: 'This WhatsApp request is no longer current.' } } })
+        : route.fulfill({ headers, json: { data: { draft_url: draft } } });
+    }
+    return route.fulfill({ headers, json: { data: {
+      order_reference: '100001', gift_title: 'Melody Secret', purchaser_first_name: 'Kabir',
+      whatsapp_destination: '+919876543210', delivery_revision: 3, status: sent ? 'sent' : 'ready',
+      manual_sent_at: sent ? '2026-11-24T10:00:00Z' : null, qr_caption: '*Your personalized QR card.*',
+    } } });
+  });
+  await page.goto(`/admin?deliveryJob=${jobId}#operations`);
+  const task = page.getByRole('region', { name: 'WhatsApp delivery' });
+  await expect(task).toContainText('Kabir');
+  await expect(task).toContainText('+919876543210');
+  await expect(task).toContainText('Contact revision');
+  await task.getByRole('button', { name: 'Copy QR caption' }).click();
+  await expect(task.getByRole('status')).toHaveText('QR caption copied.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('*Your personalized QR card.*');
+  expect([...new Set(intents)]).toEqual(['review']);
+
+  stale = true;
+  await task.getByRole('button', { name: 'Open WhatsApp draft' }).click();
+  await expect(task.getByRole('alert')).toContainText('no longer current');
+  await expect.poll(() => context.pages().length).toBe(1);
+  expect(fixture.calls.some(call => call.action === 'admin.delivery.mark_sent')).toBe(false);
+
+  stale = false;
+  await task.getByRole('button', { name: 'Refresh task' }).click();
+  const popup = page.waitForEvent('popup');
+  await task.getByRole('button', { name: 'Open WhatsApp draft' }).click();
+  await expect(await popup).toHaveURL(draft);
+  expect(fixture.calls.some(call => call.action === 'admin.delivery.mark_sent')).toBe(false);
+  await task.getByRole('button', { name: 'Mark as sent', exact: true }).click();
+  await expect(task).toContainText('Sent manually');
+  expect(fixture.calls.filter(call => call.action === 'admin.delivery.mark_sent')).toHaveLength(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  expect(fixture.errors).toEqual([]);
 });
 test('customer sees mixed channel outcomes and resends to existing contacts',async({page},info)=>{
   const x=await setup(page);await page.goto('/account#orders');
@@ -132,9 +190,12 @@ test('contact correction accepts a recipient contact and communicates an explici
   await page.getByRole('button',{name:'View status',exact:true}).click();
   const delivery=page.getByRole('dialog',{name:'Delivery status',exact:true});
   await delivery.getByLabel('Delivery email',{exact:true}).fill('another-recipient@example.invalid');
+  const whatsapp=delivery.getByLabel('Delivery WhatsApp number',{exact:true});
+  await expect(whatsapp).toHaveValue('9876543210');
+  await whatsapp.fill('98765 40123');
   await delivery.getByRole('button',{name:'Resend delivery',exact:true}).click();
   await expect(delivery).toContainText('Delivery queued for the listed contacts.');
-  expect(x.calls.find(c=>c.action==='delivery.update')?.payload.delivery.email).toBe('another-recipient@example.invalid');
+  expect(x.calls.find(c=>c.action==='delivery.update')?.payload.delivery).toEqual({email:'another-recipient@example.invalid',whatsapp:'+919876540123'});
   expect(x.errors).toEqual([]);
 });
 test('admin records verified opt-in evidence and reconciles an ambiguous provider submission',async({page})=>{

@@ -69,6 +69,15 @@ function projection(result:any,session:string,api:URL) {
     else {
       for(const name of ['first_meeting','first_date','proposal_date']){if(!calendarDate(p[name]))return bad();payload[name]=p[name];}
       payload.promise=text('promise',1000);payload.bucket_list=text('bucket_list',2000);
+      for(const name of ['first_meeting_note','first_date_note','proposal_note']) {
+        const note=text(name,240,false)?.trim();
+        if(note)payload[name]=note;
+      }
+      if(p.bucket_list_extra!==undefined) {
+        if(!Array.isArray(p.bucket_list_extra)||p.bucket_list_extra.length>2||
+           p.bucket_list_extra.some(item=>typeof item!=='string'||!item.trim()||[...item].length>2000))return bad();
+        payload.bucket_list_extra=p.bucket_list_extra;
+      }
     }
   }
   // Published v2 renderers expect this field when opening a recipient link.

@@ -103,7 +103,7 @@ test('private uploads get non-overwriting signed destinations only after databas
   const response=await x.request('uploads.prepare',{order_id:actor,filename:'photo.jpg',content_type:'image/jpeg',size_bytes:512});
   assert.equal(response.status,200); const json=await response.json(); assert.ok(json.data.upload.signed_url);
   assert.equal(x.calls.find(c=>c.url.includes('/object/upload/sign/'))?.body.upsert,undefined);
-  for(const p of [{content_type:'image/svg+xml',size_bytes:20},{content_type:'image/jpeg',size_bytes:50000000}]) assert.equal((await x.request('uploads.prepare',{order_id:actor,filename:'a',...p})).status,400);
+  for(const p of [{content_type:'image/svg+xml',size_bytes:20},{content_type:'image/jpeg',size_bytes:50000000},{content_type:'audio/mp4',size_bytes:512}]) assert.equal((await x.request('uploads.prepare',{order_id:actor,filename:'a',...p})).status,400);
 });
 test('workers require dedicated credentials; unsupported artifact jobs never succeed',async()=>{
   const x=setup({extra:{FL_WORKER_SECRET:'worker-test-secret'},rpc:body=>body.p_action==='jobs.claim'?{jobs:[{id:actor,kind:'artifact.fulfil',lease_token:actor}]}:body.p_action==='jobs.prepare'?{job:{id:actor,kind:'artifact.fulfil',lease_token:actor}}:{ok:true}});

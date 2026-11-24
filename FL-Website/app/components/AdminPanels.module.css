@@ -99,6 +99,8 @@
 .record .reference,
 .memberDetails .reference { margin-top: 5px; }
 .recordActions { margin-top: 15px; }
+.whatsappCaption { margin-top: 20px; border: 1px solid var(--panel-line); border-radius: 7px; padding: 14px; max-width: 560px; }
+.whatsappCaption > p:first-of-type { white-space: pre-wrap; overflow-wrap: anywhere; margin: 7px 0 12px; }
 .jobError { margin-top: 14px; border-left: 2px solid #cda5a7; padding: 3px 0 3px 13px; }
 .jobError > span { color: #944653; font-size: .64rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .jobError > p { margin-top: 3px; color: #74454a; font-size: .79rem; overflow-wrap: anywhere; white-space: pre-wrap; }

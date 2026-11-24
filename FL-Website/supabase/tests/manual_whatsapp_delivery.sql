@@ -28,9 +28,9 @@ begin
  perform pg_temp.assert_ok((select status='pending' from foreverlink_private.jobs where id=jid),'manual request does not wait for Cloud API opt-in');
  update foreverlink_private.jobs set status='running',lease_token=lease,lease_until=clock_timestamp()+interval '5 minutes',attempts=1 where id=jid;
  r:=public.fl_production('jobs.prepare',null,jsonb_build_object('job_id',jid,'lease_token',lease,'_message_template',jsonb_build_object('version','manual-whatsapp-v1')));
- perform pg_temp.assert_ok(r->'delivery'->>'channel'='email' and r->'delivery'->>'destination'='rudr137p@gmail.com' and r->'delivery'->>'whatsapp_destination'='+919876543210','request email targets fixed operator inbox and binds recipient phone');
+ perform pg_temp.assert_ok(r->'delivery'->>'channel'='email' and r->'delivery'->>'destination'='mail-admin@foreverlink.online' and r->'delivery'->>'whatsapp_destination'='+919876543210','request email targets fixed operator inbox and binds recipient phone');
  perform pg_temp.assert_ok(r->'delivery'->>'gift_url'=link and r->'delivery'->>'recipient_name'='Alex' and r->'delivery'->>'sender_name'='Sam' and nullif(r->'delivery'->>'gift_title','') is not null,'request contains released link and frozen gift details');
- perform pg_temp.assert_ok((select channel='email' and destination_snapshot->>'destination'='rudr137p@gmail.com' from foreverlink_private.delivery_attempts where job_id=jid),'actual transport records email');
+ perform pg_temp.assert_ok((select channel='email' and destination_snapshot->>'destination'='mail-admin@foreverlink.online' from foreverlink_private.delivery_attempts where job_id=jid),'actual transport records email');
  perform pg_temp.assert_ok(not exists(select 1 from foreverlink_private.jobs where order_id=oid and (payload::text||delivery_binding::text) like '%'||split_part(link,'#gift=',2)||'%'),'raw gift token stays out of queue');
  perform pg_temp.expect_domain(format('select public.fl_production(''admin.delivery.mark_sent'',%L,%L::jsonb)',buyer,jsonb_build_object('job_id',jid)::text),'purchaser cannot mark manual send');
  perform pg_temp.expect_domain(format('select public.fl_production(''admin.delivery.mark_sent'',%L,%L::jsonb)',admin_id,jsonb_build_object('job_id',jid)::text),'unaccepted request cannot be marked sent');

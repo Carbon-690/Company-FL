@@ -268,6 +268,10 @@ body {
   margin: 10px 0 6px;
 }
 
+#startBtn {
+  margin-block-start: 16px;
+}
+
 .overlay-sub {
   margin: 10px 0 24px;
   color: var(--muted);
@@ -388,12 +392,6 @@ body {
   background: linear-gradient(135deg, #ff2d87 0%, #a2166c 100%);
   border-color: rgba(255, 255, 255, 0.35);
   box-shadow: 0 10px 28px rgba(255, 45, 135, 0.38);
-}
-
-.btn.subtle {
-  font-weight: 500;
-  font-size: 0.8rem;
-  padding: 7px 14px;
 }
 
 /* Scene 1: Radial Ring + Progress Bar */
@@ -680,14 +678,6 @@ body {
   margin-top: 2px;
 }
 
-.controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 4px;
-}
-
 /* Scene 4: GPU-Safe Teddy Stage */
 .video-card {
   padding: 18px;
@@ -783,8 +773,30 @@ body {
   text-shadow: 0 5px 20px rgba(255, 45, 135, 0.4);
 }
 
-.replay-btn {
+.final-credit {
+  display: inline-block;
   margin-top: 10px;
+  padding: 8px 20px;
+  border: 1px solid rgba(243, 198, 143, 0.42);
+  border-radius: 999px;
+  background: rgba(36, 4, 34, 0.76);
+  color: var(--gold-accent);
+  font: italic 600 1.3rem/1.35 var(--font-serif);
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.final-credit:hover,
+.final-credit:focus-visible {
+  background-color: var(--bg-plum);
+  border-color: var(--gold-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.final-credit:focus-visible {
+  outline: 2px solid var(--gold-accent);
+  outline-offset: 3px;
 }
 
 /* Footer & Utilities */

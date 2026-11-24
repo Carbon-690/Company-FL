@@ -5,6 +5,7 @@ import { ArrowIcon, CloseIcon } from './icons';
 import { useAuth } from '../auth/AuthProvider';
 import { backendRequest, formatMoney, type OrderSummary } from '../lib/backend';
 import { useCatalog } from '../lib/useCatalog';
+import { normalizeWhatsAppNumber, whatsAppNumberError, whatsAppNumberForInput } from '../lib/whatsapp-number';
 import { SignInForm } from './SignInForm';
 import { PersonalizationEditor } from './PersonalizationEditor';
 import { OrderCheckout } from './OrderCheckout';
@@ -23,11 +24,12 @@ export function GiftPersonalizer({ title, giftId, onClose }: { title: string; gi
   const id = useId();
   const [email, setEmail] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const whatsappDestination = whatsappAvailable ? normalizeWhatsAppNumber(whatsapp) : null;
   const [order, setOrder] = useState<OrderSummary | null>(null);
   const [contentLocked, setContentLocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  useEffect(() => { setEmail(user?.email || ''); setWhatsapp(profile?.whatsapp_number || ''); }, [user?.id, profile?.whatsapp_number]);
+  useEffect(() => { setEmail(user?.email || ''); setWhatsapp(whatsAppNumberForInput(profile?.whatsapp_number)); }, [user?.id, profile?.whatsapp_number]);
   useEffect(() => {
     activeRef.current = true;
     const dialog = dialogRef.current;
@@ -56,8 +58,9 @@ export function GiftPersonalizer({ title, giftId, onClose }: { title: string; gi
     event.preventDefault(); if (!user || !product || busy || !freeAdmissionOpen) return;
     setBusy(true); setNotice('');
     try {
+      if (whatsappAvailable && whatsapp.trim() && !whatsappDestination) throw new Error(whatsAppNumberError);
       requestKey.current ??= crypto.randomUUID();
-      const result = await backendRequest<{ order: OrderSummary }>('orders.draft', { product_id: giftId, request_key: requestKey.current, delivery: { ...(email.trim() ? { email: email.trim() } : {}), ...(whatsappAvailable && whatsapp.trim() ? { whatsapp: whatsapp.trim() } : {}) } });
+      const result = await backendRequest<{ order: OrderSummary }>('orders.draft', { product_id: giftId, request_key: requestKey.current, delivery: { ...(email.trim() ? { email: email.trim() } : {}), ...(whatsappDestination ? { whatsapp: whatsappDestination } : {}) } });
       setOrder(result.order);
     } catch (failure) { setNotice(failure instanceof Error ? failure.message : 'Your draft could not be saved. Please try again.'); }
     finally { setBusy(false); }
@@ -70,13 +73,12 @@ export function GiftPersonalizer({ title, giftId, onClose }: { title: string; gi
       <p className={styles.intro}>{order ? 'Your words, your memories. All yours to give.' : 'A thoughtful gift starts with a little of you.'}</p>
       {order ? <>
         <PersonalizationEditor orderId={order.id} onLocked={() => setContentLocked(true)} />
-        <OrderCheckout order={order} locked={contentLocked || Boolean(order.personalization_locked_at)} delivery={{ email, whatsapp }} handOffSurface={handOffCheckout} />
+        <OrderCheckout order={order} locked={contentLocked || Boolean(order.personalization_locked_at)} delivery={{ email, whatsapp: whatsappDestination ?? undefined }} handOffSurface={handOffCheckout} />
         <footer className={styles.accountLink}><Link to="/account" onClick={closePersonalizer}>Continue from my account <span aria-hidden="true">↗</span></Link><span>{order.reference}</span></footer>
       </> : authLoading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : !user ? <div className={styles.signIn}><p>Sign in to keep your words and private files in one place.</p><SignInForm /></div> : <form className={styles.entryForm} onSubmit={createDraft}>
         <div className={styles.sectionHeading}><h3>Where should we send your gift?</h3><p>Enter your own contact or the recipient’s. We send the gift link to each contact you provide after release.</p></div>
         <label>Delivery email<input type="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} disabled={busy} placeholder="recipient@example.com" /></label>
-        {whatsappAvailable && <label>Delivery WhatsApp number <span>(optional)</span><input type="tel" maxLength={32} value={whatsapp} onChange={event => setWhatsapp(event.target.value)} placeholder="+91 98765 43210" disabled={busy} /></label>}
-        {whatsappAvailable && whatsapp.trim() && <p className={styles.note}>Our team sends WhatsApp gifts manually after preparation. You can follow delivery progress in your account.</p>}
+        {whatsappAvailable && <label>Delivery WhatsApp number <span>(optional)</span><input type="tel" maxLength={32} value={whatsapp} onChange={event => setWhatsapp(event.target.value)} placeholder="98765 43210" disabled={busy} /></label>}
         <div className={styles.startActions}>
           <p className={styles.price}>{product ? product.price_minor === 0 ? 'Free gift · 24 hours of hosting from release.' : <><strong>{formatMoney(product.price_minor, product.currency)}</strong><span>Hosting starts at release.</span></> : catalogError || <LoadingIndicator>Checking gift availability…</LoadingIndicator>}</p>
           <button type="submit" className={styles.primary} disabled={busy || !product || !freeAdmissionOpen || (!email.trim() && (!whatsappAvailable || !whatsapp.trim()))}>{busy ? <LoadingIndicator>Saving draft…</LoadingIndicator> : 'Start my personalization'}<ArrowIcon /></button>

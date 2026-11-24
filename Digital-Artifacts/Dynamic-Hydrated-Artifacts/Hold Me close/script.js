@@ -1,4 +1,4 @@
-import { adaptHoldGift, demoGift } from './editMe.js?v=public-demo';
+import { adaptHoldGift, demoGift } from './editMe.js?v=public-demo-2';
 import { loadRecipientGift } from './gift-loader.js?v=public-demo';
 
 function initializeGift(config) {

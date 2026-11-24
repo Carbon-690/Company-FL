@@ -1,0 +1,9 @@
+Reset your password
+
+Follow the link to choose a new password for your Forever Link account.
+
+Reset password: {{ .ConfirmationURL }}
+
+If you didn’t request a password reset, you can ignore this email.
+
+Contact support: https://foreverlink.online/help#contact-support

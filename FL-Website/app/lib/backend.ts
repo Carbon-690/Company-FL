@@ -38,9 +38,10 @@ export type OrderSummary = {
 export type PersonalizationData = {
   recipient?: string; sender?: string; message?: string; final_message?: string;
   photos?: string[]; videos?: string[]; music?: string | string[] | null; document?: string | null;
-  promises?: string[]; instagram?: string;
+  promises?: string[]; instagram?: string; use_existing_songs?: boolean;
   story?: string; dates?: string[];
   first_meeting?: string; first_date?: string; proposal_date?: string; promise?: string; bucket_list?: string;
+  first_meeting_note?: string; first_date_note?: string; proposal_note?: string; bucket_list_extra?: string[];
 };
 export type PrivateUpload = { id: string; filename: string; content_type: string; size_bytes: number; status: string };
 export type PersonalizationRecord = { template_key?: string; template_version?: number; personalization: { data: PersonalizationData; schema_version: number; locked_at: string | null; submitted_at: string | null }; uploads: PrivateUpload[] };

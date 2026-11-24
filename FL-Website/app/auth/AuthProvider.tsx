@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { Database } from '../lib/database.types';
 import { normalizeProfileInput, type Profile } from '../lib/profile';
+import { signInReturn } from './sign-in-return';
 
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_'));
 let clientPromise: Promise<SupabaseClient<Database>> | undefined;
@@ -111,11 +112,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = useCallback(async () => {
     const client = await getClient();
     try {
-      if (/^\/personalise\/[^/?#]+$/.test(window.location.pathname)) {
-        window.sessionStorage.setItem('foreverlink:auth-return', window.location.pathname);
-      } else if (window.location.pathname === '/custom' && window.location.hash === '#request') {
-        window.sessionStorage.setItem('foreverlink:auth-return', '/custom#request');
-      } else window.sessionStorage.removeItem('foreverlink:auth-return');
+      const { pathname, search, hash } = window.location;
+      const returnTo = signInReturn(pathname + search + hash);
+      if (returnTo) window.sessionStorage.setItem('foreverlink:auth-return', returnTo);
+      else window.sessionStorage.removeItem('foreverlink:auth-return');
     } catch { /* Sign-in can still proceed to the account when session storage is unavailable. */ }
     const { error: failure } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/auth/callback` } });
     if (failure) throw authFailure(failure, 'Google sign-in couldn’t start. Please try again.');

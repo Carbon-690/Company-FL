@@ -27,9 +27,11 @@
     "@react-router/node": "^7.9.5",
     "@react-router/serve": "^7.9.5",
     "@supabase/supabase-js": "^2.119.0",
+    "@wasm-audio-decoders/ogg-vorbis": "0.1.20",
     "gsap": "3.12.2",
     "isbot": "^5.1.31",
     "jspdf": "^4.2.1",
+    "ogg-opus-decoder": "1.7.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router": "^7.9.5"

@@ -62,9 +62,11 @@ test('Hold schema 2 saves the letter, optional finale and exactly three ordered 
   await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toHaveCount(0);
   await card.getByRole('button', { name: 'Edit details', exact: true }).click();
-  await expect(card.getByLabel('Your letter', { exact: true })).toHaveAttribute('maxlength', '10000');
-  await card.getByLabel('Final message (optional)', { exact: true }).fill('One more hug, whenever you need it.');
-  await expect(card.getByLabel('Final message (optional)', { exact: true })).toHaveAttribute('maxlength', '1000');
+  await expect(card.getByRole('heading', { level: 4 }).filter({ hasText: /Your names|Your photos|Your words|Finishing touches/ })).toHaveText(['Your names', 'Your photos', 'Your words', 'Finishing touches']);
+  await expect(card.getByLabel('Letter inside the envelope', { exact: true })).toHaveAttribute('maxlength', '3000');
+  const hugMessage = card.getByLabel('Message after the hug (optional)', { exact: true });
+  await hugMessage.fill('One more hug, whenever you need it.');
+  await expect(hugMessage).toHaveAttribute('maxlength', '1000');
   await expect(card.getByRole('group', { name: /^Photo [123]$/ })).toHaveCount(3);
   await expect(card.locator('input[type=file]')).toHaveCount(3);
   await expect(card.locator('input[type=file][accept*="video"]')).toHaveCount(0);
@@ -106,7 +108,7 @@ test('previous purchasers cannot access the current owner gift controls', async 
 
 test('schema 1 keeps its existing editor and broad private-file upload', async ({ page }) => {
   const { card } = await setup(page, { version: 1 });
-  await card.getByText('Edit personalization', { exact: true }).click();
+  await card.getByRole('button', { name: 'Edit details', exact: true }).click();
   await expect(card.getByLabel('Your message', { exact: true })).toBeVisible();
   await expect(card.getByLabel('Add a file', { exact: true })).toHaveAttribute('accept', /video\/mp4,application\/pdf/);
   await expect(card.getByLabel('Final message (optional)', { exact: true })).toHaveCount(0);

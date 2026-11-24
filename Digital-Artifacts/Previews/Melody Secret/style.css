@@ -463,11 +463,12 @@ body, html {
 }
 
 .lyric-mask {
+    --lyric-fade: 14%;
     position: absolute;
     inset: 0;
     overflow: hidden;
-    -webkit-mask-image: linear-gradient(to bottom, transparent, black 14% 86%, transparent);
-    mask-image: linear-gradient(to bottom, transparent, black 14% 86%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--lyric-fade) calc(100% - var(--lyric-fade)), transparent);
+    mask-image: linear-gradient(to bottom, transparent, black var(--lyric-fade) calc(100% - var(--lyric-fade)), transparent);
 }
 
 .lyric-wrapper {
