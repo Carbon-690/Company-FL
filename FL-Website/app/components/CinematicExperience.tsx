@@ -9,7 +9,7 @@ import styles from './CinematicExperience.module.css';
 
 export function CinematicExperience() {
   const experience = useRef<HTMLDivElement>(null);
-  const goToChapter = useCinematicScroll(experience);
+  useCinematicScroll(experience);
   useStackedTransition(experience);
 
   return <div ref={experience} className={styles.experience} data-cinematic-experience data-motion="static" suppressHydrationWarning>
@@ -34,6 +34,6 @@ export function CinematicExperience() {
         </div>
       </div>
     </div>
-    <RedThreadJourney onChapterChange={goToChapter} />
+    <RedThreadJourney />
   </div>;
 }

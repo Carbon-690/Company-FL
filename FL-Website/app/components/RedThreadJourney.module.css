@@ -84,7 +84,6 @@
 .sceneArt > img:not([src]) { display: none; }
 .sceneArt noscript { display: contents; }
 .chapterProgress { display: none; }
-.chapterNav { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 10px 12px; }
 /* Preserve the existing hero dissolve and five-chapter scroll timeline. */
 :global([data-motion='cinematic']) .surface { margin-top: calc(-1 * (var(--cinematic-hero-height) + var(--cinematic-intro-extra))); }
 :global([data-motion='cinematic']) .track { height: calc(var(--cinematic-hero-height) + var(--cinematic-intro-extra) + var(--cinematic-story-travel, 500svh) + 100svh); }
@@ -95,45 +94,6 @@
 :global([data-motion='cinematic']) .scene { position: absolute; inset: 0; height: 100svh; min-height: 100svh; overflow: hidden; opacity: 0; pointer-events: none; will-change: opacity, transform; }
 :global([data-motion='cinematic']) .scene[data-active='true'] { pointer-events: auto; }
 :global([data-motion='cinematic']) .sceneArt img { will-change: transform; }
-:global([data-motion='cinematic']) .chapterNav {
-  position: absolute;
-  z-index: 25;
-  bottom: 5.2svh;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: clamp(14px, 1.55vw, 27px);
-  max-width: calc(100% - 32px);
-  padding: 4px clamp(17px, 1.55vw, 28px);
-  border: 1px solid #ffffff38;
-  border-radius: 999px;
-  background: #fff8f3b8;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-.chapterNav a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: #aaa5a6;
-  font: 400 clamp(.75rem, .95vw, 1rem)/1 'Forever Link Interface', 'DM Sans', Arial, sans-serif;
-  cursor: pointer;
-  text-decoration: none;
-  transition: color 180ms ease;
-}
-.chapterNav a::before { content: ''; width: clamp(16px, 1.4vw, 24px); height: 5px; border-radius: 9px; background: #d5cbcd; }
-.chapterNav a[aria-current='true'] { color: var(--story-red); }
-.chapterNav a[aria-current='true']::before { width: clamp(23px, 1.9vw, 32px); background: var(--story-red); }
-.chapterNav a:hover { color: #a52545; }
-.chapterNav a:focus-visible { outline: 2px solid var(--story-red); outline-offset: 4px; }
 @media (min-width: 1800px) { .scene { padding-inline: max(6.65vw, calc((100vw - 1600px) / 2)); } }
 @media (min-width: 761px) {
   .scene[data-index='1'] .heading { font-size: clamp(2rem, 4.1vw, 4.5rem); }
@@ -157,8 +117,6 @@
   .sceneArt img { object-position: center; }
   .deliveryNote { gap: 9px; margin-top: 14px; font-size: .75rem; }
   .deliveryIcon { width: 24px; height: 24px; }
-  .chapterNav a { gap: 5px; font-size: .75rem; }
-  .chapterNav a::before { width: 13px; height: 4px; }
   :global([data-motion='static']) .scene { grid-template-rows: auto auto; min-height: auto; padding-block: 34px 44px; }
   :global([data-motion='static']) .sceneArt { height: 55vw; min-height: 200px; }
 }
@@ -169,7 +127,6 @@
   .description { font-size: .875rem; }
   .deliveryNote { margin-top: 12px; font-size: .6875rem; }
   .sceneArt { height: 65svh; }
-  :global([data-motion='cinematic']) .chapterNav { bottom: 3svh; }
 }
 @media (prefers-reduced-motion: reduce) {
   .surface { margin-top: 0 !important; }

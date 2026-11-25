@@ -192,30 +192,42 @@
   .features { bottom: 64px; padding-top: 16px; }
 }
 
-/* Retain the portrait tablet artwork and its quiet upper area. */
+/* Keep the tablet artwork in the layout so the feature rows follow its fade. */
 @media (min-width: 601px) and (max-width: 900px) {
-  .hero, .hero.cinematic { min-height: 1000px; height: auto; }
-  .artWrap { top: 0; aspect-ratio: 1122 / 1402; mask-image: linear-gradient(#000 85%, transparent); }
-  .hero::after { height: 25%; }
-  .content { padding: 40px 6% 250px; }
+  .hero, .hero.cinematic {
+    --hero-gutter: 6%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content 1fr auto;
+    min-height: 0;
+    height: auto;
+  }
+  .hero::after { display: none; }
+  .artWrap, .content { grid-area: 1 / 1; }
+  .artWrap {
+    position: static;
+    /* Leave room for the buttons above the figures on narrower tablets. */
+    margin-top: max(0px, calc(360px - 49vw));
+    aspect-ratio: 1122 / 1402;
+    mask-image: linear-gradient(transparent, #000 8% 85%, transparent);
+  }
+  .content { padding: 40px var(--hero-gutter) 0; }
   .title { font-size: clamp(3.625rem, 7.5vw, 4.875rem); margin-bottom: 20px; }
   .description { width: min(440px, 76%); font-size: 1rem; margin-bottom: 22px; }
   .buttons { width: min(100%, 550px); flex-direction: row; align-items: center; gap: 22px; }
   .primary { flex: none; width: 240px; min-height: 54px; padding: 14px 20px; font-size: .6875rem; }
   .secondary { flex: none; gap: 10px; font-size: .625rem; white-space: nowrap; }
   .playCircle { width: 44px; height: 44px; }
-  .features { left: 6%; right: 6%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 32px; bottom: 78px; }
-  .features::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    top: -56px;
-    bottom: -78px;
-    left: calc(-1 * var(--hero-gutter));
-    right: calc(-1 * var(--hero-gutter));
-    pointer-events: none;
-    background: linear-gradient(transparent, var(--hero-ivory) 56px);
+  .features {
+    position: relative;
+    inset: auto;
+    align-self: end;
+    width: calc(100% - 2 * var(--hero-gutter));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 32px;
+    margin: 0 auto 24px;
   }
+  .scroll { position: relative; inset: auto; margin: 0 auto 8px; transform: none; }
   .feature strong { font-size: .75rem; }
   .featureDetail { font-size: .875rem; }
 }

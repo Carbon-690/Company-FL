@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { SignInForm } from '../components/SignInForm';
+import { Icon } from '../components/personalisation/icons';
 import { backendRequest } from '../lib/backend';
 import { getWhatsAppSupportUrl } from '../config/support';
 import styles from './help.module.css';
@@ -36,7 +37,9 @@ const questions = [
   { id: 'report', category: 'technical', featured: false, question: 'How do I report a technical issue?', answer: 'Choose Submit an Issue below and describe what happened and what you expected. Include your device and browser, but leave out passwords, verification codes, or payment details. Sign in to review and submit your report securely.' },
 ];
 
-type Action = 'tracking' | 'contact' | 'issue' | 'chat';
+type Action = 'tracking' | 'contact' | 'issue';
+
+const supportUrl = getWhatsAppSupportUrl(import.meta.env.VITE_WHATSAPP_BUSINESS_NUMBER);
 
 function HelpIcon({ name, className = '' }: { name: string; className?: string }) {
   return <span aria-hidden="true" className={`${styles.icon} ${className}`} style={{ maskImage: `url('/assets/icons/phosphor/${name}-light.svg')` }} />;
@@ -51,8 +54,7 @@ function SupportDialog({ action, onClose }: { action: Action; onClose: () => voi
   const [sending, setSending] = useState(false);
   const [reference, setReference] = useState('');
   const [error, setError] = useState('');
-  const supportUrl = getWhatsAppSupportUrl(import.meta.env.VITE_WHATSAPP_BUSINESS_NUMBER);
-  const title = { tracking: 'Track your order', contact: 'Contact support', issue: 'Submit an issue', chat: 'Live chat' }[action];
+  const title = { tracking: 'Track your order', contact: 'Contact support', issue: 'Submit an issue' }[action];
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -87,9 +89,6 @@ function SupportDialog({ action, onClose }: { action: Action; onClose: () => voi
     {action === 'tracking' ? <>
       <p>Your account brings together saved orders, custom requests, and verified payments. For an unlinked older order, contact support with its reference.</p>
       <Link className={styles.primary} to="/account" onClick={onClose}>Open my orders</Link>
-    </> : action === 'chat' ? <>
-      <p>For a conversation, use the official WhatsApp contact when available. You can also submit a support request.</p>
-      <p className={styles.notice}>Live chat is not available yet.</p>
     </> : loading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : !user ? <>
       <p>Sign in to submit and keep a reference for your support request.</p><SignInForm />
     </> : reviewing ? <div role="status" className={styles.review}>
@@ -192,7 +191,11 @@ export default function Help() {
           </div>
           <div className={styles.contactBody}>
             <button type="button" className={styles.contactRow} onClick={() => setAction('contact')}><span className={styles.iconCircle}><HelpIcon name="envelope-simple" /></span><span><strong>Email Support</strong><span>Get help with your question.</span><em>Prepare a support request</em></span><HelpIcon name="arrow-right" className={styles.contactArrow} /></button>
-            <button type="button" className={styles.contactRow} onClick={() => setAction('chat')}><span className={styles.iconCircle}><HelpIcon name="chat-circle" /></span><span><strong>Live Chat</strong><span>A little help, when you need it.</span><em>View chat availability</em></span><HelpIcon name="arrow-right" className={styles.contactArrow} /></button>
+            {supportUrl && <a className={styles.contactRow} href={supportUrl} target="_blank" rel="noopener noreferrer">
+              <span className={styles.iconCircle}><Icon name="whatsapp" size={32} /></span>
+              <span><strong>WhatsApp Support</strong><span>Message our support team.</span><em>Open WhatsApp</em></span>
+              <HelpIcon name="arrow-right" className={styles.contactArrow} />
+            </a>}
             <div className={styles.contactRow}><span className={styles.iconCircle}><HelpIcon name="clock" /></span><span><strong>Response Time</strong><span>Support hours and response times<br className={styles.desktopBreak} /> will be shared when support opens.</span></span></div>
           </div>
         </section>

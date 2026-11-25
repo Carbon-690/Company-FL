@@ -13,7 +13,7 @@ test('touch homepage uses native chapters and skips the desktop transitions', as
   await expect(page.locator('html')).toHaveCSS('scroll-snap-type', 'none');
   await expect(page.locator('[data-spatial-spacer]')).toBeHidden();
   await expect(page.locator('[data-story-scene]').last()).toHaveCSS('position', 'relative');
-  await page.getByRole('link', { name: 'Go to chapter 5: Connection' }).click();
+  await page.goto('/#chapter-connection');
   await expect(page).toHaveURL(/#chapter-connection$/);
   await expect(page.locator('#chapter-connection h2')).toBeInViewport();
   expect(motionRequests).toEqual([]);

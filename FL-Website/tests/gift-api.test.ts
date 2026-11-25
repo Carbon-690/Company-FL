@@ -32,12 +32,31 @@ test('recipient open needs no customer login, hashes tokens and excludes private
   const inspect=x.calls.find(c=>c.action==='recipient.inspect')!;assert.match(inspect.payload._share_hash,/^[a-f0-9]{64}$/);assert.notEqual(inspect.payload._share_hash,token);
   assert.equal(x.calls.some(c=>JSON.stringify(c.payload).includes(`"token":"${token}"`)),false);
 });
+test('a short gift token opens without a PIN and reaches both RPCs in its original case',async()=>{
+  const shortToken='A7bC2d';
+  const x=setup();
+  const response=await x.post('open',{...open,token:shortToken});
+  assert.equal(response.status,200);
+  const payload=(await response.json()).data;
+  assert.match(payload.session,/^[a-f0-9]{64}$/);
+  assert.equal(payload.payload.recipient,data.payload.recipient);
+  assert.doesNotMatch(JSON.stringify(payload),/A7bC2d|_short_token/);
+  const calls=x.calls.filter(c=>c.action==='recipient.inspect'||c.action==='recipient.open');
+  assert.deepEqual(calls.map(c=>[c.action,c.payload._short_token,c.payload._share_hash]),[
+    ['recipient.inspect',shortToken,undefined],
+    ['recipient.open',shortToken,undefined],
+  ]);
+});
 test('PIN challenge returns no session/content and wrong PIN never opens a session',async()=>{
   const hash='pbkdf2-sha256$600000$'+'0'.repeat(32)+'$'+'0'.repeat(64);
-  const x=setup({'recipient.inspect':{pin_hash:hash,epoch:1}});
-  const missing=await x.post('open',open);assert.equal(missing.status,200);assert.deepEqual(await missing.json(),{data:{pin_required:true}});
-  const wrong=await x.post('open',{...open,pin:'1234'});assert.equal(wrong.status,401);assert.equal((await wrong.json()).error.code,'PIN_INVALID');
-  assert.equal(x.calls.some(c=>c.action==='recipient.open'),false);
+  for(const giftToken of [token,'A7bC2d']) {
+    const x=setup({'recipient.inspect':{pin_hash:hash,epoch:1}});
+    const missing=await x.post('open',{...open,token:giftToken});
+    assert.equal(missing.status,200);assert.deepEqual(await missing.json(),{data:{pin_required:true}});
+    const wrong=await x.post('open',{...open,token:giftToken,pin:'1234'});
+    assert.equal(wrong.status,401);assert.equal((await wrong.json()).error.code,'PIN_INVALID');
+    assert.equal(x.calls.some(c=>c.action==='recipient.open'),false);
+  }
 });
 test('valid salted PIN preserves its leading zero and forwards the concurrent epoch check to SQL',async()=>{
   const pin='0123';
@@ -49,12 +68,45 @@ test('valid salted PIN preserves its leading zero and forwards the concurrent ep
   const p=x.calls.find(c=>c.action==='recipient.open')!.payload;assert.equal(p._epoch,7);assert.equal(p._pin_hash,hash);assert.equal(p.pin,undefined);
 });
 test('durable limiter denial remains an error without opening recipient session',async()=>{
-  const x=setup({'recipient.inspect':{denied:true,reason:'rate_limited'}});const response=await x.post('open',open);assert.equal(response.status,429);assert.equal(x.calls.some(c=>c.action==='recipient.open'),false);
+  for(const giftToken of [token,'2AbcD7']) {
+    const x=setup({'recipient.inspect':{denied:true,reason:'rate_limited'}});
+    const response=await x.post('open',{...open,token:giftToken});
+    assert.equal(response.status,429);
+    assert.equal(x.calls.some(c=>c.action==='recipient.open'),false);
+  }
+});
+test('short-token lookups share a fallback bucket when the Cloudflare client address is missing',async()=>{
+  const x=setup({'recipient.inspect':{denied:true,reason:'unavailable'}});
+  const clientHeaders: Record<string,string>[]=[
+    {'x-forwarded-for':'192.0.2.1'},
+    {'x-forwarded-for':'192.0.2.2'},
+    {'x-forwarded-for':'192.0.2.1','cf-connecting-ip':'198.51.100.1'},
+  ];
+  for(const headers of clientHeaders) {
+    const request=new Request(`${api}/gift/open`,{method:'POST',
+      headers:{origin:'https://gift.example','content-type':'application/json',...headers},
+      body:JSON.stringify({...open,token:'A7bC2d'})});
+    assert.equal((await x.handler(request)).status,404);
+  }
+  const buckets=x.calls.filter(c=>c.action==='recipient.inspect').map(c=>c.payload._client_hash);
+  assert.equal(buckets.length,3);
+  assert.equal(buckets[0],buckets[1]);
+  assert.notEqual(buckets[0],buckets[2]);
 });
 test('invalid capability, unknown fields and malformed PINs are rejected before token lookup',async()=>{
   const x=setup();for(const p of [{...open,token:uid},{...open,token:'x'.repeat(64)},{...open,order_id:uid},{...open,template_key:'unsupported-template'}])assert.equal((await x.post('open',p,'https://shop.example')).status,400);
+  for(const token of ['ABC123','Abcde1','Abcd１２','Abé12D','Abc-12','Ab1cd2x','Ab1cd2\n'])assert.equal((await x.post('open',{...open,token},'https://shop.example')).status,400);
   for(const pin of [1234,'123','12345','123456',' 1234','123a',null])assert.equal((await x.post('open',{...open,pin},'https://shop.example')).status,400);
   assert.equal(x.calls.length,0);
+});
+test('short gift tokens cannot authorize a session refresh or a media request',async()=>{
+  const x=setup();
+  const shortToken='A7bC2d';
+  assert.equal((await x.post('session',{session:shortToken},'https://shop.example')).status,400);
+  const media=await x.handler(new Request(`${api}/gift/media/${uid}?session=${shortToken}`,{headers:{origin:'https://shop.example'}}));
+  assert.equal(media.status,400);
+  assert.equal(x.calls.length,0);
+  assert.equal(x.storageCalls(),0);
 });
 test('session refresh uses session hash and constructs only current authorized media URLs',async()=>{
   const x=setup();const response=await x.post('session',{session});assert.equal(response.status,200);const body=await response.json();assert.equal(body.data.session,session);

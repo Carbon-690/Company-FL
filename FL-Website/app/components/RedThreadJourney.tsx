@@ -4,7 +4,6 @@ import styles from './RedThreadJourney.module.css';
 
 type Chapter = {
   id: string;
-  label: string;
   title: ReactNode;
   description: ReactNode;
   image: string;
@@ -14,28 +13,24 @@ type Chapter = {
 const chapters: Chapter[] = [
   {
     id: 'feeling',
-    label: 'Feeling',
     title: <>Have something<br />{' '}<span className={styles.accentLine}>in <em>heart.</em></span></>,
     description: <>A thought, a memory, a simple<br />{' '}“I'm thinking of you.”<br />{' '}Every meaningful gift begins<br />{' '}with a feeling.</>,
     image: 'scene-01-feeling.webp',
   },
   {
     id: 'discovery',
-    label: 'Discovery',
     title: <>Discover the<br />{' '}<span className={styles.accentLine}>relevant <em>artefact.</em></span></>,
     description: 'Find a digital gift that feels right for your moment. Choose a starting point that speaks to you.',
     image: 'scene-02-discovery.webp',
   },
   {
     id: 'personalization',
-    label: 'Personalization',
     title: <>Personalize<br />{' '}<span className={styles.accentLine}>it for <em>you.</em></span></>,
     description: 'Make it personal with the words, photos or other elements supported by your chosen gift. Review your details before checkout.',
     image: 'scene-03-personalization.webp',
   },
   {
     id: 'delivery',
-    label: 'Delivery',
     title: <>Delivered<br />{' '}<span className={styles.accentLine}>to <em>you.</em></span></>,
     description: "Once your gift is prepared and delivered to you, share its unique link or QR code whenever you're ready.",
     image: 'scene-04-delivery-ready-v3.webp',
@@ -43,7 +38,6 @@ const chapters: Chapter[] = [
   },
   {
     id: 'connection',
-    label: 'Connection',
     title: <>Share the QR or link<br />{' '}<span className={styles.accentLine}>to your <em>loved one.</em></span></>,
     description: 'Send it when the moment feels right. Near or far, let your gift — and your feelings — find their way.',
     image: 'scene-05-connection.webp',
@@ -77,19 +71,13 @@ function StoryScene({ index }: { index: number }) {
   </li>;
 }
 
-export function RedThreadJourney({ onChapterChange }: { onChapterChange?: (index: number) => boolean }) {
+export function RedThreadJourney() {
   const section = useRef<HTMLElement>(null);
   useDeferredArtwork(section);
   return <section ref={section} id="discover" className={styles.surface} aria-label="The Red Thread Journey">
     <div className={styles.track} data-story-track>
       <span className={styles.storyStart} data-story-start aria-hidden="true" />
       <div className={styles.stage} data-story-stage>
-        <nav className={styles.chapterNav} aria-label="Story chapters">
-          {chapters.map((chapter, index) => <a key={chapter.id} href={`#chapter-${chapter.id}`} data-chapter-control={index}
-            aria-label={`Go to chapter ${index + 1}: ${chapter.label}`} onClick={event => {
-              if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && onChapterChange?.(index)) event.preventDefault();
-            }}>{String(index + 1).padStart(2, '0')}</a>)}
-        </nav>
         <ol className={styles.chapters} role="list">
           {chapters.map((chapter, index) => <StoryScene key={chapter.id} index={index} />)}
         </ol>

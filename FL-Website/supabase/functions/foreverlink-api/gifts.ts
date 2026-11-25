@@ -1,4 +1,5 @@
 import { fail, object, validateGiftPin, type Payload } from './validation.ts';
+import { isGiftToken, isShortGiftToken } from './gift-token.ts';
 
 type Rpc=(action:string,actor:string|null,payload?:Payload)=>Promise<any>;
 type GiftDeps={rpc:Rpc;storageBase:string;serviceKey:string;fetcher:typeof fetch};
@@ -92,13 +93,17 @@ export function giftService({rpc,storageBase,serviceKey,fetcher}:GiftDeps) {
       if(request.method!=='POST')fail(405,'METHOD_NOT_ALLOWED','Use POST for this gift request.');
       let session:string,result:any,requestedTemplate:string|undefined;
       if(path.endsWith('/open')) {
-        const p=await body(request,['token','pin','template_key','template_version']);const token=capability(p.token);
+        const p=await body(request,['token','pin','template_key','template_version']);
+        const token=isGiftToken(p.token)?p.token:fail(400,'INVALID_REQUEST','A complete gift capability is required.');
         if(!supportedGiftTemplate(p.template_key,p.template_version))fail(400,'INVALID_REQUEST','This gift template version is unsupported.');
         if(p.pin!==undefined)validateGiftPin(p.pin);
         requestedTemplate=String(p.template_key);
-        const common={_share_hash:await giftHash(token),_template_key:p.template_key,_template_version:p.template_version};
-        // SQL also limits the artifact independently; IP headers are not sole authority.
-        const client=request.headers.get('cf-connecting-ip')||request.headers.get('x-forwarded-for')?.split(',')[0]||'unavailable';
+        const shortToken=isShortGiftToken(token);
+        const share=shortToken?{_short_token:token}:{_share_hash:await giftHash(token)};
+        const common={...share,_template_key:p.template_key,_template_version:p.template_version};
+        // Short lookups without a Cloudflare client address spend a shared fallback budget.
+        const forwardedClient=shortToken?null:request.headers.get('x-forwarded-for')?.split(',')[0];
+        const client=request.headers.get('cf-connecting-ip')||forwardedClient||'unavailable';
         const inspected=authorized(await rpc('recipient.inspect',null,{...common,_client_hash:await giftHash(client)}));
         if(inspected.pin_hash&&p.pin===undefined)return Response.json({data:{pin_required:true}},{headers});
         if(inspected.pin_hash)await verifyPin(p.pin as string,inspected.pin_hash);

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { setupBackendBoundary } from './helpers/backend-fixtures';
 import { musicTone, musicWithLargeTag, startsWithMp3Frame } from './helpers/music-fixtures';
 import type { JourneySession } from '../app/components/personalisation/draft-store';
-import type { OrderSummary } from '../app/lib/backend';
+import type { CouponCheckoutStatus, CouponQuote, OrderSummary } from '../app/lib/backend';
 import { tinyPng } from './helpers/photo-fixtures';
 
 const api = 'https://wbmymigalgpaictdhxhq.supabase.co/functions/v1/foreverlink-api';
@@ -33,15 +33,18 @@ const runtimeErrors = new WeakMap<Page, string[]>();
 test.beforeEach(async ({page}) => { const errors: string[] = []; runtimeErrors.set(page,errors); page.on('pageerror', error => errors.push(error.message)); });
 test.afterEach(async ({page}) => { expect(runtimeErrors.get(page)).toEqual([]); });
 
-async function setup(page: Page, { free = false, signedIn = false, pending = false, template = 'melody-secret', verifyResponseLost = false, dismissFirst = false, whatsappAvailable = true, allowEmailCode = false, paymentMode = 'live' }: { free?: boolean; signedIn?: boolean; pending?: boolean; template?: Template; verifyResponseLost?: boolean; dismissFirst?: boolean; whatsappAvailable?: boolean; allowEmailCode?: boolean; paymentMode?: 'live' | 'test' } = {}) {
+async function setup(page: Page, { free = false, signedIn = false, pending = false, template = 'melody-secret', verifyResponseLost = false, dismissFirst = false, whatsappAvailable = true, allowEmailCode = false, paymentMode = 'live', couponsEnabled = false, couponQuote, couponStartError }: { free?: boolean; signedIn?: boolean; pending?: boolean; template?: Template; verifyResponseLost?: boolean; dismissFirst?: boolean; whatsappAvailable?: boolean; allowEmailCode?: boolean; paymentMode?: 'live' | 'test'; couponsEnabled?: boolean; couponQuote?: CouponQuote; couponStartError?: string } = {}) {
   await page.context().route('https://**', route => route.abort('blockedbyclient'));
   await setupBackendBoundary(page, { signedIn, allowEmailCode });
   const commands: { action: string; payload: Record<string, any>; guest?: string; authorization?: string }[] = [];
   const constellation = template === 'constellation-love';
   const meta = constellation ? { id: 'gift_constellation_love', title: 'Constellation Love' } : templates[template];
   const product = { id: meta.id, slug: template, title: meta.title, kind: free ? 'free' : 'paid', price_minor: free ? 0 : 6900, currency: 'INR', published: true, template_key: constellation ? 'night-sky-love' : template, template_version: 2, hosting_months: 9, image_url: '/assets/store/gift-2-ivory-v2.webp' };
+  const otherTemplate = template === 'melody-secret' ? 'hold-me-close' : 'melody-secret';
+  const otherProduct = { ...product, id: templates[otherTemplate].id, slug: otherTemplate, title: templates[otherTemplate].title, template_key: otherTemplate };
   const order: OrderSummary = { id: orderId, reference: 'FL-O-JOURNEY', product_id: product.id, product_title: product.title, kind: product.kind, source: 'standard', template_key: product.template_key, template_version: 2, role: signedIn ? 'purchaser_owner' : 'guest', status: 'ACCEPTED', fulfilment_status: 'draft', payment_mode: paymentMode, amount_minor: product.price_minor, currency: 'INR', created_at: now, paid_at: null, ready_at: null, delivered_at: null, expires_at: null, released_at: null, personalization_locked_at: null, delivery: {} };
   let data = {}, payment: any = null;
+  let couponStatus: CouponCheckoutStatus = { state: 'none' };
   const uploads: { id: string; filename: string; content_type: string; size_bytes: number; status: string }[] = [];
   const uploadedFiles: { type: string; bytes: Buffer }[] = [];
   await page.route('https://upload.journey.test/**', route => {
@@ -57,13 +60,27 @@ async function setup(page: Page, { free = false, signedIn = false, pending = fal
     commands.push({ ...command, guest: headers['x-fl-guest-token'], authorization: headers.authorization });
     const json = (value: unknown) => route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ data: value }) });
     const record = () => ({ personalization: { data, schema_version: 2, locked_at: order.personalization_locked_at, submitted_at: order.personalization_locked_at }, uploads, template_key: product.template_key, template_version: 2 });
-    if (command.action === 'catalog.list') return json({ products: [product], capabilities: { payments_enabled: true, payments_mode: paymentMode, guest_checkout_enabled: true, free_claims_enabled: true, artifacts_enabled: true, delivery_channels: { email: true, whatsapp: whatsappAvailable } } });
+    if (command.action === 'catalog.list') return json({ products: [product, otherProduct], capabilities: { payments_enabled: true, payments_mode: paymentMode, guest_checkout_enabled: true, free_claims_enabled: true, artifacts_enabled: true, coupons_enabled: couponsEnabled, delivery_channels: { email: true, whatsapp: whatsappAvailable } } });
     if (command.action === 'reviews.list') return json({ reviews: [], total: 0, average: null });
     if (command.action === 'uploads.prepare') { const upload = { id: `1a2463c7-2134-4bfa-b479-${String(uploads.length + 1).padStart(12,'0')}`, filename: command.payload.filename, content_type: command.payload.content_type, size_bytes: command.payload.size_bytes, status: 'reserved' }; uploads.push(upload); return json({ upload: { ...upload, signed_url: `https://upload.journey.test/${upload.id}` } }); }
     if (command.action === 'uploads.complete') { const upload = uploads.find(item => item.id === command.payload.upload_id); if (upload) upload.status = 'ready'; return json({ready:true}); }
     if (command.action === 'uploads.read') return json({signed_url:`https://upload.journey.test/${command.payload.upload_id}`});
     if (['checkout.create', 'orders.draft'].includes(command.action)) { order.delivery = command.payload.delivery; return json({ order, ...record() }); }
     if (command.action === 'checkout.resume') return json({ order, ...record(), payment });
+    if (command.action === 'coupons.status') return json(couponStatus);
+    if (command.action === 'coupons.quote' || command.action === 'coupons.start') {
+      const couponError = command.action === 'coupons.quote' ? command.payload.code.toUpperCase() !== couponQuote?.code && 'This coupon is unavailable.' : couponStartError;
+      if (couponError || !couponQuote) return route.fulfill({ status: 409, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ error: { message: couponError || 'This coupon is unavailable.' } }) });
+      if (command.action === 'coupons.quote') return json({ coupon: couponQuote });
+      order.coupon = couponQuote;
+      if (couponQuote.amount_minor === 0) {
+        order.coupon_confirmed_at = now;
+        order.coupon_state = 'confirmed';
+        return json(couponStatus = { state: 'confirmed', coupon: couponQuote });
+      }
+      order.coupon_state = 'open';
+      return json(couponStatus = { state: 'open', coupon: couponQuote, expires_at: '2099-01-01T00:00:00.000Z', checkout_url: 'https://rzp.io/r/fixture-gift' });
+    }
     if (command.action === 'personalizations.update') { data = command.payload.data; return json({ saved: true }); }
     if (command.action === 'personalizations.lock') { order.personalization_locked_at = now; order.fulfilment_status = 'submitted'; return json({ locked: true }); }
     if (command.action === 'checkout.delivery') { order.delivery = command.payload.delivery; return json({ saved: true, order }); }
@@ -87,14 +104,14 @@ async function setup(page: Page, { free = false, signedIn = false, pending = fal
   });
   await page.goto(`/personalise/${template}`);
   await expect(page.getByRole('heading', { name: template === 'hold-me-close' ? 'Personalise Hold Me Close' : 'Make it personal.', exact: true })).toBeVisible();
-  return { commands, order, product, uploadedFiles };
+  return { commands, order, product, uploadedFiles, setCouponStatus: (status: CouponCheckoutStatus) => { couponStatus = status; } };
 }
 
 async function openDeliveryStep(page: Page) {
   await page.getByLabel('Their name', { exact: true }).fill('Alex');
   await page.getByLabel('Proposal message', { exact: true }).fill('A song for every ordinary Tuesday together.');
   await page.getByRole('button', { name: 'Continue to delivery', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Add delivery address', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where should we send your gift link?', exact: true })).toBeVisible();
 }
 
 async function fillJourney(page: Page, bothChannels = false) {
@@ -108,7 +125,7 @@ async function fillJourney(page: Page, bothChannels = false) {
   await page.getByRole('button', { name: /Continue to (payment|confirmation)/ }).click();
 }
 
-const paymentConfirmed = (page: Page) => page.getByRole('heading', { name: 'Payment confirmed', level: 1, exact: true });
+const paymentConfirmed = (page: Page) => page.getByRole('heading', { name: /^A little joy (is on its way|has arrived|has been sent)\.$/, level: 1 });
 const giftProgress = (page: Page) => page.getByRole('list', { name: 'Gift progress' });
 
 async function expectPrivateDelivery(page: Page) {
@@ -117,7 +134,98 @@ async function expectPrivateDelivery(page: Page) {
   await expect(page.locator('a[href*="delivery-fixture.test"], a[href*="#manage="], img[src*="delivery-fixture.test"]')).toHaveCount(0);
 }
 
+const fullCoupon: CouponQuote = { code: 'GIFT100', discount_bps: 10000, original_amount_minor: 6900, discount_minor: 6900, amount_minor: 0, currency: 'INR' };
+
+test('a signed-in purchaser confirms a paid gift for ₹0 with its usual delivery and no receipt', async ({ page }) => {
+  const { commands } = await setup(page, { signedIn: true, couponsEnabled: true, couponQuote: fullCoupon });
+  await fillJourney(page, true);
+  await page.getByLabel('Coupon code').fill('gift100');
+  await page.getByRole('button', { name: 'Apply coupon' }).click();
+  await expect(page.getByText('Original price')).toBeVisible();
+  await expect(page.getByText('Discount (GIFT100)')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm gift for ₹0' }).click();
+  await expect(page.getByRole('heading', { name: 'Your gift is confirmed for ₹0.' })).toBeVisible();
+  await expect(giftProgress(page)).toContainText('Gift preparation');
+  await expect(giftProgress(page)).toContainText('buyer@example.com');
+  await expect(page.getByRole('button', { name: 'Download receipt' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play confirmation sound' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'View your order' }).click();
+  await expect(page.getByRole('heading', { name: 'Track your gift.' })).toBeVisible();
+  await expect(page.getByText('Order total')).toBeVisible();
+  expect(commands.find(({ action }) => action === 'coupons.quote')?.payload).toEqual({ code: 'gift100', product_id: 'xxx2' });
+  expect(commands.find(({ action }) => action === 'coupons.start')?.payload).toEqual({ code: 'GIFT100', order_id: orderId, original_amount_minor: 6900, amount_minor: 0 });
+  expect(commands.some(({ action }) => action === 'payments.begin' || action === 'gifts.prepare')).toBe(false);
+});
+
+test('invalid and changed coupons never turn into a full-price charge', async ({ page }) => {
+  const { commands } = await setup(page, { signedIn: true, couponsEnabled: true, couponQuote: fullCoupon, couponStartError: 'The coupon price changed. Apply your coupon again.' });
+  await fillJourney(page);
+  const field = page.getByLabel('Coupon code');
+  await field.fill('INVALID');
+  await page.getByRole('button', { name: 'Apply coupon' }).click();
+  await expect(page.getByText('This coupon is unavailable.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeDisabled();
+  await field.fill('GIFT100');
+  await page.getByRole('button', { name: 'Apply coupon' }).click();
+  await page.getByRole('button', { name: 'Confirm gift for ₹0' }).click();
+  await expect(page.getByText('The coupon price changed. Apply your coupon again.')).toBeVisible();
+  await page.getByRole('button', { name: 'Check coupon checkout status' }).click();
+  await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Remove coupon' }).click();
+  await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeEnabled();
+  expect(commands.some(({ action }) => action === 'payments.begin')).toBe(false);
+});
+
+test('guest coupon sign-in preserves their gift draft and leaves full-price checkout available', async ({ page }) => {
+  const { commands } = await setup(page, { couponsEnabled: true, allowEmailCode: true });
+  await fillJourney(page);
+  await expect(page.getByLabel('Coupon code')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign in to use a coupon' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in to use your coupon' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await page.getByLabel('Your email address').fill('buyer@example.com');
+  await page.getByRole('button', { name: 'Send sign-in code' }).click();
+  await page.getByLabel('Your email code').fill('123456');
+  await page.getByRole('button', { name: 'Verify and sign in' }).click();
+  await expect(page.getByLabel('Coupon code')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'One last little look.' })).toBeVisible();
+  await expect(page.getByText('buyer@example.com', { exact: true })).toBeVisible();
+  expect(commands.some(({ action }) => action.startsWith('coupons.'))).toBe(false);
+});
+
+test('a hosted coupon payment returns to its order and blocks another charge until the server confirms expiry', async ({ page }) => {
+  const quote = { ...fullCoupon, code: 'GIFT50', discount_bps: 5000, discount_minor: 3450, amount_minor: 3450 };
+  const { commands, setCouponStatus } = await setup(page, { signedIn: true, couponsEnabled: true, couponQuote: quote });
+  await page.route('https://rzp.io/r/fixture-gift', route => route.fulfill({ status: 302,
+    headers: { location: `http://127.0.0.1:5173/personalise/melody-secret?order=${orderId}#payment` } }));
+  await fillJourney(page);
+  await page.getByLabel('Coupon code').fill('GIFT50');
+  await page.getByRole('button', { name: 'Apply coupon' }).click();
+  await page.getByRole('button', { name: 'Pay ₹34.50 securely' }).click();
+  await expect(page).toHaveURL(new RegExp(`order=${orderId}#payment`));
+  await expect(page.getByRole('button', { name: 'Resume discounted payment' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toHaveCount(0);
+  setCouponStatus({ state: 'pending', coupon: quote });
+  await page.getByRole('button', { name: 'Check coupon checkout status' }).click();
+  await expect(page.getByText(/discounted checkout is awaiting confirmation/)).toBeVisible();
+  setCouponStatus({ state: 'expired', coupon: quote });
+  await page.getByRole('button', { name: 'Check coupon checkout status' }).click();
+  await expect(page.getByText(/discounted payment link expired/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeEnabled();
+  expect(commands.some(({ action }) => action === 'payments.begin')).toBe(false);
+});
+
 test('paid guests complete the three checkpoints using actual catalog totals and server-confirmed payment', async ({ page }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.matches('audio[src="/assets/sounds/payment-confirmed.mp3"]')) {
+        this.dataset.playAttempts = String(Number(this.dataset.playAttempts ?? 0) + 1);
+      }
+      return play.call(this);
+    };
+  });
   const { commands, order } = await setup(page, { allowEmailCode: true });
   await fillJourney(page, true);
   await expect(page.getByRole('heading', { name: 'One last little look.', exact: true })).toBeVisible();
@@ -135,12 +243,12 @@ test('paid guests complete the three checkpoints using actual catalog totals and
   expect(commands.findIndex(command => command.action === 'personalizations.lock')).toBeLessThan(commands.findIndex(command => command.action === 'payments.begin'));
   const timeline = giftProgress(page);
   await expect(timeline.getByRole('listitem')).toHaveCount(4);
-  await expect(timeline.locator('[aria-current="step"]')).toContainText('Preparing your gift');
-  await expect(page.getByRole('list', { name: 'Delivery contacts' })).toContainText('buyer@example.com');
-  await expect(page.getByRole('list', { name: 'Delivery contacts' })).toContainText(/98765\s*43210/);
-  await expect(page.getByText(/Gift link and QR code/)).toBeVisible();
+  await expect(timeline.locator('[aria-current="step"]')).toContainText('Gift preparation');
+  await expect(timeline.getByRole('listitem').filter({ hasText: 'Email delivery' })).toContainText('buyer@example.com');
+  await expect(timeline.getByRole('listitem').filter({ hasText: 'WhatsApp delivery' })).toContainText(/98765\s*43210/);
+  await expect(page.getByText(/gift link and QR code/)).toBeVisible();
   await expectPrivateDelivery(page);
-  const markers = await timeline.locator('.checkpoint-marker').evaluateAll(elements => elements.map(element => {
+  const markers = await timeline.locator('.gift-checkpoint-marker').evaluateAll(elements => elements.map(element => {
     const { x, y } = element.getBoundingClientRect();
     return { x, y };
   }));
@@ -148,21 +256,22 @@ test('paid guests complete the three checkpoints using actual catalog totals and
   expect(new Set(markers.map(marker => vertical ? marker.x : marker.y)).size).toBe(1);
   expect(new Set(markers.map(marker => vertical ? marker.y : marker.x)).size).toBe(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
-  const connector = await timeline.getByRole('listitem').first().evaluate(element => {
-    const style = getComputedStyle(element, '::after');
-    return { name: style.animationName, delay: style.animationDelay, duration: style.animationDuration };
-  });
-  expect(connector).toEqual({ name: 'reveal-progress-connector', delay: '1.5s', duration: '0.65s' });
-  const dot = timeline.locator('[aria-current="step"] .checkpoint-marker > span');
-  const pulse = await dot.evaluate(element => {
-    const style = getComputedStyle(element, '::after');
-    return { name: style.animationName, delay: style.animationDelay };
-  });
-  expect(pulse).toEqual({ name: 'checkpoint-ping', delay: '2.15s' });
-  const mark = page.locator('.success-mark');
-  expect(await mark.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('success-halo-breathe');
-  expect(await mark.locator('svg').evaluate(element => getComputedStyle(element).animationName)).toBe('none');
+  const marker = timeline.locator('[aria-current="step"] .gift-checkpoint-marker');
+  const glow = page.locator('.delivery-glow');
+  await expect(page.locator('.confirmation-mark')).toHaveCSS('animation-name', 'confirmation-mark');
+  await expect(page.locator('.success-sparks > span')).toHaveCount(6);
+  expect(await marker.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('delivery-activity-turn');
+  expect(await glow.evaluate(element => getComputedStyle(element, '::before').animationName)).toBe('delivery-glow-drift');
+  const audio = page.locator('audio[src="/assets/sounds/payment-confirmed.mp3"]');
+  await expect(audio).toHaveAttribute('data-play-attempts', '1');
+  await page.getByRole('button', { name: 'Play confirmation sound' }).click();
+  await expect(audio).toHaveAttribute('data-play-attempts', '2');
+  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(0);
   await page.screenshot({ path: `/tmp/personalisation-success-${test.info().project.name}.png`, fullPage: true, animations: 'disabled' });
+  await page.getByRole('button', { name: 'Pause motion' }).click();
+  await expect(page.getByRole('button', { name: 'Resume motion' })).toBeVisible();
+  expect(await glow.evaluate(element => getComputedStyle(element, '::before').animationPlayState)).toBe('paused');
+  expect(await marker.evaluate(element => getComputedStyle(element, '::after').animationPlayState)).toBe('paused');
   const receipt = await receiptDownload;
   expect(receipt.suggestedFilename()).toBe('FL-O-JOURNEY-receipt.pdf');
   expect((await readFile((await receipt.path())!)).subarray(0, 5).toString()).toBe('%PDF-');
@@ -175,9 +284,11 @@ test('paid guests complete the three checkpoints using actual catalog totals and
   });
   await page.reload();
   await expect(paymentConfirmed(page)).toBeVisible();
-  await expect(timeline.locator('[aria-current="step"]').filter({ hasText: 'Preparing your gift' })).toHaveCount(0);
+  await expect(timeline.locator('[aria-current="step"]')).toContainText('WhatsApp delivery');
   await expect(timeline.getByRole('listitem').filter({ hasText: 'Email delivery' })).toContainText('Delivered');
   await expect(timeline.getByRole('listitem').filter({ hasText: 'WhatsApp delivery' }).getByText('Awaiting delivery', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resume motion' })).toBeVisible();
+  await expect(audio).not.toHaveAttribute('data-play-attempts', /.+/);
   await expectPrivateDelivery(page);
   // A manual re-download still works after returning to the success page.
   const manualReceipt = page.waitForEvent('download');
@@ -185,7 +296,7 @@ test('paid guests complete the three checkpoints using actual catalog totals and
   expect((await manualReceipt).suggestedFilename()).toBe('FL-O-JOURNEY-receipt.pdf');
   expect(downloads).toHaveLength(2);
   await expect(page.getByText('Order details', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: vertical ? 'Log in to view your order' : 'View your order', exact: true }).click();
+  await page.getByRole('button', { name: 'View your order', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in to view your order', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Continue with email' }).click();
   await page.getByLabel('Your email address').fill('buyer@example.com');
@@ -241,6 +352,21 @@ test('drafts survive reload and validation keeps incomplete details at the corre
   await expect(page.getByRole('alert')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await page.screenshot({ path: `/tmp/personalisation-delivery-${test.info().project.name}.png`, fullPage: true, animations: 'disabled' });
+});
+
+test('Melody Secret explains who receives the gift link above the delivery options', async ({ page }) => {
+  await setup(page);
+  await openDeliveryStep(page);
+
+  const explanation = page.getByText('We’ll send it to you to share', { exact: true });
+  const methods = page.getByRole('group', { name: 'Delivery methods' });
+  await expect(explanation).toBeVisible();
+  await expect(methods.getByRole('checkbox', { name: /^Email/ })).toBeVisible();
+  await expect(methods.getByRole('checkbox', { name: /^WhatsApp/ })).toBeVisible();
+  const explanationBox = (await explanation.boundingBox())!;
+  const methodsBox = (await methods.boundingBox())!;
+  expect(explanationBox.y + explanationBox.height).toBeLessThan(methodsBox.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
 test('guests can choose WhatsApp delivery without adding email', async ({ page }) => {
@@ -409,7 +535,7 @@ test('real photos are staged, reordered and restored with their bytes while the 
   await page.getByLabel('Choose photo 3', { exact: true }).setInputFiles({ name: 'third-memory.png', mimeType: 'image/png', buffer: tinyPng(0,255,0) });
   await expect(page.locator('#journey-form').getByRole('status')).toHaveText('3 of 3 added');
   await continueToDelivery.click();
-  await expect(page.getByRole('heading', { name: 'Add delivery address' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where should we send your gift link?', exact: true })).toBeVisible();
 });
 
 test('gallery photos stay readable when the picker source metadata changes before preview', async ({ page }) => {
@@ -629,9 +755,9 @@ test('a signed-in free claim uploads five WebP photos and prepares the gift with
   await page.getByLabel('Your WhatsApp number').fill('+91 98765 43210');
   await page.getByRole('button', { name: 'Continue to confirmation', exact: true }).click();
   await page.getByRole('button', { name: 'Create my free gift', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Your free gift is confirmed.', level: 1 })).toBeVisible();
-  await expect(page.getByText(/Gift link only/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your free gift is on its way.', level: 1 })).toBeVisible();
   await expect(page.getByText(/QR code/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play confirmation sound' })).toHaveCount(0);
   await expect(giftProgress(page).getByRole('listitem').filter({ hasText: 'Email delivery' })).toContainText('Needs attention');
   await expect(giftProgress(page).getByRole('listitem').filter({ hasText: 'WhatsApp delivery' }).getByText('Sent', { exact: true })).toBeVisible();
   expect(commands.filter(command => command.action === 'orders.draft')).toHaveLength(1);
@@ -669,8 +795,9 @@ test('a captured test payment stays separate from live payment and delivery', as
   await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
   await expect(page.getByRole('heading', { name: 'Test payment confirmed.', level: 1 })).toBeVisible();
   await expect(page.getByText(/No (real )?money was charged/)).toBeVisible();
-  await expect(page.getByText('Delivery paused', { exact: true })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Delivery contacts' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Gift delivery is paused.' })).toBeVisible();
+  await expect(giftProgress(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play confirmation sound' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Download receipt', exact: true })).toBeVisible();
   expect((await download).suggestedFilename()).toBe('FL-O-JOURNEY-receipt.pdf');
   expect(commands.some(command => command.action === 'gifts.prepare')).toBe(false);
@@ -682,6 +809,7 @@ test('a captured test payment stays separate from live payment and delivery', as
 
 test('Constellation Love validates and submits an optional gift PIN separately from gift content', async ({ page }) => {
   const { commands } = await setup(page, { template: 'constellation-love', signedIn: true });
+  await expect(page.getByRole('combobox', { name: 'Switch gift form', exact: true })).toHaveCount(0);
   await page.getByLabel('Recipient’s name', { exact: true }).fill('Aditi');
   await page.getByLabel('Our Story', { exact: true }).fill('I still remember the walk home.');
   await page.getByLabel('Choose photo 1', { exact: true }).setInputFiles({
@@ -728,11 +856,12 @@ test('reduced motion keeps checkpoints functional with motion disabled', async (
   await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
   await expect(paymentConfirmed(page)).toBeVisible();
   const timeline = giftProgress(page);
-  const dot = timeline.locator('[aria-current="step"] .checkpoint-marker > span');
-  await expect(dot).toBeVisible();
-  expect(await dot.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('none');
-  expect(await timeline.getByRole('listitem').first().evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('none');
-  expect(await page.locator('.success-mark').evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('none');
+  const marker = timeline.locator('[aria-current="step"] .gift-checkpoint-marker');
+  await expect(marker).toBeVisible();
+  expect(await marker.evaluate(element => getComputedStyle(element, '::after').display)).toBe('none');
+  await expect(page.locator('.confirmation-mark')).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.delivery-glow')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Pause motion' })).toBeHidden();
 });
 
 test('a lost confirmation response recovers the captured order on reload without charging again', async ({ page }) => {

@@ -6,23 +6,28 @@ const now = '2026-11-07T10:00:00Z';
 const user = { id: '97b21306-6955-419e-93d5-779970e3810a', email: 'admin@example.com', email_confirmed_at: now, is_anonymous: false, aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: {}, created_at: now };
 const candidate = { user_id: '4daa7549-c2f5-4cef-8892-d348a10899b1', email: 'maya@example.com', username: 'maya_gifts', created_at: now };
 const sections = [
-  ['Overview', 'overview'], ['Gift Catalogue', 'catalogue'], ['Store Orders', 'orders'],
+  ['Overview', 'overview'], ['Gift Catalogue', 'catalogue'], ['Coupons', 'coupons'], ['Store Orders', 'orders'],
   ['Custom Orders', 'custom-orders'], ['Reviews', 'reviews'], ['Customers & Support', 'support'],
   ['Operations', 'operations'], ['Admin Access', 'access'],
 ] as const;
 type Command = { action: string; payload: Record<string, unknown> };
-type Boundary = { calls: Command[]; pageErrors: string[]; unsupported: string[] };
+type Boundary = { calls: Command[]; pageErrors: string[]; unsupported: string[]; allowCouponLists: () => void };
 const boundaries = new WeakMap<Page, Boundary>();
 
 /** Mock only external Auth, PostgREST and Edge API boundaries; keep the real admin UI. */
-async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreates = 0, failedRemovals = 0 } = {}) {
-  const result: Boundary = { calls: [], pageErrors: [], unsupported: [] };
+async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreates = 0, failedRemovals = 0, couponListsUnavailable = false, showCouponAttention = false } = {}) {
+  const result: Boundary = { calls: [], pageErrors: [], unsupported: [], allowCouponLists: () => { couponListsUnavailable = false; } };
   boundaries.set(page, result);
   page.on('pageerror', error => result.pageErrors.push(error.message));
   const products: BackendProduct[] = [
     { id: 'gift-valentine', title: 'Valentine Edition', slug: 'valentine-edition', kind: 'paid', price_minor: 6900, currency: 'INR', published: true, template_key: 'valentine-edition', tagline: 'A little world for your favourite person', head_description: 'A personal Valentine surprise.', sub_description: 'Photos, memories and a message to keep.', personalization_description: 'Add your favourite photos and a personal note.', template_version: 2, hosting_months: 6, categories: ['Love', 'Anniversary'], search_keywords: 'valentine love', feature_badges: [{ label: 'Personalised', icon: 'heart' }], detail_steps: [{ title: 'Make it yours', description: 'Add memories and a message.' }] },
     { id: 'gift-melody', title: 'Melody Secret', slug: 'melody-secret', kind: 'paid', price_minor: 9900, currency: 'INR', published: false, template_key: 'melody-secret', template_version: 2, hosting_months: 12, categories: ['Music'] },
   ];
+  const coupons: Array<{
+    id: string; code: string; product_id: string | null; discount_bps: number; redemption_limit: number;
+    active: boolean; completed: number; pending: number; available: number; needs_attention: number;
+  }> = showCouponAttention ? [{ id: 'coupon-late', code: 'LATE10', product_id: null, discount_bps: 1000, redemption_limit: 5, active: true, completed: 1, pending: 2, available: 2, needs_attention: 1 }] : [];
+  const couponAttention = showCouponAttention ? [{ code: 'LATE10', order_reference: 'FL-O-AWAITING202', provider_payment_id: 'pay_late_example', detected_at: now }] : [];
   const order = (overrides: Partial<OrderSummary>): OrderSummary => ({ id: 'order-released', reference: 'FL-O-RELEASED101', product_id: products[0].id, product_title: products[0].title, kind: 'paid', status: 'RELEASED', fulfilment_status: 'released', amount_minor: 6900, currency: 'INR', created_at: now, paid_at: now, ready_at: now, released_at: now, delivered_at: null, expires_at: '2027-05-07T10:00:00Z', hosting_active: true, content_deleted_at: null, template_key: 'valentine-edition', template_version: 2, hosting_value: 6, hosting_unit: 'months', ...overrides });
   const orders = [
     order({}),
@@ -80,6 +85,22 @@ async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreat
     if (action === 'reviews.list') return data({ reviews: [] });
     if (!admin) return unsupported(`Unauthorized frontend call: ${action}`);
     if (action === 'admin.overview') return data({ products, orders, tickets, support_requests: support, jobs, payments, settings });
+    if (action === 'admin.coupons.list') {
+      if (couponListsUnavailable) return json({ error: { code: 'DOMAIN_ERROR', message: 'Coupon records could not be loaded.' } }, 503);
+      return data({ coupons, attention: couponAttention });
+    }
+    if (action === 'admin.coupons.create') {
+      const { code, product_id, discount_bps, redemption_limit } = payload;
+      if (typeof code !== 'string' || (product_id !== null && typeof product_id !== 'string') || typeof discount_bps !== 'number' || typeof redemption_limit !== 'number') return unsupported(`${action}: invalid coupon`);
+      coupons.push({ id: `coupon-${code}`, code, product_id, discount_bps, redemption_limit, active: true, completed: 0, pending: 0, available: redemption_limit, needs_attention: 0 });
+      return data({});
+    }
+    if (action === 'admin.coupons.set_active') {
+      const coupon = coupons.find(item => item.id === payload.coupon_id);
+      if (!coupon || typeof payload.active !== 'boolean') return unsupported(`${action}: invalid coupon`);
+      coupon.active = payload.active;
+      return data({});
+    }
     if (action === 'admin.catalog.media.pending') return data({ deletions: [] });
     if (action === 'admin.catalog.create') {
       if (failedCreates-- > 0) return json({ error: { code: 'DOMAIN_ERROR', message: 'This URL slug is already in use.' } }, 409);
@@ -142,6 +163,7 @@ async function sectionRecordsReady(page: Page, hash: typeof sections[number][1])
   const content = {
     overview: page.getByText('Catalogue products', { exact: true }),
     catalogue: page.getByRole('button', { name: 'Edit gift Valentine Edition', exact: true }),
+    coupons: page.getByRole('heading', { name: 'No coupons yet', exact: true }),
     orders: page.getByRole('button', { name: 'View order FL-O-RELEASED101', exact: true }),
     'custom-orders': page.getByRole('button', { name: 'View request FL-C-ANNIVERSARY101', exact: true }),
     reviews: page.getByText(/Ananya/),
@@ -166,11 +188,79 @@ test.afterEach(async ({ page }) => {
 
 test('customer access is denied before any privileged records or actions are requested', async ({ page }) => {
   const state = await boundary(page, { admin: false });
-  await page.goto('/admin#access');
+  await page.goto('/admin#coupons');
   await expect(page.getByRole('heading', { name: 'Admin access required' })).toBeVisible();
   await expect(nav(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Save product|Appoint administrator|Retry job/ })).toHaveCount(0);
   expect(state.calls.filter(call => call.action !== 'admin.status')).toEqual([]);
+});
+
+test('coupon scope, decimal percentage and count are saved and the coupon can be disabled and re-enabled', async ({ page }) => {
+  const state = await boundary(page);
+  await page.goto('/admin#coupons');
+  await expect(page.getByRole('heading', { name: 'No coupons yet', exact: true })).toBeVisible();
+
+  const scope = page.getByLabel('Applies to');
+  await expect(scope.getByRole('option')).toHaveText(['All eligible gifts', 'Valentine Edition']);
+  await scope.selectOption({ label: 'Valentine Edition' });
+  await page.getByLabel('Coupon code').fill('  love12  ');
+  await page.getByLabel('Discount percentage').fill('12.345');
+  await page.getByLabel('Redemption limit').fill('4');
+  await page.getByRole('button', { name: 'Create coupon', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('up to two decimal places');
+  expect(state.calls.some(call => call.action === 'admin.coupons.create')).toBe(false);
+
+  await page.getByLabel('Discount percentage').fill('12.35');
+  await page.getByLabel('Redemption limit').fill('4.5');
+  await page.getByRole('button', { name: 'Create coupon', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('positive whole number');
+  expect(state.calls.some(call => call.action === 'admin.coupons.create')).toBe(false);
+
+  await page.getByLabel('Redemption limit').fill('4');
+  await page.getByRole('button', { name: 'Create coupon', exact: true }).click();
+  const coupon = page.getByRole('article', { name: 'LOVE12', exact: true });
+  await expect(coupon).toContainText('12.35% off');
+  await expect(coupon).toContainText('Valentine Edition');
+  expect(state.calls.find(call => call.action === 'admin.coupons.create')?.payload).toEqual({ code: 'LOVE12', product_id: 'gift-valentine', discount_bps: 1235, redemption_limit: 4 });
+
+  await coupon.getByRole('button', { name: 'Disable LOVE12', exact: true }).click();
+  await expect(coupon).toContainText('Disabled');
+  await coupon.getByRole('button', { name: 'Enable LOVE12', exact: true }).click();
+  await expect(coupon).toContainText('Active');
+  expect(state.calls.filter(call => call.action === 'admin.coupons.set_active').map(call => call.payload)).toEqual([
+    { coupon_id: 'coupon-LOVE12', active: false },
+    { coupon_id: 'coupon-LOVE12', active: true },
+  ]);
+
+  await expect(scope).toHaveValue('');
+  await page.getByLabel('Coupon code').fill('all100');
+  await page.getByLabel('Discount percentage').fill('100');
+  await page.getByLabel('Redemption limit').fill('1');
+  await page.getByRole('button', { name: 'Create coupon', exact: true }).click();
+  await expect(page.getByRole('article', { name: 'ALL100', exact: true })).toContainText('All eligible gifts');
+  expect(state.calls.filter(call => call.action === 'admin.coupons.create').at(-1)?.payload).toEqual({ code: 'ALL100', product_id: null, discount_bps: 10000, redemption_limit: 1 });
+  await noDocumentOverflow(page);
+});
+
+test('coupon records recover from a load error and show late captures that need payment review', async ({ page }) => {
+  const state = await boundary(page, { couponListsUnavailable: true, showCouponAttention: true });
+  await page.goto('/admin#coupons');
+  await expect(page.getByRole('alert')).toContainText('Coupon records could not be loaded');
+  state.allowCouponLists();
+  await page.getByRole('button', { name: 'Refresh coupons', exact: true }).click();
+
+  const coupon = page.getByRole('article', { name: 'LATE10', exact: true });
+  await expect(coupon).toContainText('Completed1');
+  await expect(coupon).toContainText('Pending2');
+  await expect(coupon).toContainText('Available2');
+  await expect(coupon).toContainText('Limit5');
+  await expect(coupon).toContainText('1 needs attention');
+  const attention = page.getByRole('region', { name: 'Payments needing attention' });
+  await expect(attention).toContainText('pay_late_example');
+  await expect(attention).toContainText('LATE10');
+  await expect(attention).toContainText('FL-O-AWAITING202');
+  await attention.getByRole('button', { name: 'View order FL-O-AWAITING202', exact: true }).click();
+  await expect(page.getByRole('article', { name: 'FL-O-AWAITING202', exact: true })).toBeVisible();
 });
 
 test('sections have durable URLs, browser history and a contained mobile navigation strip', async ({ page }, info) => {

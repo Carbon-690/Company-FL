@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { backendRequest, formatMoney, statusLabel, type AccountRecords, type CustomTicket, type GiftPreparation, type OrderSummary, type PaymentSummary } from '../lib/backend';
 import { PersonalizationEditor } from './PersonalizationEditor';
-import { OrderCheckout } from './OrderCheckout';
+import { isCheckoutTemplate, OrderCheckout } from './OrderCheckout';
 import { GiftDelivery } from './GiftDelivery';
 import { OrderTransfer, RedeemTransfer } from './OrderTransfer';
 import { OrderSettingRow, OrderSettingsDialog } from './OrderSettingsDialog';
@@ -93,7 +93,7 @@ function GiftManagementControls({ order, locked, onChanged }: { order: OrderSumm
   const [pin, setPin] = useState(''), [notice, setNotice] = useState(''), [error, setError] = useState('');
   const validPin = isGiftPin(pin);
   const canManagePin = Boolean(order.released_at && (order.retention_until ? Date.parse(order.retention_until) > Date.now() : order.hosting_active));
-  const canPrepare = order.payment_mode !== 'test' && locked && Boolean(order.kind === 'free' || order.paid_at) && (!order.released_at || order.hosting_active && order.artifact_available !== true);
+  const canPrepare = order.payment_mode !== 'test' && locked && Boolean(order.kind === 'free' || order.paid_at || order.coupon_confirmed_at) && (!order.released_at || order.hosting_active && order.artifact_available !== true);
   async function command(action: 'prepare' | 'pin' | 'remove-pin') {
     if (pending) return;
     setPending(action); setError(''); setNotice('');
@@ -135,7 +135,7 @@ function AccountOrderCard({ order, payment, imageUrl, now, onChanged }: { order:
   const [personalisationLoaded, setPersonalisationLoaded] = useState(false), [transferring, setTransferring] = useState(false);
   const currentOwner = ['owner', 'purchaser_owner'].includes(order.role || '') && order.can_manage !== false;
   const [contentLocked, setContentLocked] = useState(Boolean(order.personalization_locked_at));
-  const integratedV2 = order.template_version === 2 && ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition', 'night-sky-love'].includes(order.template_key || '');
+  const integratedV2 = order.template_version === 2 && isCheckoutTemplate(order.template_key);
   const progress = order.fulfilment_status || order.status;
   const deliveryState = orderDeliveryState(order, now, payment?.status === 'captured');
   const closed = isClosedOrder(order);
@@ -158,7 +158,7 @@ function AccountOrderCard({ order, payment, imageUrl, now, onChanged }: { order:
         {imageUrl ? <img className={ui.summaryImage} src={imageUrl} width={80} height={80} alt="" /> : <span className={ui.summaryPlaceholder} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8.5a2.5 2.5 0 1 1 2.4-3.2L12 8Zm0 0h3.5a2.5 2.5 0 1 0-2.4-3.2L12 8Z" /></svg></span>}
         <div><h2>{order.product_title}</h2><p className={ui.reference}>Order reference: {order.reference}</p><p className={ui.reference}>Order placed: {displayDate(order.created_at) || 'Date unavailable'}</p></div>
       </div>
-      <div className={ui.summaryAmount}><span>{order.role === 'owner' ? 'Gift ownership' : order.paid_at || payment?.status === 'captured' ? payment?.provider_mode === 'test' ? 'Test payment' : 'Amount paid' : 'Order total'}</span><strong>{order.role === 'owner' && order.amount_minor == null ? 'Transferred gift' : order.kind === 'free' ? 'Free gift' : formatMoney(order.amount_minor, order.currency)}</strong></div>
+      <div className={ui.summaryAmount}><span>{order.role === 'owner' ? 'Gift ownership' : order.coupon_confirmed_at ? 'Confirmed order total' : order.paid_at || payment?.status === 'captured' ? payment?.provider_mode === 'test' ? 'Test payment' : 'Amount paid' : 'Order total'}</span><strong>{order.role === 'owner' && order.amount_minor == null ? 'Transferred gift' : order.kind === 'free' ? 'Free gift' : orderPrice(order)}</strong></div>
     </section>
     {!(canManageSettings && order.source !== 'custom') && <section className={ui.orderStatusPanel} aria-label="Order status"><h3>{deliveryState.label}</h3><p>{deliveryState.helper}</p>{order.content_deleted_at && <p>Gift content has been removed after its retention period. Your order reference remains for support.</p>}{!currentOwner && <p>Gift settings are available to the current owner.</p>}</section>}
     <OrderCheckout order={order} locked={locked} payment={payment} onChanged={onChanged} />
@@ -208,7 +208,8 @@ function displayDate(value?: string | null) {
 function orderPrice(order: OrderSummary) {
   if (order.kind === 'free') return 'Free';
   if (order.role === 'owner' && order.amount_minor == null) return 'Gift ownership';
-  return formatMoney(order.amount_minor, order.currency);
+  const discounted = order.coupon_confirmed_at || order.coupon_state === 'confirmed' || order.coupon_state === 'open' || order.coupon_state === 'pending' || order.coupon_state === 'needs_attention';
+  return formatMoney(discounted ? order.coupon?.amount_minor ?? order.amount_minor : order.amount_minor, order.currency);
 }
 
 function ticketHelper(ticket: CustomTicket) {
@@ -315,7 +316,7 @@ export function AccountOrders({ section = 'orders', onOrderViewChange }: { secti
   const selectedTicket = section === 'custom-requests' && selection?.section === 'custom-requests' ? data?.tickets.find(ticket => ticket.id === selection.id) : undefined;
   const presentation = (order: OrderSummary) => orderDeliveryState(order, now, data?.payments.some(payment => payment.order_id === order.id && payment.purpose === 'purchase' && payment.status === 'captured'));
   const orders = data?.orders.filter(order => {
-    if (!order.paid_at && /cancel/i.test(`${order.status} ${order.fulfilment_status || ''}`)) return false;
+    if (!order.paid_at && !order.coupon_confirmed_at && /cancel/i.test(`${order.status} ${order.fulfilment_status || ''}`)) return false;
     return filter === 'all' || presentation(order).stage === filter;
   }) || [];
   const deviceDrafts = localDrafts.filter(item => (!item.session.order || !data?.orders.some(order => order.id === item.session.order!.id)) && catalog?.products.some(product => product.slug === item.slug));
@@ -341,7 +342,12 @@ export function AccountOrders({ section = 'orders', onOrderViewChange }: { secti
           const state = presentation(order);
           const product = catalog?.products.find(product => product.id === order.product_id || (order.template_key && product.template_key === order.template_key));
           const saved = localDrafts.find(item => item.session.order?.id === order.id);
-          const canContinue = state.stage === 'draft' && ['owner', 'purchaser_owner'].includes(order.role || '') && order.can_manage !== false;
+          const couponReview = catalog?.capabilities.coupons_enabled === true && order.role === 'purchaser_owner'
+            && order.source === 'standard' && order.kind === 'paid' && order.template_version === 2 && isCheckoutTemplate(order.template_key)
+            && product?.published && product.template_version === 2
+            && (order.personalization_locked_at || order.fulfilment_status?.toLowerCase() === 'submitted')
+            && !data.payments.some(payment => payment.order_id === order.id && payment.purpose === 'purchase');
+          const canContinue = state.stage === 'draft' && !couponReview && ['owner', 'purchaser_owner'].includes(order.role || '') && order.can_manage !== false;
           return <article className={ui.orderRow} key={order.id}>
             <div className={ui.identity}>{product?.image_url && <img className={ui.thumbnail} src={product.image_url} alt="" loading="lazy" width={84} height={84} />}<div className={ui.productText}><h3>{order.product_title}</h3><p className={ui.reference}>Order reference: {order.reference}</p><p className={ui.price}>{orderPrice(order)}</p></div></div>
             <div className={ui.orderStatus}><span className={`${ui.statusDot} ${ui[state.tone]}`} aria-hidden="true" /><div><p className={ui.statusLabel}>{state.label}</p><p className={ui.statusHelper}>{state.helper}</p></div></div>

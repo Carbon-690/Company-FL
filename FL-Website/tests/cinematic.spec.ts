@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { selectStoryChapter } from './helpers/story-navigation';
+import { scrollToStoryChapter } from './helpers/story-navigation';
 
 async function scrollToPosition(page: Page, top: number) {
   // Inspect arbitrary animation frames independently of browser landing rules.
@@ -157,22 +157,16 @@ test('scrolling advances through every chapter and reverses without a blank stag
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
 
-test('chapter controls navigate and the completed story continues to the gift catalogue', async ({ page, isMobile }) => {
+test('a chapter deep link opens the pinned story and scrolling reaches the final chapter', async ({ page, isMobile }) => {
   test.skip(isMobile, 'This animation is a desktop enhancement.');
-  await page.goto('/#discover');
+  await page.goto('/#chapter-delivery');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
   const journey = page.getByRole('region', { name: 'The Red Thread Journey', exact: true });
   await expect(journey.locator('[data-story-stage]')).toBeInViewport();
-  const delivery = journey.locator('[data-chapter-control="3"]');
-  await selectStoryChapter(page, 3);
-  await expect(delivery).toHaveAttribute('aria-current', 'true');
-  await expect(journey.getByRole('heading', { name: 'Delivered to you.' })).toBeVisible();
+  await expect(journey.getByRole('heading', { name: 'Delivered to you.' })).toBeInViewport();
   await expect(journey.locator('[data-story-scene][data-active="true"] img')).toHaveAttribute('src', '/assets/story/scene-04-delivery-ready-v3.webp');
-  await selectStoryChapter(page, 4);
-  await expect(journey.getByRole('heading', { name: chapterTitles[4] })).toBeVisible();
-  await journey.getByRole('link', { name: /^explore gifts$/i }).click();
-  await expect(page).toHaveURL(/\/gifts$/);
-  await expect(page.getByRole('heading', { name: /a little gift.*a forever feeling/i })).toBeVisible();
+  await scrollToStoryChapter(page, 4);
+  await expect(journey.getByRole('heading', { name: chapterTitles[4] })).toBeInViewport();
 });
 
 test('reduced motion exposes all chapters and changing preference resets stale animation styles', async ({ page, isMobile }) => {

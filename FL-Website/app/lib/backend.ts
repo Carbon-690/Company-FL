@@ -20,6 +20,13 @@ export type DeliveryResend = {
   limit: number; used: number; remaining: number; timezone: string;
   reset_at: string; cooldown_until: string | null; available_at: string; server_now: string;
 };
+export type CouponQuote = {
+  code: string; discount_bps: number; original_amount_minor: number; discount_minor: number; amount_minor: number; currency: 'INR';
+};
+export type CouponCheckoutState = 'open' | 'pending' | 'expired' | 'confirmed' | 'needs_attention';
+export type CouponCheckoutStatus = {
+  state: CouponCheckoutState | 'none'; coupon?: CouponQuote; expires_at?: string; checkout_url?: string;
+};
 export type OrderSummary = {
   id: string; reference: string; product_id: string | null; product_title: string;
   kind: string; status: string; amount_minor: number | null; currency: string | null;
@@ -34,6 +41,8 @@ export type OrderSummary = {
   delivery?: { email?: string; whatsapp?: string };
   delivery_revision?: number; delivery_status?: DeliveryStatus[];
   delivery_resend?: DeliveryResend;
+  coupon?: CouponQuote | null; coupon_state?: CouponCheckoutState | null;
+  coupon_confirmed_at?: string | null; coupon_expires_at?: string | null;
 };
 export type PersonalizationData = {
   recipient?: string; sender?: string; message?: string; final_message?: string;
@@ -67,6 +76,7 @@ export type CustomTicket = {
 export type Catalog = { products: BackendProduct[]; capabilities: {
   payments_enabled: boolean; guest_checkout_enabled: boolean; free_claims_enabled: boolean; artifacts_enabled: boolean;
   payments_mode?: 'test' | 'live';
+  coupons_enabled?: boolean;
   delivery_channels?: { email: boolean; whatsapp: boolean };
 } };
 export type AccountRecords = { orders: OrderSummary[]; payments: PaymentSummary[]; tickets: CustomTicket[] };

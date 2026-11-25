@@ -3,6 +3,7 @@ import { storageService } from './storage.ts';
 import { NotificationError, isManualWhatsAppVersion, manualWhatsAppTaskResponse, notificationChannels, notificationTemplate, sendNotification } from './notifications.ts';
 import { notificationWebhook } from './notification-webhooks.ts';
 import { paymentService } from './payments.ts';
+import { couponPaymentService } from './coupon-payments.ts';
 import { giftService, supportedGiftTemplate } from './gifts.ts';
 type Env=Record<string,string|undefined>;
 type Deps={env:Env;fetch?:typeof fetch};
@@ -46,6 +47,15 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
   const payments=paymentService({env,rpc:(action,user,payload)=>rpc(action,user,payload,'fl_payment'),fetcher});
   const paymentReceipts=(mode:'test'|'live')=>paymentService({env:{...env,RAZORPAY_MODE:mode},rpc:(action,user,payload)=>rpc(action,user,payload,'fl_payment'),fetcher});
   const paymentsEnabled=payments.enabled&&(payments.mode!=='live'||notificationChannels(env).includes('email'));
+  const receiptProviders={live:paymentReceipts('live'),test:paymentReceipts('test')};
+  const couponMode=env.FL_COUPONS_TEST_MODE==='true'?'test':'live';
+  let couponOrigin='';
+  try {
+    const site=new URL(env.FL_PUBLIC_SITE_URL||'https://foreverlink.online');
+    if(site.protocol==='https:'&&!site.username&&!site.password&&origins.has(site.origin))couponOrigin=site.origin;
+  } catch { /* Keep coupon admission closed with an invalid return origin. */ }
+  const couponsEnabled=env.FL_COUPONS_ENABLED==='true'&&paymentsEnabled&&payments.mode===couponMode&&Boolean(couponOrigin);
+  const coupons=couponPaymentService({enabled:couponsEnabled,selected:couponMode,checkoutOrigin:couponOrigin,providers:receiptProviders,rpc:(action,user,payload)=>rpc(action,user,payload,'fl_coupon')});
   const storage=()=>storageService(base(),setting('SUPABASE_SERVICE_ROLE_KEY'),fetcher);
   async function releasedCoverSnapshot(user:string|null,p:Payload) {
     const pending=await rpc('admin.catalog.media.pending',user,{product_id:p.product_id},'fl_catalog_media');
@@ -68,6 +78,7 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
     // A receipt may arrive before provider acceptance was stored. Recovery is
     // independent of dispatch: a transient replay error must never resend mail.
     try {await rpc('notification.sweep',null,{},'fl_delivery');} catch { /* Next scheduled run retries the durable inbox. */ }
+    const couponSweep=coupons.sweep();
     const channels=notificationChannels(env);
     const claimed=await rpc('jobs.claim',null,{limit:5,_notification_channels:channels});const results=[];
     for(const job of claimed.jobs??[]) {
@@ -99,6 +110,7 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         await rpc('jobs.finish',null,{...lease,success:false,error:message.slice(0,240),_uncertain:error instanceof NotificationError?error.uncertain:dispatched});results.push({id:job.id,completed:false});
       }
     }
+    await couponSweep;
     return {processed:results.length,jobs:results};
   }
   return async(request:Request):Promise<Response>=>{
@@ -117,8 +129,8 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
       if(isGift)return await giftService({rpc:(a,u,p)=>rpc(a,u,p,'fl_gift'),storageBase:base(),serviceKey:setting('SUPABASE_SERVICE_ROLE_KEY'),fetcher})(request,path,headers);
       // The original endpoint remains Test Mode forever, including after the
       // checkout default changes. Live receipts have their own signing boundary.
-      if(path.endsWith('/webhooks/razorpay')||path.endsWith('/webhooks/razorpay/test'))return Response.json({data:await paymentReceipts('test').webhook(request)},{headers});
-      if(path.endsWith('/webhooks/razorpay/live'))return Response.json({data:await paymentReceipts('live').webhook(request)},{headers});
+      if(path.endsWith('/webhooks/razorpay')||path.endsWith('/webhooks/razorpay/test'))return Response.json({data:await receiptProviders.test.webhook(request,event=>coupons.receipt('test',event))},{headers});
+      if(path.endsWith('/webhooks/razorpay/live'))return Response.json({data:await receiptProviders.live.webhook(request,event=>coupons.receipt('live',event))},{headers});
       if(path.endsWith('/webhooks/resend')||path.endsWith('/webhooks/whatsapp')) {
         const receipt=await notificationWebhook(request,env,p=>rpc('notification.receipt',null,p,'fl_delivery'));
         if(receipt.challenge!==undefined)return new Response(receipt.challenge,{headers:{...headers,'content-type':'text/plain'}});
@@ -154,6 +166,10 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         if(action==='transfers.redeem'){p._code_hash=await sha256(String(p.code));delete p.code;}
         if(action.startsWith('payments.')) {
           result=action==='payments.begin'?await payments.begin(user,p):action==='payments.verify'?await payments.verify(user,p):await payments.status(user,p);
+        } else if(action.startsWith('coupons.')) {
+          result=action==='coupons.quote'?await coupons.quote(user,p):action==='coupons.start'?await coupons.start(user,p):await coupons.status(user,p);
+        } else if(action.startsWith('admin.coupons.')) {
+          result=await rpc(action,user,{...p,_mode:couponMode},'fl_coupon');
         } else if(action.startsWith('gifts.')) {
           result=await rpc(action,user,p,'fl_gift');
         } else if(action.startsWith('admin.catalog.media.')) {
@@ -213,7 +229,7 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         if(code)result={...result,code};
         if(action==='catalog.list') {
           const channels=notificationChannels(env);
-          result={...result,capabilities:{payments_enabled:paymentsEnabled,...(paymentsEnabled?{payments_mode:payments.mode}:{}),guest_checkout_enabled:paymentsEnabled&&result.capabilities?.guest_checkout_enabled===true,free_claims_enabled:result.capabilities?.free_claims_enabled===true&&channels.includes('email'),artifacts_enabled:result.capabilities?.artifacts_enabled===true,delivery_channels:{email:channels.includes('email'),whatsapp:channels.includes('whatsapp')}}};
+          result={...result,capabilities:{payments_enabled:paymentsEnabled,...(paymentsEnabled?{payments_mode:payments.mode}:{}),coupons_enabled:couponsEnabled,guest_checkout_enabled:paymentsEnabled&&result.capabilities?.guest_checkout_enabled===true,free_claims_enabled:result.capabilities?.free_claims_enabled===true&&channels.includes('email'),artifacts_enabled:result.capabilities?.artifacts_enabled===true,delivery_channels:{email:channels.includes('email'),whatsapp:channels.includes('whatsapp')}}};
         }
       }
       return Response.json({data:result},{headers});

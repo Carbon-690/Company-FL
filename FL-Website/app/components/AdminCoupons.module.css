@@ -1,0 +1,50 @@
+.formFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px 18px;
+  max-width: 640px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.formFields label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: .8rem;
+  font-weight: 600;
+}
+
+.formFields :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #d9ccc5;
+  border-radius: 5px;
+  background: #fffdfa;
+  color: var(--panel-ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.formFields button { justify-self: start; }
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 12px;
+  max-width: 640px;
+  margin-top: 12px !important;
+}
+
+.counts dt { color: var(--panel-muted); font-size: .76rem; }
+.counts dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 520px) {
+  .formFields { grid-template-columns: minmax(0, 1fr); }
+  .counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

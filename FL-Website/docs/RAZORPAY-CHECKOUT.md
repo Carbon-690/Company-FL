@@ -58,6 +58,14 @@ Key/account rotation also requires reconciling outstanding attempts; an order bo
 
 ## Checks and release boundaries
 
+### Coupon Payment Links
+
+Apply the coupon migration and deploy the Edge Function before admitting new coupon checkouts. In the isolated test environment, set `RAZORPAY_MODE=test`, `FL_COUPONS_TEST_MODE=true` and `FL_COUPONS_ENABLED=true` with the test merchant credentials. Put the test site's HTTPS origin in `FL_PUBLIC_SITE_URL` and `FL_ALLOWED_ORIGINS`. Test coupon inventory is separate from live inventory.
+
+Add `payment_link.paid`, `payment_link.partially_paid`, `payment_link.expired` and `payment_link.cancelled` to the relevant mode's existing Razorpay webhook. Check a captured discounted order (including an exact ₹1 total), a 30-minute expired link with no attempts, a pending payment at expiry, and recovery by refreshing through My Account. Check ₹0 fulfillment separately with the local SQL fixture. [Payment Link webhooks](https://razorpay.com/docs/webhooks/payment-links/)
+
+Keep `FL_COUPONS_ENABLED` off in production until those checks pass. After admission is enabled in live mode, the existing worker also reconciles outstanding links when admissions are paused. Expiry ends the checkout window. If Razorpay still shows an unresolved attempt, the slot remains held until reconciliation. Admin Coupons lists late captures requiring operator review.
+
 Relevant checks are `npm run test:backend`, `npm run typecheck`, `npm run typecheck:backend`, `npm run build`, the focused checkout/product/recipient Playwright files, and `supabase/tests/razorpay_pipeline.sql` in a rollback transaction. The SQL suite uses synthetic accounts inside its rollback and leaves no fixture users behind. Provider/browser fixtures establish behavior under controlled evidence, not real gateway acceptance.
 
 Website source/build, website publication, live database migration, Edge Function deployment, artifact publication/activation and real Razorpay acceptance are separate steps. See `NEXT-CHAT-HANDOFF.md` for the current verified state. Main website publication and live payment activation are not implied by a local build.

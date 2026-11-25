@@ -1,6 +1,7 @@
 import {createHash, createHmac, randomUUID} from 'node:crypto';
 import {chmod, lstat, mkdir, open, readFile, rename, rm} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
+import {giftTokenFromHash} from '../supabase/functions/foreverlink-api/gift-token.ts';
 
 const queues = new Map();
 const reply = (status,error) => Response.json({error},{status});
@@ -99,7 +100,8 @@ export async function createLocalTransport({stateDir,supabaseUrl,mailpitUrl,fetc
         message={id:randomUUID(),channel,idempotency_key:key,binding,body,
           provider_reference:null,destination:channel==='email'?body.to[0]:body.to,
           to:channel==='email'?body.to:[body.to],text,html:channel==='email'?(body.html??null):null,
-          gift_url:text.match(/https:\/\/[^\s<>"']+#gift=[a-f0-9]{64}(?![a-f0-9])/)?.[0]??null,
+          gift_url:text.match(/https:\/\/[^\s<>"']+#gift=[^\s<>"']+/g)
+            ?.find(link=>giftTokenFromHash(link.slice(link.indexOf('#gift='))))??null,
           created_at:new Date().toISOString(),accepted_at:null,status:'refused',
           simulated:channel==='whatsapp',label:channel==='email'?'Captured in local Mailpit':'SIMULATED WhatsApp — no message sent',
           phone_number_id:channel==='whatsapp'?url.pathname.split('/')[2]:null,receipt:null,receipt_at:null};

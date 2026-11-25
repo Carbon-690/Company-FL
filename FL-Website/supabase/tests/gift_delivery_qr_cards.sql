@@ -36,6 +36,7 @@ update foreverlink_private.template_releases
 set enabled=true, verified_at=now(),
  release_identity=case when release_identity='pending-publication' then 'qr-contract-local-fixture' else release_identity end
 where template_key in ('night-sky-love','melody-secret','valentine-edition') and template_version=2 and not enabled;
+update foreverlink_private.settings set short_gift_tokens_enabled=true where singleton;
 
 do $$
 declare
@@ -96,12 +97,13 @@ begin
    values(buyer,current_date,oid,3);
   end if;
 
-  token:=encode(extensions.gen_random_bytes(32),'hex');
+  token:=case when target.label in ('cosmic','vinyl') then foreverlink_private.issue_gift_share_token()
+    else encode(extensions.gen_random_bytes(32),'hex') end;
   link:=release.base_url||'#gift='||token;
   insert into foreverlink_private.artifacts(order_id,template_key,template_version,delivery_mode,template_release_identity,
    generated_at,released_at,share_token_hash,token_secret_id,private_payload,media_manifest)
   values(oid,target.template_key,2,'dynamic_template',release.release_identity,
-   release_time,release_time,encode(extensions.digest(token,'sha256'),'hex'),
+   release_time,release_time,foreverlink_private.gift_share_hash(token),
    vault.create_secret(token,'qr_contract_'||oid),'{"recipient":"QR Fixture"}','[]');
 
   lease:=gen_random_uuid();

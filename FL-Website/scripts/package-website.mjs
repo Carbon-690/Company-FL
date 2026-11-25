@@ -17,7 +17,7 @@ if (positional.length > 1 || positional.some(value => value.startsWith('--'))) t
 const output = resolve(positional[0] || '/tmp/foreverlink-website-pages');
 const zip = `${output}.zip`, manifest = `${output}.manifest.json`;
 const publicExtensions = new Set(['.data', '.xml', '.html', '.js', '.css', '.json', '.svg', '.ico', '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.mp4', '.webm', '.wasm']);
-const publishedProductDocuments = new Set();
+const publicFilesWithProtectedNames = new Set(['assets/store/email-covers/melody-secret.jpg']);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const run = (command, argv, options = {}) => new Promise((resolveRun, reject) => {
   const child = spawn(command, argv, { cwd: root, stdio: 'inherit', ...options });
@@ -38,7 +38,7 @@ async function collect(directory, prefix = '') {
     if (path === 'loading-preview.html') continue;
     if (entry.isSymbolicLink() || entry.name.startsWith('.') || /^(?:server|local-gifts|supabase|node_modules|app|scripts)$/i.test(entry.name)) throw new Error(`Non-public client entry: ${path}`);
     if (entry.isDirectory()) files.push(...await collect(join(directory, entry.name), `${path}/`));
-    else if (!entry.isFile() || (!publicExtensions.has(extname(entry.name).toLowerCase()) && !['LICENSE', '_headers', '_redirects'].includes(entry.name)) || (/(?:^|[._-])(?:config|secret|credentials)(?:[._-]|$)/i.test(entry.name) && !publishedProductDocuments.has(path))) throw new Error(`Unexpected public file: ${path}`);
+    else if (!entry.isFile() || (!publicExtensions.has(extname(entry.name).toLowerCase()) && !['LICENSE', '_headers', '_redirects'].includes(entry.name)) || (/(?:^|[._-])(?:config|secret|credentials)(?:[._-]|$)/i.test(entry.name) && !publicFilesWithProtectedNames.has(path))) throw new Error(`Unexpected public file: ${path}`);
     else files.push(path);
   }
   return files.sort();
@@ -58,7 +58,7 @@ if (!skipBuild) await run(process.execPath, [join(root, 'scripts/build-pages.mjs
 // word. Permit only generated HTML/data for exact published sitemap products.
 const sitemap = await readFile(join(client, 'sitemap.xml'), 'utf8');
 for (const match of sitemap.matchAll(/<loc>https:\/\/foreverlink\.online\/gifts\/([a-z0-9]+(?:-[a-z0-9]+)*)<\/loc>/g)) {
-  for (const extension of ['html', 'data']) publishedProductDocuments.add(`gifts/${match[1]}.${extension}`);
+  for (const extension of ['html', 'data']) publicFilesWithProtectedNames.add(`gifts/${match[1]}.${extension}`);
 }
 const files = await collect(client);
 const index = await readFile(join(client, 'index.html'), 'utf8');

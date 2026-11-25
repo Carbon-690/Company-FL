@@ -43,6 +43,8 @@ export const fields:Record<string,string[]>={
   'admin.reviews.list':[],'admin.reviews.feature':['review_id','is_featured'],'admin.operations':[],'admin.jobs.retry':['job_id'],
   'admin.settings.update':['busy_period','registered_free_enabled'],
   'payments.status':['order_id'],'payments.begin':['order_id','purpose'],'payments.verify':['order_id','purpose','razorpay_order_id','razorpay_payment_id','razorpay_signature'],
+  'coupons.quote':['code','product_id','order_id'], 'coupons.start':['code','order_id','original_amount_minor','amount_minor'], 'coupons.status':['order_id'],
+  'admin.coupons.list':[], 'admin.coupons.create':['code','product_id','discount_bps','redemption_limit'], 'admin.coupons.set_active':['coupon_id','active'],
 };
 export const publicActions=new Set(['catalog.list','reviews.list','reviews.featured','checkout.status']);
 // These actions still require either a verified account or an order capability.
@@ -73,6 +75,24 @@ export function normalize(action:string,input:Payload):Payload {
   const p={...input};
   if(action==='reviews.helpful'&&!p.review_id)fail(400,'INVALID_REQUEST','Choose a review.');
   for(const key of ['order_id','ticket_id','upload_id','review_id','user_id','job_id']) if(p[key]!==undefined&&!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(String(p[key]))) fail(400,'INVALID_REQUEST','A valid record identifier is required.');
+  if(['coupons.quote','coupons.start','admin.coupons.create'].includes(action)) {
+    const code=text(p.code,'Coupon code',40);
+    if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/.test(code))fail(400,'INVALID_REQUEST','Use letters, digits, hyphens or underscores for the coupon code.');
+    p.code=code.toUpperCase();
+  }
+  if(action==='coupons.quote') {
+    if((p.order_id===undefined)===(p.product_id===undefined)||p.order_id!==undefined&&typeof p.order_id!=='string')fail(400,'INVALID_REQUEST','Choose one product or saved order.');
+    if(p.product_id!==undefined)p.product_id=text(p.product_id,'Product',80);
+  }
+  if(['coupons.start','coupons.status'].includes(action)&&typeof p.order_id!=='string')fail(400,'INVALID_REQUEST','Choose a saved order.');
+  if(action==='coupons.start'&&(!Number.isSafeInteger(p.original_amount_minor)||!Number.isSafeInteger(p.amount_minor)
+    ||Number(p.original_amount_minor)<1||Number(p.amount_minor)<0||Number(p.amount_minor)>Number(p.original_amount_minor)))fail(400,'INVALID_REQUEST','Review the current coupon amount before continuing.');
+  if(action==='admin.coupons.create') {
+    p.product_id=p.product_id==null?null:text(p.product_id,'Product',80);
+    if(!Number.isInteger(p.discount_bps)||Number(p.discount_bps)<1||Number(p.discount_bps)>10000
+      ||!Number.isInteger(p.redemption_limit)||Number(p.redemption_limit)<1||Number(p.redemption_limit)>2147483647)fail(400,'INVALID_REQUEST','Enter a valid percentage and redemption limit.');
+  }
+  if(action==='admin.coupons.set_active'&&(typeof p.coupon_id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(p.coupon_id)||typeof p.active!=='boolean'))fail(400,'INVALID_REQUEST','Choose a coupon and an active status.');
   if(p.request_key!==undefined) { p.request_key=text(p.request_key,'Request key',128); if(String(p.request_key).length<8) fail(400,'INVALID_REQUEST','A valid request key is required.'); }
   if(p.delivery!==undefined) {
     const d=object(p.delivery); if(Object.keys(d).some(k=>!['email','whatsapp'].includes(k))) fail(400,'INVALID_REQUEST','Unexpected contact fields.');

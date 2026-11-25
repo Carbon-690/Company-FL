@@ -19,11 +19,13 @@ const providerPaymentId = /^pay_[A-Za-z0-9]{1,80}$/;
 const record = (value: unknown): Record<string, any> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : null;
 const providerInvalid = (): never => fail(502, 'PAYMENT_PROVIDER_MISMATCH', 'The payment provider response could not be confirmed.');
 const ledgerInvalid = (): never => fail(409, 'PAYMENT_STATE_MISMATCH', 'This payment does not match the current checkout. Start a fresh order when changing payment mode.');
-class ProviderFailure extends ApiError {
+export class ProviderFailure extends ApiError {
   ambiguous: boolean;
-  constructor(ambiguous: boolean) {
+  responseStatus?: number;
+  constructor(ambiguous: boolean, responseStatus?: number) {
     super(502, 'PAYMENT_PROVIDER_UNAVAILABLE', 'The payment provider could not be reached. Please check payment status before trying again.');
     this.ambiguous = ambiguous;
+    this.responseStatus = responseStatus;
   }
 }
 async function bytes(stream: ReadableStream<Uint8Array> | null, max = 262144): Promise<Uint8Array> {
@@ -106,7 +108,7 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
       });
       if (!response.ok) {
         await response.body?.cancel();
-        throw new ProviderFailure(![400, 401, 403, 404, 422].includes(response.status));
+        throw new ProviderFailure(![400, 401, 403, 404, 422].includes(response.status), response.status);
       }
       const raw = await bytes(response.body);
       const result = record(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)));
@@ -189,7 +191,7 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
     }
     return { payment, mode };
   }
-  async function webhook(request: Request): Promise<{ received: true; ignored?: true }> {
+  async function webhook(request: Request, afterVerification?: (event: Record<string, any>) => Promise<boolean>): Promise<{ received: true; ignored?: true }> {
     // Closing admission cannot discard captures from a checkout already opened.
     configured(true);
     if (request.method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', 'Use POST for payment receipts.');
@@ -201,6 +203,7 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
     if (event.account_id !== account) fail(401, 'INVALID_WEBHOOK_ACCOUNT', 'Payment receipt verification failed.');
     const id = request.headers.get('x-razorpay-event-id');
     if (!id || !/^[A-Za-z0-9_-]{1,200}$/.test(id)) fail(400, 'INVALID_PAYMENT_RECEIPT', 'A valid payment receipt identifier is required.');
+    if (afterVerification && await afterVerification(event)) return { received: true };
     if (!['payment.captured', 'payment.authorized', 'payment.failed', 'order.paid'].includes(event.event)) return { received: true, ignored: true };
     const paymentEntity = record(event.payload?.payment?.entity), orderEntity = record(event.payload?.order?.entity);
     const orderId = event.event === 'order.paid' ? orderEntity?.id : paymentEntity?.order_id;
@@ -234,5 +237,5 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
     await recordEvent(payment, facts, `webhook:${id}`);
     return { received: true };
   }
-  return { enabled, mode, begin, verify, status, webhook };
+  return { enabled, mode, credentialsReady, binding, provider, begin, verify, status, webhook };
 }

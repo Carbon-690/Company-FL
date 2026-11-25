@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { selectStoryChapter } from './helpers/story-navigation';
+import { scrollToStoryChapter } from './helpers/story-navigation';
 
 test('scrolling out of the hero reveals step 1 before advancing to step 2', async ({ page, isMobile }) => {
   test.skip(isMobile, 'This animation is a desktop enhancement.');
@@ -82,7 +82,7 @@ test('the final chapter exits without an extra snap acceleration', async ({ page
     top: element.getBoundingClientRect().top + window.scrollY,
     viewport: window.innerHeight,
   }));
-  await selectStoryChapter(page, 4);
+  await scrollToStoryChapter(page, 4);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(top + 4 * viewport, 0);
   await page.mouse.move(100, 150);
   await page.mouse.wheel(0, Math.round(viewport * .95));

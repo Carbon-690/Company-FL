@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { setupBackendBoundary } from './helpers/backend-fixtures';
+import type { CouponCheckoutStatus, CouponQuote, OrderSummary } from '../app/lib/backend';
 
 const api = 'https://wbmymigalgpaictdhxhq.supabase.co/functions/v1/foreverlink-api';
 const orderId = '9ec568f1-1971-4eba-8ae1-e1ea4b2501f8';
@@ -34,10 +35,18 @@ async function selectOrder(page: Page, reference = 'FL-O-CHECKOUT') {
   return card;
 }
 
-async function setup(page: Page, options: { flow?: Flow; locked?: boolean; initialPayment?: Payment; setupState?: string; scriptFailsOnce?: boolean; verifyFails?: boolean; enabled?: boolean; mode?: string; orderMode?: 'test' | 'live'; orders?: Record<string, unknown>[]; beginMode?: string; beginPaymentMode?: string; keyId?: string; statusMode?: string; verifyMode?: string; verifyPaymentMode?: string; markPaid?: boolean } = {}) {
+async function setup(page: Page, options: { flow?: Flow; locked?: boolean; initialPayment?: Payment; setupState?: string; scriptFailsOnce?: boolean; verifyFails?: boolean; enabled?: boolean; mode?: string; orderMode?: 'test' | 'live'; orders?: Record<string, unknown>[]; beginMode?: string; beginPaymentMode?: string; keyId?: string; statusMode?: string; verifyMode?: string; verifyPaymentMode?: string; markPaid?: boolean; couponStatus?: CouponCheckoutStatus; couponQuote?: CouponQuote } = {}) {
   await setupBackendBoundary(page, { signedIn: true });
   await page.addInitScript(flow => { (window as unknown as { checkoutFlow: Flow }).checkoutFlow = flow; }, options.flow || 'captured');
-  const order = { id: orderId, reference: 'FL-O-CHECKOUT', product_id: 'xxx2', product_title: 'Melody Secret', source: 'standard', template_key: 'melody-secret', template_version: 2, kind: 'paid', status: 'PAYMENT_PENDING', fulfilment_status: options.locked === false ? 'draft' : 'submitted', role: 'purchaser_owner', payment_mode: options.orderMode || 'test', amount_minor: 6900, currency: 'INR', hosting_value: 12, hosting_unit: 'months', delivery: { email: 'buyer@example.com' }, created_at: now, personalization_locked_at: options.locked === false ? null : now, paid_at: null as string | null, released_at: null, ready_at: null, delivered_at: null, expires_at: null };
+  const order: OrderSummary = { id: orderId, reference: 'FL-O-CHECKOUT', product_id: 'xxx2', product_title: 'Melody Secret', source: 'standard', template_key: 'melody-secret', template_version: 2, kind: 'paid', status: 'PAYMENT_PENDING', fulfilment_status: options.locked === false ? 'draft' : 'submitted', role: 'purchaser_owner', payment_mode: options.orderMode || 'test', amount_minor: 6900, currency: 'INR', hosting_value: 12, hosting_unit: 'months', delivery: { email: 'buyer@example.com' }, created_at: now, personalization_locked_at: options.locked === false ? null : now, paid_at: null, released_at: null, ready_at: null, delivered_at: null, expires_at: null };
+  let couponStatus: CouponCheckoutStatus;
+  const setCouponStatus = (next: CouponCheckoutStatus) => {
+    couponStatus = next;
+    order.coupon = next.coupon;
+    order.coupon_state = next.state === 'none' ? null : next.state;
+    order.coupon_expires_at = next.expires_at;
+  };
+  setCouponStatus(options.couponStatus ?? { state: 'none' });
   const responseMode = options.mode || 'test';
   let locked = options.locked !== false, payment: Payment | null = options.initialPayment || null, scriptRequests = 0;
   const commands: { action: string; payload: Record<string, unknown> }[] = [], errors: string[] = [];
@@ -47,8 +56,15 @@ async function setup(page: Page, options: { flow?: Flow; locked?: boolean; initi
     if (route.request().method() === 'OPTIONS') return route.fallback();
     const command = route.request().postDataJSON(); commands.push(command);
     const json = (data: unknown) => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify({ data }) });
-    if (command.action === 'catalog.list') return json({ products: [{ id: 'xxx2', slug: 'melody-secret', title: 'Melody Secret', kind: 'paid', price_minor: 6900, currency: 'INR', published: true, template_key: 'melody-secret', template_version: 2 }], capabilities: { payments_enabled: options.enabled ?? true, payments_mode: options.mode ?? 'test', guest_checkout_enabled: false, free_claims_enabled: false, artifacts_enabled: true } });
+    if (command.action === 'catalog.list') return json({ products: [{ id: 'xxx2', slug: 'melody-secret', title: 'Melody Secret', kind: 'paid', price_minor: 6900, currency: 'INR', published: true, template_key: 'melody-secret', template_version: 2 }], capabilities: { payments_enabled: options.enabled ?? true, payments_mode: options.mode ?? 'test', guest_checkout_enabled: false, free_claims_enabled: false, artifacts_enabled: true, coupons_enabled: Boolean(options.couponQuote) } });
     if (command.action === 'orders.list') return json({ orders: options.orders || [order], payments: payment ? [payment] : [], tickets: [] });
+    if (command.action === 'coupons.status') return json(couponStatus);
+    if (command.action === 'coupons.quote' && options.couponQuote) return json({ coupon: options.couponQuote });
+    if (command.action === 'coupons.start' && options.couponQuote?.amount_minor === 0) {
+      order.coupon_confirmed_at = now;
+      setCouponStatus({ state: 'confirmed', coupon: options.couponQuote });
+      return json(couponStatus);
+    }
     if (command.action === 'orders.draft') return json({ order });
     if (command.action === 'personalizations.get') return json({ template_key: 'melody-secret', template_version: 2, personalization: { data: { recipient: 'Alex', message: 'This is our song.' }, schema_version: 2, locked_at: locked ? now : null, submitted_at: locked ? now : null }, uploads: [] });
     if (command.action === 'personalizations.update') return json({ saved: true });
@@ -63,8 +79,36 @@ async function setup(page: Page, options: { flow?: Flow; locked?: boolean; initi
     return route.fallback();
   });
   const account = async () => { await page.goto('/account#orders'); return selectOrder(page); };
-  return { account, commands, errors, setPayment: (next: Payment) => { payment = next; }, scriptRequests: () => scriptRequests };
+  return { account, commands, errors, setPayment: (next: Payment) => { payment = next; }, setCouponStatus, scriptRequests: () => scriptRequests };
 }
+
+test('account recovers an existing discounted checkout even while new coupons are disabled', async ({ page }) => {
+  const coupon = { code: 'GIFT50', discount_bps: 5000, original_amount_minor: 6900, discount_minor: 3450, amount_minor: 3450, currency: 'INR' as const };
+  const state = await setup(page, { mode: 'live', orderMode: 'live', couponStatus: { state: 'open', coupon, expires_at: '2099-01-01T00:00:00Z' } });
+  const card = await state.account();
+  const checkout = card.getByRole('region', { name: 'Review and payment' });
+  await expect(checkout.getByRole('button', { name: 'Resume discounted payment' })).toBeVisible();
+  await expect(checkout.getByLabel('Coupon price breakdown')).toContainText('₹34.50');
+  await expect(checkout.getByRole('button', { name: 'Pay securely', exact: true })).toHaveCount(0);
+  state.setPayment({ ...readyPayment('live'), amount_minor: 3450, status: 'captured' });
+  state.setCouponStatus({ state: 'confirmed', coupon });
+  await checkout.getByRole('button', { name: 'Check coupon checkout status' }).click();
+  await expect(checkout.getByText('Payment confirmed.', { exact: true })).toBeVisible();
+  expect(state.commands.some(({ action }) => action === 'payments.begin')).toBe(false);
+});
+
+test('account review applies a coupon to a signed-in purchaser’s locked order', async ({ page }) => {
+  const coupon = { code: 'GIFT100', discount_bps: 10000, original_amount_minor: 6900, discount_minor: 6900, amount_minor: 0, currency: 'INR' as const };
+  const state = await setup(page, { mode: 'live', orderMode: 'live', couponQuote: coupon });
+  const card = await state.account();
+  const checkout = card.getByRole('region', { name: 'Review and payment' });
+  await checkout.getByLabel('Coupon code').fill(coupon.code);
+  await checkout.getByRole('button', { name: 'Apply coupon' }).click();
+  await checkout.getByRole('button', { name: 'Confirm gift for ₹0' }).click();
+  await expect(checkout.getByText('Gift confirmed for ₹0.', { exact: true })).toBeVisible();
+  expect(state.commands.find(({ action }) => action === 'coupons.quote')?.payload).toEqual({ code: coupon.code, order_id: orderId });
+  expect(state.commands.some(({ action }) => action === 'payments.begin')).toBe(false);
+});
 
 test('account locking opens the final summary and server-confirmed test checkout', async ({ page }) => {
   const { account, commands, errors } = await setup(page, { locked: false });

@@ -9,13 +9,14 @@ export const deliveryLabels: Record<string, string> = {
   awaiting_manual_delivery: 'Awaiting delivery', manually_sent: 'Sent',
 };
 
-export type OrderDeliveryStage = 'draft' | 'preparing' | 'delivering' | 'delivered' | 'delayed' | 'closed' | 'test';
+export type OrderDeliveryStage = 'draft' | 'payment' | 'preparing' | 'delivering' | 'delivered' | 'delayed' | 'closed' | 'test';
 export type OrderDeliveryState = { stage: OrderDeliveryStage; label: string; helper: string; tone: 'draft' | 'progress' | 'ready' | 'archived' | 'delayed' };
 
 export function orderDeliveryState(order: OrderSummary, now = Date.now(), paymentCaptured = false): OrderDeliveryState {
   const lifecycle = `${order.status} ${order.fulfilment_status || ''}`.toLowerCase();
   if (/cancel|refund/.test(lifecycle)) return { stage: 'closed', label: /refund/.test(lifecycle) ? 'Refunded' : 'Cancelled', helper: 'Open your order for details.', tone: 'archived' };
   const captured = Boolean(order.paid_at || paymentCaptured);
+  const couponConfirmed = Boolean(order.coupon_confirmed_at);
   if (order.payment_mode === 'test' && captured) return { stage: 'test', label: 'Test payment confirmed', helper: 'No real money was charged. Gift delivery has not started.', tone: 'progress' };
   const channels = order.delivery_status || [];
   const selected = (['email', 'whatsapp'] as const).filter(channel => order.delivery?.[channel]);
@@ -27,14 +28,17 @@ export function orderDeliveryState(order: OrderSummary, now = Date.now(), paymen
   if (order.content_deleted_at || order.released_at && order.hosting_active === false || /expired|archived/.test(lifecycle)) {
     return { stage: 'closed', label: 'Hosting ended', helper: 'Gift viewing has ended. Your order reference remains available for support.', tone: 'archived' };
   }
-  if (!captured && !order.released_at && (order.kind !== 'free' || !order.personalization_locked_at)) {
+  if (!captured && !couponConfirmed && !order.released_at && (order.kind !== 'free' || !order.personalization_locked_at)) {
+    if (order.coupon_state === 'open' || order.coupon_state === 'pending' || order.coupon_state === 'needs_attention' || order.coupon_state === 'confirmed') {
+      return { stage: 'payment', label: 'Coupon checkout', helper: 'Open your order to check your checkout status.', tone: 'progress' };
+    }
     return { stage: 'draft', label: 'Draft', helper: 'Your gift is saved. Continue when you’re ready.', tone: 'draft' };
   }
   const delayed = { stage: 'delayed', label: 'Delivery delayed', helper: 'Delivery is delayed due to a technical problem on our side.', tone: 'delayed' } as const;
   if (channels.some(item => ['failed', 'uncertain', 'blocked', 'awaiting_configuration'].includes(item.status))) return delayed;
-  const start = Date.parse(order.paid_at || order.released_at || order.personalization_locked_at || order.created_at);
+  const start = Date.parse(order.paid_at || order.coupon_confirmed_at || order.released_at || order.personalization_locked_at || order.created_at);
   const elapsed = Number.isFinite(start) ? Math.max(0, now - start) : 0;
   if (elapsed < 180000) return { stage: 'preparing', label: 'Preparing', helper: 'We’re preparing your gift for delivery.', tone: 'progress' };
-  if (elapsed < 300000) return { stage: 'delivering', label: 'Delivering', helper: 'Your gift is scheduled for delivery five minutes after payment confirmation.', tone: 'progress' };
+  if (elapsed < 300000) return { stage: 'delivering', label: 'Delivering', helper: `Your gift is scheduled for delivery five minutes after ${couponConfirmed ? 'order' : 'payment'} confirmation.`, tone: 'progress' };
   return delayed;
 }

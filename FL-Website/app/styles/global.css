@@ -23,7 +23,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scrollbar-width: none; }
+html { scroll-behavior: smooth; scrollbar-width: none; -webkit-tap-highlight-color: transparent; }
 html::-webkit-scrollbar { display: none; }
 body { margin: 0; isolation: isolate; background: var(--paper); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
 body, button, input { font-family: 'DM Sans', var(--sans); }

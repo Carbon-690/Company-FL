@@ -6,6 +6,7 @@ import { backendRequest, formatMoney, statusLabel, type BackendProduct, type Cus
 import { adminDate, adminDateTime, adminStatusTone, type AdminOverview } from '../lib/admin';
 import { AdminProductEditor } from './AdminProductEditor';
 import { AdminProductCreator } from './AdminProductCreator';
+import { AdminCoupons } from './AdminCoupons';
 import { AdminMembers, AdminReviews } from './AdminCommunity';
 import { AdminOperations } from './AdminOperations';
 import { AdminWhatsAppTask } from './AdminWhatsAppTask';
@@ -17,6 +18,7 @@ import styles from './AdminWorkspace.module.css';
 const sections = [
   { id: 'overview', label: 'Overview', description: 'Orders, requests, and the work that needs your attention.', icon: 'home' },
   { id: 'catalogue', label: 'Gift Catalogue', description: 'Thoughtful gifts, clearly presented. Manage what customers discover.', icon: 'gift' },
+  { id: 'coupons', label: 'Coupons', description: 'Manage discounts and review coupon redemption activity.', icon: 'coupon' },
   { id: 'orders', label: 'Store Orders', description: 'Payment, gift release, delivery, and hosting — clearly kept apart.', icon: 'orders' },
   { id: 'custom-orders', label: 'Custom Orders', description: 'From a first idea to an approved gift. Keep every request moving.', icon: 'custom' },
   { id: 'reviews', label: 'Reviews', description: 'Customer stories and the reviews featured on your homepage.', icon: 'reviews' },
@@ -27,6 +29,7 @@ const sections = [
 type Selection = { kind: 'product' | 'order' | 'ticket' | 'support'; id: string } | { kind: 'new-product' } | null;
 
 function AdminIcon({ name }: { name: string }) {
+  if (name === 'coupon') return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 13 12 21 3 12V4h8l9 9Z" /><circle cx="7.5" cy="8.5" r="1" /></svg>;
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {name === 'home' ? <><path d="m3 10 9-7 9 7v11h-6v-8H9v8H3V10Z" /></> : name === 'gift' ? <><rect x="3" y="9" width="18" height="12" rx="1" /><path d="M2 9h20V5H2v4Zm10-4v16M12 5C6 5 5 1 8 1c2 0 4 4 4 4Zm0 0c6 0 7-4 4-4-2 0-4 4-4 4Z" /></> : name === 'orders' ? <><path d="M2 4h3l3 12h11l3-9H6" /><circle cx="9" cy="21" r="1" /><circle cx="18" cy="21" r="1" /></> : name === 'custom' ? <><path d="M14 21H4V3h15v9M7 7h8M7 11h6M7 15h4m3 3 6-6 2 2-6 6-3 1 1-3Z" /></> : name === 'reviews' ? <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z" /> : name === 'support' ? <><path d="M4 13v-2a8 8 0 0 1 16 0v2M19 19v2h-6" /><rect x="2" y="12" width="4" height="7" rx="1" /><rect x="18" y="12" width="4" height="7" rx="1" /></> : name === 'access' ? <><circle cx="8" cy="7" r="3" /><circle cx="18" cy="7" r="3" /><path d="M2 21v-3a6 6 0 0 1 12 0v3m2-8a6 6 0 0 1 6 5v3" /></> : name === 'refresh' ? <><path d="M20 7a9 9 0 0 0-15-2L2 8m0-6v6h6m-4 9a9 9 0 0 0 15 2l3-3m0 6v-6h-6" /></> : <><path d="m12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5" /></>}
   </svg>;
@@ -107,7 +110,7 @@ export function AdminWorkspace() {
     <aside className={styles.sidebar}>{identity}<nav className={styles.navigation} aria-label="Administration sections">{navLinks}</nav><div className={styles.sidebarBottom}><Link to="/account">Back to my account <ArrowIcon /></Link><Link to="/gifts">View storefront <ArrowIcon /></Link></div></aside>
     <div className={styles.mobileTop}>{identity}<nav ref={mobileNav} className={styles.capsules} aria-label="Administration sections">{navLinks}</nav></div>
     <div className={styles.content}>
-      <header className={styles.sectionHeader}><div className={styles.titleGroup}><h1 ref={heading} tabIndex={-1}>{section.label}</h1><p>{section.description}</p></div><div className={styles.refreshControls}><button type="button" className={styles.secondary} disabled={loading} onClick={() => setRevision(value => value + 1)}><AdminIcon name="refresh" />{loading && data ? <LoadingIndicator>Refreshing…</LoadingIndicator> : 'Refresh records'}</button>{refreshed && <span>Refreshed {refreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>}</div></header>
+      <header className={styles.sectionHeader}><div className={styles.titleGroup}><h1 ref={heading} tabIndex={-1}>{section.label}</h1><p>{section.description}</p></div>{section.id !== 'coupons' && <div className={styles.refreshControls}><button type="button" className={styles.secondary} disabled={loading} onClick={() => setRevision(value => value + 1)}><AdminIcon name="refresh" />{loading && data ? <LoadingIndicator>Refreshing…</LoadingIndicator> : 'Refresh records'}</button>{refreshed && <span>Refreshed {refreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>}</div>}</header>
       {loading && !data && <LoadingSkeleton variant="list" label="Loading saved records…" />}
       {error && <div className={styles.errorPanel}><p role="alert">{error}</p><button type="button" className={styles.secondary} disabled={loading} onClick={() => setRevision(value => value + 1)}>Try again</button></div>}
       {data && <div className={styles.sectionContent}>
@@ -122,6 +125,7 @@ export function AdminWorkspace() {
         {section.id === 'custom-orders' && (activeTicket ? <>{back('Back to custom orders')}<div className={styles.editorSurface}><CustomEditor ticket={activeTicket} payments={data.payments} onChange={updateTicket} /></div></> : <>{search('Search custom orders')}<div className={styles.requestList}>{data.tickets.filter(ticket => matches(ticket.reference, ticket.brief, ticket.status)).map(ticket => <article key={ticket.id}><div><span className={styles.reference}>{ticket.reference}</span><h2>{ticket.brief || 'Custom gift request'}</h2><p>{adminDate(ticket.created_at)} · {formatMoney(ticket.amount_minor, ticket.currency)}</p></div><Status value={ticket.status} /><button type="button" className={styles.secondary} aria-label={`View request ${ticket.reference}`} onClick={() => setSelection({ kind: 'ticket', id: ticket.id })}>View request <ArrowIcon /></button></article>)}</div>{!data.tickets.some(ticket => matches(ticket.reference, ticket.brief, ticket.status)) && empty('No custom requests found.', 'Saved requests and quotes will appear here.')}</>)}
         {section.id === 'support' && (activeSupport ? <>{back('Back to support requests')}<div className={styles.editorSurface}><SupportEditor key={activeSupport.id} request={activeSupport} onChange={request => setData(previous => previous ? { ...previous, support_requests: previous.support_requests.map(item => item.id === request.id ? request : item) } : previous)} /></div></> : <>{search('Search support requests')}<div className={styles.requestList}>{data.support_requests.filter(request => matches(request.reference, request.subject, request.status, request.order_reference)).map(request => <article key={request.id}><div><span className={styles.reference}>{request.reference}</span><h2>{request.subject}</h2><p>{adminDate(request.created_at)}{request.order_reference ? ` · ${request.order_reference}` : ''}</p></div><Status value={request.status} /><button type="button" className={styles.secondary} aria-label={`View request ${request.reference}`} onClick={() => setSelection({ kind: 'support', id: request.id })}>View request <ArrowIcon /></button></article>)}</div>{!data.support_requests.some(request => matches(request.reference, request.subject, request.status, request.order_reference)) && empty('No support requests found.', 'Customer enquiries will appear here.')}</>)}
         {section.id === 'reviews' && <AdminReviews />}
+        {section.id === 'coupons' && <AdminCoupons products={data.products} orders={data.orders} onOpenOrder={openOrder} onRefreshCatalogue={() => setRevision(value => value + 1)} />}
         {section.id === 'operations' && (deliveryJob && orderIdPattern.test(deliveryJob)
           ? <AdminWhatsAppTask key={deliveryJob} jobId={deliveryJob} />
           : <AdminOperations />)}

@@ -87,6 +87,18 @@ test('accepted email retries survive restart and reject a changed recipient or c
   assert.equal(x.inbox.length,1);assert.equal((await restarted.messages()).length,1);
 });
 
+test('local inbox and simulated WhatsApp capture short gift links without changing the token',async t=>{
+  const x=await fixture(t);
+  const url='https://local-gift.example/v2/#gift=A7bC2d';
+  for(const channel of ['email','whatsapp']) {
+    const notification=prepared(channel);
+    notification.delivery.gift_url=url;
+    await sendNotification(env,x.transport.fetch,notification,async()=>{});
+  }
+  assert.deepEqual((await x.transport.messages()).map(message=>message.gift_url),[url,url]);
+  assert.ok(x.inbox[0].HTML.includes(`href="${url}"`));
+});
+
 test('failNext refuses once before acceptance then safely retries the same email binding',async t=>{
   const x=await fixture(t);await x.transport.failNext('email');
   await assert.rejects(()=>sendNotification(env,x.transport.fetch,prepared(),async()=>{}),error=>!error.uncertain);

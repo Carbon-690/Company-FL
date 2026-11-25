@@ -260,13 +260,16 @@
       #fff2e4;
   }
   .meshOrb { display: none; animation: none; filter: none; will-change: auto; }
-  /* An opaque backing replaces the moving card masks beneath sticky controls. */
+  /* Keep cards covered behind the controls and blend the backing into the storefront. */
   .controls::before {
     content: '';
     position: absolute;
     z-index: -1;
-    inset: 0 calc(-1 * clamp(14px, 4.4vw, 76px));
+    inset: -14px calc(-1 * clamp(14px, 4.4vw, 76px));
     background: linear-gradient(110deg, #fce4c9, #f3d5cd 60%, #edc7c9);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    pointer-events: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

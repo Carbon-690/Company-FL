@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { selectStoryChapter } from './helpers/story-navigation';
+import { scrollToStoryChapter } from './helpers/story-navigation';
 
 test('hero discovery leads through the five-chapter journey to gifts', async ({ page }) => {
   await page.goto('/');
@@ -11,6 +11,7 @@ test('hero discovery leads through the five-chapter journey to gifts', async ({ 
   const journey = page.getByRole('region', { name: 'The Red Thread Journey', exact: true });
   await expect(journey).toBeVisible({ timeout: 3_000 });
   await expect(journey).toHaveAttribute('id', 'discover');
+  await expect(journey.getByRole('navigation', { name: 'Story chapters', includeHidden: true })).toHaveCount(0);
   const titles = [
     'Have something in heart.',
     'Discover the relevant artefact.',
@@ -19,15 +20,13 @@ test('hero discovery leads through the five-chapter journey to gifts', async ({ 
     'Share the QR or link to your loved one.',
   ];
   for (const [index, title] of titles.entries()) {
-    const chapter = journey.locator(`[data-chapter-control="${index}"]`);
-    await selectStoryChapter(page, index);
-    await expect(chapter).toHaveAttribute('aria-current', 'true');
-    await expect(journey.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await scrollToStoryChapter(page, index);
+    await expect(journey.getByRole('heading', { name: title, exact: true })).toBeInViewport();
   }
 
-  await journey.getByRole('link', { name: /^explore gifts$/i }).click();
+  await page.locator('#final-invitation').getByRole('link', { name: /^explore gifts$/i }).click();
   await expect(page).toHaveURL(/\/gifts$/);
-  await expect(page.getByRole('heading', { name: /your story deserves/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gifts for every feeling.' })).toBeVisible();
 });
 
 test('enlarged text keeps chapter numbers clear of their headings', async ({ page }) => {

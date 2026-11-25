@@ -37,7 +37,7 @@ test('public catalogue and review reads expose honest unavailable fulfillment ca
   const x=setup();
   for(const action of ['catalog.list','reviews.featured','reviews.list']) assert.equal((await x.request(action,action==='reviews.list'?{product_id:'xxx2'}:{},{authorization:''})).status,200);
   const json=await(await x.request('catalog.list',{}, {authorization:''})).json();
-  assert.deepEqual(json.data.capabilities,{payments_enabled:false,guest_checkout_enabled:false,free_claims_enabled:false,artifacts_enabled:false,delivery_channels:{email:false,whatsapp:false}});
+  assert.deepEqual(json.data.capabilities,{payments_enabled:false,coupons_enabled:false,guest_checkout_enabled:false,free_claims_enabled:false,artifacts_enabled:false,delivery_channels:{email:false,whatsapp:false}});
   assert.equal((await x.request('catalog.list',{}, {authorization:'',origin:'https://evil.example'})).status,403);
   assert.equal((await x.request('catalog.list',{}, {authorization:'',origin:'https://foreverlink.online'})).status,200);
 });

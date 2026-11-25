@@ -1,4 +1,4 @@
-import { useCallback, useEffect, type RefObject } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 import { desktopMotionQuery } from './desktop-motion';
 
@@ -17,16 +17,6 @@ const visitedHomeEntries = new Set<string>();
 export function useCinematicScroll(experience: RefObject<HTMLDivElement | null>) {
   const { key: entryKey } = useLocation();
   const navigationType = useNavigationType();
-  const goToChapter = useCallback((index: number) => {
-    const root = experience.current;
-    const track = root?.querySelector<HTMLElement>('[data-story-track]');
-    if (root?.dataset.motion !== 'cinematic' || !track) return false;
-    const start = track.querySelector<HTMLElement>('[data-story-start]')!;
-    const top = start.getBoundingClientRect().top + window.scrollY;
-    const chapterHeight = parseFloat(root.style.getPropertyValue('--cinematic-snap-viewport')) || window.innerHeight;
-    window.scrollTo({ top: top + index * chapterHeight, behavior: 'smooth' });
-    return true;
-  }, [experience]);
 
   useEffect(() => {
     const root = experience.current;
@@ -36,12 +26,12 @@ export function useCinematicScroll(experience: RefObject<HTMLDivElement | null>)
     const art = root.querySelector<HTMLElement>('[data-hero-art]')!;
     const copy = root.querySelector<HTMLElement>('[data-hero-copy]')!;
     const features = root.querySelector<HTMLElement>('[data-hero-features]')!;
+    const discover = hero.querySelector<HTMLAnchorElement>('a[href="#discover"]')!;
     const track = root.querySelector<HTMLElement>('[data-story-track]')!;
     const start = track.querySelector<HTMLElement>('[data-story-start]')!;
     const scenes = [...track.querySelectorAll<HTMLElement>('[data-story-scene]')];
     const firstSceneArt = scenes[0].querySelector<HTMLElement>('[data-scene-art]')!;
     const images = scenes.map(scene => scene.querySelector<HTMLImageElement>('img')!);
-    const controls = [...root.querySelectorAll<HTMLElement>('[data-chapter-control]')];
     const progress = root.querySelector<HTMLElement>('[data-chapter-progress]')!;
     const desktopMotion = window.matchMedia(desktopMotionQuery);
     const continuation = document.querySelector<HTMLElement>('[data-reviews]');
@@ -63,7 +53,6 @@ export function useCinematicScroll(experience: RefObject<HTMLDivElement | null>)
       hero.removeAttribute('aria-hidden');
       copy.inert = false;
       copy.removeAttribute('aria-hidden');
-      controls.forEach(control => control.removeAttribute('aria-current'));
       scenes.forEach(scene => {
         scene.removeAttribute('aria-hidden');
         scene.removeAttribute('data-active');
@@ -80,7 +69,6 @@ export function useCinematicScroll(experience: RefObject<HTMLDivElement | null>)
         scene.setAttribute('aria-hidden', String(i !== index));
         scene.inert = i !== index;
       });
-      controls.forEach((control, i) => control.setAttribute('aria-current', String(i === index)));
     }
 
     function draw() {
@@ -151,9 +139,11 @@ export function useCinematicScroll(experience: RefObject<HTMLDivElement | null>)
       if (root!.dataset.motion !== 'cinematic') root!.dataset.motion = 'cinematic';
       // The native chapter flow is preferable to clipping copy on a short viewport.
       const heroSurface = copy.offsetParent as HTMLElement | null;
+      const heroHeight = heroSurface?.clientHeight ?? hero.offsetHeight;
       // Compare layout dimensions throughout. Client rects include zoom/transforms
       // and retain fractions that clientWidth rounds, causing false overflow.
-      const heroDoesNotFit = copy.offsetTop + copy.offsetHeight > (heroSurface?.clientHeight ?? hero.offsetHeight)
+      const heroDoesNotFit = copy.offsetTop + copy.offsetHeight > heroHeight
+        || discover.offsetTop + discover.offsetHeight > heroHeight
         || features.offsetTop < copy.offsetTop + copy.offsetHeight - parseFloat(getComputedStyle(copy).paddingBottom)
         || copy.offsetWidth > hero.clientWidth + 1 || features.offsetWidth > hero.clientWidth + 1;
       const sceneDoesNotFit = scenes.some(scene => {
@@ -247,6 +237,4 @@ export function useCinematicScroll(experience: RefObject<HTMLDivElement | null>)
       desktopMotion.removeEventListener('change', syncMotion);
     };
   }, [experience, entryKey, navigationType]);
-
-  return goToChapter;
 }

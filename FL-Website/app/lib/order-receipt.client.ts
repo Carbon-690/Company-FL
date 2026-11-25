@@ -14,8 +14,8 @@ async function loadFont(font: string) {
 
 /** A local, printable receipt: no gift content, access keys, or recipient details. */
 export async function createOrderReceipt(order: OrderSummary, payment: PaymentSummary) {
-  if (payment.status !== 'captured' || payment.order_id !== order.id) throw new Error('A receipt is available once payment is confirmed.');
-  if (!Number.isSafeInteger(payment.amount_minor) || payment.amount_minor < 0 || !payment.currency) throw new Error('The payment details are incomplete. Please refresh your order.');
+  if (order.coupon_confirmed_at || payment.status !== 'captured' || payment.order_id !== order.id) throw new Error('A receipt is available once payment is confirmed.');
+  if (!Number.isSafeInteger(payment.amount_minor) || payment.amount_minor <= 0 || !payment.currency) throw new Error('The payment details are incomplete. Please refresh your order.');
 
   const [regular, italic, sans] = await Promise.all([loadFont('dm-serif-display/regular'), loadFont('dm-serif-display/italic'), loadFont('dm-sans/regular')]);
   const pdf = new jsPDF({ unit: 'pt', format: 'a4', compress: true, putOnlyUsedFonts: true });

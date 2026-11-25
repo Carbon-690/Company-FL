@@ -582,40 +582,6 @@
   .personalisation-journey .valentine-personalisation ~ .action-footer .save-status small { display: inline; margin-left: 6px; }
 }
 
-.personalisation-journey .gift-form-switcher {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(34vw, 260px);
-  min-height: 44px;
-  padding: 8px 12px;
-  border-color: var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.personalisation-journey .gift-form-switcher:disabled { cursor: default; opacity: .65; }
-@media (max-width: 760px) {
-  .personalisation-journey .brand-header.has-gift-switcher {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: 48px auto;
-    height: auto;
-    padding-bottom: 12px;
-  }
-  .personalisation-journey .has-gift-switcher .header-actions { grid-area: 1 / 2; }
-  .personalisation-journey .gift-form-switcher {
-    position: static;
-    transform: none;
-    grid-column: 1 / -1;
-    width: 100%;
-    font-size: 16px;
-  }
-}
-
 /* Production service feedback and optional account verification. */
 .personalisation-journey { min-height: 100dvh; }
 .personalisation-journey .journey-feedback { max-width: 1100px; margin: 20px auto; padding: 16px 22px; }

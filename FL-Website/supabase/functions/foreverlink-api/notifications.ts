@@ -1,4 +1,5 @@
 import type { Payload } from './validation.ts';
+import { giftTokenFromHash } from './gift-token.ts';
 import { renderAccountEmail, renderGiftEmail, renderManualWhatsAppEmail, renderWhatsAppTaskEmail } from './email/templates.ts';
 import { renderWhatsAppDraft, whatsAppDisplayText, whatsAppQrCaption } from './whatsapp-message.ts';
 type Env=Record<string,string|undefined>;
@@ -37,7 +38,7 @@ function giftLink(value:unknown) {
   const invalid=()=>new NotificationError('The prepared gift link is unavailable or invalid.');
   if(typeof value!=='string'||/[\s\\]/.test(value)||value.includes('?'))throw invalid();
   let url:URL;try{url=new URL(value);}catch{throw invalid();}
-  if(url.protocol!=='https:'||url.username||url.password||url.search||!/^#gift=[a-f0-9]{64}$/.test(url.hash)||url.href!==value)throw invalid();
+  if(url.protocol!=='https:'||url.username||url.password||url.search||!giftTokenFromHash(url.hash)||url.href!==value)throw invalid();
   // Return the server's exact, version-bound URL; never rebuild its path/token.
   return value;
 }

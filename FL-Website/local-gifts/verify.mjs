@@ -5,6 +5,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
+import { giftTokenFromHash } from '../supabase/functions/foreverlink-api/gift-token.ts';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const base = 'http://127.0.0.1:55400';
@@ -90,7 +91,8 @@ try {
   assert.equal(current.delivery_status.find(channel => channel.channel === 'whatsapp').status, 'awaiting_manual_delivery');
   assert.equal(current.delivered_at, null);
   const link = (await api('gifts.link', { order_id: order.id })).url;
-  assert.match(link, /^https:\/\/localhost\/templates\/melody-secret\/v2\/#gift=[a-f0-9]{64}$/);
+  assert.match(link, /^https:\/\/localhost\/templates\/melody-secret\/v2\/#gift=/);
+  assert.ok(giftTokenFromHash(new URL(link).hash));
   let messages = (await state()).messages;
   const mail = messages.find(item => item.gift_url === link && item.channel === 'email' && item.destination === recipientEmail);
   assert.equal(mail.destination, recipientEmail); assert.ok(mail.html.includes(link));

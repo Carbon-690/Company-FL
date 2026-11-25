@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {notificationChannels,notificationTemplate,sendNotification,NotificationError} from '../supabase/functions/foreverlink-api/notifications.ts';
+import {manualWhatsAppTaskResponse,notificationChannels,notificationTemplate,sendNotification,NotificationError} from '../supabase/functions/foreverlink-api/notifications.ts';
 const giftURL='https://gifts.example/v2/#gift=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 const config={
   FL_PUBLIC_SITE_URL:'https://shop.example',RESEND_API_KEY:'fixture-email-key',FL_EMAIL_FROM:'Forever Link <gifts@example.invalid>',
@@ -59,6 +59,14 @@ test('manual email escapes details and preserves names and punctuation in the Wh
     assert.ok(chat.searchParams.get('text')?.includes('<Alex & Jo>'));assert.ok(chat.searchParams.get('text')?.endsWith(giftURL));
     return Response.json({id:'escaped-manual'});
   },prepared,async()=>{});
+});
+
+test('manual WhatsApp handoff preserves the case and order of a short gift token',()=>{
+  const url='https://gifts.example/v2/#gift=A7bC2d';
+  const task={gift_title:'Hold Me Close',whatsapp_destination:'+919876543210',status:'ready',gift_url:url};
+  const {draft_url}=manualWhatsAppTaskResponse(task,true);
+  assert.ok(draft_url);
+  assert.ok(new URL(draft_url).searchParams.get('text')?.split('\n').includes(url));
 });
 
 test('manual WhatsApp channel uses only enabled email configuration and needs no Meta credentials',()=>{
@@ -154,6 +162,7 @@ test('unsafe or incomplete gift URLs fail before the durable fence and provider 
   const urls=[undefined,'',`http://gifts.example/v2/#gift=${token}`,`https://user:pass@gifts.example/v2/#gift=${token}`,
     `https://gifts.example/v2/?track=1#gift=${token}`,`https://gifts.example/v2/?#gift=${token}`,
     'https://gifts.example/account',`https://gifts.example/v2/#gift=${token}&pin=1234`,
+    'https://gifts.example/v2/#gift=Abc123','https://gifts.example/v2/#gift=A7bC2d&pin=1234',
     `https://gifts.example/v2/#gift=${token.slice(1)}`,`https://gifts.example/v2/#gift=${'g'.repeat(64)}`,
     ` https://gifts.example/v2/#gift=${token}`,`https://gifts.example/\n/v2/#gift=${token}`,
     `https://gifts.example/v2/\\evil#gift=${token}`,`javascript:alert(1)#gift=${token}`];

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Icon } from '../../app/components/personalisation/icons';
-import type { OrderSummary, PaymentSummary } from '../../app/lib/backend';
+import { formatMoney, type OrderSummary, type PaymentSummary } from '../../app/lib/backend';
 import { SuccessPage } from './SuccessPage';
 import './success.css';
 
@@ -9,6 +9,10 @@ const params = new URLSearchParams(window.location.search);
 const free = params.get('order') === 'free';
 const test = params.get('order') === 'test';
 const sessionKey = `order-success:${free ? 'free' : test ? 'test' : 'paid'}`;
+const signedInKey = 'order-success:signed-in';
+const sampleQuery = free ? '?order=free' : test ? '?order=test' : '';
+const confirmationHref = `/${sampleQuery}`;
+const ordersHref = `/account${sampleQuery}#orders`;
 const sampleContacts = { email: 'buyer@example.com', whatsapp: '+91 •••••• 1234' };
 
 type SampleJourney = {
@@ -34,10 +38,21 @@ function readJourney(): SampleJourney {
 }
 
 function previewHref(view: string) {
-  const url = new URL(window.location.href);
+  const url = new URL(confirmationHref, window.location.origin);
   url.searchParams.set('view', view);
-  url.hash = '';
   return url.href;
+}
+
+function readSignedIn(journey: SampleJourney) {
+  try {
+    return window.sessionStorage.getItem(signedInKey) === '1' || journey.signedIn === true;
+  } catch {
+    return journey.signedIn === true;
+  }
+}
+
+function isAccountPage() {
+  return window.location.pathname === '/account';
 }
 
 const previewTitles = new Map([
@@ -47,14 +62,14 @@ const previewTitles = new Map([
 
 function Playground() {
   const [journey, setJourney] = useState(readJourney);
-  const [trackingRequested, setTrackingRequested] = useState(() => window.location.hash === '#tracking');
+  const [signedIn, setSignedIn] = useState(() => readSignedIn(journey));
+  const [accountOpen, setAccountOpen] = useState(isAccountPage);
   const [signInOpen, setSignInOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptDownloadStarted, setReceiptDownloadStarted] = useState(false);
   const [receiptError, setReceiptError] = useState('');
-  const signedIn = journey.signedIn === true;
-  const tracking = signedIn && trackingRequested;
+  const accountHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     try {
@@ -65,12 +80,26 @@ function Playground() {
   }, [journey]);
 
   useEffect(() => {
-    function syncView() {
-      setTrackingRequested(window.location.hash === '#tracking');
+    if (!signedIn) return;
+    try {
+      window.sessionStorage.setItem(signedInKey, '1');
+    } catch {
+      // The preview can still navigate while signed in for this page session.
     }
-    window.addEventListener('hashchange', syncView);
-    return () => window.removeEventListener('hashchange', syncView);
+  }, [signedIn]);
+
+  useEffect(() => {
+    const syncPage = () => setAccountOpen(isAccountPage());
+    window.addEventListener('popstate', syncPage);
+    return () => window.removeEventListener('popstate', syncPage);
   }, []);
+
+  useEffect(() => {
+    document.title = accountOpen
+      ? `${signedIn ? 'My orders' : 'Sign in'} — Forever Link playground`
+      : 'Order success playground — Forever Link';
+    if (accountOpen) accountHeading.current?.focus();
+  }, [accountOpen, signedIn]);
 
   const order: OrderSummary = {
     id: 'sample-order',
@@ -121,15 +150,16 @@ function Playground() {
     });
   }
 
-  function openTracking() {
-    if (window.location.hash !== '#tracking') window.history.pushState(null, '', '#tracking');
-    setTrackingRequested(true);
+  function openOrders() {
+    if (!isAccountPage()) window.history.pushState(null, '', ordersHref);
+    setAccountOpen(true);
+    window.scrollTo(0, 0);
   }
 
   function confirmSignIn() {
-    setJourney(current => ({ ...current, signedIn: true }));
+    setSignedIn(true);
     setSignInOpen(false);
-    openTracking();
+    openOrders();
   }
 
   function startAnother() {
@@ -137,7 +167,6 @@ function Playground() {
     setSignInOpen(false);
     setReceiptDownloadStarted(false);
     setReceiptError('');
-    setTrackingRequested(false);
     window.history.replaceState(null, '', '#success');
     window.scrollTo(0, 0);
   }
@@ -170,36 +199,61 @@ function Playground() {
   if (previewTitle) return <main className="success-page placeholder-page">
     <h1>{previewTitle}</h1>
     <p>This is a placeholder for the screen that follows checkout.</p>
-    <a className="text-button" href={`${window.location.pathname}${free ? '?order=free' : test ? '?order=test' : ''}`}>Back to confirmation</a>
+    <a className="text-button" href={confirmationHref}>Back to confirmation</a>
   </main>;
 
-  return <div className="personalisation-journey">
-    <nav className="stepper" aria-label="Checkout steps">
-      <ol role="list">{['Personalisation', 'Delivery', free ? 'Confirm gift' : 'Payment'].map(label =>
-        <li key={label}>
-          <span className="step-circle"><Icon name="check" size={16} /></span>
-          <span>{label}<span className="visually-hidden"> completed</span></span>
-        </li>)}</ol>
-    </nav>
-    <SuccessPage order={order} payment={payment} tracking={tracking} signedIn={signedIn}
-      showSignIn={!signedIn && (signInOpen || trackingRequested)}
-      receiptBusy={receiptBusy} receiptDownloadStarted={receiptDownloadStarted} receiptError={receiptError} lastStatusCheck={journey.checkedAt}
-      onRefreshOrder={refreshOrder} onDownloadReceipt={downloadReceipt} onDismissReceiptError={() => setReceiptError('')}
-      onSignIn={() => setSignInOpen(true)} onConfirmSignIn={confirmSignIn} onViewOrder={openTracking}
-    />
-    <footer className="journey-footer">
-      <div className="journey-links">
-        {tracking && <a className="text-button" href="#success">Back to confirmation</a>}
-        <button type="button" className="text-button" disabled={receiptBusy} onClick={startAnother}>Create another gift</button>
-        <a className="text-button" href={previewHref('gifts')}>Explore more gifts</a>
-        <button type="button" className="text-button" aria-expanded={helpOpen} onClick={() => setHelpOpen(!helpOpen)}>Help with your gift</button>
+  return <div className="order-journey">
+    <header className="journey-header">
+      <div className="journey-header-bar">
+        <span className="journey-wordmark">Forever Link<span aria-hidden="true">.</span></span>
+        <button type="button" className="text-button" aria-expanded={helpOpen} aria-controls="gift-help"
+          onClick={() => setHelpOpen(open => !open)}>
+          <Icon name="help" size={17} />Help with your gift
+        </button>
       </div>
-      {helpOpen && <aside className="help-panel" aria-labelledby="help-heading">
+      <aside id="gift-help" className="help-panel" aria-labelledby="help-heading" hidden={!helpOpen}>
         <h2 id="help-heading">Help with your gift</h2>
         <p>Sign in to see your order details and check each delivery. This playground uses sample orders and contacts.</p>
-        <a className="text-button" href={previewHref('help')}>Get help with your gift</a>
-      </aside>}
-    </footer>
+        <a className="text-button" href={previewHref('help')}>Get help with your gift<Icon name="arrow" size={16} /></a>
+      </aside>
+    </header>
+    {accountOpen ? <main className="account-preview">
+      <a className="text-button" href={confirmationHref}><Icon name="back" size={17} />Back to confirmation</a>
+      <h1 tabIndex={-1} ref={accountHeading}>{signedIn ? 'My orders' : 'Sign in to view your orders'}</h1>
+      {signedIn ? <article className="sample-order" aria-labelledby="sample-order-title">
+        <div className="sample-order-heading">
+          <div>
+            <h2 id="sample-order-title">{order.product_title}</h2>
+            <p>{order.reference} · {test ? 'Test payment' : payment ? formatMoney(payment.amount_minor, payment.currency) : 'Free gift'}</p>
+          </div>
+          <p role="status">{test ? 'Delivery paused'
+            : order.delivered_at ? 'Delivered'
+            : journey.emailDeliveredAt ? 'Email delivered'
+            : order.released_at ? 'Ready for delivery'
+            : 'Preparing your gift'}</p>
+        </div>
+        <button type="button" className="text-button" onClick={refreshOrder}>
+          Refresh order status<Icon name="rotate" size={16} />
+        </button>
+        {journey.checkedAt && <p className="status-feedback" role="status">
+          Status checked at <time dateTime={journey.checkedAt}>{new Date(journey.checkedAt).toLocaleTimeString()}</time>
+        </p>}
+      </article> : <div className="journey-login">
+        <p>Sign-in is simulated in this playground.</p>
+        <button type="button" className="primary-button" onClick={confirmSignIn}>Continue as sample buyer</button>
+      </div>}
+    </main> : <>
+      <SuccessPage order={order} payment={payment} signedIn={signedIn}
+        showSignIn={!signedIn && signInOpen}
+        receiptBusy={receiptBusy} receiptDownloadStarted={receiptDownloadStarted} receiptError={receiptError} lastStatusCheck={journey.checkedAt}
+        onDownloadReceipt={downloadReceipt} onDismissReceiptError={() => setReceiptError('')}
+        onSignIn={() => setSignInOpen(true)} onConfirmSignIn={confirmSignIn} onViewOrder={openOrders}
+      />
+      <footer className="journey-footer">
+        <button type="button" className="text-button" disabled={receiptBusy} onClick={startAnother}>Create another gift</button>
+        <a className="text-button" href={previewHref('gifts')}>Explore more gifts<Icon name="arrow" size={16} /></a>
+      </footer>
+    </>}
   </div>;
 }
 

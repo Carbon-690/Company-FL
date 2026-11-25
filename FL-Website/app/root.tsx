@@ -54,7 +54,7 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl
 export const meta = () => [{ title: 'Forever Link' }, { name: 'robots', content: 'noindex, nofollow' }];
 
 export const links = () => [
-  { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+  { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
   { rel: 'preload', href: '/assets/fonts/dm-sans/variable-latin.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
   { rel: 'stylesheet', href: tokens },
   { rel: 'stylesheet', href: global },

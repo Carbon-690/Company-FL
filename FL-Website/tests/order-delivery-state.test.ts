@@ -46,6 +46,17 @@ test('test payments are never represented as a real completed gift or deletable 
   assert.equal(orderDeliveryState(testOrder, paidAt, true).stage, 'test');
 });
 
+test('a zero-total coupon starts delivery from order confirmation without a captured payment', () => {
+  const confirmed = order({ amount_minor: 0, coupon_confirmed_at: new Date(paidAt).toISOString() });
+  assert.equal(orderDeliveryState(confirmed, paidAt + 179999).stage, 'preparing');
+  assert.match(orderDeliveryState(confirmed, paidAt + 180000).helper, /after order confirmation/i);
+  assert.equal(orderDeliveryState(confirmed, paidAt + 300000).stage, 'delayed');
+});
+
+test('an active coupon checkout awaits payment without entering delivery', () => {
+  assert.equal(orderDeliveryState(order({ coupon_state: 'pending' }), paidAt).stage, 'payment');
+});
+
 test('old expired gifts without delivery receipts explain hosting closure rather than a new technical delay', () => {
   assert.equal(orderDeliveryState(order({ paid_at: new Date(paidAt).toISOString(), content_deleted_at: '2026-11-01T08:00:00Z' }), paidAt).stage, 'closed');
 });

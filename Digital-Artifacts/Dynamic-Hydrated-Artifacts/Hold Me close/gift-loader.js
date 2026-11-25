@@ -187,8 +187,8 @@ export async function loadRecipientGift({ templateKey, templateVersion, hydrate,
             }
             return;
         }
-        const match = /^#gift=([a-f0-9]{64})$/i.exec(fragment);
-        if (!match) {
+        const match = /^#gift=([a-f0-9]{64}|[a-z0-9]{6})$/i.exec(fragment);
+        if (!match || (match[1].length === 6 && match[1].replace(/[a-z]/gi, '').length !== 2)) {
             show('Gift unavailable', 'Open the complete gift link shared by the sender.');
             return;
         }
