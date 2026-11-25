@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { backendRequest, formatMoney, type CouponCheckoutStatus, type CouponQuote, type OrderSummary } from '../lib/backend';
 import styles from '../styles/backend.module.css';
 
@@ -128,13 +128,22 @@ export function useCouponCheckout({ userId, productId, contextKey, order, enable
   };
 }
 
-export function CouponControls({ checkout, enabled, orderId, disabled, signIn }: {
-  checkout: ReturnType<typeof useCouponCheckout>; enabled: boolean; orderId?: string; disabled?: boolean; signIn?: () => void;
+export function CouponControls({ checkout, enabled, orderId, disabled, signIn, collapsible = false, expanded: controlledExpanded, onExpandedChange }: {
+  checkout: ReturnType<typeof useCouponCheckout>; enabled: boolean; orderId?: string; disabled?: boolean; signIn?: () => void; collapsible?: boolean;
+  expanded?: boolean; onExpandedChange?: (expanded: boolean) => void;
 }) {
+  const [localExpanded, setLocalExpanded] = useState(false);
+  const expanded = controlledExpanded ?? localExpanded;
+  const setExpanded = onExpandedChange ?? setLocalExpanded;
+  const entryId = useId();
   const { code, quote, busy, status, reserved, error, edit, apply, read } = checkout;
   if (!enabled && !status && !error && !code) return null;
   const expiresAt = status?.expires_at && !Number.isNaN(Date.parse(status.expires_at)) ? new Date(status.expires_at) : null;
-  return <div className={styles.form} aria-label="Coupon checkout">
+  // Keep in-progress input and feedback visible; recovery never enters the disclosure.
+  const hasEntryState = Boolean(code || quote || busy || error);
+  const entryExpanded = !collapsible || expanded || hasEntryState;
+  const remove = code && <button className={`${styles.secondary}${collapsible ? ' coupon-remove' : ''}`} type="button" disabled={disabled || busy} onClick={() => edit('')}>Remove coupon</button>;
+  return <div className={`${styles.form}${collapsible ? ' payment-coupon' : ''}`} aria-label="Coupon checkout">
     {reserved ? <>
       <p className={styles.notice} role="status">{status?.state === 'open' ? 'Your discounted checkout is ready to resume.'
         : status?.state === 'needs_attention' ? 'Your discounted payment needs a status check before you can continue.'
@@ -148,16 +157,20 @@ export function CouponControls({ checkout, enabled, orderId, disabled, signIn }:
       </div>}
     </> : <>
       {status?.state === 'expired' && <p className={styles.notice} role="status">Your discounted payment link expired. You can apply a coupon again or continue at full price.</p>}
-      {(enabled || code) && (signIn ? <button className={styles.secondary} type="button" onClick={signIn} disabled={disabled}>Sign in to use a coupon</button> : <>
+      {collapsible && (enabled || code) && !hasEntryState && <button className="coupon-disclosure" type="button" aria-expanded={entryExpanded} aria-controls={entryId} disabled={disabled} onClick={() => setExpanded(!expanded)}>Have a coupon?<span aria-hidden="true">{entryExpanded ? '−' : '+'}</span></button>}
+      {(enabled || code) && <div id={entryId} className={collapsible ? 'coupon-entry-content' : undefined} hidden={!entryExpanded}>{entryExpanded && (signIn ? <button className={styles.secondary} type="button" onClick={signIn} disabled={disabled}>Sign in to use a coupon</button> : <>
+        <div className={collapsible ? 'coupon-entry' : undefined}>
         <label>Coupon code<input type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false}
           value={code} onChange={event => edit(event.target.value)} maxLength={40} disabled={disabled || busy}
           onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void apply(); } }} /></label>
-        <div className={styles.actions}>
+        <div className={`${styles.actions}${collapsible ? ' coupon-entry-actions' : ''}`}>
           <button className={styles.secondary} type="button" disabled={!enabled || disabled || busy || !code.trim() || Boolean(quote)} onClick={() => void apply()}>Apply coupon</button>
-          {code && <button className={styles.secondary} type="button" disabled={disabled || busy} onClick={() => edit('')}>Remove coupon</button>}
+          {!collapsible && remove}
         </div>
+        </div>
+        {collapsible && remove}
         {quote && <p className={styles.muted} role="status">Coupon {quote.code} applied.</p>}
-      </>)}
+      </>)}</div>}
     </>}
     {busy && <p role="status" className={styles.muted}>Checking coupon checkout…</p>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
