@@ -45,6 +45,7 @@ declare
   binding constant jsonb:='{"_mode":"live","_key_id":"rzp_live_fixture","_account_id":"acc_fixture"}';
   test_binding constant jsonb:='{"_mode":"test","_key_id":"rzp_test_fixture","_account_id":"acc_fixture"}';
   ten constant jsonb:='{"code":"SAVE10","product_id":"xxx2","discount_bps":1000,"redemption_limit":1}';
+  preview_args constant jsonb:=jsonb_build_object('_mode','live','_client_hash',repeat('a',64),'code','SAVE10','product_id','xxx2');
   result jsonb; oid uuid; second_oid uuid; other_oid uuid; attempt_id uuid; claim text; args jsonb;
   evidence jsonb; zero uuid; test_oid uuid; coupon_id uuid;
 begin
@@ -55,8 +56,22 @@ begin
   perform pg_temp.reject_coupon('coupons.quote',buyer,binding||'{"code":"SAVE10","product_id":"xxx3"}','gift mismatch');
   result:=public.fl_coupon('coupons.quote',buyer,binding||'{"code":" save10 ","product_id":"xxx2"}');
   perform pg_temp.assert_coupon(result->'coupon' @> '{"code":"SAVE10","amount_minor":6210,"discount_minor":690}'::jsonb,'server computes 10 percent');
+  perform pg_temp.assert_coupon(public.fl_coupon_preview('coupons.preview',null,preview_args)
+    = jsonb_build_object('state','preview','coupon',result->'coupon'),'public preview matches verified quote');
+  perform pg_temp.assert_coupon(not has_function_privilege('anon','public.fl_coupon_preview(text,uuid,jsonb)','EXECUTE')
+    and not has_function_privilege('authenticated','public.fl_coupon_preview(text,uuid,jsonb)','EXECUTE')
+    and has_function_privilege('service_role','public.fl_coupon_preview(text,uuid,jsonb)','EXECUTE'),'preview RPC is service-only');
+  perform pg_temp.assert_coupon(public.fl_coupon_preview('coupons.preview',null,preview_args||'{"product_id":"xxx3"}')->>'state'='unavailable','preview denies the wrong gift');
+  for i in 1..20 loop
+    perform pg_temp.assert_coupon(public.fl_coupon_preview('coupons.preview',null,preview_args||jsonb_build_object(
+      'code','INVALID','_client_hash',repeat('b',64)))->>'state'='unavailable','invalid preview returns a generic denial');
+  end loop;
+  perform pg_temp.assert_coupon(public.fl_coupon_preview('coupons.preview',null,preview_args||jsonb_build_object(
+    '_client_hash',repeat('b',64)))->>'state'='rate_limited','failed lookups count against the client budget');
+  perform pg_temp.assert_coupon(not exists(select 1 from foreverlink_private.orders where purchaser_id=buyer),
+    'guest preview creates no orders');
   result:=public.fl_coupon('admin.coupons.list',admin,'{}');
-  perform pg_temp.assert_coupon(pg_temp.listed_coupon(result,'SAVE10') @> '{"pending":0,"completed":0,"available":1}','a quote holds no slot');
+  perform pg_temp.assert_coupon(pg_temp.listed_coupon(result,'SAVE10') @> '{"pending":0,"completed":0,"available":1}','preview and quote hold no slot');
 
   oid:=pg_temp.coupon_order(buyer,'coupon-first-draft');
   second_oid:=pg_temp.coupon_order(buyer,'coupon-second-draft');
@@ -68,6 +83,8 @@ begin
   attempt_id:=(result#>>'{attempt,id}')::uuid;
   claim:=result->>'claim_token';
   perform pg_temp.assert_coupon(result->>'state'='pending' and claim is not null,'first checkout reserves one setup claim');
+  perform pg_temp.assert_coupon(public.fl_coupon_preview('coupons.preview',null,preview_args)='{"state":"depleted"}',
+    'public preview sees exhausted availability without exposing usage counts');
   result:=public.fl_coupon('coupons.start',buyer,args);
   perform pg_temp.assert_coupon(result#>>'{attempt,id}'=attempt_id::text and result->>'claim_token' is null,'retry reuses reservation');
   begin
@@ -166,6 +183,10 @@ begin
   perform pg_temp.reject_coupon('coupons.quote',buyer,binding||'{"code":"TOOLOW","product_id":"xxx2"}','amount below ₹1 is refused');
 
   perform public.fl_coupon('admin.coupons.create',admin,'{"code":"FREEGIFT","product_id":null,"discount_bps":10000,"redemption_limit":25}');
+  perform pg_temp.assert_coupon(public.fl_coupon_preview('coupons.preview',null,preview_args||'{"code":"FREEGIFT"}')
+    #>>'{coupon,amount_minor}'='0','guest preview prices full coverage in live mode');
+  perform pg_temp.assert_coupon(public.fl_coupon_preview('coupons.preview',null,preview_args||'{"code":"FREEGIFT","_mode":"test"}')
+    ->>'state'='unavailable','guest preview respects the no-payment Test Mode gate');
   zero:=pg_temp.coupon_order(buyer,'coupon-zero-draft');
   args:=binding||jsonb_build_object('order_id',zero,'code','FREEGIFT','original_amount_minor',6900,'amount_minor',0);
   result:=public.fl_coupon('coupons.start',buyer,args);

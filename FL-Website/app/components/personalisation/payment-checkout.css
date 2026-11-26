@@ -1,11 +1,12 @@
 .personalisation-journey.payment-stage {
   min-height: 100svh;
   --payment-muted: #74636c;
+  --payment-savings: #216735;
 }
 
 .payment-stage .stepper {
   max-width: 650px;
-  padding-bottom: 24px;
+  padding-bottom: 18px;
 }
 
 .personalisation-journey .journey-layout.stage-payment {
@@ -37,7 +38,7 @@
 }
 
 .payment-stage .screen-description {
-  margin: 0 0 28px;
+  margin: 0 0 20px;
   color: var(--payment-muted);
   font-size: 15px;
   line-height: 1.6;
@@ -45,7 +46,7 @@
 
 .payment-stage .payment-card {
   min-width: 0;
-  padding: 28px;
+  padding: 22px 28px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
@@ -55,7 +56,7 @@
   display: flex;
   align-items: center;
   gap: 20px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .payment-thumbnail {
@@ -95,29 +96,10 @@
 }
 
 .payment-stage .payment-coupon {
-  gap: 12px;
-  margin: 0 0 20px;
+  gap: 8px;
+  margin: 0 0 16px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
-}
-
-.payment-stage .coupon-disclosure {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  min-height: 44px;
-  padding: 4px 0;
-  color: var(--accent);
-  font-size: 14px;
-  text-align: left;
-}
-
-.coupon-disclosure > span {
-  font-size: 24px;
-  font-weight: 300;
-  line-height: 1;
 }
 
 .payment-stage .coupon-entry {
@@ -129,10 +111,16 @@
 
 .payment-stage .coupon-entry label {
   min-width: 0;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .payment-stage .coupon-entry input {
+  border-color: #997680;
+  background: transparent;
   font-size: 16px;
+  font-weight: 400;
   scroll-margin-block: 40px 240px;
 }
 
@@ -141,15 +129,18 @@
 }
 
 .payment-stage .coupon-entry-actions button {
-  min-height: 49px;
-  padding: 11px 14px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  min-width: 76px;
+  min-height: 50px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
   color: var(--accent);
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .payment-stage .coupon-remove {
+  justify-self: start;
   min-height: 44px;
   padding: 4px 0;
   color: var(--accent);
@@ -164,33 +155,52 @@
 
 .payment-totals {
   margin: 0;
-  padding-top: 20px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
 }
 
-.payment-price-line,
+.coupon-feedback {
+  display: grid;
+  gap: 3px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.coupon-savings {
+  color: var(--payment-savings);
+  font-weight: 600;
+}
+
+.coupon-savings > span {
+  margin-inline-end: 4px;
+}
+
 .payment-total {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
-}
-
-.payment-price-line {
-  margin-bottom: 12px;
-  color: var(--payment-muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.payment-discount {
-  color: var(--accent);
+  gap: 4px 12px;
 }
 
 .payment-totals dd {
-  flex-shrink: 0;
-  margin: 0;
-  white-space: nowrap;
+  margin: 0 0 0 auto;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.payment-discounted-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0 10px;
+  color: var(--payment-savings);
+}
+
+.payment-discounted-total s {
+  color: var(--payment-muted);
+  font-size: .7em;
 }
 
 .payment-total dt {
@@ -211,7 +221,7 @@
   position: static;
   display: grid;
   gap: 12px;
-  margin-top: 28px;
+  margin-top: 20px;
 }
 
 .payment-stage .payment-finality,
@@ -296,10 +306,6 @@
 
   .payment-stage .payment-coupon {
     margin-bottom: 12px;
-  }
-
-  .payment-totals {
-    padding-top: 14px;
   }
 
   .payment-actions {

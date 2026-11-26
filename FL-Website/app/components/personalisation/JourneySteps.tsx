@@ -29,9 +29,9 @@ export function DeliveryStep({ draft, onChange, errors, locked, availability }: 
   </div>;
 }
 
-export function PaymentStep({ draft: d, product, locked, paymentState, coupon, couponControls, action }: {
+export function PaymentStep({ draft: d, product, locked, paymentState, coupon, couponNeedsSignIn, couponControls, action }: {
   draft: Draft; product: BackendProduct; locked: boolean; paymentState: 'idle' | 'pending' | 'failed' | 'paid';
-  coupon?: CouponQuote; couponControls?: ReactNode; action?: ReactNode;
+  coupon?: CouponQuote; couponNeedsSignIn?: boolean; couponControls?: ReactNode; action?: ReactNode;
 }) {
   const artwork = coverSources(product.cover_image?.url || product.image_url, product.cover_image, '(max-width: 760px) 64px, 76px');
   const noPayment = d.kind === 'free' || coupon?.amount_minor === 0;
@@ -50,17 +50,19 @@ export function PaymentStep({ draft: d, product, locked, paymentState, coupon, c
     </div>
     {couponControls}
     <dl className="payment-totals" aria-label="Price breakdown">
-      {coupon && <>
-        <div className="payment-price-line"><dt>Original price</dt><dd>{formatMoney(coupon.original_amount_minor, coupon.currency)}</dd></div>
-        <div className="payment-price-line payment-discount"><dt>Discount ({coupon.code})</dt><dd>−{formatMoney(coupon.discount_minor, coupon.currency)}</dd></div>
-      </>}
-      <div className="payment-total"><dt>{d.kind === 'free' ? 'Total' : 'Total to pay'}</dt><dd>{formatMoney(amount, product.currency)}</dd></div>
+      <div className="payment-total">
+        <dt>{coupon ? 'Final Price' : 'Total'}</dt>
+        <dd>{coupon ? <span className="payment-discounted-total">
+          <s><span className="sr-only">Original price </span>{formatMoney(coupon.original_amount_minor, coupon.currency)}</s>
+          <span>{formatMoney(amount, coupon.currency)}</span>
+        </span> : formatMoney(amount, product.currency)}</dd>
+      </div>
     </dl>
     {paymentState === 'pending' ? <div className="notice pending-notice" role="status"><div><strong><LoadingIndicator>Your payment is awaiting confirmation.</LoadingIndicator></strong><p>Your gift is saved. Check its status before trying another payment.</p></div></div> : paymentState === 'failed' ? <div className="notice error-notice" role="status"><Icon name="shield" /><div><strong>That payment didn’t go through.</strong><p>Your finalised gift is safe. You can try payment again.</p></div></div> : null}
     {action && <div className="payment-actions">
-      {!locked && <p className="payment-finality" id="payment-finality">Personalisation is final once you {noPayment ? 'confirm your gift' : 'continue to payment'}.</p>}
+      {!locked && !couponNeedsSignIn && <p className="payment-finality" id="payment-finality">Personalisation is final once you {noPayment ? 'confirm your gift' : 'continue to payment'}.</p>}
       {action}
-      <p className="payment-assurance" id="payment-assurance">{d.kind === 'free' ? 'No payment needed. Your free-gift allowance is checked when you confirm.' : noPayment ? 'Your coupon covers the full price.' : 'Secure payment via Razorpay'}</p>
+      {!couponNeedsSignIn && <p className="payment-assurance" id="payment-assurance">{d.kind === 'free' ? 'No payment needed. Your free-gift allowance is checked when you confirm.' : noPayment ? 'Your coupon covers the full price.' : 'Secure payment via Razorpay'}</p>}
     </div>}
   </section>;
 }

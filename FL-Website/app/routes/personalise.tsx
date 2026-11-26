@@ -9,6 +9,7 @@ import { prepareMusicFile } from '../lib/music-preparation';
 import { payForOrder, refreshPayment, type PaymentMode, type PaymentResult } from '../lib/payments.client';
 import { useCatalog } from '../lib/useCatalog';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp-number';
+import { AccountDialog } from '../components/AccountDialog';
 import { SignInForm } from '../components/SignInForm';
 import { CouponControls, couponCheckoutBlocksPayment, couponSubmitLabel, useCouponCheckout } from '../components/CouponCheckout';
 import { CheckoutConfirmation, CompletedCheckoutSteps } from '../components/personalisation/CheckoutConfirmation';
@@ -53,7 +54,8 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   const [loginOpen, setLoginOpen] = useState(false), [helpOpen, setHelpOpen] = useState(false);
-  const [couponLogin, setCouponLogin] = useState(false);
+  const [couponLoginOpen, setCouponLoginOpen] = useState(false);
+  const paymentActionRef = useRef<HTMLButtonElement>(null);
   const [trackedOrder, setTrackedOrder] = useState<{ orderId: string; userId: string } | null>(null);
   const [lastStatusCheck, setLastStatusCheck] = useState<string>();
   const [receiptBusy, setReceiptBusy] = useState(false);
@@ -64,14 +66,15 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   const order = session?.order;
   const search = new URLSearchParams(location.search);
   const requestedAccountOrder = search.get('order'), requestedDraftKey = search.get('draft');
+  const pending = session?.paymentNeedsCheck || session?.payment?.status === 'authorized';
   const couponAvailable = product.kind === 'paid' && product.currency === 'INR' && (product.price_minor || 0) > 0
     && capabilities.coupons_enabled === true && capabilities.payments_enabled === true
     && (!order || order.source === 'standard' && ['guest', 'purchaser', 'purchaser_owner'].includes(order.role || '')
       && !order.paid_at && !order.coupon_confirmed_at && !order.released_at && !order.content_deleted_at
       && !/cancel|refund|fail/i.test(`${order.status} ${order.fulfilment_status || ''}`))
-    && !(order?.payment_mode === 'test' && capabilities.payments_mode === 'live') && !session?.payment;
-  const coupon = useCouponCheckout({ userId: user?.id, productId: product.id, contextKey: session?.requestKey, order, enabled: couponAvailable && Boolean(user),
-    testMode: capabilities.payments_mode === 'test', paused: Boolean(busy || session?.step !== 'payment'), onConfirmed: refreshConfirmedCoupon });
+    && !(order?.payment_mode === 'test' && capabilities.payments_mode === 'live') && !session?.payment && !pending;
+  const coupon = useCouponCheckout({ userId: user?.id, productId: product.id, contextKey: session?.requestKey, order, enabled: couponAvailable && !authLoading,
+    guestPreview: true, savedCode: session?.couponCode, onEdit: clearSavedCoupon, testMode: capabilities.payments_mode === 'test', paused: Boolean(busy || session?.step !== 'payment'), onConfirmed: refreshConfirmedCoupon });
 
   const change = useCallback((value: JourneySession | ((current: JourneySession) => JourneySession)) => {
     const updated = typeof value === 'function' ? value(latest.current!) : value;
@@ -272,7 +275,10 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     }, 15000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [session?.step, session?.order?.id, trackedOrder, user?.id]);
-  useEffect(() => { if (user) { setLoginOpen(false); setCouponLogin(false); } }, [user?.id]);
+  useEffect(() => {
+    if (user) setLoginOpen(false);
+    if (user || session?.step !== 'payment') setCouponLoginOpen(false);
+  }, [user?.id, session?.step]);
   useEffect(() => {
     if (!loginOpen || user) return;
     const heading = document.getElementById('journey-sign-in-heading');
@@ -280,10 +286,23 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     heading?.scrollIntoView({ block: 'start' });
   }, [loginOpen, user?.id]);
 
-  async function signInForCoupon() {
-    if (inFlight.current) return;
-    try { await persist(); setCouponLogin(true); setLoginOpen(true); }
-    catch (failure) { setError(message(failure)); }
+  function clearSavedCoupon() {
+    if (latest.current?.couponCode) {
+      const next = change(current => ({ ...current, couponCode: undefined }));
+      void persist(next).catch(failure => setError(message(failure)));
+    }
+  }
+
+  async function signInForCoupon(code: string) {
+    inFlight.current = true;
+    setError('');
+    setBusy('Saving your gift…');
+    try {
+      await persist(change(current => ({ ...current, couponCode: code })));
+      setLoginOpen(false);
+      setCouponLoginOpen(true);
+    } catch (failure) { setError(message(failure)); }
+    finally { inFlight.current = false; setBusy(''); }
   }
 
   async function go(step: Step) {
@@ -353,9 +372,8 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   };
   async function finalise() {
     let current = latest.current!;
-    if (inFlight.current || !current || coupon.busy || coupon.reserved || !coupon.ready || ['success', 'tracking'].includes(current.step)) return;
-    const appliedCoupon = coupon.quote;
-    if (appliedCoupon && (!couponAvailable || !user)) { setError('Coupon checkout is temporarily unavailable. You can remove your coupon to continue at full price.'); return; }
+    if (inFlight.current || !current || coupon.busy || coupon.reserved || (!coupon.ready && !pending) || ['success', 'tracking'].includes(current.step)) return;
+    const appliedCoupon = couponAvailable ? coupon.quote : undefined;
     if (!locked(current)) {
       const personalErrors = validatePersonalisation(current.draft), deliveryErrors = validateDelivery(current.draft, availability);
       const personalisationInvalid = Object.keys(personalErrors).length > 0;
@@ -365,6 +383,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         return;
       }
     }
+    if (appliedCoupon && !user) { await signInForCoupon(appliedCoupon.code); return; }
     if (current.draft.kind === 'free' && !user) { setLoginOpen(true); return; }
     if (current.draft.kind === 'free' && capabilities.free_claims_enabled !== true) { setError('Free gifts are temporarily unavailable. Please check back soon.'); return; }
     if (current.draft.kind === 'paid' && capabilities.payments_enabled !== true) { setError('Payments are temporarily unavailable. Your draft is saved.'); return; }
@@ -609,17 +628,34 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     </div>;
   }
   const stepIndex = stages.indexOf(step);
-  const pending = session.paymentNeedsCheck || session.payment?.status === 'authorized';
   const lastLabel = d.kind === 'free' ? 'Confirm gift' : 'Payment';
-  const buttonLabel = busy || (step === 'personalisation' ? 'Continue to delivery' : step === 'delivery' ? `Continue to ${d.kind === 'free' ? 'confirmation' : 'payment'}` : pending ? 'Check payment status' : d.kind === 'free' ? 'Create my free gift' : coupon.quote ? couponSubmitLabel(coupon.quote) : `Pay ${formatMoney(session.order?.amount_minor ?? product.price_minor, product.currency)} securely`);
+  const couponNeedsSignIn = !user && Boolean(coupon.quote) && !coupon.reserved;
   const holdPersonalisation = step === 'personalisation' && d.giftKey === 'hold-me-close';
   const valentinePersonalisation = step === 'personalisation' && d.giftKey === 'valentine-edition';
   const noPayment = d.kind === 'free' || coupon.quote?.amount_minor === 0;
-  const primaryAction = !(step === 'payment' && coupon.reserved) && <button type={step === 'payment' ? 'button' : 'submit'} form="journey-form" className="primary-button" aria-busy={Boolean(busy)} aria-describedby={step === 'payment' ? `${!isLocked ? 'payment-finality ' : ''}payment-assurance` : undefined} disabled={Boolean(busy) || authLoading || (step === 'payment' && (coupon.busy || !coupon.ready))} onClick={step === 'payment' ? () => void finalise() : undefined}>{busy || authLoading ? <LoadingIndicator>{busy || 'Checking your account…'}</LoadingIndicator> : buttonLabel}<Icon name={step === 'payment' && d.kind === 'paid' && coupon.quote?.amount_minor !== 0 ? 'lock' : 'arrow'} size={18} /></button>;
+  const paymentLabel = pending ? 'Check payment status'
+    : couponNeedsSignIn ? 'Sign in to redeem'
+    : d.kind === 'free' ? 'Create my free gift'
+    : coupon.quote?.amount_minor === 0 ? 'Create my gift'
+    : coupon.quote ? couponSubmitLabel(coupon.quote)
+    : `Pay ${formatMoney(session.order?.amount_minor ?? product.price_minor, product.currency)} securely`;
+  const buttonLabel = step === 'personalisation' ? 'Continue to delivery'
+    : step === 'delivery' ? `Continue to ${d.kind === 'free' ? 'confirmation' : 'payment'}`: paymentLabel;
+  const paymentActionDescription = couponNeedsSignIn ? 'coupon-sign-in' : `${!isLocked ? 'payment-finality ' : ''}payment-assurance`;
+  const primaryAction = !(step === 'payment' && coupon.reserved) && <button
+    ref={step === 'payment' ? paymentActionRef : undefined}
+    type={step === 'payment' ? 'button' : 'submit'} form="journey-form" className="primary-button"
+    aria-busy={Boolean(busy)} aria-describedby={step === 'payment' ? paymentActionDescription : undefined}
+    aria-haspopup={step === 'payment' && couponNeedsSignIn ? 'dialog' : undefined}
+    disabled={Boolean(busy) || authLoading || (step === 'payment' && (coupon.busy || (!coupon.ready && !pending)))}
+    onClick={step === 'payment' ? () => void finalise() : undefined}>
+    {busy || authLoading ? <LoadingIndicator>{busy || 'Checking your account…'}</LoadingIndicator> : buttonLabel}
+    <Icon name={step === 'payment' && !noPayment && !couponNeedsSignIn ? 'lock' : 'arrow'} size={18} />
+  </button>;
   const heading = step === 'personalisation' ? (holdPersonalisation ? `Personalise ${product.title}` : 'Make it personal.') : step === 'delivery' ? 'Where should we send your gift link?' : d.kind === 'free' ? 'Confirm your gift' : 'Complete your order';
   const description = step === 'personalisation'
     ? (valentinePersonalisation ? 'Add the names, dates and memories they’ll see in Valentine Edition.' : holdPersonalisation ? 'Add the names, photos and words they’ll see in their gift.' : 'Your words, your memories. Something only you could give.')
-    : noPayment ? 'We’ll prepare your gift after confirmation.' : 'We’ll prepare your gift after payment.';
+    : noPayment || couponNeedsSignIn ? 'We’ll prepare your gift after confirmation.' : 'We’ll prepare your gift after payment.';
   return <div className={`personalisation-journey${step === 'payment' ? ' payment-stage' : ''}`}>
     <header className="brand-header">
       <Link className="brand" to="/">Forever Link<span>.</span></Link>
@@ -635,9 +671,13 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       {step === 'payment' && saveState === 'error' && <p className="notice error-notice" role="status">Couldn’t save on this device. Keep this page open while you complete your order.</p>}
       <form id="journey-form" noValidate onSubmit={event => { event.preventDefault(); if (step !== 'payment') nextStep(); }}>
         {step === 'personalisation' ? <PersonalisationStep draft={d} onChange={patchDraft} errors={errors} locked={isLocked} onPhoto={(file, index) => chooseFile(file, index, false)} onMusic={(file, index) => chooseFile(file, index, true)} photoUrls={mediaUrls} musicUrls={mediaUrls} busyMedia={Boolean(busy)} /> : step === 'delivery' ? <DeliveryStep draft={d} onChange={patchDraft} errors={errors} locked={isLocked || Boolean(busy)} availability={availability} /> : <PaymentStep draft={d} product={{ ...product, price_minor: session.order?.amount_minor ?? product.price_minor, hosting_months: session.order?.hosting_months ?? product.hosting_months }} locked={isLocked} paymentState={pending && !coupon.reserved ? 'pending' : session.payment?.status === 'failed' ? 'failed' : 'idle'} action={primaryAction}
-          coupon={coupon.quote} couponControls={<CouponControls collapsible expanded={session.couponExpanded === true} onExpandedChange={expanded => change(current => ({ ...current, couponExpanded: expanded }))} checkout={coupon} enabled={couponAvailable && !authLoading && !pending} orderId={session.order?.id} disabled={Boolean(busy)} signIn={user ? undefined : () => void signInForCoupon()} />} />}
+          coupon={coupon.quote} couponNeedsSignIn={couponNeedsSignIn} couponControls={<CouponControls compact checkout={coupon}
+            enabled={couponAvailable && !authLoading} orderId={session.order?.id} disabled={Boolean(busy)}
+            previewNotice={couponNeedsSignIn ? saveState === 'saved' ? 'Sign in to redeem. Your gift draft is saved.' : 'Sign in to redeem.' : undefined} />} />}
       </form>
-      {loginOpen && !user && <section className="journey-login"><h2 id="journey-sign-in-heading" tabIndex={-1}>{d.kind === 'free' ? 'Sign in to confirm your free gift' : couponLogin ? 'Sign in to use your coupon' : 'Sign in to continue'}</h2><p>{d.kind === 'free' ? 'Your details are saved. We’ll check your free-gift allowance after verification.' : 'Your draft stays here while you sign in.'}</p><SignInForm /></section>}
+      {step === 'payment' && couponLoginOpen && !user
+        && <AccountDialog couponSignIn triggerRef={paymentActionRef} onClose={() => setCouponLoginOpen(false)} />}
+      {loginOpen && !user && <section className="journey-login"><h2 id="journey-sign-in-heading" tabIndex={-1}>{d.kind === 'free' ? 'Sign in to confirm your free gift' : 'Sign in to continue'}</h2><p>{d.kind === 'free' ? 'Your details are saved. We’ll check your free-gift allowance after verification.' : 'Your draft stays here while you sign in.'}</p><SignInForm /></section>}
       </div>{step !== 'payment' && <aside className="product-column"><ProductSummary product={product} />{(holdPersonalisation || valentinePersonalisation) && <FormSectionNavigation valentine={valentinePersonalisation} />}</aside>}</div>
       {step !== 'payment' && <footer className="action-footer"><div className="action-footer-inner"><div className={`save-status ${saveState}`} role="status"><span className="saved-icon">{saveState !== 'saving' && <Icon name={saveState === 'error' ? 'help' : 'check'} size={15} />}</span><span>{saveState === 'saving' ? <LoadingIndicator>Saving your little details…</LoadingIndicator> : saveState === 'error' ? 'Couldn’t save on this device' : 'Draft saved on this device'}<small>{isLocked ? 'Your personalisation is finalised.' : (holdPersonalisation || valentinePersonalisation) ? 'Fields marked * are required.' : 'You can edit it before placing your order.'}</small></span></div>{primaryAction}</div></footer>}
     </> : step === 'drafts' ? <div className="landing-page"><div className="landing-copy"><h1 id="screen-heading" tabIndex={-1}>Good things<br /><em>take a little time.</em></h1><p>Your draft is saved on this device. Come back when the words feel right.</p><button type="button" className="primary-button" onClick={() => void go(isLocked ? 'payment' : 'personalisation')}>Continue my gift<Icon name="arrow" /></button><Link className="back-link" to={`/gifts/${product.slug}`}>Back to gift</Link></div><ProductSummary product={product} /></div> : null}

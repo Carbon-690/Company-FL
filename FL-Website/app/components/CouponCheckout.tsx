@@ -20,12 +20,13 @@ function openHostedCheckout(value?: string) {
   window.location.assign(url.href);
 }
 
-export function useCouponCheckout({ userId, productId, contextKey, order, enabled, testMode, paused, onConfirmed }: {
+export function useCouponCheckout({ userId, productId, contextKey, order, enabled, testMode, paused, guestPreview, savedCode, onEdit, onConfirmed }: {
   userId?: string; productId: string | null; order?: OrderSummary | null; enabled: boolean;
-  contextKey?: string; testMode?: boolean; paused?: boolean; onConfirmed?: (orderId: string) => void | Promise<void>;
+  contextKey?: string; testMode?: boolean; paused?: boolean; guestPreview?: boolean; savedCode?: string;
+  onEdit?: () => void; onConfirmed?: (orderId: string) => void | Promise<void>;
 }) {
   const orderId = order?.id;
-  const scope = userId ? `${userId}:${productId}:${contextKey || orderId || ''}` : '';
+  const scope = userId || guestPreview && contextKey ? `${userId ?? 'guest'}:${productId}:${contextKey || orderId || ''}` : '';
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
   const orderRef = useRef(orderId);
@@ -39,7 +40,8 @@ export function useCouponCheckout({ userId, productId, contextKey, order, enable
   const [statusError, setStatusError] = useState<{ scope: string; orderId: string; message: string }>();
   const [busy, setBusy] = useState(false);
   const chosen = scope && input?.scope === scope && (!input.orderId || input.orderId === orderId) ? input : undefined;
-  const projected = scope && order?.coupon_state ? {
+  const code = chosen?.code ?? savedCode ?? '';
+  const projected = userId && order?.coupon_state ? {
     state: order.coupon_state, coupon: order.coupon ?? undefined, expires_at: order.coupon_expires_at ?? undefined,
   } : undefined;
   const projection = projected ? `${projected.state}:${projected.coupon?.code}:${projected.expires_at}` : '';
@@ -49,7 +51,7 @@ export function useCouponCheckout({ userId, productId, contextKey, order, enable
     : scope && reservation?.scope === scope && reservation.orderId === orderId && reservation.projection === projection ? reservation.status : projected;
   const statusMessage = statusError?.scope === scope && statusError.orderId === orderId ? statusError.message : '';
   const reserved = couponCheckoutBlocksPayment(status);
-  const quote = reserved ? status?.coupon ?? projected?.coupon : chosen?.quote;
+  const quote = reserved ? status?.coupon ?? projected?.coupon : enabled ? chosen?.quote : undefined;
 
   const scopeIsCurrent = () => active.current && scopeRef.current === scope;
   useEffect(() => {
@@ -57,21 +59,31 @@ export function useCouponCheckout({ userId, productId, contextKey, order, enable
     return () => { active.current = false; };
   }, []);
 
-  function edit(code: string) { setInput({ scope, orderId, code }); }
+  function edit(code: string) {
+    setInput({ scope, orderId, code });
+    onEdit?.();
+  }
 
   async function apply() {
-    const code = chosen?.code.trim();
-    if (!enabled || !userId || !code || operation.current) return;
+    const requestedCode = code.trim();
+    if (!enabled || !requestedCode || !scope || (!userId && !guestPreview) || operation.current) return;
     operation.current = true; setBusy(true);
     try {
-      const target = orderId && order?.role !== 'guest' ? { order_id: orderId } : { product_id: productId };
-      const { coupon } = await backendRequest<{ coupon: CouponQuote }>('coupons.quote', { code, ...target }, { expectedUserId: userId });
+      const target = userId && orderId && order?.role !== 'guest' ? { order_id: orderId } : { product_id: productId };
+      const { coupon } = await backendRequest<{ coupon: CouponQuote }>(userId ? 'coupons.quote' : 'coupons.preview',
+        { code: requestedCode, ...target }, { expectedUserId: userId });
       if (testMode && coupon.amount_minor === 0) throw new Error('No-payment coupon checkout is unavailable in Test Mode.');
       if (scopeIsCurrent() && orderRef.current === orderId) setInput({ scope, orderId, code: coupon.code, quote: coupon });
     } catch (failure) {
-      if (scopeIsCurrent() && orderRef.current === orderId) setInput({ scope, orderId, code, error: errorMessage(failure) });
+      if (scopeIsCurrent() && orderRef.current === orderId) setInput({ scope, orderId, code: requestedCode, error: errorMessage(failure) });
     } finally { operation.current = false; if (active.current) setBusy(false); }
   }
+
+  useEffect(() => {
+    // A saved code is just input. Always ask the server for a new quote
+    // when sign-in changes the scope or the journey is reopened.
+    if (savedCode && !chosen && !reserved && !busy && !paused) void apply();
+  }, [scope, orderId, savedCode, chosen, reserved, busy, paused, enabled]);
 
   async function read(id: string, resume = false) {
     if (!userId || operation.current || !scopeIsCurrent()) return;
@@ -123,27 +135,22 @@ export function useCouponCheckout({ userId, productId, contextKey, order, enable
   }, [scope, orderId, shouldCheck, projected?.state, projected?.expires_at]);
 
   return {
-    code: chosen?.code ?? '', quote, busy, status, reserved, error: statusMessage || chosen?.error,
-    ready: !chosen?.code.trim() || Boolean(chosen.quote), edit, apply, start, read,
+    code, quote, busy, status, reserved, error: statusMessage || chosen?.error,
+    ready: !code.trim() || Boolean(quote), edit, apply, start, read,
   };
 }
 
-export function CouponControls({ checkout, enabled, orderId, disabled, signIn, collapsible = false, expanded: controlledExpanded, onExpandedChange }: {
-  checkout: ReturnType<typeof useCouponCheckout>; enabled: boolean; orderId?: string; disabled?: boolean; signIn?: () => void; collapsible?: boolean;
-  expanded?: boolean; onExpandedChange?: (expanded: boolean) => void;
+export function CouponControls({ checkout, enabled, orderId, disabled, compact = false, previewNotice }: {
+  checkout: ReturnType<typeof useCouponCheckout>; enabled: boolean; orderId?: string; disabled?: boolean;
+  compact?: boolean; previewNotice?: string;
 }) {
-  const [localExpanded, setLocalExpanded] = useState(false);
-  const expanded = controlledExpanded ?? localExpanded;
-  const setExpanded = onExpandedChange ?? setLocalExpanded;
-  const entryId = useId();
-  const { code, quote, busy, status, reserved, error, edit, apply, read } = checkout;
+  const errorId = useId();
+  const { code, quote, busy, status, reserved, edit, apply, read } = checkout;
+  const error = checkout.error || (!enabled && code && !reserved ? 'Coupon checkout is unavailable for this order. Remove the code to continue.' : '');
   if (!enabled && !status && !error && !code) return null;
   const expiresAt = status?.expires_at && !Number.isNaN(Date.parse(status.expires_at)) ? new Date(status.expires_at) : null;
-  // Keep in-progress input and feedback visible; recovery never enters the disclosure.
-  const hasEntryState = Boolean(code || quote || busy || error);
-  const entryExpanded = !collapsible || expanded || hasEntryState;
-  const remove = code && <button className={`${styles.secondary}${collapsible ? ' coupon-remove' : ''}`} type="button" disabled={disabled || busy} onClick={() => edit('')}>Remove coupon</button>;
-  return <div className={`${styles.form}${collapsible ? ' payment-coupon' : ''}`} aria-label="Coupon checkout">
+  const remove = code && <button className={`${styles.secondary}${compact ? ' coupon-remove' : ''}`} type="button" disabled={disabled || busy} onClick={() => edit('')}>Remove coupon</button>;
+  return <div className={`${styles.form}${compact ? ' payment-coupon' : ''}`} role="group" aria-label="Coupon checkout">
     {reserved ? <>
       <p className={styles.notice} role="status">{status?.state === 'open' ? 'Your discounted checkout is ready to resume.'
         : status?.state === 'needs_attention' ? 'Your discounted payment needs a status check before you can continue.'
@@ -157,23 +164,26 @@ export function CouponControls({ checkout, enabled, orderId, disabled, signIn, c
       </div>}
     </> : <>
       {status?.state === 'expired' && <p className={styles.notice} role="status">Your discounted payment link expired. You can apply a coupon again or continue at full price.</p>}
-      {collapsible && (enabled || code) && !hasEntryState && <button className="coupon-disclosure" type="button" aria-expanded={entryExpanded} aria-controls={entryId} disabled={disabled} onClick={() => setExpanded(!expanded)}>Have a coupon?<span aria-hidden="true">{entryExpanded ? '−' : '+'}</span></button>}
-      {(enabled || code) && <div id={entryId} className={collapsible ? 'coupon-entry-content' : undefined} hidden={!entryExpanded}>{entryExpanded && (signIn ? <button className={styles.secondary} type="button" onClick={signIn} disabled={disabled}>Sign in to use a coupon</button> : <>
-        <div className={collapsible ? 'coupon-entry' : undefined}>
-        <label>Coupon code<input type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false}
-          value={code} onChange={event => edit(event.target.value)} maxLength={40} disabled={disabled || busy}
-          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void apply(); } }} /></label>
-        <div className={`${styles.actions}${collapsible ? ' coupon-entry-actions' : ''}`}>
-          <button className={styles.secondary} type="button" disabled={!enabled || disabled || busy || !code.trim() || Boolean(quote)} onClick={() => void apply()}>Apply coupon</button>
-          {!collapsible && remove}
+      {(enabled || code) && <>
+        <div className={compact ? 'coupon-entry' : undefined}>
+          <label>{compact ? 'Coupon code (optional)' : 'Coupon code'}<input type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false}
+            placeholder={compact ? 'Enter code' : undefined} aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
+            value={code} onChange={event => edit(event.target.value)} maxLength={40} disabled={disabled} readOnly={busy}
+            onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); if (!quote) void apply(); } }} /></label>
+          <div className={`${styles.actions}${compact ? ' coupon-entry-actions' : ''}`}>
+            <button className={styles.secondary} type="button" disabled={!enabled || disabled || busy || !code.trim() || Boolean(quote)} onClick={() => void apply()}>{compact ? 'Apply' : 'Apply coupon'}</button>
+            {!compact && remove}
+          </div>
         </div>
-        </div>
-        {collapsible && remove}
-        {quote && <p className={styles.muted} role="status">Coupon {quote.code} applied.</p>}
-      </>)}</div>}
+        {quote && (compact ? <div className="coupon-feedback" role="status">
+          <p className="coupon-savings"><span aria-hidden="true">✓</span> {formatMoney(quote.discount_minor, quote.currency)} off with this code</p>
+          {previewNotice && <p className="coupon-sign-in" id="coupon-sign-in">{previewNotice}</p>}
+        </div> : <p className={styles.muted} role="status">Coupon {quote.code} applied.</p>)}
+        {compact && !previewNotice && remove}
+      </>}
     </>}
     {busy && <p role="status" className={styles.muted}>Checking coupon checkout…</p>}
-    {error && <p role="alert" className={styles.error}>{error}</p>}
+    {error && <p id={errorId} role="alert" className={styles.error}>{error}</p>}
   </div>;
 }
 

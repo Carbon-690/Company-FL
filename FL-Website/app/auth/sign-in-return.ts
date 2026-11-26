@@ -18,5 +18,6 @@ export function signInReturn(value: string) {
   const order = url.searchParams.get('order');
   if (draft && (draft === slug || draft.startsWith(`${slug}:`) && orderIdPattern.test(draft.slice(slug.length + 1)))) result.set('draft', draft);
   if (order && orderIdPattern.test(order)) result.set('order', order);
-  return `${url.pathname}${result.size ? `?${result}` : ''}${url.hash === '#tracking' ? url.hash : ''}`;
+  const hash = url.hash === '#payment' || url.hash === '#tracking' ? url.hash : '';
+  return `${url.pathname}${result.size ? `?${result}` : ''}${hash}`;
 }

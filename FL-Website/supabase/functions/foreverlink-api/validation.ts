@@ -43,10 +43,10 @@ export const fields:Record<string,string[]>={
   'admin.reviews.list':[],'admin.reviews.feature':['review_id','is_featured'],'admin.operations':[],'admin.jobs.retry':['job_id'],
   'admin.settings.update':['busy_period','registered_free_enabled'],
   'payments.status':['order_id'],'payments.begin':['order_id','purpose'],'payments.verify':['order_id','purpose','razorpay_order_id','razorpay_payment_id','razorpay_signature'],
-  'coupons.quote':['code','product_id','order_id'], 'coupons.start':['code','order_id','original_amount_minor','amount_minor'], 'coupons.status':['order_id'],
+  'coupons.preview':['code','product_id'], 'coupons.quote':['code','product_id','order_id'], 'coupons.start':['code','order_id','original_amount_minor','amount_minor'], 'coupons.status':['order_id'],
   'admin.coupons.list':[], 'admin.coupons.create':['code','product_id','discount_bps','redemption_limit'], 'admin.coupons.set_active':['coupon_id','active'],
 };
-export const publicActions=new Set(['catalog.list','reviews.list','reviews.featured','checkout.status']);
+export const publicActions=new Set(['catalog.list','reviews.list','reviews.featured','checkout.status','coupons.preview']);
 // These actions still require either a verified account or an order capability.
 // SQL authorizes the exact order; a guest token never grants account/admin access.
 export const guestActions=new Set(['checkout.create','checkout.resume','checkout.delivery','orders.cancel','personalizations.get','personalizations.update','personalizations.lock','uploads.prepare','uploads.complete','uploads.read','uploads.delete','delivery.update','delivery.resend','payments.begin','payments.status','payments.verify','gifts.prepare','gifts.link']);
@@ -75,11 +75,12 @@ export function normalize(action:string,input:Payload):Payload {
   const p={...input};
   if(action==='reviews.helpful'&&!p.review_id)fail(400,'INVALID_REQUEST','Choose a review.');
   for(const key of ['order_id','ticket_id','upload_id','review_id','user_id','job_id']) if(p[key]!==undefined&&!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(String(p[key]))) fail(400,'INVALID_REQUEST','A valid record identifier is required.');
-  if(['coupons.quote','coupons.start','admin.coupons.create'].includes(action)) {
+  if(['coupons.preview','coupons.quote','coupons.start','admin.coupons.create'].includes(action)) {
     const code=text(p.code,'Coupon code',40);
     if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/.test(code))fail(400,'INVALID_REQUEST','Use letters, digits, hyphens or underscores for the coupon code.');
     p.code=code.toUpperCase();
   }
+  if(action==='coupons.preview')p.product_id=text(p.product_id,'Product',80);
   if(action==='coupons.quote') {
     if((p.order_id===undefined)===(p.product_id===undefined)||p.order_id!==undefined&&typeof p.order_id!=='string')fail(400,'INVALID_REQUEST','Choose one product or saved order.');
     if(p.product_id!==undefined)p.product_id=text(p.product_id,'Product',80);

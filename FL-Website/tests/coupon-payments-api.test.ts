@@ -33,7 +33,7 @@ function link(a = attempt, overrides: Record<string, unknown> = {}) {
     expire_by: Date.parse(a.expires_at) / 1000, upi_link: false, accept_partial: false,
     status: 'created', short_url: checkoutUrl, payments: null, ...overrides };
 }
-function setup(options: { env?: Record<string, string>; attempt?: typeof attempt; state?: string; refresh?: boolean; provider?: (path: string, body: any) => unknown } = {}) {
+function setup(options: { env?: Record<string, string>; attempt?: typeof attempt; state?: string; refresh?: boolean; preview?: unknown; provider?: (path: string, body: any) => unknown } = {}) {
   const a = { ...(options.attempt ?? attempt) };
   let state = options.state ?? (a.provider_link_id ? 'open' : 'pending');
   const provider: { path: string; body: any; auth: string | null }[] = [];
@@ -53,6 +53,7 @@ function setup(options: { env?: Record<string, string>; attempt?: typeof attempt
     sql.push({ name: target.pathname.split('/').at(-1)!, action, actor: body.p_actor, payload: body.p_payload });
     switch (action) {
       case 'catalog.list': return Response.json({ products: [] });
+      case 'coupons.preview': return Response.json(options.preview ?? { state: 'preview', coupon: { ...coupon, redemption_limit: 42 }, internal: actor });
       case 'coupons.quote': return Response.json({ coupon });
       case 'coupons.start': return Response.json({ ...current(), claim_token: a.provider_link_id ? null : claim });
       case 'coupons.status': return Response.json({ ...current(), refresh: options.refresh ?? true });
@@ -92,6 +93,35 @@ test('coupon admission is explicit, authenticated and routed through the service
   assert.deepEqual(x.sql[0], { name: 'fl_coupon', action: 'coupons.quote', actor, payload: { code: 'GIFT25', product_id: 'melody-secret', _mode: 'live', _key_id: 'rzp_live_fixture', _account_id: 'acc_live' } });
   assert.equal((await x.request('admin.coupons.list', {}, false)).status, 401);
   assert.deepEqual(await (await x.request('admin.coupons.list')).json(), { data: { coupons: [] } });
+});
+
+test('guest preview returns only the exact code and amounts through a rate-limited read-only route', async () => {
+  const x = setup();
+  const payload = { code: ' gift25 ', product_id: 'melody-secret' };
+  const response = await x.request('coupons.preview', payload, false);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { data: { coupon } });
+  assert.deepEqual(x.sql.map(({ name, action, actor }) => [name, action, actor]), [['fl_coupon_preview', 'coupons.preview', null]]);
+  assert.match(x.sql[0].payload._client_hash, /^[a-f0-9]{64}$/);
+  assert.equal(x.sql[0].payload._mode, 'live');
+  assert.equal(x.sql[0].payload.code, coupon.code);
+  assert.deepEqual(x.provider, []);
+  assert.equal((await x.request('coupons.preview', { ...payload, order_id: order }, false)).status, 400);
+  assert.equal((await x.request('coupons.preview', { ...payload, _mode: 'test' }, false)).status, 400);
+  assert.equal((await x.request('coupons.start', { code: coupon.code, order_id: order, ...amounts }, false)).status, 401);
+  const disabled = setup({ env: { FL_COUPONS_ENABLED: '' } });
+  assert.equal((await disabled.request('coupons.preview', payload, false)).status, 503);
+  assert.deepEqual(disabled.sql, []);
+  for (const [state, status] of [['unavailable', 400], ['depleted', 409], ['rate_limited', 429]] as const) {
+    const fixture = setup({ preview: { state, limit: 42, actor } });
+    const rejected = await fixture.request('coupons.preview', payload, false);
+    assert.equal(rejected.status, status);
+    const body = await rejected.json();
+    assert.deepEqual(Object.keys(body), ['error']);
+    assert.deepEqual(Object.keys(body.error).sort(), ['code', 'message']);
+    assert.equal(JSON.stringify(body).includes(actor), false);
+  }
 });
 
 test('start only creates one fixed-price, expiring Standard Payment Link with partial payments and sends off', async () => {

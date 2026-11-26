@@ -55,7 +55,7 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
     if(site.protocol==='https:'&&!site.username&&!site.password&&origins.has(site.origin))couponOrigin=site.origin;
   } catch { /* Keep coupon admission closed with an invalid return origin. */ }
   const couponsEnabled=env.FL_COUPONS_ENABLED==='true'&&paymentsEnabled&&payments.mode===couponMode&&Boolean(couponOrigin);
-  const coupons=couponPaymentService({enabled:couponsEnabled,selected:couponMode,checkoutOrigin:couponOrigin,providers:receiptProviders,rpc:(action,user,payload)=>rpc(action,user,payload,'fl_coupon')});
+  const coupons=couponPaymentService({enabled:couponsEnabled,selected:couponMode,checkoutOrigin:couponOrigin,providers:receiptProviders,rpc:(action,user,payload)=>rpc(action,user,payload,action==='coupons.preview'?'fl_coupon_preview':'fl_coupon')});
   const storage=()=>storageService(base(),setting('SUPABASE_SERVICE_ROLE_KEY'),fetcher);
   async function releasedCoverSnapshot(user:string|null,p:Payload) {
     const pending=await rpc('admin.catalog.media.pending',user,{product_id:p.product_id},'fl_catalog_media');
@@ -166,6 +166,10 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         if(action==='transfers.redeem'){p._code_hash=await sha256(String(p.code));delete p.code;}
         if(action.startsWith('payments.')) {
           result=action==='payments.begin'?await payments.begin(user,p):action==='payments.verify'?await payments.verify(user,p):await payments.status(user,p);
+        } else if(action==='coupons.preview') {
+          // Use the gateway IP for this public lookup and a shared bucket if it is absent.
+          const client=request.headers.get('cf-connecting-ip')?.trim().slice(0,64)||'unavailable';
+          result=await coupons.preview({...p,_client_hash:await sha256(client)});
         } else if(action.startsWith('coupons.')) {
           result=action==='coupons.quote'?await coupons.quote(user,p):action==='coupons.start'?await coupons.start(user,p):await coupons.status(user,p);
         } else if(action.startsWith('admin.coupons.')) {

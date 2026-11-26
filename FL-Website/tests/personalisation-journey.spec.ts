@@ -33,13 +33,13 @@ const runtimeErrors = new WeakMap<Page, string[]>();
 test.beforeEach(async ({page}) => { const errors: string[] = []; runtimeErrors.set(page,errors); page.on('pageerror', error => errors.push(error.message)); });
 test.afterEach(async ({page}) => { expect(runtimeErrors.get(page)).toEqual([]); });
 
-async function setup(page: Page, { free = false, signedIn = false, pending = false, template = 'melody-secret', verifyResponseLost = false, dismissFirst = false, whatsappAvailable = true, allowEmailCode = false, allowGoogleSignIn = false, paymentMode = 'live', couponsEnabled = false, couponQuote, couponStartError }: { free?: boolean; signedIn?: boolean; pending?: boolean; template?: Template; verifyResponseLost?: boolean; dismissFirst?: boolean; whatsappAvailable?: boolean; allowEmailCode?: boolean; allowGoogleSignIn?: boolean; paymentMode?: 'live' | 'test'; couponsEnabled?: boolean; couponQuote?: CouponQuote; couponStartError?: string } = {}) {
+async function setup(page: Page, { free = false, signedIn = false, pending = false, template = 'melody-secret', verifyResponseLost = false, dismissFirst = false, whatsappAvailable = true, allowEmailCode = false, allowGoogleSignIn = false, paymentMode = 'live', couponsEnabled = false, couponQuote, couponStartError, signedInCouponError, price = 6900 }: { free?: boolean; signedIn?: boolean; pending?: boolean; template?: Template; verifyResponseLost?: boolean; dismissFirst?: boolean; whatsappAvailable?: boolean; allowEmailCode?: boolean; allowGoogleSignIn?: boolean; paymentMode?: 'live' | 'test'; couponsEnabled?: boolean; couponQuote?: CouponQuote; couponStartError?: string; signedInCouponError?: string; price?: number } = {}) {
   await page.context().route('https://**', route => route.abort('blockedbyclient'));
   await setupBackendBoundary(page, { signedIn, allowEmailCode, allowGoogleSignIn });
   const commands: { action: string; payload: Record<string, any>; guest?: string; authorization?: string }[] = [];
   const constellation = template === 'constellation-love';
   const meta = constellation ? { id: 'gift_constellation_love', title: 'Constellation Love' } : templates[template];
-  const product = { id: meta.id, slug: template, title: meta.title, kind: free ? 'free' : 'paid', price_minor: free ? 0 : 6900, currency: 'INR', published: true, template_key: constellation ? 'night-sky-love' : template, template_version: 2, hosting_months: 9, image_url: '/assets/store/gift-2-ivory-v2.webp' };
+  const product = { id: meta.id, slug: template, title: meta.title, kind: free ? 'free' : 'paid', price_minor: free ? 0 : price, currency: 'INR', published: true, template_key: constellation ? 'night-sky-love' : template, template_version: 2, hosting_months: 9, image_url: '/assets/store/gift-2-ivory-v2.webp' };
   const otherTemplate = template === 'melody-secret' ? 'hold-me-close' : 'melody-secret';
   const otherProduct = { ...product, id: templates[otherTemplate].id, slug: otherTemplate, title: templates[otherTemplate].title, template_key: otherTemplate };
   const order: OrderSummary = { id: orderId, reference: 'FL-O-JOURNEY', product_id: product.id, product_title: product.title, kind: product.kind, source: 'standard', template_key: product.template_key, template_version: 2, role: signedIn ? 'purchaser_owner' : 'guest', status: 'ACCEPTED', fulfilment_status: 'draft', payment_mode: paymentMode, amount_minor: product.price_minor, currency: 'INR', created_at: now, paid_at: null, ready_at: null, delivered_at: null, expires_at: null, released_at: null, personalization_locked_at: null, delivery: {} };
@@ -65,13 +65,20 @@ async function setup(page: Page, { free = false, signedIn = false, pending = fal
     if (command.action === 'uploads.prepare') { const upload = { id: `1a2463c7-2134-4bfa-b479-${String(uploads.length + 1).padStart(12,'0')}`, filename: command.payload.filename, content_type: command.payload.content_type, size_bytes: command.payload.size_bytes, status: 'reserved' }; uploads.push(upload); return json({ upload: { ...upload, signed_url: `https://upload.journey.test/${upload.id}` } }); }
     if (command.action === 'uploads.complete') { const upload = uploads.find(item => item.id === command.payload.upload_id); if (upload) upload.status = 'ready'; return json({ready:true}); }
     if (command.action === 'uploads.read') return json({signed_url:`https://upload.journey.test/${command.payload.upload_id}`});
-    if (['checkout.create', 'orders.draft'].includes(command.action)) { order.delivery = command.payload.delivery; return json({ order, ...record() }); }
+    if (['checkout.create', 'orders.draft'].includes(command.action)) {
+      order.role = command.action === 'orders.draft' ? 'purchaser_owner' : 'guest';
+      order.delivery = command.payload.delivery;
+      return json({ order, ...record() });
+    }
     if (command.action === 'checkout.resume') return json({ order, ...record(), payment });
     if (command.action === 'coupons.status') return json(couponStatus);
-    if (command.action === 'coupons.quote' || command.action === 'coupons.start') {
-      const couponError = command.action === 'coupons.quote' ? command.payload.code.toUpperCase() !== couponQuote?.code && 'This coupon is unavailable.' : couponStartError;
+    if (['coupons.preview', 'coupons.quote', 'coupons.start'].includes(command.action)) {
+      const quoting = command.action !== 'coupons.start';
+      const couponError = !quoting ? couponStartError : command.action === 'coupons.quote' && signedInCouponError
+        || (command.payload.code.toUpperCase() === 'DEPLETED' ? 'This coupon has no uses available right now.'
+          : command.payload.code.toUpperCase() !== couponQuote?.code && 'This coupon is invalid, expired, or unavailable for this gift.');
       if (couponError || !couponQuote) return route.fulfill({ status: 409, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ error: { message: couponError || 'This coupon is unavailable.' } }) });
-      if (command.action === 'coupons.quote') return json({ coupon: couponQuote });
+      if (quoting) return json({ coupon: couponQuote });
       order.coupon = couponQuote;
       if (couponQuote.amount_minor === 0) {
         order.coupon_confirmed_at = now;
@@ -136,13 +143,12 @@ async function expectPrivateDelivery(page: Page) {
 
 const fullCoupon: CouponQuote = { code: 'GIFT100', discount_bps: 10000, original_amount_minor: 6900, discount_minor: 6900, amount_minor: 0, currency: 'INR' };
 
-test('payment keeps its total and single action together while optional coupon entry stays out of the way', async ({ page }, testInfo) => {
+test('payment keeps its total and single action together with the optional coupon field visible', async ({ page }, testInfo) => {
   await setup(page, { signedIn: true, couponsEnabled: true });
   await fillJourney(page, true);
-  const disclosure = page.getByRole('button', { name: 'Have a coupon?', exact: true });
-  await expect(disclosure).toBeVisible();
-  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByLabel('Coupon code')).toHaveCount(0);
+  const field = page.getByRole('textbox', { name: 'Coupon code (optional)', exact: true });
+  await expect(field).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
   const summary = page.getByRole('region', { name: 'Order summary', exact: true });
   await expect(summary).toContainText('Melody Secret');
   await expect(summary).toContainText('9 months of hosting included');
@@ -171,11 +177,6 @@ test('payment keeps its total and single action together while optional coupon e
     expect(placement.buttonBottom).toBeLessThan(placement.cardBottom);
   }
   await page.screenshot({ path: testInfo.outputPath('payment-default.png'), animations: 'disabled' });
-  await disclosure.click();
-  await expect(page.getByLabel('Coupon code')).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('payment-coupon.png'), fullPage: true, animations: 'disabled' });
-  await disclosure.click();
-  await expect(page.getByLabel('Coupon code')).toHaveCount(0);
   if (testInfo.project.name === 'mobile-chromium') {
     await page.setViewportSize({ width: 320, height: 568 });
     await summary.locator('.payment-total').evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -186,7 +187,6 @@ test('payment keeps its total and single action together while optional coupon e
     }));
     expect(narrow.overflow).toBeLessThanOrEqual(1);
     expect(narrow.totalBottom).toBeLessThan(narrow.dockTop);
-    await disclosure.click();
     await page.getByLabel('Coupon code').focus();
     await page.getByLabel('Coupon code').evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
     const inputBottom = await page.getByLabel('Coupon code').evaluate(element => element.getBoundingClientRect().bottom);
@@ -206,12 +206,11 @@ test('payment keeps its total and single action together while optional coupon e
 test('a signed-in purchaser confirms a paid gift for ₹0 with its usual delivery and no receipt', async ({ page }) => {
   const { commands } = await setup(page, { signedIn: true, couponsEnabled: true, couponQuote: fullCoupon });
   await fillJourney(page, true);
-  await page.getByRole('button', { name: 'Have a coupon?', exact: true }).click();
   await page.getByLabel('Coupon code').fill('gift100');
-  await page.getByRole('button', { name: 'Apply coupon' }).click();
-  await expect(page.getByText('Original price')).toBeVisible();
-  await expect(page.getByText('Discount (GIFT100)')).toBeVisible();
-  await page.getByRole('button', { name: 'Confirm gift for ₹0' }).click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.getByText('₹69 off with this code')).toBeVisible();
+  await expect(page.getByText('Final Price', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Create my gift' }).click();
   await expect(page.getByRole('heading', { name: 'Your gift is confirmed for ₹0.' })).toBeVisible();
   await expect(giftProgress(page)).toContainText('Gift preparation');
   await expect(giftProgress(page)).toContainText('buyer@example.com');
@@ -228,15 +227,14 @@ test('a signed-in purchaser confirms a paid gift for ₹0 with its usual deliver
 test('invalid and changed coupons never turn into a full-price charge', async ({ page }) => {
   const { commands } = await setup(page, { signedIn: true, couponsEnabled: true, couponQuote: fullCoupon, couponStartError: 'The coupon price changed. Apply your coupon again.' });
   await fillJourney(page);
-  await page.getByRole('button', { name: 'Have a coupon?', exact: true }).click();
   const field = page.getByLabel('Coupon code');
   await field.fill('INVALID');
-  await page.getByRole('button', { name: 'Apply coupon' }).click();
-  await expect(page.getByText('This coupon is unavailable.')).toBeVisible();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.getByText('This coupon is invalid, expired, or unavailable for this gift.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeDisabled();
   await field.fill('GIFT100');
-  await page.getByRole('button', { name: 'Apply coupon' }).click();
-  await page.getByRole('button', { name: 'Confirm gift for ₹0' }).click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await page.getByRole('button', { name: 'Create my gift' }).click();
   await expect(page.getByText('The coupon price changed. Apply your coupon again.')).toBeVisible();
   await page.getByRole('button', { name: 'Check coupon checkout status' }).click();
   await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeDisabled();
@@ -245,43 +243,129 @@ test('invalid and changed coupons never turn into a full-price charge', async ({
   expect(commands.some(({ action }) => action === 'payments.begin')).toBe(false);
 });
 
-test('guest coupon sign-in preserves their gift draft and leaves full-price checkout available', async ({ page }) => {
-  const { commands } = await setup(page, { couponsEnabled: true, allowEmailCode: true });
+test('a guest previews coupon savings by keyboard and revalidates after email sign-in before creating the gift', async ({ page }, testInfo) => {
+  const quote = { ...fullCoupon, original_amount_minor: 11900, discount_minor: 11900 };
+  const { commands } = await setup(page, { couponsEnabled: true, allowEmailCode: true, couponQuote: quote, price: 11900 });
   await fillJourney(page);
-  await expect(page.getByLabel('Coupon code')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Have a coupon?', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign in to use a coupon' }).click();
-  await expect(page.getByRole('heading', { name: 'Sign in to use your coupon' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Sign in to use your coupon' })).toBeFocused();
-  await expect(page.getByRole('heading', { name: 'Sign in to use your coupon' })).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Continue with email' }).click();
-  await page.getByLabel('Your email address').fill('buyer@example.com');
-  await page.getByRole('button', { name: 'Send sign-in code' }).click();
-  await page.getByLabel('Your email code').fill('123456');
-  await page.getByRole('button', { name: 'Verify and sign in' }).click();
-  await expect(page.getByLabel('Coupon code')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Complete your order' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to delivery', exact: true }).click();
-  await expect(page.getByLabel('Your delivery email', { exact: true })).toHaveValue('buyer@example.com');
-  await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Complete your order', exact: true })).toBeVisible();
-  expect(commands.some(({ action }) => action.startsWith('coupons.'))).toBe(false);
+  await expect(page).toHaveURL(/\/personalise\/melody-secret#payment$/);
+  const checkoutUrl = page.url();
+  const pay = page.getByRole('button', { name: 'Pay ₹119 securely' });
+  await expect(pay).toBeEnabled();
+  await expect(pay).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath('coupon-guest-idle.png'), animations: 'disabled', scale: 'css' });
+  const field = page.getByRole('textbox', { name: 'Coupon code (optional)' });
+  await field.fill('gift100');
+  await field.press('Enter');
+  await expect(page.getByText('₹119 off with this code')).toBeVisible();
+  await expect(field).toBeFocused();
+  const signIn = page.getByRole('button', { name: 'Sign in to redeem', exact: true });
+  await expect(signIn).toHaveAccessibleDescription('Sign in to redeem. Your gift draft is saved.');
+  await expect(page.getByText('Sign in to redeem. Your gift draft is saved.')).toBeVisible();
+  await expect(page.locator('.payment-total s')).toHaveText('Original price ₹119');
+  await expect(page.locator('.payment-total dd')).toContainText('₹0');
+  await expect(page.getByRole('button', { name: 'Create my gift', exact: true })).toHaveCount(0);
+  await expect(signIn).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath('coupon-guest-accepted.png'), animations: 'disabled', scale: 'css' });
+  if (testInfo.project.name === 'mobile-chromium') {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.locator('.payment-total').evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await expect(signIn).toBeInViewport();
+    await expect(page.locator('.payment-total')).toBeInViewport();
+  }
+  const preview = commands.find(({ action }) => action === 'coupons.preview');
+  expect(preview?.payload).toEqual({ code: 'gift100', product_id: 'xxx2' });
+  expect(preview?.authorization).toBeUndefined();
+  expect(commands.some(({ action }) => /^(checkout\.create|orders\.draft|coupons\.start|payments\.)/.test(action))).toBe(false);
+  await signIn.click();
+  const dialog = page.getByRole('dialog', { name: 'Sign in to redeem' });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(element => element.matches(':modal'))).toBe(true);
+  await expect(dialog.getByRole('heading', { name: 'A little closer. Welcome.' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Close sign-in' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button', { name: 'Continue with email' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(signIn).toBeFocused();
+  await expect(field).toHaveValue('GIFT100');
+
+  await signIn.click();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath('coupon-sign-in-dialog.png'), animations: 'disabled', scale: 'css' });
+  await dialog.getByRole('button', { name: 'Continue with email' }).click();
+  await dialog.getByLabel('Your email address').fill('buyer@example.com');
+  const accountRequest = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/auth/v1/otp'));
+  await dialog.getByRole('button', { name: 'Send sign-in code' }).click();
+  expect((await accountRequest).postDataJSON()).toMatchObject({ email: 'buyer@example.com', create_user: true });
+  await dialog.getByLabel('Your email code').fill('123456');
+  await dialog.getByRole('button', { name: 'Verify and sign in' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(checkoutUrl);
+  await expect(field).toHaveValue('GIFT100');
+  const create = page.getByRole('button', { name: 'Create my gift', exact: true });
+  await expect(create).toBeEnabled();
+  const recheck = commands.find(({ action }) => action === 'coupons.quote');
+  expect(recheck?.authorization).toBeTruthy();
+  expect(recheck?.payload).toEqual({ code: 'GIFT100', product_id: 'xxx2' });
+  expect(commands.some(({ action }) => action === 'coupons.start')).toBe(false);
+  await create.click();
+  await expect(page.getByRole('heading', { name: 'Your gift is confirmed for ₹0.' })).toBeVisible();
+  await expect(giftProgress(page)).toContainText('buyer@example.com');
+  expect(commands.find(({ action }) => action === 'coupons.start')?.payload).toMatchObject({ original_amount_minor: 11900, amount_minor: 0 });
+  expect(commands.some(({ action }) => action === 'payments.begin' || action === 'checkout.create')).toBe(false);
 });
 
-test('coupon entry stays open after Google sign-in returns to the saved gift', async ({ page }) => {
-  const { commands } = await setup(page, { couponsEnabled: true, allowGoogleSignIn: true, couponQuote: fullCoupon });
+test('guest coupon errors and a rejected Google return preserve the draft and block an unintended charge', async ({ page }) => {
+  const signedInCouponError = 'Your account already has a checkout or redemption for this coupon.';
+  const { commands } = await setup(page, { couponsEnabled: true, allowGoogleSignIn: true, couponQuote: fullCoupon, signedInCouponError });
   await fillJourney(page);
-  await page.getByRole('button', { name: 'Have a coupon?', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign in to use a coupon' }).click();
-  await page.getByRole('button', { name: 'Continue with Google', exact: true }).click();
-  await expect(page).toHaveURL(/\/personalise\/melody-secret(?:#payment)?$/);
-  await expect(page.getByLabel('Coupon code')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Complete your order', exact: true })).toBeVisible();
-  await page.getByLabel('Coupon code').fill('GIFT100');
-  await page.getByRole('button', { name: 'Apply coupon' }).click();
-  await expect(page.getByRole('button', { name: 'Confirm gift for ₹0' })).toBeEnabled();
-  expect(commands.some(({ action }) => action === 'payments.begin' || action === 'checkout.create')).toBe(false);
+  const field = page.getByRole('textbox', { name: 'Coupon code (optional)' });
+  const apply = page.getByRole('button', { name: 'Apply', exact: true });
+  for (const [code, message] of [['INVALID', 'This coupon is invalid, expired, or unavailable for this gift.'], ['DEPLETED', 'This coupon has no uses available right now.']]) {
+    await field.fill(code);
+    await apply.click();
+    await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible();
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeDisabled();
+  }
+  await field.fill('GIFT100');
+  await apply.click();
+  await page.getByRole('button', { name: 'Sign in to redeem', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Sign in to redeem' }).getByRole('button', { name: 'Continue with Google', exact: true }).click();
+  await expect(page).toHaveURL(/\/personalise\/melody-secret#payment$/);
+  await expect(field).toHaveValue('GIFT100');
+  await expect(page.getByText(signedInCouponError)).toBeVisible();
+  await expect(page.getByText('Final Price', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Remove coupon' }).click();
+  await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Back to delivery', exact: true }).click();
+  await expect(page.getByLabel('Your delivery email', { exact: true })).toHaveValue('buyer@example.com');
+  expect(commands.some(({ action }) => /^(orders\.draft|checkout\.create|coupons\.start|payments\.begin)$/.test(action))).toBe(false);
+});
+
+test('Google sign-in returns to the same saved checkout with a discounted Pay action', async ({ page }) => {
+  const quote = { ...fullCoupon, code: 'HALF50', discount_bps: 5000, discount_minor: 3450, amount_minor: 3450 };
+  const { commands } = await setup(page, { couponsEnabled: true, allowGoogleSignIn: true, couponQuote: quote });
+  await fillJourney(page);
+  await expect(page).toHaveURL(/#payment$/);
+  await page.goto('/personalise/melody-secret?draft=melody-secret#payment');
+  const checkoutUrl = page.url();
+  const field = page.getByRole('textbox', { name: 'Coupon code (optional)' });
+  await field.fill('HALF50');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in to redeem', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign in to redeem' });
+  await dialog.getByRole('button', { name: 'Continue with Google', exact: true }).click();
+  await expect(page).toHaveURL(checkoutUrl);
+  await expect(dialog).toHaveCount(0);
+  await expect(field).toHaveValue('HALF50');
+  await expect(page.getByRole('button', { name: 'Pay ₹34.50 securely', exact: true })).toBeEnabled();
+  expect(commands.find(({ action }) => action === 'coupons.quote')?.authorization).toBeTruthy();
+  expect(commands.some(({ action }) => /^(orders\.draft|checkout\.create|coupons\.start|payments\.)/.test(action))).toBe(false);
+  await page.getByRole('button', { name: 'Back to delivery', exact: true }).click();
+  await expect(page.getByLabel('Your delivery email', { exact: true })).toHaveValue('buyer@example.com');
 });
 
 test('resumed payment uses the hosting term saved with the order', async ({ page }) => {
@@ -302,9 +386,8 @@ test('a hosted coupon payment returns to its order and blocks another charge unt
   await page.route('https://rzp.io/r/fixture-gift', route => route.fulfill({ status: 302,
     headers: { location: `http://127.0.0.1:5173/personalise/melody-secret?order=${orderId}#payment` } }));
   await fillJourney(page);
-  await page.getByRole('button', { name: 'Have a coupon?', exact: true }).click();
   await page.getByLabel('Coupon code').fill('GIFT50');
-  await page.getByRole('button', { name: 'Apply coupon' }).click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await page.getByRole('button', { name: 'Pay ₹34.50 securely' }).click();
   await expect(page).toHaveURL(new RegExp(`order=${orderId}#payment`));
   await expect(page.getByRole('button', { name: 'Resume discounted payment' })).toBeVisible();

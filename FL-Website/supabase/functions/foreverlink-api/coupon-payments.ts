@@ -167,6 +167,17 @@ export function couponPaymentService({ enabled, selected, providers, rpc, checko
     if (freshLink(link, attempt)) return result;
     return observe({ ...attempt, provider_link_id: link.id }, link);
   }
+  async function preview(payload: Payload) {
+    configure();
+    const result = await rpc('coupons.preview', null, { ...payload, _mode: selected });
+    if (result?.state === 'rate_limited') fail(429, 'TOO_MANY_ATTEMPTS', 'Too many coupon attempts. Please wait before trying again.');
+    if (result?.state === 'depleted') fail(409, 'COUPON_DEPLETED', 'This coupon has no uses available right now.');
+    if (result?.state === 'unavailable') fail(400, 'COUPON_UNAVAILABLE', 'This coupon is invalid, expired, or unavailable for this gift.');
+    if (result?.state !== 'preview') return invalidLedger();
+    const coupon = couponFor(result.coupon);
+    if (coupon.code !== payload.code) return invalidLedger();
+    return { coupon };
+  }
   async function quote(actor: string | null, payload: Payload) {
     configure();
     const result = await call(selected, 'coupons.quote', actor, payload);
@@ -245,5 +256,5 @@ export function couponPaymentService({ enabled, selected, providers, rpc, checko
       }));
     }));
   }
-  return { quote, start, status, receipt, sweep };
+  return { preview, quote, start, status, receipt, sweep };
 }

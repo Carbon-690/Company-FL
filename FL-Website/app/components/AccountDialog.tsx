@@ -18,14 +18,19 @@ const signInCopy: Record<Destination, string> = {
   settings: 'Sign in to access your account and personal details.',
 };
 
-export function AccountDialog({ onClose, triggerRef, initialView = 'account' }: { onClose: () => void; triggerRef: RefObject<HTMLButtonElement | null>; initialView?: 'account' | 'signin' }) {
+export function AccountDialog({ onClose, triggerRef, initialView = 'account', couponSignIn = false }: {
+  onClose: () => void;
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  initialView?: 'account' | 'signin';
+  couponSignIn?: boolean;
+}) {
   const { user, profile, loading } = useAuth();
   const providerName = user?.user_metadata?.full_name ?? user?.user_metadata?.name;
   const displayName = profile?.display_name?.trim() || (typeof providerName === 'string' ? providerName.trim() : '') || '';
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const [view, setView] = useState<'account' | 'signin'>(initialView);
+  const [view, setView] = useState<'account' | 'signin'>(couponSignIn ? 'signin' : initialView);
   const previousView = useRef(`${view}:${user?.id ?? ''}`);
   const [destination, setDestination] = useState<Destination>('dashboard');
   const [adminUserId, setAdminUserId] = useState<string | null>(null);
@@ -67,7 +72,7 @@ export function AccountDialog({ onClose, triggerRef, initialView = 'account' }: 
     setView('signin');
   }
 
-  return createPortal(<dialog ref={dialog} id="customer-account" className={styles.dialog} aria-label="Your account"
+  return createPortal(<dialog ref={dialog} id="customer-account" className={styles.dialog} aria-label={couponSignIn ? 'Sign in to redeem' : 'Your account'}
     onKeyDown={event => {
       if (event.key !== 'Tab') return;
       const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href]');
@@ -83,8 +88,8 @@ export function AccountDialog({ onClose, triggerRef, initialView = 'account' }: 
       if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
     }}>
     <div className={styles.top}>
-      {!user && view === 'signin' ? <button type="button" className={styles.back} onClick={() => setView('account')}><ArrowIcon /> Your account</button> : <span className={styles.eyebrow}>YOUR SPACE</span>}
-      <button ref={closeButton} type="button" className={styles.close} aria-label="Close account" onClick={onClose}><CloseIcon /></button>
+      {!couponSignIn && !user && view === 'signin' ? <button type="button" className={styles.back} onClick={() => setView('account')}><ArrowIcon /> Your account</button> : <span className={styles.eyebrow}>YOUR SPACE</span>}
+      <button ref={closeButton} type="button" className={styles.close} aria-label={couponSignIn ? 'Close sign-in' : 'Close account'} onClick={onClose}><CloseIcon /></button>
     </div>
     {loading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : user ? <>
       <div className={styles.signedInGreeting}>
@@ -119,9 +124,11 @@ export function AccountDialog({ onClose, triggerRef, initialView = 'account' }: 
       </nav>
       <p className={styles.footnote}>Your gifts. Your details. Your own little corner.</p>
     </> : <>
-      <span className={styles.avatar} aria-hidden="true"><UserIcon /></span>
-      <h2 ref={heading} tabIndex={-1}>A little closer.<br /><em>Welcome back.</em></h2>
-      <p className={styles.description}>{signInCopy[destination]}</p>
+      {!couponSignIn && <span className={styles.avatar} aria-hidden="true"><UserIcon /></span>}
+      <h2 ref={heading} tabIndex={-1}>A little closer.<br /><em>{couponSignIn ? 'Welcome.' : 'Welcome back.'}</em></h2>
+      <p className={styles.description}>{couponSignIn
+        ? 'Sign in or create your Forever Link account with Google or a one-time email code.'
+        : signInCopy[destination]}</p>
       <SignInForm />
     </>}
   </dialog>, document.body);
