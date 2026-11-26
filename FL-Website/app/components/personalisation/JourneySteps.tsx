@@ -1,8 +1,9 @@
 import { LoadingIndicator } from '../LoadingSkeleton';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ErrorText, Field } from './PersonalisationStep';
-import { gifts, usesExistingSongs, type Draft, type DeliveryAvailability } from './model';
+import type { Draft, DeliveryAvailability } from './model';
 import { formatMoney, type BackendProduct, type CouponQuote } from '../../lib/backend';
+import { coverSources } from '../../lib/cover-sources';
 import { whatsAppNumberHint } from '../../lib/whatsapp-number';
 import { Icon } from './icons';
 
@@ -28,28 +29,38 @@ export function DeliveryStep({ draft, onChange, errors, locked, availability }: 
   </div>;
 }
 
-export function PaymentStep({ draft: d, product, locked, paymentState, edit, coupon, couponControls }: { draft: Draft; product: BackendProduct; locked: boolean; paymentState: 'idle' | 'pending' | 'failed' | 'paid'; edit: (step: 'personalisation' | 'delivery') => void; coupon?: CouponQuote; couponControls?: ReactNode }) {
-  const gift = gifts.find(g => g.key === d.giftKey)!;
-  const [letterOpen, setLetterOpen] = useState(false);
-  const words = d.giftKey === 'night-sky-love' ? d.story : d.message;
-  const wordsLabel = d.giftKey === 'night-sky-love' ? 'story' : 'letter';
-  const specialDates = d.specialDates?.filter(Boolean).length || 0;
-  const songCount = d.musicIds.filter(Boolean).length;
-  const musicSummary = usesExistingSongs(d) ? 'Existing songs' : songCount ? `${songCount} song${songCount > 1 ? 's' : ''}` : '';
-  return <div className="payment-review">
-    <section className="review-section"><div className="review-section-heading"><span className="review-number">1</span><h2>Your personalisation</h2><button type="button" className="text-button" onClick={() => edit('personalisation')}>{locked ? 'View' : 'Edit'}<Icon name="chevron" size={14} /></button></div>
-      <div className="review-section-body"><p className="review-gift-name">{product.title}</p>{d.recipient && <p>For <strong>{d.recipient}</strong>{d.sender && <> · From <strong>{d.sender}</strong></>}</p>}<div className="review-details">{gift.photoCount > 0 && <span><Icon name="image" size={15} />{d.photos.filter(Boolean).length} photo memories</span>}{words && <span><Icon name="mail" size={15} />{d.giftKey === 'night-sky-love' ? 'Our Story' : 'Your personal letter'}</span>}{specialDates > 0 && <span>{specialDates} special {specialDates === 1 ? 'date' : 'dates'}</span>}{d.promises.some(Boolean) && d.giftKey === 'promises-i-made' && <span>Five personal promises</span>}{musicSummary && <span><Icon name="music" size={15} />{musicSummary}</span>}{d.pin && <span><Icon name="lock" size={15} />PIN added</span>}</div>{words && <><button type="button" className="quiet-button" aria-expanded={letterOpen} onClick={() => setLetterOpen(!letterOpen)}>{letterOpen ? `Close ${wordsLabel}` : `Read your ${wordsLabel}`}<Icon name="chevron" size={14} /></button>{letterOpen && <div className="review-letter">{words}</div>}</>}</div>
-    </section>
-    <section className="review-section"><div className="review-section-heading"><span className="review-number">2</span><h2>Your delivery details</h2><button type="button" className="text-button" onClick={() => edit('delivery')}>{locked ? 'View' : 'Edit'}<Icon name="chevron" size={14} /></button></div><div className="review-section-body delivery-summary">{d.delivery.emailEnabled && <p><Icon name="mail" size={19} /><span>{d.delivery.email}</span></p>}{d.delivery.whatsappEnabled && <p><Icon name="whatsapp" size={19} /><span>{d.delivery.whatsapp}</span></p>}<small>Delivered to you, ready to share.</small></div></section>
-    <section className="price-section"><h2>A little gift. A lasting feeling.</h2>
-      <div className="price-line"><span>{coupon ? 'Original price' : product.title}</span><span>{d.kind === 'free' ? 'Free' : formatMoney(coupon?.original_amount_minor ?? product.price_minor, product.currency)}</span></div>
-      {coupon && <div className="price-line"><span>Discount ({coupon.code})</span><span>−{formatMoney(coupon.discount_minor, coupon.currency)}</span></div>}
-      <div className="price-line subdued"><span>{d.kind === 'free' ? '24 hours' : `${product.hosting_months || 6} months`} of hosting</span><span>Included</span></div>
-      <div className="price-total"><strong>{d.kind === 'free' ? 'Total' : 'Total to pay'}</strong><strong>{formatMoney(d.kind === 'free' ? 0 : coupon?.amount_minor ?? product.price_minor, product.currency)}</strong></div>
-      {couponControls}<p className="field-hint">Hosting starts when your gift is released.</p>
-    </section>
+export function PaymentStep({ draft: d, product, locked, paymentState, coupon, couponControls, action }: {
+  draft: Draft; product: BackendProduct; locked: boolean; paymentState: 'idle' | 'pending' | 'failed' | 'paid';
+  coupon?: CouponQuote; couponControls?: ReactNode; action?: ReactNode;
+}) {
+  const artwork = coverSources(product.cover_image?.url || product.image_url, product.cover_image, '(max-width: 760px) 64px, 76px');
+  const noPayment = d.kind === 'free' || coupon?.amount_minor === 0;
+  const months = product.hosting_months || 6;
+  const hosting = d.kind === 'free' ? '24 hours' : `${months} ${months === 1 ? 'month' : 'months'}`;
+  const amount = d.kind === 'free' ? 0 : coupon?.amount_minor ?? product.price_minor;
+
+  return <section className="payment-card" aria-label="Order summary">
+    <div className="payment-product">
+      {artwork && <img className="payment-thumbnail" {...artwork} alt="" width="76" height="76" decoding="async" />}
+      <div className="payment-product-copy">
+        <h2>{product.title}</h2>
+        <p className="payment-hosting">{hosting} of hosting included</p>
+        <p className="payment-hosting-note">Starts when your gift is released.</p>
+      </div>
+    </div>
+    {couponControls}
+    <dl className="payment-totals" aria-label="Price breakdown">
+      {coupon && <>
+        <div className="payment-price-line"><dt>Original price</dt><dd>{formatMoney(coupon.original_amount_minor, coupon.currency)}</dd></div>
+        <div className="payment-price-line payment-discount"><dt>Discount ({coupon.code})</dt><dd>−{formatMoney(coupon.discount_minor, coupon.currency)}</dd></div>
+      </>}
+      <div className="payment-total"><dt>{d.kind === 'free' ? 'Total' : 'Total to pay'}</dt><dd>{formatMoney(amount, product.currency)}</dd></div>
+    </dl>
     {paymentState === 'pending' ? <div className="notice pending-notice" role="status"><div><strong><LoadingIndicator>Your payment is awaiting confirmation.</LoadingIndicator></strong><p>Your gift is saved. Check its status before trying another payment.</p></div></div> : paymentState === 'failed' ? <div className="notice error-notice" role="status"><Icon name="shield" /><div><strong>That payment didn’t go through.</strong><p>Your finalised gift is safe. You can try payment again.</p></div></div> : null}
-    {!locked && <p className="field-hint">Personalisation becomes final when you {d.kind === 'free' ? 'confirm your gift' : 'place this order'}.</p>}
-    <div className="privacy-line"><Icon name="shield" size={18} /><p>{d.kind === 'free' ? 'No payment needed. Your free-gift allowance is checked when you confirm.' : coupon?.amount_minor === 0 ? 'Your coupon covers the full price. Your gift is prepared after you confirm.' : 'Secure payment is the final step. Your gift is prepared after payment is confirmed.'}</p></div>
-  </div>;
+    {action && <div className="payment-actions">
+      {!locked && <p className="payment-finality" id="payment-finality">Personalisation is final once you {noPayment ? 'confirm your gift' : 'continue to payment'}.</p>}
+      {action}
+      <p className="payment-assurance" id="payment-assurance">{d.kind === 'free' ? 'No payment needed. Your free-gift allowance is checked when you confirm.' : noPayment ? 'Your coupon covers the full price.' : 'Secure payment via Razorpay'}</p>
+    </div>}
+  </section>;
 }

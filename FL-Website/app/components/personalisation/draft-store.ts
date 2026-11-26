@@ -14,6 +14,7 @@ export type JourneySession = {
   paymentNeedsCheck: boolean;
   createdAt: string;
   ownerUserId?: string | null;
+  couponExpanded?: boolean;
 };
 
 const databaseName = 'foreverlink-personalisation-v1';
@@ -108,6 +109,7 @@ function validSession(value: unknown): value is JourneySession {
   if (typeof value.guestToken !== 'string' || !/^[a-f0-9]{64}$/.test(value.guestToken) || typeof value.requestKey !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.requestKey)) return false;
   if (!['personalisation', 'delivery', 'payment', 'success', 'tracking', 'drafts'].includes(String(value.step)) || typeof value.paymentNeedsCheck !== 'boolean' || typeof value.createdAt !== 'string' || Number.isNaN(Date.parse(value.createdAt))) return false;
   if (value.order && (value.order.kind !== value.draft.kind || value.order.template_key && value.order.template_key !== value.draft.giftKey)) return false;
+  if (value.couponExpanded !== undefined && typeof value.couponExpanded !== 'boolean') return false;
   if (!object(value.files)) return false;
   return Object.values(value.files).every(file => typeof File !== 'undefined' && file instanceof File);
 }
