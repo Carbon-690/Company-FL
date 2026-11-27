@@ -60,7 +60,7 @@ test('public Pages routes contain useful content and metadata with JavaScript di
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL, viewport, isMobile, hasTouch, reducedMotion: 'reduce' });
   const page = await context.newPage();
   try {
-    for (const path of ['/', '/gifts', '/custom', '/about', '/help', '/privacy-policy.html', '/terms-and-conditions.html', '/refund-policy.html', `/gifts/${product.slug}`]) {
+    for (const path of ['/', '/gifts', '/custom', '/about', '/help', '/privacy-policy.html', '/terms-and-conditions.html', '/refund-policy.html', ...catalog.products.map(item => `/gifts/${item.slug}`)]) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(200);
       expect(new URL(page.url()).pathname, `${path}: public route must retain its URL`).toBe(path);
@@ -70,8 +70,11 @@ test('public Pages routes contain useful content and metadata with JavaScript di
       await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /\S.{30,}/);
       if (path === '/gifts') await expect(page.locator(`a[href="/gifts/${product.slug}"]`).first()).toBeVisible();
       if (path.startsWith('/gifts/')) {
-        await expect(page.locator('h1')).toHaveText(product.title);
-        expect((await productSchema(page)).name).toBe(product.title);
+        const item = catalog.products.find(candidate => path === `/gifts/${candidate.slug}`)!;
+        await expect(page.locator('h1')).toHaveText(item.title);
+        expect((await productSchema(page)).name).toBe(item.title);
+        await expect(page.getByRole('link', { name: 'Personalize this gift' })).toHaveAttribute('href', `/personalise/${item.slug}`);
+        if (item.demo_url) await expect(page.getByRole('link', { name: /Open live preview/ })).toHaveAttribute('href', item.demo_url);
       }
     }
   } finally { await context.close(); }

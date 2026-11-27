@@ -130,6 +130,28 @@ test('public production HTML contains unique metadata and primary content withou
   }
 });
 
+test('each published gift exposes personalization and delivery beside the buying controls', async () => {
+  const snapshot = JSON.parse(await readFile('.cache/seo-catalog.json', 'utf8'));
+  for (const item of snapshot.catalog.products) {
+    const path = `/gifts/${item.slug}`;
+    const html = await htmlFor(path);
+    const offer = text(html.slice(html.indexOf('</h1>'), html.indexOf('</section>', html.indexOf('</h1>'))));
+    if (item.personalization_description?.trim()) {
+      assert.ok(offer.includes(item.personalization_description.trim()), `${path}: personalization near price and preview`);
+    }
+    if (snapshot.catalog.capabilities.artifacts_enabled) {
+      assert.match(offer, /share the gift link/i, path);
+      if (item.kind === 'paid') assert.match(offer, /usually ready within 15 minutes of confirmed payment/i, path);
+    }
+    const schema = jsonLd(html).find(entry => entry['@type'] === 'Product');
+    assert.deepEqual(meta(html, 'description'), [schema.description], path);
+    for (const source of ['/', '/gifts']) {
+      const links = tags(await htmlFor(source), 'a');
+      assert.ok(links.some(a => a.href === path && !(a.rel || '').split(/\s+/).includes('nofollow')), `${source} to ${path}`);
+    }
+  }
+});
+
 test('structured data describes the real public products and visible prices', async () => {
   const paths = await sitemapPaths();
   const home = jsonLd(await htmlFor('/'));
@@ -229,4 +251,19 @@ test('Pages HTTP responses serve public HTML, scoped private routes, and genuine
   const redirect = await fetch(new URL('/how-it-works', base), { redirect: 'manual' });
   assert.ok([301, 302, 308].includes(redirect.status));
   assert.equal(new URL(redirect.headers.get('location'), base).pathname, '/');
+});
+
+test('legacy Valentine edge rule scopes its permanent redirect to exact source URLs', async () => {
+  const rule = JSON.parse(await readFile(new URL('../docs/operations/legacy-valentine-redirect.json', import.meta.url), 'utf8'));
+  const sources = rule.expression.match(/^http\.request\.full_uri in \{((?:"[^"]+"\s*)+)\}$/);
+  assert.ok(sources, 'use exact full-URI membership only');
+  const matches = new Set([...sources[1].matchAll(/"([^"]+)"/g)].map(match => match[1]));
+  assert.deepEqual(matches, new Set(['/product', '/product.html'].map(path => origin + path + '?id=003_valentineday')));
+  for (const path of ['/product', '/product?id=xxx1', '/product?id=003_valentineday&id=other', '/gifts/valentine-edition']) {
+    assert.equal(matches.has(origin + path), false, path);
+  }
+  assert.equal(rule.action, 'redirect');
+  assert.deepEqual(rule.action_parameters.from_value, {
+    status_code: 301, target_url: { value: origin + '/gifts/valentine-edition' }, preserve_query_string: false,
+  });
 });

@@ -11,7 +11,7 @@ export const meta: Route.MetaFunction = ({ params, matches, error }) => {
   const catalog = (matches.find(match => match?.id === 'root')?.data as { catalog?: Catalog } | undefined)?.catalog;
   const product = catalog?.products.find(item => item.published && item.slug === params.slug);
   if (!product || error) return [{ title: 'Gift unavailable | Forever Link' }, { name: 'robots', content: 'noindex, nofollow' }];
-  const description = product.tagline?.trim() || productDescription(product);
+  const description = productDescription(product);
   return seoMeta({ title: `${product.title} Personalized Digital Gift | Forever Link`, description, path: `/gifts/${product.slug}`, image: product.image_url, imageAlt: product.image_alt || product.title, structuredData: productStructuredData(product) });
 };
 export default function GiftDetailRoute({ params }: Route.ComponentProps) {

@@ -17,7 +17,7 @@ export const links = () => [
 
 export const meta = () => seoMeta({
   title: 'Personalized Digital Gifts Online | Forever Link',
-  description: 'Create thoughtful personalized digital gifts with your words, photos, music and memories. Discover interactive gifts for someone special at Forever Link.',
+  description: 'Create thoughtful personalized digital gifts with your words, photos, music and memories. Preview an interactive gift and share it by link, even when you’re far apart.',
   path: '/',
   structuredData: organizationWebsiteData(),
 });

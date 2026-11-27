@@ -78,7 +78,7 @@ export function GiftDetail({ product, error, artifactsEnabled }: { product: Back
               {selectedPreview === 'artwork' ? (artwork ? <img ref={artworkRef} className={styles.artwork} {...artwork} alt={gift.imageAlt || gift.title} width="736" height="736" fetchPriority="high" onLoad={() => setArtworkReady(true)} onError={() => setArtworkReady(true)} /> : <div className={mesh.artPlaceholder}><PhotoIcon /><span>{coverPlaceholder}</span></div>) : selectedPreview === 'experience' ? <div className={styles.experiencePreview}>
                 <span className={styles.experienceIcon}><PlayIcon /></span>
                 <h2>A little world<br /><em>made for them.</em></h2>
-                <p>Try the experience before you make it yours.</p>
+                <p>{artifactsEnabled ? 'Preview the experience, then share the gift link when it arrives.' : 'Try the experience before you make it yours.'}</p>
                 {gift.preview ? <a href={gift.preview} target="_blank" rel="noreferrer">Open live preview <DetailIcon kind="External" /><span className="sr-only"> (opens in a new tab)</span></a> : <p>Live preview coming soon.</p>}
               </div> : selectedPreview === 'message' ? <div className={styles.messagePreview}>
                 <DetailIcon kind="Letter" />
@@ -137,15 +137,16 @@ export function GiftDetail({ product, error, artifactsEnabled }: { product: Back
             {hasLongDescription && <> <button type="button" className={styles.readMore} aria-expanded={descriptionExpanded} onClick={() => setDescriptionExpanded(expanded => !expanded)}>{descriptionExpanded ? 'Read less' : 'Read more'}</button></>}
           </p>
           <ul className={styles.features} aria-label="Gift features">{features.map(feature => <li key={feature.label}><GiftFeatureIcon icon={feature.icon} /><span>{feature.label}</span></li>)}</ul>
+          {detail.personal.trim() && <p className={styles.introduction}>{detail.personal}</p>}
           <div className={styles.price}><span>{gift.price}</span><small>{paid ? 'One-time gift price' : 'A little gift, on us'}</small></div>
           <ul className={styles.facts}>
             <li><DetailIcon kind="Calendar" />{hostingDuration} of hosting included</li>
-            <li><DetailIcon kind="Clock" />{artifactsEnabled ? (paid ? 'Delivered within 15 mins via WhatsApp or email' : 'Subject to the daily free-gift allowance') : 'Gift creation is not available yet'}</li>
+            <li><DetailIcon kind="Clock" />{artifactsEnabled ? (paid ? 'Usually ready within 15 minutes of confirmed payment' : 'Subject to the daily free-gift allowance') : 'Gift creation is not available yet'}</li>
           </ul>
           {error ? <button type="button" className={styles.primary} disabled>Personalize this gift <ArrowIcon /></button>
             : <Link className={styles.primary} to={`/personalise/${product.slug}`} prefetch={!artwork || artworkReady ? 'viewport' : 'intent'}>Personalize this gift <ArrowIcon /></Link>}
           <a className={styles.previewButton} href={gift.preview} target="_blank" rel="noreferrer"><PlayIcon /> Open live preview <DetailIcon kind="External" /><span className="sr-only"> (opens in a new tab)</span></a>
-          <p className={styles.previewNote}>Try the experience before you make it yours.</p>
+          <p className={styles.previewNote}>{artifactsEnabled ? 'Preview the experience, then share the gift link when it arrives.' : 'Try the experience before you make it yours.'}</p>
         </section>
       </div>
       <section className={styles.story} aria-labelledby="gift-story-title">
@@ -157,10 +158,6 @@ export function GiftDetail({ product, error, artifactsEnabled }: { product: Back
         <h2 id="gift-faq-title">Before you <br />make it <em>yours.</em></h2>
         <div className={styles.questions}>
           <details open>
-            <summary>What can I personalize?<span aria-hidden="true" /></summary>
-            <p>{detail.personal.trim() || 'Select Personalize this gift to see what you can add to this design.'}</p>
-          </details>
-          <details>
             <summary>How will I receive my gift?<span aria-hidden="true" /></summary>
             <p>{artifactsEnabled ? <>
               {paid && 'Paid gifts are usually ready within 15 minutes of confirmed payment. '}
