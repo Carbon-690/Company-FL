@@ -1,6 +1,6 @@
 # Warm of Kiss · template schema 2
 
-Recipient and demo source adapted from `LOCAL-ARTIFACTS/Warm of Kiss`. The package
+Recipient and demo source adapted from the [standalone Warm of Kiss gift](../../../dump/LOCAL-ARTIFACTS/Warm%20of%20Kiss/). The package
 serves the same renderer at `/` and `/v2/`. Use `/v2/` without a fragment as
 the storefront demo URL.
 

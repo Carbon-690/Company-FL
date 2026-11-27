@@ -1,6 +1,6 @@
 # Gift conversion and release
 
-The standalone gift in [`LOCAL-ARTIFACTS/`](LOCAL-ARTIFACTS/) is the editable source. Its recipient-ready version goes in [`Dynamic-Hydrated-Artifacts/`](Dynamic-Hydrated-Artifacts/). Follow these steps for each gift.
+The editable standalone gifts in this checkout are in [`dump/LOCAL-ARTIFACTS/`](../dump/LOCAL-ARTIFACTS/), relative to the Company-FL repository root. Put the recipient-ready version in [`Digital-Artifacts/Dynamic-Hydrated-Artifacts/`](Dynamic-Hydrated-Artifacts/). Follow these steps for each gift.
 
 ## 1. Map the proposed personalisation fields
 
@@ -8,19 +8,19 @@ Inspect the local gift’s config, HTML, scripts and assets. Trace each proposed
 
 ## 2. Serve and revise the local gift
 
-Serve the gift’s folder over HTTP and share the local URL so the owner can review the actual gift. For example, from `Digital-Artifacts/` with Python 3 installed, replace `<gift folder>` with the gift’s folder name.
+Serve the gift’s folder over HTTP and share the local URL so the owner can review the actual gift. Run this from the Company-FL repository root with Python 3 installed. Replace `<gift folder>` with the gift’s folder name.
 
 ```sh
-python3 -m http.server --bind 127.0.0.1 --directory "LOCAL-ARTIFACTS/<gift folder>" 8000
+python3 -m http.server --bind 127.0.0.1 --directory "dump/LOCAL-ARTIFACTS/<gift folder>" 8000
 ```
 
-Open `http://127.0.0.1:8000/`. Apply all requested final edits in `LOCAL-ARTIFACTS/<gift folder>/` and refresh the preview for review. Update the field list if the edits change what can be personalised.
+Open `http://127.0.0.1:8000/`. Apply all requested final edits in `dump/LOCAL-ARTIFACTS/<gift folder>/` and refresh the preview for review. Update the field list if the edits change what can be personalised.
 
 ## 3. Get approval, then convert
 
-Once the owner has finished reviewing the local gift and explicitly approved the final field list, convert that revised source and save the result in `Dynamic-Hydrated-Artifacts/<gift folder>/`. Carry the approved local edits into the hydrated version. If a later change affects the approved fields, update the list and get approval for the changed mapping before proceeding.
+Once the owner has finished reviewing the local gift and explicitly approved the final field list, convert that revised source and save the result in `Digital-Artifacts/Dynamic-Hydrated-Artifacts/<gift folder>/`. Carry the approved local edits into the hydrated version. If a later change affects the approved fields, update the list and get approval for the changed mapping before proceeding.
 
-Use the existing recipient loader and private API pattern. Wire the approved fields through the website form, server validation, saved payload and renderer. Keep buyer uploads and personal data in private storage. Use synthetic data to check that every approved field reaches the right scene or slot and that optional fields behave as agreed. Preserve the template versions and entrypoints already used by issued gift links. See the [local gift test flow](../FL-Website/docs/LOCAL-GIFT-DEVELOPMENT.md).
+Use the existing recipient loader and private API pattern. Wire the approved fields through the website form, server validation, saved payload and renderer. Keep buyer uploads and personal data in private storage. Use synthetic data to check that every approved field reaches the right scene or slot and that optional fields behave as agreed. Preserve the template versions and entrypoints already used by issued gift links. See the [local gift test flow](../FL-Website/docs/engineering/local-gift-development.md).
 
 ### Route the gift by URL fragment
 
@@ -29,8 +29,10 @@ Use the same versioned gift entrypoint and renderer for the demo and the persona
 | URL fragment | What opens |
 | --- | --- |
 | None | The public demo. Render the gift with its bundled, hardcoded sample data and public demo assets. Show a “Demo gift” label. This path runs without the ForeverLink gift API or a PIN. |
-| `#gift=…` with a well-formed token | The private gift flow. Use ForeverLink’s API to authorise the token and prompt for a PIN if required. Render the buyer’s personalisation only after access succeeds. |
-| Empty or malformed `#gift=`, another non-empty fragment, or a token the API rejects or reports expired | Show an access error. Only the fragmentless URL can open the demo. |
+| `#gift=…` with a well-formed compact or historical token | The private gift flow. Use ForeverLink’s API to authorise the token and prompt for a PIN if required. Render the buyer’s personalisation only after access succeeds. |
+| A bare `#`, empty or malformed `#gift=`, another fragment, or a token the API rejects or reports expired | Show an access error. |
+
+The current Hold Me Close loader treats a bare `#` as the demo. Include that case when checking the template against this routing rule.
 
 ## 4. Publish to the gift’s Cloudflare Pages project
 

@@ -1,6 +1,6 @@
 # Valentine Edition
 
-This is the recipient renderer for `valentine-edition` version 2. Edit the original gift in [LOCAL-ARTIFACTS/Valentine Edition](../../LOCAL-ARTIFACTS/Valentine%20Edition/).
+This is the recipient renderer for `valentine-edition` version 2. Edit the [original standalone gift](../../../dump/LOCAL-ARTIFACTS/Valentine%20Edition/).
 
 The fragmentless entrypoint renders the bundled sample story with a **Demo gift** label. A `#gift=` link uses the ForeverLink recipient API and prompts for a four-digit PIN if the buyer set one. Access errors keep the gift hidden. Session expiry and revocation remove the rendered scenes and stop audio and animations.
 
@@ -18,7 +18,7 @@ The fragmentless entrypoint renders the bundled sample story with a **Demo gift*
 
 The milestone titles, default milestone descriptions, coupon title, finale question, background music and sound effects come from the template. The demo uses its five bundled illustrations and sample copy.
 
-From `FL-Website`, stage the public files with `node scripts/package-product-artifact.mjs valentine-edition <output-dir> --zip`. The packager includes both the legacy root URL and `/v2/`. Use the [local gift guide](../../../FL-Website/docs/LOCAL-GIFT-DEVELOPMENT.md) for synthetic orders and private media tests.
+From `FL-Website`, stage the public files with `node scripts/package-product-artifact.mjs valentine-edition <output-dir> --zip`. The packager includes both the legacy root URL and `/v2/`. Use the [local gift guide](../../../FL-Website/docs/engineering/local-gift-development.md) for synthetic orders and private media tests.
 
 ## Verification
 

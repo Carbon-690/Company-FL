@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forever Link — Custom Gift Modal Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            ivory: {
+              50: '#FDFBF8',
+              100: '#FBF8F3',
+              200: '#F4EFE8',
+              300: '#E8DFD5',
+              400: '#D6C9BC',
+            },
+            wine: {
+              50: '#F9F1F3',
+              100: '#F2E2E6',
+              200: '#E2C2CA',
+              500: '#8C2D45',
+              600: '#6E1E32',
+              700: '#561526',
+            },
+            espresso: {
+              900: '#211A1B',
+              700: '#4A3F41',
+              500: '#756A6C',
+              400: '#9E9395',
+            },
+            wa: {
+              500: '#25D366',
+              600: '#1D9E53',
+              700: '#167D41',
+              bubble: '#D9FDD3',
+              bg: '#EFEAE2',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #EDE5DC;
+      color: #211A1B;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Custom subtle scrollbar inside the iframe/modal body */
+    .modal-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .modal-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .modal-scroll::-webkit-scrollbar-thumb {
+      background: #DDD2C7;
+      border-radius: 9999px;
+    }
+
+    /* 0 - 0.5s Journey content fade out */
+    .content-exit {
+      opacity: 0 !important;
+      transform: translateY(-8px) scale(0.985) !important;
+      pointer-events: none;
+      transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .content-enter {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Ticket SVG line drawing animation (0.5s - 3.0s) */
+    .ticket-outline {
+      stroke-dasharray: 1200;
+      stroke-dashoffset: 1200;
+      transition: stroke-dashoffset 2.1s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    .ticket-forming .ticket-outline {
+      stroke-dashoffset: 0;
+    }
+
+    .ticket-fill {
+      opacity: 0;
+      transition: opacity 1.1s ease 0.65s;
+    }
+
+    .ticket-forming .ticket-fill {
+      opacity: 1;
+    }
+
+    .ticket-perforation {
+      opacity: 0;
+      transition: opacity 0.8s ease 1.25s;
+    }
+
+    .ticket-forming .ticket-perforation {
+      opacity: 1;
+    }
+
+    /* Shimmer sweep while creating ticket */
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-120%) skewX(-18deg); }
+      100% { transform: translateX(240%) skewX(-18deg); }
+    }
+
+    .ticket-shimmer {
+      animation: shimmerSweep 2.2s ease-in-out infinite;
+    }
+
+    /* Reference stamp lock-in at 3.0s */
+    @keyframes stampReveal {
+      0% {
+        opacity: 0;
+        transform: scale(1.18);
+        filter: blur(3px);
+      }
+      65% {
+        opacity: 1;
+        transform: scale(0.98);
+        filter: blur(0);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+        filter: blur(0);
+      }
+    }
+
+    .stamp-locked {
+      animation: stampReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes gentlePulse {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+
+    .saving-pulse {
+      animation: gentlePulse 1.5s ease-in-out infinite;
+    }
+
+    /* Custom burgundy checkbox */
+    .wine-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border: 1.75px solid #B5A8A2;
+      border-radius: 5px;
+      background-color: #FFFFFF;
+      display: inline-grid;
+      place-content: center;
+      cursor: pointer;
+      transition: all 160ms ease;
+      flex-shrink: 0;
+    }
+
+    .wine-checkbox::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      transform: scale(0);
+      transition: transform 140ms ease-in-out;
+      box-shadow: inset 1em 1em #FFFFFF;
+      clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    }
+
+    .wine-checkbox:checked {
+      background-color: #6E1E32;
+      border-color: #6E1E32;
+    }
+
+    .wine-checkbox:checked::before {
+      transform: scale(1);
+    }
+
+    /* Subtle hover on illustrated process rows */
+    .process-item {
+      transition: border-color 200ms ease, background-color 200ms ease, transform 200ms ease;
+    }
+    .process-item:hover {
+      border-color: #D8C5C9;
+      background-color: #FFFFFF;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col relative selection:bg-wine-100 selection:text-wine-700">
+
+  <!-- ===================================================================== -->
+  <!-- UX SANDBOX CONTROL BAR (Top Utility Strip for Testing States)         -->
+  <!-- ===================================================================== -->
+  <div id="sandboxBar" class="relative z-50 bg-espresso-900/95 backdrop-blur-md text-ivory-100 border-b border-white/10 px-3 py-2 text-xs">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-wine-600/40 text-wine-100 font-medium border border-wine-200/25">
+          <span class="w-1.5 h-1.5 rounded-full bg-wine-200 animate-pulse"></span>
+          UX Review Controls
+        </span>
+        <span id="timelineBadge" class="hidden sm:inline-block font-mono text-[11px] text-ivory-300 bg-white/5 px-2 py-0.5 rounded">
+          Step 2: Process
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <!-- Auth State Toggle -->
+        <div class="flex items-center bg-white/10 rounded-full p-0.5">
+          <button id="btnModeSignedIn" onclick="setAuthMode(true)" class="px-2.5 py-1 rounded-full font-medium transition bg-ivory-100 text-espresso-900">
+            Signed In
+          </button>
+          <button id="btnModeGuest" onclick="setAuthMode(false)" class="px-2.5 py-1 rounded-full font-medium transition text-ivory-300 hover:text-white">
+            Guest
+          </button>
+        </div>
+
+        <!-- Network Speed Selector -->
+        <label class="flex items-center gap-1.5 text-ivory-300">
+          <span class="hidden md:inline">Save:</span>
+          <select id="networkCondition" class="bg-white/10 text-ivory-100 border border-white/15 rounded-full px-2.5 py-1 text-xs focus:outline-none focus:border-wine-200">
+            <option value="normal" class="bg-espresso-900">Normal (1.5s)</option>
+            <option value="slow" class="bg-espresso-900">Slow Save (5.5s)</option>
+            <option value="error" class="bg-espresso-900">Save Failure</option>
+          </select>
+        </label>
+
+        <!-- Reset Button -->
+        <button onclick="resetPrototype()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-ivory-100 font-medium transition active:scale-95">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Reset
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BACKGROUND HOST SITE: FOREVER LINK CUSTOM STUDIO (Blurred Behind Modal) -->
+  <!-- ===================================================================== -->
+  <div id="hostWebsiteLayer" class="fixed inset-0 top-9 z-0 overflow-hidden bg-[#EFE8E0] select-none transition-all duration-500">
+    <!-- Warm ambient radial lighting matching the screenshot -->
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_25%_35%,rgba(255,252,248,0.9),transparent_55%),radial-gradient(circle_at_78%_55%,rgba(195,165,150,0.35),transparent_60%)]"></div>
+
+    <!-- Simulated Host Navbar -->
+    <div class="max-w-6xl mx-auto px-6 py-5 flex items-center justify-between border-b border-espresso-900/5">
+      <div class="font-serif text-xl font-semibold tracking-tight text-espresso-900">
+        Forever <span class="text-wine-600 italic">Link.</span>
+      </div>
+      <div class="hidden md:flex items-center gap-7 text-xs text-espresso-700 font-medium">
+        <span>Collections</span>
+        <span>The Custom Studio</span>
+        <span>Our Craft</span>
+        <span>Stories</span>
+      </div>
+      <div class="flex items-center gap-3 text-espresso-700">
+        <div class="w-7 h-7 rounded-full border border-espresso-900/15 flex items-center justify-center text-[11px]">A</div>
+      </div>
+    </div>
+
+    <!-- Simulated Hero Section (Visible clearly if user closes the modal) -->
+    <div class="max-w-6xl mx-auto px-6 py-12 md:py-16 grid grid-cols-1 md:grid-cols-12 gap-10 items-center">
+      <div class="md:col-span-6 space-y-5">
+        <span class="text-[11px] font-semibold tracking-[0.16em] uppercase text-wine-600 block">
+          THE CUSTOM STUDIO
+        </span>
+        <h2 class="font-serif text-4xl sm:text-5xl text-espresso-900 leading-[1.08] font-medium">
+          Some feelings deserve<br />
+          <span class="italic text-wine-600">their own little world.</span>
+        </h2>
+        <p class="text-sm text-espresso-700 max-w-md leading-relaxed">
+          A digital keepsake imagined by you, crafted with care by our studio. Share your idea and we will bring it to life together.
+        </p>
+        <div class="pt-2">
+          <button
+            onclick="openIframeModal()"
+            class="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-wine-600 hover:bg-wine-700 text-white text-sm font-medium shadow-md transition cursor-pointer"
+          >
+            Start a custom order
+            <span>→</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Decorative Keepsake Collage Card on Right -->
+      <div class="md:col-span-6 relative">
+        <div class="bg-ivory-50/90 rounded-3xl p-6 border border-ivory-300 shadow-lg relative overflow-hidden">
+          <div class="aspect-[16/10] rounded-2xl bg-gradient-to-br from-[#DFCBBF] via-[#EFE5DC] to-[#D4B8B0] flex items-center justify-center relative">
+            <!-- Illustrated Laptop & Heart String Motif -->
+            <div class="w-48 h-32 bg-white/90 rounded-xl shadow-md border border-ivory-300 p-3 flex flex-col justify-between">
+              <div class="w-full h-20 rounded-lg bg-gradient-to-tr from-wine-100 to-ivory-200 flex items-center justify-center">
+                <span class="font-serif italic text-wine-600 text-sm">Our Story</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="w-12 h-1.5 rounded-full bg-ivory-300"></span>
+                <span class="w-4 h-4 rounded-full bg-wine-600/20"></span>
+              </div>
+            </div>
+            <!-- Red Thread Heart SVG -->
+            <svg class="absolute bottom-3 right-6 w-24 h-16 text-wine-600/60" viewBox="0 0 100 60" fill="none">
+              <path d="M5 45 C 25 45, 35 15, 50 28 C 65 15, 75 45, 95 35" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Feature Strip -->
+    <div class="max-w-6xl mx-auto px-6 pt-4 grid grid-cols-1 md:grid-cols-3 gap-6 opacity-80">
+      <div class="bg-ivory-50/70 rounded-2xl p-5 border border-ivory-300">
+        <p class="font-serif text-xl text-espresso-900">Your idea, <span class="italic text-wine-600">our personal touch.</span></p>
+        <p class="text-xs text-espresso-500 mt-1">No complicated forms — just a personal conversation.</p>
+      </div>
+      <div class="hidden md:block"></div>
+      <div class="bg-ivory-50/70 rounded-2xl p-5 border border-ivory-300">
+        <p class="font-serif text-xl text-espresso-900">Crafted <span class="italic text-wine-600">step by step.</span></p>
+        <p class="text-xs text-espresso-500 mt-1">Review and approve every detail before delivery.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- DIMMED / BLURRED OVERLAY BACKDROP + PACKED IFRAME MODAL CONTAINER     -->
+  <!-- ===================================================================== -->
+  <div id="iframeBackdrop" class="fixed inset-0 top-9 z-20 bg-[#3B2E30]/30 backdrop-blur-[7px] flex items-end sm:items-center justify-center p-0 sm:p-4 md:p-6 transition-opacity duration-300">
+
+    <!-- THE IFRAME / MODAL SHELL (Matches provided screenshot geometry) -->
+    <div
+      id="iframeShell"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modalMainTitle"
+      class="w-full sm:max-w-[460px] bg-ivory-100 rounded-t-[28px] sm:rounded-[28px] border border-ivory-300/90 shadow-[0_28px_70px_-15px_rgba(33,26,27,0.32)] flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden transition-all duration-300"
+    >
+
+      <!-- ================================================================= -->
+      <!-- FIXED MODAL HEADER + 4-STEP STEPPER BAR                           -->
+      <!-- ================================================================= -->
+      <header class="px-6 pt-6 pb-4 border-b border-ivory-300/80 bg-ivory-100 flex-shrink-0">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <!-- Eyebrow -->
+            <div class="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-wine-600">
+              <span class="w-1.5 h-1.5 rounded-full bg-wine-600"></span>
+              <span>CUSTOM REQUEST</span>
+            </div>
+            <!-- Subtitle -->
+            <p id="modalHeaderSubtitle" class="text-[11px] text-espresso-500 mt-1.5 leading-snug">
+              Your request is saved to your account after you accept the terms and create a ticket.
+            </p>
+          </div>
+
+          <!-- Circular Close Button (Top Right, matching screenshot) -->
+          <button
+            onclick="closeIframeModal()"
+            aria-label="Close custom request window"
+            title="Close window"
+            class="w-9 h-9 rounded-full border border-wine-600/35 text-wine-600 hover:bg-wine-50 flex items-center justify-center flex-shrink-0 transition active:scale-95"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- 4-Step Progress Indicator: 1 Account — 2 Process — 3 Ticket — 4 Handoff -->
+        <nav aria-label="Progress" class="mt-4 flex items-center justify-between text-[11px]">
+          <!-- Step 1: Account -->
+          <button type="button" onclick="handleStepClick(1)" id="stepNav1" class="flex items-center gap-1.5 group focus:outline-none">
+            <span id="stepCircle1" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold transition">
+              1
+            </span>
+            <span id="stepLabel1" class="font-medium transition">Account</span>
+          </button>
+
+          <span class="h-px flex-1 mx-2 bg-ivory-300"></span>
+
+          <!-- Step 2: Process -->
+          <button type="button" onclick="handleStepClick(2)" id="stepNav2" class="flex items-center gap-1.5 group focus:outline-none">
+            <span id="stepCircle2" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold transition">
+              2
+            </span>
+            <span id="stepLabel2" class="font-medium transition">Process</span>
+          </button>
+
+          <span class="h-px flex-1 mx-2 bg-ivory-300"></span>
+
+          <!-- Step 3: Ticket -->
+          <div id="stepNav3" class="flex items-center gap-1.5">
+            <span id="stepCircle3" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold transition">
+              3
+            </span>
+            <span id="stepLabel3" class="font-medium transition">Ticket</span>
+          </div>
+
+          <span class="h-px flex-1 mx-2 bg-ivory-300"></span>
+
+          <!-- Step 4: Handoff -->
+          <div id="stepNav4" class="flex items-center gap-1.5">
+            <span id="stepCircle4" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold transition">
+              4
+            </span>
+            <span id="stepLabel4" class="font-medium transition">Handoff</span>
+          </div>
+        </nav>
+      </header>
+
+      <!-- ================================================================= -->
+      <!-- SCROLLABLE IFRAME CONTENT VIEWPORT                                -->
+      <!-- ================================================================= -->
+      <div class="modal-scroll flex-1 overflow-y-auto px-6 py-6 sm:px-7 sm:py-7 flex flex-col justify-between">
+
+        <!-- --------------------------------------------------------------- -->
+        <!-- VIEW 1: ACCOUNT GATE (Guests Sign In Here; Signed-In Skip Here) -->
+        <!-- --------------------------------------------------------------- -->
+        <section id="viewAccount" class="hidden content-enter">
+          <!-- Soft Wine Circular Gift Badge (Matches Screenshot) -->
+          <div class="w-11 h-11 rounded-full bg-wine-100/80 text-wine-600 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <rect x="3" y="8" width="18" height="4" rx="1" />
+              <path d="M12 8v13" />
+              <path d="M19 12v7a2 2 0 01-2 2H7a2 2 0 01-2-2v-7" />
+              <path d="M7.5 8a2.5 2.5 0 010-5A4.8 8 0 0112 8a4.8 8 0 014.5-5 2.5 2.5 0 010 5" />
+            </svg>
+          </div>
+
+          <span class="block text-[10px] font-semibold tracking-[0.15em] uppercase text-wine-600 mb-1.5">
+            MADE JUST FOR YOU
+          </span>
+
+          <h1 id="modalMainTitle" class="font-serif text-[34px] sm:text-[38px] leading-[1.06] text-espresso-900 font-medium tracking-tight">
+            A little closer<br />
+            <span class="italic text-wine-600">to your idea.</span>
+          </h1>
+
+          <p class="text-[13px] text-espresso-700 leading-relaxed mt-3.5">
+            Custom orders begin with an account, so your request and its progress have a home.
+          </p>
+
+          <!-- Guest Sign-In Actions -->
+          <div id="guestAccountActions" class="mt-6 space-y-3">
+            <button
+              onclick="completeGuestSignIn('veerpratap91000')"
+              class="w-full py-3.5 px-5 rounded-full bg-wine-600 hover:bg-wine-700 text-white text-[13px] font-medium flex items-center justify-center gap-2.5 shadow-xs transition active:scale-[0.99]"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12.545,10.239v3.821h5.445c-0.712,2.315-2.647,3.972-5.445,3.972c-3.332,0-6.033-2.701-6.033-6.032s2.701-6.032,6.033-6.032c1.498,0,2.866,0.549,3.921,1.453l2.814-2.814C17.503,2.988,15.139,2,12.545,2C7.021,2,2.543,6.477,2.543,12s4.478,10,10.002,10c8.396,0,10.249-7.85,9.426-11.748L12.545,10.239z"/>
+              </svg>
+              <span>Continue with Google</span>
+              <span>→</span>
+            </button>
+
+            <button
+              onclick="completeGuestSignIn('arjun_mehta')"
+              class="w-full py-3.5 px-5 rounded-full bg-white hover:bg-ivory-50 text-espresso-900 border border-ivory-400 text-[13px] font-medium flex items-center justify-center gap-2 transition active:scale-[0.99]"
+            >
+              <span>Sign in with Email</span>
+              <span>→</span>
+            </button>
+
+            <p class="text-center text-[11px] text-espresso-500 pt-1">
+              Sign in to keep your request, agreed scope, payments, and progress together.
+            </p>
+          </div>
+
+          <!-- Signed-In Account Summary (Shown if user inspects Step 1 while signed in) -->
+          <div id="signedInAccountActions" class="hidden mt-5 space-y-4">
+            <p class="text-[13px] text-espresso-700">
+              Signed in as <strong id="accountEmailDisplay" class="font-semibold text-espresso-900">veerpratap91000@gmail.com</strong>.
+            </p>
+
+            <button
+              onclick="setAuthMode(false)"
+              class="w-full py-3.5 px-5 rounded-full bg-white hover:bg-ivory-50 text-espresso-900 border border-ivory-400 text-[13px] font-medium flex items-center justify-center gap-2 transition"
+            >
+              <span>Switch or manage account</span>
+              <span>→</span>
+            </button>
+
+            <p class="text-center text-[11px] text-espresso-500">
+              Sign in to keep your request, agreed scope, payments, and progress together.
+            </p>
+
+            <button
+              onclick="goToProcessStep()"
+              class="w-full py-3.5 px-5 rounded-full bg-wine-600 hover:bg-wine-700 text-white text-[13px] font-medium flex items-center justify-center gap-2 shadow-xs transition active:scale-[0.99]"
+            >
+              <span>Continue to process</span>
+              <span>→</span>
+            </button>
+          </div>
+
+          <p class="text-center text-[11px] text-espresso-500 mt-4">
+            No payment is collected at this step.
+          </p>
+        </section>
+
+        <!-- --------------------------------------------------------------- -->
+        <!-- VIEW 2: ILLUSTRATION-LED PROCESS + TERMS + WHATSAPP CTA         -->
+        <!-- --------------------------------------------------------------- -->
+        <section id="viewProcess" class="content-enter">
+          <!-- Editorial Heading -->
+          <div class="mb-5">
+            <span class="block text-[10px] font-semibold tracking-[0.15em] uppercase text-wine-600 mb-1">
+              HOW IT WORKS
+            </span>
+            <h2 class="font-serif text-[32px] sm:text-[36px] leading-[1.08] text-espresso-900 font-medium tracking-tight">
+              Your idea, <span class="italic text-wine-600">brought to life.</span>
+            </h2>
+          </div>
+
+          <!-- Four Illustrated Moments (Illustrations Lead, Copy Supports) -->
+          <div class="space-y-2.5 mb-6">
+
+            <!-- Moment 1: Conversation Bubbles -->
+            <div class="process-item bg-ivory-50/90 rounded-2xl border border-ivory-300 p-3.5 flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-xl bg-wine-50 border border-wine-100 flex-shrink-0 flex items-center justify-center">
+                <svg class="w-7 h-7" viewBox="0 0 48 48" fill="none">
+                  <path d="M20 12H36C38.2091 12 40 13.7909 40 16V25C40 27.2091 38.2091 29 36 29H32L27 33V29H20C17.7909 29 16 27.2091 16 25V16C16 13.7909 17.7909 12 20 12Z" fill="#F2E2E6" stroke="#6E1E32" stroke-width="1.8" stroke-linejoin="round"/>
+                  <path d="M11 18H27C29.2091 18 31 19.7909 31 22V31C31 33.2091 29.2091 35 27 35H19L14 39V35H11C8.79086 35 7 33.2091 7 31V22C7 19.7909 8.79086 18 11 18Z" fill="#FFFFFF" stroke="#6E1E32" stroke-width="1.8" stroke-linejoin="round"/>
+                  <circle cx="15" cy="26.5" r="1.4" fill="#6E1E32"/>
+                  <circle cx="19" cy="26.5" r="1.4" fill="#6E1E32"/>
+                  <circle cx="23" cy="26.5" r="1.4" fill="#6E1E32"/>
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-[13px] font-semibold text-espresso-900 leading-snug">Share your idea.</h3>
+                <p class="text-[12px] text-espresso-700 leading-snug mt-0.5">Tell us what you have in mind on WhatsApp.</p>
+              </div>
+            </div>
+
+            <!-- Moment 2: Plan / Checklist -->
+            <div class="process-item bg-ivory-50/90 rounded-2xl border border-ivory-300 p-3.5 flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-xl bg-wine-50 border border-wine-100 flex-shrink-0 flex items-center justify-center">
+                <svg class="w-7 h-7" viewBox="0 0 48 48" fill="none">
+                  <rect x="12" y="8" width="24" height="32" rx="4" fill="#FFFFFF" stroke="#6E1E32" stroke-width="1.8"/>
+                  <path d="M18 8V10.5C18 11.3284 18.6716 12 19.5 12H28.5C29.3284 12 30 11.3284 30 10.5V8" fill="#F2E2E6" stroke="#6E1E32" stroke-width="1.8"/>
+                  <path d="M16.5 19.5L18.2 21.2L21.5 17.8" stroke="#6E1E32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="24.5" y1="19.5" x2="31.5" y2="19.5" stroke="#6E1E32" stroke-width="1.8" stroke-linecap="round"/>
+                  <path d="M16.5 26.5L18.2 28.2L21.5 24.8" stroke="#6E1E32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="24.5" y1="26.5" x2="31.5" y2="26.5" stroke="#6E1E32" stroke-width="1.8" stroke-linecap="round"/>
+                  <circle cx="18.8" cy="33" r="1.4" fill="#F2E2E6" stroke="#6E1E32" stroke-width="1.5"/>
+                  <line x1="24.5" y1="33" x2="29.5" y2="33" stroke="#6E1E32" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-[13px] font-semibold text-espresso-900 leading-snug">Agree the details.</h3>
+                <p class="text-[12px] text-espresso-700 leading-snug mt-0.5">We confirm the scope, price, timing, and revisions together.</p>
+              </div>
+            </div>
+
+            <!-- Moment 3: Gift Taking Shape -->
+            <div class="process-item bg-ivory-50/90 rounded-2xl border border-ivory-300 p-3.5 flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-xl bg-wine-50 border border-wine-100 flex-shrink-0 flex items-center justify-center">
+                <svg class="w-7 h-7" viewBox="0 0 48 48" fill="none">
+                  <rect x="10" y="17" width="21" height="21" rx="4" fill="#FFFFFF" stroke="#6E1E32" stroke-width="1.8" stroke-dasharray="3 2.5"/>
+                  <path d="M20.5 17V38" stroke="#6E1E32" stroke-width="1.6" stroke-dasharray="2.5 2.5"/>
+                  <path d="M10 27.5H31" stroke="#6E1E32" stroke-width="1.6" stroke-dasharray="2.5 2.5"/>
+                  <path d="M27 21L36.5 11.5C37.6046 10.3954 39.3954 10.3954 40.5 11.5C41.6046 12.6046 41.6046 14.3954 40.5 15.5L31 25L25.5 26.5L27 21Z" fill="#F2E2E6" stroke="#6E1E32" stroke-width="1.8" stroke-linejoin="round"/>
+                  <path d="M15 10V13M13.5 11.5H16.5" stroke="#6E1E32" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-[13px] font-semibold text-espresso-900 leading-snug">Create and review.</h3>
+                <p class="text-[12px] text-espresso-700 leading-snug mt-0.5">We make your gift, and you review and approve it.</p>
+              </div>
+            </div>
+
+            <!-- Moment 4: Finished Gift -->
+            <div class="process-item bg-ivory-50/90 rounded-2xl border border-ivory-300 p-3.5 flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-xl bg-wine-50 border border-wine-100 flex-shrink-0 flex items-center justify-center">
+                <svg class="w-7 h-7" viewBox="0 0 48 48" fill="none">
+                  <rect x="11" y="21" width="26" height="18" rx="3" fill="#FFFFFF" stroke="#6E1E32" stroke-width="1.8"/>
+                  <rect x="9" y="16" width="30" height="6" rx="2" fill="#F2E2E6" stroke="#6E1E32" stroke-width="1.8"/>
+                  <rect x="21.5" y="16" width="5" height="23" fill="#F2E2E6" stroke="#6E1E32" stroke-width="1.6"/>
+                  <path d="M24 16C24 16 17.5 9.5 14 11.8C11 13.8 14 16 24 16Z" fill="#FFFFFF" stroke="#6E1E32" stroke-width="1.8" stroke-linejoin="round"/>
+                  <path d="M24 16C24 16 30.5 9.5 34 11.8C37 13.8 34 16 24 16Z" fill="#FFFFFF" stroke="#6E1E32" stroke-width="1.8" stroke-linejoin="round"/>
+                  <path d="M38 9V12M36.5 10.5H39.5" stroke="#6E1E32" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-[13px] font-semibold text-espresso-900 leading-snug">Receive and share.</h3>
+                <p class="text-[12px] text-espresso-700 leading-snug mt-0.5">Your finished gift is delivered, ready to share.</p>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Terms Immediately Above CTA -->
+          <div class="pt-1">
+            <label for="termsCheckbox" class="flex items-center gap-2.5 cursor-pointer select-none mb-3.5">
+              <input
+                id="termsCheckbox"
+                type="checkbox"
+                onchange="handleTermsToggle(this.checked)"
+                class="wine-checkbox"
+              />
+              <span class="text-[12.5px] text-espresso-700">
+                I agree to the
+                <button type="button" onclick="openTermsModal(event)" class="underline decoration-wine-600/50 hover:decoration-wine-600 text-espresso-900 font-medium">
+                  Terms and Conditions
+                </button>.
+              </span>
+            </label>
+
+            <!-- Primary Pill CTA -->
+            <button
+              id="ctaContinueBtn"
+              disabled
+              onclick="startTicketTransition()"
+              class="w-full py-3.5 px-6 rounded-full font-medium text-[13.5px] flex items-center justify-center gap-2.5 transition-all duration-200 bg-ivory-300/80 text-espresso-400 cursor-not-allowed"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm.029 18.88c-1.161 0-2.305-.292-3.318-.844l-3.677.964.984-3.595c-.607-1.052-.927-2.246-.926-3.468.001-3.825 3.113-6.937 6.937-6.937 1.856.001 3.598.723 4.907 2.034 1.31 1.311 2.031 3.054 2.03 4.908-.001 3.825-3.113 6.938-6.937 6.938z"/>
+              </svg>
+              <span>Continue on WhatsApp</span>
+            </button>
+
+            <p class="text-center text-[11px] text-espresso-500 mt-3">
+              No payment is collected at this step.
+            </p>
+          </div>
+        </section>
+
+        <!-- --------------------------------------------------------------- -->
+        <!-- VIEW 3: FOUR-SECOND TICKET TRANSITION (Centered in Modal)       -->
+        <!-- --------------------------------------------------------------- -->
+        <section id="viewTicket" class="hidden my-auto py-6 text-center">
+          <div id="ticketVisualContainer" class="relative w-64 sm:w-72 mx-auto mb-5 select-none">
+            <!-- Perforated Ticket SVG in Wine & Ivory Theme -->
+            <svg class="w-full h-auto drop-shadow-sm" viewBox="0 0 320 190" fill="none">
+              <path
+                class="ticket-fill"
+                d="M24 12H296C302.627 12 308 17.3726 308 24V76C298.059 76 290 84.0589 290 94C290 103.941 298.059 112 308 112V166C308 172.627 302.627 178 296 178H24C17.3726 178 12 172.627 12 166V112C21.9411 112 30 103.941 30 94C30 84.0589 21.9411 76 12 76V24C12 17.3726 17.3726 12 24 12Z"
+                fill="#FFFFFF"
+              />
+              <path
+                class="ticket-outline"
+                d="M24 12H296C302.627 12 308 17.3726 308 24V76C298.059 76 290 84.0589 290 94C290 103.941 298.059 112 308 112V166C308 172.627 302.627 178 296 178H24C17.3726 178 12 172.627 12 166V112C21.9411 112 30 103.941 30 94C30 84.0589 21.9411 76 12 76V24C12 17.3726 17.3726 12 24 12Z"
+                stroke="#6E1E32"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <g class="ticket-perforation">
+                <line x1="40" y1="94" x2="280" y2="94" stroke="#E2C2CA" stroke-width="1.8" stroke-dasharray="5 5" />
+                <text x="160" y="42" text-anchor="middle" fill="#6E1E32" font-family="Inter, sans-serif" font-size="9.5" font-weight="600" letter-spacing="2">
+                  FOREVER LINK • CUSTOM STUDIO
+                </text>
+                <text id="ticketUserSvgText" x="160" y="64" text-anchor="middle" fill="#756A6C" font-family="Inter, sans-serif" font-size="11.5">
+                  @veerpratap91000
+                </text>
+              </g>
+            </svg>
+
+            <!-- Shimmer sweep while saving -->
+            <div id="ticketShimmerOverlay" class="absolute inset-3 overflow-hidden rounded-2xl pointer-events-none">
+              <div class="ticket-shimmer w-1/3 h-full bg-gradient-to-r from-transparent via-wine-100/55 to-transparent"></div>
+            </div>
+
+            <!-- Ticket Reference Slot -->
+            <div class="absolute inset-x-0 bottom-4 h-16 flex flex-col items-center justify-center px-6">
+              <div id="ticketCodeSkeleton" class="saving-pulse flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-wine-600/60"></span>
+                <span class="font-mono text-sm tracking-widest text-espresso-400">FL-C-••••</span>
+              </div>
+
+              <div id="ticketCodeRevealed" class="hidden">
+                <span id="ticketCodeValue" class="stamp-locked inline-block font-mono text-xl sm:text-2xl font-semibold tracking-wider text-wine-600 bg-wine-50 border border-wine-200 px-3.5 py-1 rounded-xl">
+                  FL-C-8492
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="min-h-[52px]">
+            <p id="ticketStatusHeading" class="font-serif text-2xl text-espresso-900 font-medium">
+              Creating your request ticket…
+            </p>
+            <p id="ticketStatusSubtext" class="text-xs text-espresso-500 mt-1">
+              Saving your custom request to your account
+            </p>
+          </div>
+
+          <!-- Save Error Card -->
+          <div id="ticketErrorCard" class="hidden mt-4 bg-white rounded-2xl border border-red-200 p-4 text-center">
+            <p class="text-xs font-semibold text-espresso-900">Couldn’t save your request ticket</p>
+            <p class="text-[11px] text-espresso-500 mt-1 mb-3">
+              Please try again before opening WhatsApp so your reference is saved.
+            </p>
+            <button onclick="retryTicketCreation()" class="w-full py-2.5 px-4 rounded-full bg-wine-600 hover:bg-wine-700 text-white text-xs font-medium transition">
+              Try Again
+            </button>
+          </div>
+        </section>
+
+        <!-- --------------------------------------------------------------- -->
+        <!-- VIEW 4: PERSISTENT CONFIRMATION & WHATSAPP HANDOFF              -->
+        <!-- --------------------------------------------------------------- -->
+        <section id="viewConfirmation" class="hidden content-enter">
+          <div class="w-11 h-11 rounded-full bg-wine-100/80 text-wine-600 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+
+          <span class="block text-[10px] font-semibold tracking-[0.15em] uppercase text-wine-600 mb-1">
+            TICKET SAVED
+          </span>
+
+          <h2 class="font-serif text-[32px] sm:text-[36px] leading-[1.08] text-espresso-900 font-medium tracking-tight">
+            Ready to <span class="italic text-wine-600">chat with us.</span>
+          </h2>
+
+          <p class="text-[13px] text-espresso-700 leading-relaxed mt-2.5">
+            Your custom gift request is saved. Continue in WhatsApp to share your idea—your reference is pre-filled.
+          </p>
+
+          <!-- Saved Reference Ticket Card -->
+          <div class="my-5 rounded-2xl bg-white border border-ivory-300 p-4 flex items-center justify-between shadow-2xs">
+            <div>
+              <span class="block text-[10px] uppercase tracking-[0.12em] text-espresso-500 font-semibold">Saved Reference</span>
+              <span id="confirmedTicketCode" class="font-mono text-xl font-semibold text-wine-600 mt-0.5 block">FL-C-8492</span>
+            </div>
+            <button
+              onclick="copyTicketReference()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-ivory-100 hover:bg-ivory-200 border border-ivory-300 text-xs font-medium text-espresso-900 transition active:scale-95"
+            >
+              <svg class="w-3.5 h-3.5 text-wine-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+              </svg>
+              <span id="copyTicketLabel">Copy</span>
+            </button>
+          </div>
+
+          <!-- Immediate Open WhatsApp Pill Button (Skips 4s animation on retry/return) -->
+          <button
+            onclick="openWhatsAppHandoff()"
+            class="w-full py-3.5 px-6 rounded-full bg-wine-600 hover:bg-wine-700 text-white font-medium text-[13.5px] flex items-center justify-center gap-2.5 shadow-xs transition active:scale-[0.99]"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm.029 18.88c-1.161 0-2.305-.292-3.318-.844l-3.677.964.984-3.595c-.607-1.052-.927-2.246-.926-3.468.001-3.825 3.113-6.937 6.937-6.937 1.856.001 3.598.723 4.907 2.034 1.31 1.311 2.031 3.054 2.03 4.908-.001 3.825-3.113 6.938-6.937 6.938z"/>
+            </svg>
+            <span>Open WhatsApp</span>
+          </button>
+
+          <p class="text-center text-[11px] text-espresso-500 mt-3.5">
+            Returning or retrying reuses <span id="confirmedInlineCode" class="font-mono font-medium text-espresso-900">FL-C-8492</span>.
+          </p>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: TERMS AND CONDITIONS SHEET                                     -->
+  <!-- ===================================================================== -->
+  <div id="termsModal" class="hidden fixed inset-0 z-50 bg-espresso-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-ivory-100 w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-ivory-300 p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-serif text-2xl text-espresso-900 font-medium">Terms & <span class="italic text-wine-600">Conditions</span></h3>
+        <button onclick="closeTermsModal()" class="w-8 h-8 rounded-full border border-ivory-300 text-espresso-700 hover:bg-ivory-200 flex items-center justify-center">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-[12.5px] text-espresso-700 max-h-60 overflow-y-auto pr-1 leading-relaxed">
+        <p><strong class="text-espresso-900">1. No Upfront Payment:</strong> Creating a custom gift request ticket is free. Payment is only arranged after we confirm scope, price, and timeline together.</p>
+        <p><strong class="text-espresso-900">2. Collaborative Review:</strong> Every bespoke creation includes review milestones so you can approve your gift before final delivery.</p>
+        <p><strong class="text-espresso-900">3. WhatsApp Consultation:</strong> By proceeding, you agree to discuss your custom brief with Forever Link via WhatsApp using your generated reference ticket.</p>
+      </div>
+
+      <div class="mt-5 flex gap-2.5">
+        <button onclick="acceptTermsFromModal()" class="flex-1 py-3 px-4 rounded-full bg-wine-600 hover:bg-wine-700 text-white text-xs font-medium transition">
+          Agree & Close
+        </button>
+        <button onclick="closeTermsModal()" class="py-3 px-5 rounded-full bg-white border border-ivory-400 text-espresso-900 text-xs font-medium transition">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: SIMULATED WHATSAPP HANDOFF PREVIEW                           -->
+  <!-- ===================================================================== -->
+  <div id="whatsappModal" class="hidden fixed inset-0 z-50 bg-espresso-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-wa-bg w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-black/10 flex flex-col max-h-[90vh]">
+
+      <!-- Prototype Simulator Context Banner -->
+      <div class="bg-espresso-900 text-ivory-200 px-4 py-2 text-[11px] flex items-center justify-between">
+        <span>WhatsApp Handoff Preview</span>
+        <button onclick="closeWhatsAppModal()" class="underline text-ivory-50 hover:text-white font-medium">
+          Return to Forever Link
+        </button>
+      </div>
+
+      <!-- WhatsApp App Header -->
+      <div class="bg-[#075E54] text-white px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <button onclick="closeWhatsAppModal()" class="p-1 -ml-1 rounded-full hover:bg-white/10">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <div class="w-9 h-9 rounded-full bg-ivory-100 text-wine-600 flex items-center justify-center font-serif font-semibold text-sm">
+            FL
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-semibold text-sm">Forever Link Studio</span>
+              <svg class="w-3.5 h-3.5 text-wa-500" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+            <span class="block text-[11px] text-white/80">Official Business Account</span>
+          </div>
+        </div>
+        <a
+          id="realWaExternalLink"
+          href="https://wa.me/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-[11px] bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-full transition"
+        >
+          Real wa.me ↗
+        </a>
+      </div>
+
+      <!-- Chat Messages Area -->
+      <div class="p-4 space-y-3 overflow-y-auto min-h-[210px] max-h-[300px] flex flex-col justify-end">
+        <div class="mx-auto bg-white/85 text-espresso-700 text-[11px] px-3 py-1 rounded-lg shadow-2xs text-center max-w-[85%]">
+          Review your prepared message below and tap Send in WhatsApp.
+        </div>
+
+        <div id="waSentBubbleWrapper" class="hidden self-end max-w-[85%]">
+          <div class="bg-wa-bubble text-espresso-900 rounded-2xl rounded-tr-xs px-3.5 py-2.5 shadow-2xs text-sm whitespace-pre-line leading-relaxed" id="waSentBubbleText"></div>
+          <div class="text-[10px] text-espresso-500 text-right mt-1 flex items-center justify-end gap-1">
+            <span>Just now</span>
+            <span class="text-sky-600 font-bold">✓✓</span>
+          </div>
+        </div>
+
+        <div id="waStudioReplyWrapper" class="hidden self-start max-w-[85%]">
+          <div class="bg-white text-espresso-900 rounded-2xl rounded-tl-xs px-3.5 py-2.5 shadow-2xs text-sm leading-relaxed">
+            Welcome to Forever Link! We’ve logged your request ticket. Tell us about the person or occasion you’re celebrating!
+          </div>
+          <div class="text-[10px] text-espresso-500 mt-1">Forever Link Studio</div>
+        </div>
+      </div>
+
+      <!-- Pre-filled Composer -->
+      <div class="p-3 bg-[#F0F2F5] border-t border-black/5">
+        <div class="flex items-end gap-2">
+          <div class="flex-1 bg-white rounded-2xl px-3.5 py-2.5 shadow-2xs border border-black/5">
+            <textarea
+              id="waDraftInput"
+              rows="3"
+              class="w-full text-sm text-espresso-900 resize-none focus:outline-none leading-snug font-sans"
+            ></textarea>
+          </div>
+          <button
+            onclick="simulateSendWhatsApp()"
+            class="w-11 h-11 rounded-full bg-wa-600 hover:bg-wa-700 text-white flex items-center justify-center flex-shrink-0 shadow-sm transition active:scale-95"
+            aria-label="Send WhatsApp Message"
+          >
+            <svg class="w-5 h-5 translate-x-0.5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+            </svg>
+          </button>
+        </div>
+        <div class="mt-2 flex items-center justify-between text-[11px] text-espresso-500 px-1">
+          <span>Prepared message ready</span>
+          <button onclick="closeWhatsAppModal()" class="text-wine-600 font-medium underline">
+            Back to Ticket Confirmation
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PROTOTYPE STATE & 4-SECOND CHOREOGRAPHY ENGINE                        -->
+  <!-- ===================================================================== -->
+  <script>
+    const state = {
+      isSignedIn: true,
+      username: 'veerpratap91000',
+      email: 'veerpratap91000@gmail.com',
+      currentStep: 2, // 1 = Account, 2 = Process, 3 = Ticket, 4 = Handoff
+      termsAccepted: false,
+      savedTicketCode: null,
+      isAnimating: false,
+      timers: []
+    };
+
+    const el = {
+      timelineBadge: document.getElementById('timelineBadge'),
+      btnModeSignedIn: document.getElementById('btnModeSignedIn'),
+      btnModeGuest: document.getElementById('btnModeGuest'),
+      networkCondition: document.getElementById('networkCondition'),
+
+      iframeBackdrop: document.getElementById('iframeBackdrop'),
+      modalHeaderSubtitle: document.getElementById('modalHeaderSubtitle'),
+
+      viewAccount: document.getElementById('viewAccount'),
+      viewProcess: document.getElementById('viewProcess'),
+      viewTicket: document.getElementById('viewTicket'),
+      viewConfirmation: document.getElementById('viewConfirmation'),
+
+      guestAccountActions: document.getElementById('guestAccountActions'),
+      signedInAccountActions: document.getElementById('signedInAccountActions'),
+      accountEmailDisplay: document.getElementById('accountEmailDisplay'),
+
+      termsCheckbox: document.getElementById('termsCheckbox'),
+      ctaContinueBtn: document.getElementById('ctaContinueBtn'),
+
+      ticketVisualContainer: document.getElementById('ticketVisualContainer'),
+      ticketUserSvgText: document.getElementById('ticketUserSvgText'),
+      ticketShimmerOverlay: document.getElementById('ticketShimmerOverlay'),
+      ticketCodeSkeleton: document.getElementById('ticketCodeSkeleton'),
+      ticketCodeRevealed: document.getElementById('ticketCodeRevealed'),
+      ticketCodeValue: document.getElementById('ticketCodeValue'),
+      ticketStatusHeading: document.getElementById('ticketStatusHeading'),
+      ticketStatusSubtext: document.getElementById('ticketStatusSubtext'),
+      ticketErrorCard: document.getElementById('ticketErrorCard'),
+
+      confirmedTicketCode: document.getElementById('confirmedTicketCode'),
+      confirmedInlineCode: document.getElementById('confirmedInlineCode'),
+      copyTicketLabel: document.getElementById('copyTicketLabel'),
+
+      termsModal: document.getElementById('termsModal'),
+      whatsappModal: document.getElementById('whatsappModal'),
+      waDraftInput: document.getElementById('waDraftInput'),
+      waSentBubbleWrapper: document.getElementById('waSentBubbleWrapper'),
+      waSentBubbleText: document.getElementById('waSentBubbleText'),
+      waStudioReplyWrapper: document.getElementById('waStudioReplyWrapper'),
+      realWaExternalLink: document.getElementById('realWaExternalLink')
+    };
+
+    function clearAllTimers() {
+      state.timers.forEach(id => clearTimeout(id));
+      state.timers = [];
+    }
+
+    function updateTimelineBadge(text) {
+      el.timelineBadge.textContent = text;
+    }
+
+    // Update the 4-Step Progress Stepper UI (1 Account — 2 Process — 3 Ticket — 4 Handoff)
+    function renderStepper(activeStep) {
+      state.currentStep = activeStep;
+      for (let i = 1; i <= 4; i++) {
+        const circle = document.getElementById(`stepCircle${i}`);
+        const label = document.getElementById(`stepLabel${i}`);
+
+        if (i < activeStep) {
+          // Completed step
+          circle.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold bg-wine-100 text-wine-600 border border-wine-200 transition';
+          circle.innerHTML = '✓';
+          label.className = 'font-medium text-espresso-700 transition';
+        } else if (i === activeStep) {
+          // Active step
+          circle.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold bg-wine-600 text-white shadow-2xs transition';
+          circle.textContent = i;
+          label.className = 'font-semibold text-wine-600 transition';
+        } else {
+          // Upcoming step
+          circle.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-medium bg-transparent text-espresso-400 border border-ivory-400 transition';
+          circle.textContent = i;
+          label.className = 'font-normal text-espresso-400 transition';
+        }
+      }
+    }
+
+    // Allow clicking Step 1 or Step 2 in the header stepper before ticket creation
+    function handleStepClick(stepNumber) {
+      if (state.isAnimating || state.savedTicketCode) return;
+      if (stepNumber === 1) {
+        showAccountView();
+      } else if (stepNumber === 2 && state.isSignedIn) {
+        showProcessView();
+      }
+    }
+
+    function showAccountView() {
+      renderStepper(1);
+      el.viewProcess.classList.add('hidden');
+      el.viewTicket.classList.add('hidden');
+      el.viewConfirmation.classList.add('hidden');
+      el.viewAccount.classList.remove('hidden', 'content-exit');
+      el.viewAccount.classList.add('content-enter');
+
+      if (state.isSignedIn) {
+        el.guestAccountActions.classList.add('hidden');
+        el.signedInAccountActions.classList.remove('hidden');
+        el.accountEmailDisplay.textContent = state.email;
+        updateTimelineBadge('Step 1: Account (Signed In)');
+      } else {
+        el.signedInAccountActions.classList.add('hidden');
+        el.guestAccountActions.classList.remove('hidden');
+        updateTimelineBadge('Step 1: Account (Guest Gate)');
+      }
+    }
+
+    function showProcessView() {
+      renderStepper(2);
+      el.viewAccount.classList.add('hidden');
+      el.viewTicket.classList.add('hidden');
+      el.viewConfirmation.classList.add('hidden');
+      el.viewProcess.classList.remove('hidden', 'content-exit');
+      el.viewProcess.classList.add('content-enter');
+      updateTimelineBadge('Step 2: Illustrated Process');
+    }
+
+    function goToProcessStep() {
+      if (!state.isSignedIn) return;
+      showProcessView();
+    }
+
+    // Switch between Signed-In and Guest mode from top bar
+    function setAuthMode(signedIn) {
+      clearAllTimers();
+      state.isSignedIn = signedIn;
+      state.savedTicketCode = null;
+      state.isAnimating = false;
+      openIframeModal();
+
+      if (signedIn) {
+        state.username = 'veerpratap91000';
+        state.email = 'veerpratap91000@gmail.com';
+        el.btnModeSignedIn.className = 'px-2.5 py-1 rounded-full font-medium transition bg-ivory-100 text-espresso-900';
+        el.btnModeGuest.className = 'px-2.5 py-1 rounded-full font-medium transition text-ivory-300 hover:text-white';
+        // Signed-in users enter the illustrated process directly
+        showProcessView();
+      } else {
+        el.btnModeGuest.className = 'px-2.5 py-1 rounded-full font-medium transition bg-ivory-100 text-espresso-900';
+        el.btnModeSignedIn.className = 'px-2.5 py-1 rounded-full font-medium transition text-ivory-300 hover:text-white';
+        // Guests sign in before seeing the illustrated journey
+        showAccountView();
+      }
+    }
+
+    // Guest signs in from Step 1 and moves directly into Step 2 (Illustrated Process)
+    function completeGuestSignIn(username) {
+      state.isSignedIn = true;
+      state.username = username;
+      state.email = `${username}@gmail.com`;
+      el.btnModeSignedIn.className = 'px-2.5 py-1 rounded-full font-medium transition bg-ivory-100 text-espresso-900';
+      el.btnModeGuest.className = 'px-2.5 py-1 rounded-full font-medium transition text-ivory-300 hover:text-white';
+      showProcessView();
+    }
+
+    // Reset prototype state
+    function resetPrototype() {
+      clearAllTimers();
+      state.savedTicketCode = null;
+      state.isAnimating = false;
+      state.termsAccepted = false;
+      el.termsCheckbox.checked = false;
+      handleTermsToggle(false);
+      closeWhatsAppModal();
+      closeTermsModal();
+      openIframeModal();
+
+      // Reset ticket visuals
+      el.ticketVisualContainer.classList.remove('ticket-forming');
+      el.ticketShimmerOverlay.classList.remove('hidden');
+      el.ticketCodeSkeleton.classList.remove('hidden');
+      el.ticketCodeRevealed.classList.add('hidden');
+      el.ticketErrorCard.classList.add('hidden');
+      el.ticketStatusHeading.textContent = 'Creating your request ticket…';
+      el.ticketStatusSubtext.textContent = 'Saving your custom request to your account';
+
+      if (state.isSignedIn) {
+        showProcessView();
+      } else {
+        showAccountView();
+      }
+    }
+
+    // Modal / Iframe Open & Close controls
+    function closeIframeModal() {
+      el.iframeBackdrop.classList.add('opacity-0', 'pointer-events-none');
+    }
+
+    function openIframeModal() {
+      el.iframeBackdrop.classList.remove('opacity-0', 'pointer-events-none');
+    }
+
+    // Terms Checkbox Gating
+    function handleTermsToggle(checked) {
+      state.termsAccepted = checked;
+      if (checked) {
+        el.ctaContinueBtn.disabled = false;
+        el.ctaContinueBtn.className =
+          'w-full py-3.5 px-6 rounded-full font-medium text-[13.5px] flex items-center justify-center gap-2.5 transition-all duration-200 bg-wine-600 hover:bg-wine-700 text-white shadow-xs cursor-pointer active:scale-[0.99]';
+      } else {
+        el.ctaContinueBtn.disabled = true;
+        el.ctaContinueBtn.className =
+          'w-full py-3.5 px-6 rounded-full font-medium text-[13.5px] flex items-center justify-center gap-2.5 transition-all duration-200 bg-ivory-300/80 text-espresso-400 cursor-not-allowed';
+      }
+    }
+
+    function generateTicketCode() {
+      const num = Math.floor(1000 + Math.random() * 9000);
+      return `FL-C-${num}`;
+    }
+
+    function saveTicketRequest(condition) {
+      return new Promise((resolve, reject) => {
+        if (condition === 'error') {
+          setTimeout(() => reject(new Error('Save failed')), 2200);
+        } else if (condition === 'slow') {
+          setTimeout(() => resolve(generateTicketCode()), 5500);
+        } else {
+          setTimeout(() => resolve(generateTicketCode()), 1500);
+        }
+      });
+    }
+
+    // 4-Second Ticket Transition Inside the Modal
+    function startTicketTransition() {
+      if (!state.termsAccepted || state.isAnimating) return;
+
+      clearAllTimers();
+      state.isAnimating = true;
+
+      const condition = el.networkCondition.value;
+      let resolvedTicket = null;
+      let saveFailed = false;
+      let minThreeSecondsElapsed = false;
+
+      el.ticketUserSvgText.textContent = '@' + state.username;
+
+      // Start saving immediately alongside the animation
+      saveTicketRequest(condition)
+        .then(code => {
+          resolvedTicket = code;
+          if (minThreeSecondsElapsed) {
+            revealSavedReferenceAndComplete(resolvedTicket);
+          }
+        })
+        .catch(() => {
+          saveFailed = true;
+          handleTicketSaveFailure();
+        });
+
+      // 0.0s - 0.5s: Explanation, checkbox, and CTA fade away together
+      updateTimelineBadge('0.0–0.5s: Content fading');
+      el.viewProcess.classList.remove('content-enter');
+      el.viewProcess.classList.add('content-exit');
+
+      // 0.5s - 3.0s: Ticket forms in the center while saving
+      const t500 = setTimeout(() => {
+        renderStepper(3);
+        el.viewProcess.classList.add('hidden');
+        el.viewTicket.classList.remove('hidden');
+
+        el.ticketErrorCard.classList.add('hidden');
+        el.ticketShimmerOverlay.classList.remove('hidden');
+        el.ticketCodeSkeleton.classList.remove('hidden');
+        el.ticketCodeRevealed.classList.add('hidden');
+        el.ticketStatusHeading.textContent = 'Creating your request ticket…';
+        el.ticketStatusSubtext.textContent = 'Saving your custom request to your account';
+
+        requestAnimationFrame(() => {
+          el.ticketVisualContainer.classList.add('ticket-forming');
+        });
+
+        updateTimelineBadge('0.5–3.0s: Ticket forming');
+      }, 500);
+      state.timers.push(t500);
+
+      // At 3.0s: Check if ticket finished saving
+      const t3000 = setTimeout(() => {
+        if (saveFailed) return;
+        minThreeSecondsElapsed = true;
+
+        if (resolvedTicket) {
+          revealSavedReferenceAndComplete(resolvedTicket);
+        } else {
+          updateTimelineBadge('3.0s+: Waiting for save…');
+          el.ticketStatusSubtext.textContent = 'Still saving your reference, just a moment…';
+        }
+      }, 3000);
+      state.timers.push(t3000);
+    }
+
+    // 3.0s - 4.0s: Saved reference appears -> "Opening WhatsApp..." -> Handoff at 4.0s
+    function revealSavedReferenceAndComplete(code) {
+      state.savedTicketCode = code;
+      updateTimelineBadge('3.0–4.0s: Reference saved');
+
+      el.ticketShimmerOverlay.classList.add('hidden');
+      el.ticketCodeSkeleton.classList.add('hidden');
+      el.ticketCodeValue.textContent = code;
+      el.ticketCodeRevealed.classList.remove('hidden');
+
+      el.ticketStatusHeading.textContent = 'Opening WhatsApp…';
+      el.ticketStatusSubtext.textContent = `Reference ${code} saved to your account`;
+
+      const tHandoff = setTimeout(() => {
+        state.isAnimating = false;
+        renderStepper(4);
+        updateTimelineBadge('Step 4: WhatsApp Handoff');
+
+        el.confirmedTicketCode.textContent = code;
+        el.confirmedInlineCode.textContent = code;
+        el.viewTicket.classList.add('hidden');
+        el.viewConfirmation.classList.remove('hidden');
+
+        openWhatsAppHandoff();
+      }, 1000);
+
+      state.timers.push(tHandoff);
+    }
+
+    function handleTicketSaveFailure() {
+      clearAllTimers();
+      state.isAnimating = false;
+      renderStepper(3);
+      updateTimelineBadge('Error: Save failed');
+
+      el.viewProcess.classList.add('hidden');
+      el.viewTicket.classList.remove('hidden');
+      el.ticketVisualContainer.classList.add('ticket-forming');
+      el.ticketShimmerOverlay.classList.add('hidden');
+      el.ticketStatusHeading.textContent = 'Ticket creation paused';
+      el.ticketStatusSubtext.textContent = 'WhatsApp handoff was not started.';
+      el.ticketErrorCard.classList.remove('hidden');
+    }
+
+    function retryTicketCreation() {
+      el.ticketErrorCard.classList.add('hidden');
+      el.ticketVisualContainer.classList.remove('ticket-forming');
+      startTicketTransition();
+    }
+
+    function buildPreparedMessage() {
+      const code = state.savedTicketCode || 'FL-C-8492';
+      return `Hi Forever Link! I’d like to discuss a custom gift.\nRequest: ${code}\nUsername: @${state.username}`;
+    }
+
+    function openWhatsAppHandoff() {
+      const message = buildPreparedMessage();
+      el.waDraftInput.value = message;
+      el.realWaExternalLink.href = `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+      el.waSentBubbleWrapper.classList.add('hidden');
+      el.waStudioReplyWrapper.classList.add('hidden');
+
+      el.whatsappModal.classList.remove('hidden');
+    }
+
+    function closeWhatsAppModal() {
+      el.whatsappModal.classList.add('hidden');
+      if (state.savedTicketCode) {
+        updateTimelineBadge(`Step 4: Confirmed (${state.savedTicketCode})`);
+      }
+    }
+
+    function simulateSendWhatsApp() {
+      const text = el.waDraftInput.value.trim();
+      if (!text) return;
+
+      el.waSentBubbleText.textContent = text;
+      el.waSentBubbleWrapper.classList.remove('hidden');
+      el.waDraftInput.value = '';
+
+      setTimeout(() => {
+        el.waStudioReplyWrapper.classList.remove('hidden');
+      }, 650);
+    }
+
+    function copyTicketReference() {
+      const textToCopy = state.savedTicketCode || 'FL-C-8492';
+      const tempInput = document.createElement('input');
+      tempInput.value = textToCopy;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        el.copyTicketLabel.textContent = 'Copied';
+        setTimeout(() => {
+          el.copyTicketLabel.textContent = 'Copy';
+        }, 1800);
+      } catch (e) {
+        el.copyTicketLabel.textContent = 'Copied';
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    function openTermsModal(event) {
+      event.preventDefault();
+      event.stopPropagation();
+      el.termsModal.classList.remove('hidden');
+    }
+
+    function closeTermsModal() {
+      el.termsModal.classList.add('hidden');
+    }
+
+    function acceptTermsFromModal() {
+      el.termsCheckbox.checked = true;
+      handleTermsToggle(true);
+      closeTermsModal();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setAuthMode(true);
+    });
+  </script>
+</body>
+</html>
