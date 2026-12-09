@@ -1,6 +1,4 @@
-@font-face{font-family:'FL Journey Letter';src:url('/assets/fonts/eb-garamond/italic-latin.woff2') format('woff2');font-style:italic;font-weight:400;font-display:swap}
-@font-face{font-family:'FL Journey Letter';src:url('/assets/fonts/eb-garamond/regular-latin.woff2') format('woff2');font-weight:400;font-display:swap}
-.personalisation-journey{--paper:#faf8f5;--surface:#fdfbf9;--ink:#392d35;--muted:#817078;--accent:#6b2d43;--accent-hover:#552034;--blush:#f5e7e7;--line:#e2d9d4;--serif:'DM Serif Display',Georgia,serif;--sans:'DM Sans',sans-serif;--letter:'FL Journey Letter', Georgia, serif;--error:#a3313c;color:var(--ink);background:var(--paper);font:14px/1.6 var(--sans);font-synthesis:none;-webkit-font-smoothing:antialiased}
+.personalisation-journey{--paper:#faf8f5;--surface:#fdfbf9;--ink:#392d35;--muted:#817078;--accent:#6b2d43;--accent-hover:#552034;--blush:#f5e7e7;--line:#e2d9d4;--serif:var(--display);--letter:'FL Serif',Georgia,serif;--error:#a3313c;color:var(--ink);background:var(--paper);font:14px/1.6 var(--sans);font-synthesis:none;-webkit-font-smoothing:antialiased}
 .personalisation-journey *{box-sizing:border-box}.personalisation-journey{margin:0}.personalisation-journey button,
 .personalisation-journey input,
 .personalisation-journey textarea,

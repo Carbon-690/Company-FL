@@ -18,7 +18,7 @@
 .identity { display: flex; align-items: center; gap: 18px; min-width: 0; }
 .thumbnail { flex: 0 0 84px; width: 84px; height: 84px; border-radius: 7px; object-fit: cover; background: #f0e8e1; }
 .productText { min-width: 0; }
-.identity h3, .ticketIdentity h3 { margin: 0 0 7px; font: 400 25px/1.12 'Times New Roman', serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.identity h3, .ticketIdentity h3 { margin: 0 0 7px; font: 400 25px/1.12 var(--serif); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .reference { margin: 0 0 5px; color: #76696d; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .price { margin: 0; color: #302229; font-size: 14px; line-height: 1.5; font-weight: 600; }
 .orderStatus { display: flex; align-items: flex-start; gap: 10px; }
@@ -37,7 +37,7 @@
 .draftImage, .draftImagePlaceholder { flex: none; width: 96px; height: 96px; border-radius: 9px; background: #f0e8e1; object-fit: cover; }
 .draftImagePlaceholder { display: grid; place-items: center; color: #786b6f; font-size: 12px; }
 .draftProduct > div { min-width: 0; }
-.draftProduct h2 { margin: 0 0 8px; font: 400 27px/1.15 'Times New Roman', serif; overflow-wrap: anywhere; }
+.draftProduct h2 { margin: 0 0 8px; font: 400 27px/1.15 var(--serif); overflow-wrap: anywhere; }
 .draftProduct p { margin: 0; color: #302229; font-size: 15px; font-weight: 600; }
 .draftActions { display: grid; gap: 8px; min-width: 0; }
 .draftActions > p { margin: 0; font-size: 12px; line-height: 1.5; }
@@ -52,7 +52,7 @@
 .primaryButton:disabled, .outlineButton:disabled, .dangerButton:disabled { opacity: .5; cursor: not-allowed; }
 .actionArrow { display: none; }
 .emptyState { padding: 45px 12px 48px; text-align: center; }
-.emptyState h2 { margin: 0 0 12px; color: #3e2932; font: 400 28px/1.2 'Times New Roman', serif; }
+.emptyState h2 { margin: 0 0 12px; color: #3e2932; font: 400 28px/1.2 var(--serif); }
 .emptyState p { max-width: 400px; margin: 0 auto 22px; color: #786b6f; font-size: 14px; line-height: 1.7; }
 .claim { margin-top: 0; border-bottom: 1px solid #dcd3ce; }
 .claim > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 22px 0; color: #4b3c42; font-size: 13px; line-height: 1.7; list-style: none; cursor: pointer; }
@@ -65,8 +65,8 @@
 .selected { min-width: 0; padding-top: 10px; }
 .backButton { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 17px; padding: 0; border: 0; background: none; color: #7a2c43; font: 500 13px/1.5 'DM Sans', var(--sans, sans-serif); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .detailRecord { padding: clamp(20px, 3vw, 30px); border-color: #ded3cd; border-radius: 11px; background: #fdfbf7; }
-.detailRecord > h2 { margin: 4px 0 12px; font: 400 clamp(29px, 4vw, 38px)/1.15 'Times New Roman', serif; letter-spacing: -.025em; }
-.detailRecord > div > h2 { margin: 0; font: 400 28px/1.2 'Times New Roman', serif; }
+.detailRecord > h2 { margin: 4px 0 12px; font: 400 clamp(29px, 4vw, 38px)/1.15 var(--serif); letter-spacing: -.025em; }
+.detailRecord > div > h2 { margin: 0; font: 400 28px/1.2 var(--serif); }
 .detailRecord > p { font-size: 14px; line-height: 1.7; }
 .detailRecord details { padding-top: 16px; border-top: 1px solid #e9e0da; }
 .detailRecord details summary { font-weight: 500; }
@@ -78,7 +78,7 @@
 .orderSummary { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-width: 0; padding: 6px 0 24px; border-bottom: 1px solid #e3d8d2; }
 .summaryIdentity { display: flex; align-items: center; gap: 18px; min-width: 0; }
 .summaryIdentity > div { min-width: 0; }
-.summaryIdentity h2 { margin: 0 0 9px; color: #302127; font: 400 clamp(25px, 3vw, 32px)/1.15 'Times New Roman', serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.summaryIdentity h2 { margin: 0 0 9px; color: #302127; font: 400 clamp(25px, 3vw, 32px)/1.15 var(--serif); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .summaryIdentity .reference { margin: 0; }
 .summaryIdentity .reference + .reference { margin-top: 4px; }
 .summaryImage, .summaryPlaceholder { flex: none; width: 80px; height: 80px; border-radius: 10px; background: #eee2dc; object-fit: cover; }
@@ -109,7 +109,7 @@
 .settingDialogWide { width: min(760px, calc(100% - 40px)); }
 .settingDialog::backdrop { background: #30222980; }
 .settingDialogHeader { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 16px; border-bottom: 1px solid #e6dcd7; background: #fdfbf7; }
-.settingDialogHeader h2 { min-width: 0; margin: 0; color: #4a2e39; font: 400 28px/1.2 'Times New Roman', serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.settingDialogHeader h2 { min-width: 0; margin: 0; color: #4a2e39; font: 400 28px/1.2 var(--serif); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .settingDialogClose { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid #dac6cb; border-radius: 50%; background: transparent; color: #752d43; cursor: pointer; }
 .settingDialogClose svg { width: 18px; height: 18px; }
 .settingDialogClose:hover { background: #f4e8e6; }
@@ -123,7 +123,7 @@
 .orderDetail > section[aria-label='Review and payment'] { gap: 12px; margin: 0; padding: 20px 22px; border: 1px solid #e5d6cd; border-radius: 12px; background: #f7f0e9; }
 .orderDetail > section[aria-label='Review and payment'] :is(h4,p) { margin: 0; }
 .orderStatusPanel { padding: 22px 24px; border: 1px solid #e3d8d2; border-radius: 12px; background: #f5eeea; }
-.orderStatusPanel h3 { margin: 0 0 8px; font: 400 26px/1.2 'Times New Roman', serif; }
+.orderStatusPanel h3 { margin: 0 0 8px; font: 400 26px/1.2 var(--serif); }
 .orderStatusPanel p { margin: 6px 0 0; color: #75636b; font-size: 13px; line-height: 1.65; }
 @media (max-width: 600px) {
   .orderDetail { gap: 22px; }

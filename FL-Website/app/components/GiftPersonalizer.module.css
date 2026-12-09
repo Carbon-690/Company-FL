@@ -1,11 +1,11 @@
-.dialog { width: min(680px, calc(100% - 40px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid #e8e1dc; border-radius: 16px; background: #fffdfa; color: #352b30; box-shadow: 0 24px 90px #21161d33; font-family: 'DM Sans', sans-serif; scrollbar-width: thin; scrollbar-color: #d5cac6 transparent; }
+.dialog { width: min(680px, calc(100% - 40px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid #e8e1dc; border-radius: 16px; background: #fffdfa; color: #352b30; box-shadow: 0 24px 90px #21161d33; font-family: var(--sans); scrollbar-width: thin; scrollbar-color: #d5cac6 transparent; }
 .dialog::backdrop { background: #241b2580; backdrop-filter: blur(8px); }
 .dialogInner { position: relative; padding: 32px 36px 24px; }
 .dialogClose { position: sticky; z-index: 2; top: 16px; float: right; display: grid; place-items: center; width: 40px; height: 40px; margin: -12px -16px 0 0; padding: 10px; border: 0; border-radius: 8px; background: #fffdfaf2; color: #75696e; transition: background .15s; }
 .dialogClose:hover { background: #f1ece8; }
 .dialogClose svg { width: 19px; height: 19px; }
 .product { max-width: calc(100% - 44px); margin: 0 0 18px; font-size: 13px; font-weight: 500; }
-.dialog h2 { margin: 0 0 8px; color: #352b30; font: 400 38px/1.12 'Times New Roman', var(--serif); letter-spacing: -.035em; }
+.dialog h2 { margin: 0 0 8px; color: #352b30; font: 400 38px/1.12 var(--serif); letter-spacing: -.035em; }
 .intro { margin: 0 0 30px; color: #797075; font-size: 14px; line-height: 1.65; }
 .entryForm { display: grid; gap: 22px; }
 .sectionHeading { padding-bottom: 18px; border-bottom: 1px solid #e8e1dc; }
@@ -13,12 +13,12 @@
 .sectionHeading p, .signIn > p { margin: 0; color: #797075; font-size: 13px; line-height: 1.65; }
 .entryForm > label { display: block; color: #493e43; font-size: 13px; font-weight: 500; line-height: 1.5; }
 .entryForm > label > span { color: #797075; font-weight: 400; }
-.entryForm input { display: block; width: 100%; min-height: 48px; margin-top: 8px; padding: 12px 14px; border: 1px solid #ded6d1; border-radius: 7px; background: #fffefa; color: #352b30; font: 400 16px/1.5 'DM Sans', sans-serif; }
+.entryForm input { display: block; width: 100%; min-height: 48px; margin-top: 8px; padding: 12px 14px; border: 1px solid #ded6d1; border-radius: 7px; background: #fffefa; color: #352b30; font: 400 16px/1.5 var(--sans); }
 .entryForm input::placeholder { color: #9a9094; }
 .startActions { display: grid; gap: 16px; padding-top: 22px; margin-top: 4px; border-top: 1px solid #e8e1dc; }
 .price { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0; color: #797075; font-size: 12px; line-height: 1.6; }
 .price strong { color: #493e43; font-size: 18px; font-weight: 500; }
-.primary { display: flex; justify-content: center; align-items: center; gap: 16px; width: 100%; min-height: 48px; padding: 12px 20px; border: 1px solid #692d40; border-radius: 7px; background: #692d40; color: #fffdfa; font: 500 14px/1.5 'DM Sans', sans-serif; transition: background .15s; }
+.primary { display: flex; justify-content: center; align-items: center; gap: 16px; width: 100%; min-height: 48px; padding: 12px 20px; border: 1px solid #692d40; border-radius: 7px; background: #692d40; color: #fffdfa; font: 500 14px/1.5 var(--sans); transition: background .15s; }
 .primary:hover { background: #522232; }
 .primary svg { width: 18px; height: 18px; }
 .primary:disabled { opacity: .5; }

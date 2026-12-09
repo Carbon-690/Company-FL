@@ -23,7 +23,7 @@
 
 .customOrder h2 {
   margin: 0;
-  font: 400 clamp(32px, 4vw, 54px)/1.08 'Times New Roman', var(--serif);
+  font: 400 clamp(32px, 4vw, 54px)/1.08 var(--serif);
   letter-spacing: -.035em;
   text-wrap: balance;
 }

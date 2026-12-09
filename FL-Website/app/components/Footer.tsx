@@ -19,7 +19,7 @@ export function Footer({ studio = false }: { studio?: boolean }) {
     <footer className={styles.footer} data-aura-section="footer">
       <div className={styles.inner}>
         <div className={styles.brand}>
-          <Link to="/" className={styles.logo}>ForeverLink<span>.</span></Link>
+          <Link to="/" className={styles.logo}>Forever Link<span aria-hidden="true" /></Link>
           <p>For the moments you never want to forget.</p>
         </div>
 
@@ -56,7 +56,7 @@ export function Footer({ studio = false }: { studio?: boolean }) {
         </nav>
 
         <div className={styles.bottom}>
-          <span>© {new Date().getFullYear()} ForeverLink</span>
+          <span>© {new Date().getFullYear()} Forever Link</span>
           <div className={styles.icons} aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>

@@ -5,7 +5,7 @@
 .identity > div { min-width: 0; }
 .avatar { flex: none; display: grid; place-items: center; width: 57px; height: 57px; border-radius: 50%; background: #edd9d9; color: #85384f; }
 .avatar svg { width: 28px; height: 28px; stroke-width: 1.4; }
-.greeting { margin: 0 0 4px; font: 400 27px/1.15 'Times New Roman', var(--serif); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.greeting { margin: 0 0 4px; font: 400 27px/1.15 var(--serif); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .greeting em { display: inline-block; max-width: 100%; color: #a9344e; }
 .identityCaption { color: #7b6b70; font-size: 12px; }
 .navigation { display: grid; gap: 7px; margin-top: 42px; }
@@ -28,7 +28,7 @@
 .help a:hover, .adminLink:hover, .signOut:not(:disabled):hover, .returnLink:hover, .mobileUtilities a:hover { background: #f5ece9; }
 .sectionHeader { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
 .sectionHeader > div { min-width: 0; }
-.sectionHeader h1 { margin: 0 0 10px; font: 400 49px/1.1 'Times New Roman', var(--serif); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.sectionHeader h1 { margin: 0 0 10px; font: 400 49px/1.1 var(--serif); letter-spacing: -.035em; overflow-wrap: anywhere; }
 .sectionHeader h1:focus { outline: none; }
 .sectionHeader p { margin: 0; color: #786b70; font-size: 14px; line-height: 1.6; }
 .explore { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 9px; min-height: 45px; padding: 12px 25px; border-radius: 999px; background: #652a3b; color: #fffaf6; font-size: 13px; font-weight: 500; }
@@ -37,7 +37,7 @@
 .orderDetailHeader { margin-bottom: 8px; }
 .orderDetailHeader h1 { margin: 0; font-size: 36px; }
 .footer { margin-top: 36px; padding: 24px 0 0; border-top: 1px solid #e3dcd6; }
-.footer > p:first-child { margin: 0; text-align: center; color: #985467; font: italic 18px/1.5 'Times New Roman', var(--serif); }
+.footer > p:first-child { margin: 0; text-align: center; color: #985467; font: italic 18px/1.5 var(--serif); }
 .mobileTop, .mobileUtilities { display: none; }
 .error { margin: 15px 0 0; color: #a12a3d; font-size: 13px; }
 .settingsPanel { max-width: 680px; padding-top: 8px; }
@@ -52,7 +52,7 @@
 .settingsPanel > div > div:first-child strong { font-size: 14px; }
 .reviewPanel > section { margin: 0; padding: 0; border: 0; background: transparent; }
 .reviewPanel > section > h2 { display: none; }
-.reviewPanel h3 { font: 400 24px/1.2 'Times New Roman', var(--serif); }
+.reviewPanel h3 { font: 400 24px/1.2 var(--serif); }
 .reviewPanel p { font-size: 13px; }
 .reviewPanel form { max-width: 620px; }
 .reviewPanel button { font-size: 13px; }

@@ -181,6 +181,11 @@
 .hero.cinematic { height: auto; min-height: calc(100svh - 64px); }
 :global([data-motion='cinematic']) .hero.cinematic { height: calc(100% - 64px); min-height: 0; }
 
+/* Near-square and tall desktop windows: the wide artwork would end mid-screen, so let it fill the hero's height. */
+@media (min-width: 901px) and (max-aspect-ratio: 13/10) {
+  .artWrap { aspect-ratio: auto; height: calc(100% + 64px - 150px); }
+  .art { object-fit: cover; object-position: 62% top; }
+}
 @media (min-width: 901px) and (max-height: 740px) {
   .content { padding-top: 32px; }
   .title { font-size: clamp(4rem, 5.3vw, 5.125rem); margin-bottom: 18px; }
