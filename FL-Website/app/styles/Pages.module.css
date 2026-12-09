@@ -1,14 +1,14 @@
 .intro { padding:clamp(76px,10vw,155px) var(--gutter); background:transparent; }
 .inner {max-width:var(--max-width);margin:auto;}
 .eyebrow {font-size:.7rem;text-transform:uppercase;letter-spacing:.22em;color:var(--accent-dark);font-weight:700;margin-bottom:25px;}
-.heading {font:400 clamp(2.7rem,5.2vw,5.6rem)/1.09 'DM Serif Display',var(--serif);letter-spacing:-.034em;max-width:920px;margin:0 0 32px;}
+.heading {font:400 clamp(2.7rem,5.2vw,5.6rem)/1.09 var(--display);letter-spacing:-.034em;max-width:920px;margin:0 0 32px;}
 .heading em {color:var(--accent);font-weight:400;}
 .lead {max-width:650px;color:#77737a;font-size:clamp(1rem,1.5vw,1.25rem);line-height:1.7;}
 .options {margin-top:65px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;}
 .option {background:#fffdf9;padding:38px 35px 30px;min-height:290px;border:1px solid #e7e1df;display:flex;flex-direction:column;transition:transform .2s,box-shadow .2s;}
 .option:hover {transform:translateY(-5px);box-shadow:0 15px 50px #2e1d2612;}
 .index {font-size:.73rem;letter-spacing:.16em;color:var(--accent-dark);font-weight:700;}
-.option h3 {font:400 clamp(1.6rem,2.4vw,2.25rem)/1.2 'DM Serif Display',var(--serif);margin:45px 0 15px;}
+.option h3 {font:400 clamp(1.6rem,2.4vw,2.25rem)/1.2 var(--display);margin:45px 0 15px;}
 .option p {font-size:.9rem;color:var(--muted);line-height:1.65;margin-bottom:20px;}
 .option a,.option .textLink {margin-top:auto;font-size:.8rem;font-weight:700;display:flex;align-items:center;gap:12px;}
 .option a:hover {color:var(--accent-dark);}

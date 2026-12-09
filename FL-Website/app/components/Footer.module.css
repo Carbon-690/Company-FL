@@ -1,30 +1,31 @@
 .footer {
   background: radial-gradient(ellipse at 8% 12%, #58304080, transparent 58%), radial-gradient(ellipse at 95% 95%, #34486773, transparent 60%), #191718;
   color: #d4cdce;
-  font-family: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  padding: 22px 23px 18px;
+  font-family: var(--sans);
+  padding: clamp(40px, 4vw, 64px) var(--gutter) 28px;
 }
 
 .inner { max-width: 1440px; margin: 0 auto; }
 .brand { padding-bottom: 34px; border-bottom: 1px solid #514648; }
-.logo { display: inline-block; color: #f7f5f4; font-size: 34px; font-weight: 700; letter-spacing: -.04em; line-height: 1.15; }
-.logo span { color: #ef304f; }
-.brand p { margin: 15px 0 0; color: #bcb2b4; font-size: 20px; line-height: 1.45; }
-.navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; padding: 32px 0 35px; }
+.logo { display: inline-block; color: #f7f5f4; font-family: var(--logo); font-size: 34px; font-weight: 600; letter-spacing: -.015em; line-height: 1.15; }
+.logo span { display: inline-block; vertical-align: middle; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--accent); }
+
+.brand p { margin: 12px 0 0; color: #bcb2b4; font-family: var(--serif); font-size: 21px; font-style: italic; line-height: 1.45; }
+.navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; padding: 36px 0 40px; }
 .column { display: flex; flex-direction: column; gap: 23px; }
-.group { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; font-size: 20px; line-height: 1.3; }
-.group h2 { margin: 0 0 1px; color: #d8aaaf; font-size: 14px; font-weight: 400; line-height: 1.3; text-transform: uppercase; }
+.group { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; font-size: 16px; line-height: 1.4; }
+.group h2 { margin: 0 0 4px; color: #d8aaaf; font-size: 11px; font-weight: 600; letter-spacing: .16em; line-height: 1.3; text-transform: uppercase; }
 .group a { text-decoration: none; }
 .group a:hover { color: #fff; text-decoration: underline; }
 .group a:focus-visible, .logo:focus-visible { outline: 2px solid #f28395; outline-offset: 4px; }
-.bottom { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-top: 39px; border-top: 1px solid #514648; color: #a79c9e; font-size: 14px; }
+.bottom { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-top: 28px; border-top: 1px solid #514648; color: #a79c9e; font-size: 13px; }
 .icons { display: flex; align-items: center; gap: 18px; color: #d4cdce; }
 .icons svg { display: block; width: 21px; height: 21px; }
 .icons .heart { color: #ef304f; }
 
-.studioFooter { background: #fff8f2; padding: 0 clamp(24px, 6.4vw, 92px); color: #2b1b1e; font-family: 'Studio Sans', 'DM Sans', sans-serif; }
+.studioFooter { background: #fff8f2; padding: 0 clamp(24px, 6.4vw, 92px); color: #2b1b1e; font-family: var(--sans); }
 .studioInner { display: flex; align-items: center; justify-content: space-between; gap: 30px; max-width: 1256px; margin: auto; padding: clamp(3px, calc(2vw - 15px), 14px) 0; border-top: 1px solid #e7d2c5; }
-.studioLogo { display: inline-flex; align-items: center; white-space: nowrap; font: 700 clamp(17px, 1.9vw, 27px)/1 Georgia, serif; letter-spacing: -.035em; }
+.studioLogo { display: inline-flex; align-items: center; white-space: nowrap; font: 600 clamp(17px, 1.9vw, 27px)/1 var(--logo); letter-spacing: -.015em; }
 .studioLogo span { width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: #ee2b47; }
 .studioInner nav { display: flex; align-items: center; gap: clamp(20px, 3vw, 43px); font-size: 11px; }
 .studioInner nav a { display: inline-flex; align-items: center; min-height: 44px; }
@@ -45,4 +46,12 @@
   .bottom { padding-top: 27px; font-size: 12px; }
   .icons { gap: 12px; }
   .icons svg { width: 19px; height: 19px; }
+}
+
+@media (min-width: 900px) {
+  .inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: clamp(40px, 6vw, 110px); }
+  .brand { padding-bottom: 0; border-bottom: 0; }
+  .navigation { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px 0 56px; }
+  .column { display: contents; }
+  .bottom { grid-column: 1 / -1; }
 }

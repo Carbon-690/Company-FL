@@ -35,7 +35,7 @@ test('page links open their destination at the top', async ({ page, isMobile }) 
   await footer.getByRole('link', { name: 'Help & Support', exact: true }).click();
   await expectAtTop(page, /\/help$/);
 
-  await footer.getByRole('link', { name: 'ForeverLink.', exact: true }).click();
+  await footer.getByRole('link', { name: 'Forever Link', exact: true }).click();
   await expectAtTop(page, /\/$/);
 
   if (isMobile) {

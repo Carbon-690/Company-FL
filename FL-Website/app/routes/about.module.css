@@ -1,9 +1,5 @@
-@font-face { font-family: 'About Serif'; src: url('/assets/fonts/eb-garamond/regular-latin.woff2') format('woff2'); font-style: normal; font-weight: 400; font-display: swap; }
-@font-face { font-family: 'About Serif'; src: url('/assets/fonts/eb-garamond/italic-latin.woff2') format('woff2'); font-style: italic; font-weight: 400; font-display: swap; }
-@font-face { font-family: 'About Sans'; src: url('/assets/fonts/dm-sans/variable-latin.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
-
-.page { --about-paper: #faf5ef; --about-wine: #780c24; position: relative; isolation: isolate; overflow: clip; background: var(--about-paper); color: #252123; font-family: 'About Sans', sans-serif; }
-.page h1, .page h2, .page h3 { font-family: 'About Serif', Georgia, serif; font-weight: 400; }
+.page { --about-paper: var(--paper-warm); --about-wine: var(--wine); position: relative; isolation: isolate; overflow: clip; background: var(--about-paper); color: #252123; font-family: var(--sans); }
+.page h1, .page h2, .page h3 { font-family: var(--serif); font-weight: 400; }
 .hero { position: relative; isolation: isolate; overflow: hidden; min-height: 440px; display: flex; align-items: center; background: var(--about-paper); }
 .hero::before {
   content: '';
@@ -11,24 +7,17 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  --pattern-paper: #faf0e8;
-  --pattern-rose: #dfb9b6;
-  background-color: var(--pattern-paper);
-  opacity: .8;
-  background-image: radial-gradient(25% 25% at 25% 25%, var(--pattern-rose) 99%, transparent 101%), radial-gradient(25% 25% at 25% 25%, var(--pattern-rose) 99%, transparent 101%), radial-gradient(50% 50%, var(--pattern-paper) 98%, transparent), repeating-conic-gradient(var(--pattern-paper) 0 25%, var(--pattern-rose) 0 50%);
-  background-position: 50px 50px, 0 0, 0 0, 25px 0;
-  background-size: 100px 100px, 100px 100px, 50px 50px, 100px 50px;
-  mask-image: linear-gradient(90deg, transparent 12%, #0002 44%, #000 86%);
+  background: radial-gradient(ellipse at 82% 20%, #ffc1d166, transparent 55%), radial-gradient(ellipse at 100% 90%, #cfc0f55c, transparent 60%), radial-gradient(ellipse at 10% 0%, #ffe3d34d, transparent 50%);
 }
 .hero::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(0deg, var(--about-paper), transparent 35%); }
 .heroCopy { width: 100%; max-width: 1536px; margin-inline: auto; padding: 72px 6% 80px; }
 .eyebrow { display: flex; align-items: center; gap: 23px; margin: 0 0 17px; color: #44131f; font-size: 13px; font-weight: 650; letter-spacing: .2em; text-transform: uppercase; }
-.eyebrow::before { content: ''; width: 52px; height: 2px; background: #c70c2e; flex: none; }
+.eyebrow::before { content: ''; width: 52px; height: 2px; background: var(--accent); flex: none; }
 .hero h1 { margin: 0 0 20px; color: #121011; font-size: clamp(43px, 3.98vw, 61px); line-height: 1.02; letter-spacing: -.025em; }
 .hero h1 em { color: #ac1231; font-size: 1.06em; font-weight: 400; }
 .lead { max-width: 557px; margin: 0; font-size: 18px; line-height: 1.48; }
-.cta { display: inline-flex; align-items: center; justify-content: center; gap: 18px; min-height: 46px; margin-top: 23px; padding: 12px 33px; border-radius: 999px; background: #94142c; color: #fffaf6; font-size: 14px; font-weight: 650; letter-spacing: .065em; text-transform: uppercase; }
-.cta:focus-visible { background: #731027; }
+.cta { display: inline-flex; align-items: center; justify-content: center; gap: 18px; min-height: 46px; margin-top: 23px; padding: 12px 33px; border-radius: 999px; background: var(--wine-deep); color: #fffaf6; font-size: 14px; font-weight: 650; letter-spacing: .065em; text-transform: uppercase; }
+.cta:focus-visible { background: var(--wine-night); }
 .icon { display: inline-block; width: 46px; height: 46px; flex: none; background: currentColor; mask-repeat: no-repeat; mask-position: center; mask-size: contain; }
 .cta .icon { width: 22px; height: 22px; }
 .story { max-width: 1536px; min-height: 196px; margin-inline: auto; padding: 24px 6% 22px; display: grid; grid-template-columns: 31% 22% 1fr; align-items: center; }
@@ -40,16 +29,16 @@
 .belief { display: flex; align-items: flex-start; justify-content: center; gap: 26px; padding: 0 24px; }
 .belief + .belief { border-left: 1px solid #dab8aa; }
 .belief > .icon { color: #8b142b; margin-top: 8px; }
-.belief h2 { margin: 0 0 5px; font-size: 27px; font-weight: 600; line-height: 1.2; color: #46121f; }
+.belief h2 { margin: 0 0 5px; font-size: 29px; font-weight: 400; line-height: 1.2; color: #46121f; }
 .belief p { margin: 0; font-size: 15px; line-height: 1.6; }
 .belief p span { margin-inline: 4px; }
 .offerings { position: relative; z-index: 1; max-width: 1536px; margin: 50px auto 0; padding: 0 6%; display: grid; grid-template-columns: .87fr 1.12fr 1fr 1.1fr; gap: 40px; }
 .offerings > h2 { margin: -4px 0 0; color: #4b1421; font-size: 38px; line-height: 1.1; }
-.offerings > h2::after { content: ''; display: block; width: 52px; height: 2px; margin-top: 22px; background: #c70c2e; }
+.offerings > h2::after { content: ''; display: block; width: 52px; height: 2px; margin-top: 22px; background: var(--accent); }
 .offering { position: relative; display: flex; gap: 18px; align-items: flex-start; }
 .offerIcon { width: 53px; height: 53px; color: #991730; mask-size: 30px; position: relative; }
 .offering::before { content: ''; position: absolute; top: 0; left: 0; width: 53px; height: 53px; border-radius: 13px; background: #f3e1d6; }
-.offering h3 { margin: 6px 0 6px; font-size: 22px; font-weight: 600; color: #191315; line-height: 1.1; letter-spacing: -.025em; }
+.offering h3 { margin: 6px 0 6px; font-size: 24px; font-weight: 400; color: #191315; line-height: 1.1; letter-spacing: -.025em; }
 .offering p { margin: 0; font-size: 13.5px; line-height: 1.55; }
 a.offering h3 { transition: color 180ms ease; }
 a.offering:focus-visible h3 { color: #a71230; text-decoration: underline; text-underline-offset: 4px; }
@@ -115,7 +104,7 @@ a.offering:focus-visible h3 { color: #a71230; text-decoration: underline; text-u
 }
 /* Enhance only the controls that lead somewhere; informational cards stay still. */
 @media (hover: hover) and (pointer: fine) {
-  .cta:hover { background: #731027; box-shadow: 0 5px 16px #780c241a; }
+  .cta:hover { background: var(--wine-night); box-shadow: 0 5px 16px #780c241a; }
   a.offering:hover h3 { color: #a71230; text-decoration: underline; text-underline-offset: 4px; }
   a.offering:hover::before { background: #efd5c7; }
 }

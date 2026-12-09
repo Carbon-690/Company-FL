@@ -6,7 +6,7 @@
 .close svg { width: 20px; height: 20px; }
 .avatar { display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 23px; border: 1px solid #e7d2d0; border-radius: 50%; background: #f3e9e3; color: #7c3046; }
 .avatar svg { width: 27px; height: 27px; stroke-width: 1.4; }
-.dialog h2 { margin: 0; font: 400 43px/1.06 'Times New Roman', var(--serif); letter-spacing: -.025em; }
+.dialog h2 { margin: 0; font: 400 43px/1.06 var(--serif); letter-spacing: -.025em; }
 .dialog h2 em { color: #a9344e; font-weight: 400; }
 .description { max-width: 35ch; margin: 19px 0 25px; color: #75686a; font-size: 14px; line-height: 1.65; }
 .primary, .google, .emailButton { display: flex; align-items: center; justify-content: center; gap: 18px; width: 100%; min-height: 54px; padding: 14px 20px; border: 1px solid #541923; border-radius: 999px; background: #541923; color: #fdfbf7; font-size: 14px; font-weight: 500; }

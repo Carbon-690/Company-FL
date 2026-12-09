@@ -11,10 +11,10 @@
   --line: #e8dbdd;
   --rose-line: #dfbbc7;
   --gutter: clamp(24px, 7.22vw, 104px);
-  --serif: 'DM Serif Display', Georgia, serif;
+  --serif: var(--display);
   color: var(--ink);
   background: var(--paper);
-  font: 14px/1.5 'DM Sans', sans-serif;
+  font: 14px/1.5 var(--sans);
   min-height: 100vh;
   padding-bottom: 24px;
 

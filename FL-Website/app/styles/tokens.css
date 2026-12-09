@@ -1,18 +1,44 @@
 :root {
   color-scheme: light;
+
+  /* Ink */
   --ink: #171718;
   --ink-soft: #343337;
+  --ink-warm: #28191b;
   --muted: #6f7078;
+  --muted-warm: #6a5c5f;
   --quiet: #9999a0;
+
+  /* Surfaces */
   --paper: #faf9f7;
   --paper-white: #fdfcfb;
+  --paper-warm: #fbf6f1;
+  --blush: #fbeef0;
   --rule: rgba(57, 47, 45, .19);
+  --rule-soft: rgba(57, 47, 45, .1);
+
+  /* Brand colour */
   --accent: #f52f4c;
   --accent-dark: #88192f;
   --wine: #68122a;
-  --serif: 'Iowan Old Style', 'Baskerville', 'Palatino Linotype', Georgia, serif;
-  --sans: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --wine-deep: #541923;
+  --wine-night: #3e131b;
+  --rose: #ae2b3c;
+
+  /* Type: one serif for editorial text, one display face for hero moments, one sans for interface */
+  --serif: 'FL Serif', 'EB Garamond', 'Iowan Old Style', Georgia, serif;
+  --display: 'FL Display', 'DM Serif Display', Georgia, serif;
+  /* The Forever Link wordmark keeps its own face so the logo never shifts. */
+  --logo: 'Iowan Old Style', 'Baskerville', 'Palatino Linotype', Georgia, serif;
+  --sans: 'DM Sans', 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+
+  /* Shape */
+  --radius-card: 18px;
+  --radius-pill: 999px;
+  --shadow-card: 0 18px 40px -28px rgb(62 19 27 / .35);
+
   --max-width: 1460px;
   --gutter: clamp(24px, 8vw, 144px);
   --aura-dark-wine: radial-gradient(ellipse at 8% 18%, #9f3b575c, transparent 60%), radial-gradient(ellipse at 96% 90%, #4a55745c, transparent 62%), #3e131b;
+  --aura-paper: radial-gradient(ellipse at 0 0, #ffc1d140, transparent 55%), radial-gradient(ellipse at 100% 100%, #cfc0f540, transparent 60%), var(--paper);
 }
