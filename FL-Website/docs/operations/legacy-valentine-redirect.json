@@ -1,0 +1,14 @@
+{
+  "description": "Redirect the original Valentine gift listing",
+  "expression": "http.request.full_uri in {\"https://foreverlink.online/product?id=003_valentineday\" \"https://foreverlink.online/product.html?id=003_valentineday\"}",
+  "action": "redirect",
+  "action_parameters": {
+    "from_value": {
+      "status_code": 301,
+      "target_url": {
+        "value": "https://foreverlink.online/gifts/valentine-edition"
+      },
+      "preserve_query_string": false
+    }
+  }
+}
