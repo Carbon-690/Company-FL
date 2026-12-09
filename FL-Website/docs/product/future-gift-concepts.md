@@ -17,30 +17,30 @@ Unclear wording, unexplained shorthand, missing references, and blank planning f
 
 ## Concept index
 
-| ID | Concept / initiative | Group | Source |
-| --- | --- | --- | --- |
-| G01 | FL Valentine Card | Occasions and celebrations | P01 |
-| G02 | Birthday Template | Occasions and celebrations | P07 |
-| G03 | Relationship–Anniversary Template | Occasions and celebrations | P03 → P02 |
-| G04 | Wedding Invitation Cards | Occasions and celebrations | P02 |
-| G05 | April Fool’s Template | Occasions and celebrations | P09 |
-| G06 | Poetry Template | Expression and storytelling | P13 |
-| G07 | Poetry / Shayari / Ghazal Challenge Template | Expression and storytelling | P04 |
-| G08 | Random Act of Love Template | Expression and storytelling | P13 → P12 |
-| G09 | Theatre Template | Expression and storytelling | P12 |
-| G10 | Apology Template | Expression and storytelling | P08 |
-| G11 | Thank You Template | Expression and storytelling | P08 |
-| G12 | Travel Template | Memories and personal pages | P03 |
-| G13 | Photo Album Template | Memories and personal pages | P08 |
-| G14 | Personal Aesthetic Album Template | Memories and personal pages | P08 |
-| G15 | Personalised Bio Link | Memories and personal pages | P01 |
-| G16 | Jigsaw Puzzle Template | Games and challenges | P07 |
-| G17 | Boyfriend’s Test Template | Games and challenges | P07 → P06 |
-| G18 | AI Future Prediction Template | AI concepts | P11 |
-| G19 | AI Future Prediction Tool | AI concepts | P11 → P10 |
-| G20 | Self-Gift Template | AI concepts | P05 |
-| G21 | Weekend Plan Reveal Cards | Experiences and distribution | P10 |
-| G22 | Free Templates | Experiences and distribution | P05 |
+| ID  | Concept / initiative                         | Group                        | Source    |
+| --- | -------------------------------------------- | ---------------------------- | --------- |
+| G01 | FL Valentine Card                            | Occasions and celebrations   | P01       |
+| G02 | Birthday Template                            | Occasions and celebrations   | P07       |
+| G03 | Relationship–Anniversary Template            | Occasions and celebrations   | P03 → P02 |
+| G04 | Wedding Invitation Cards                     | Occasions and celebrations   | P02       |
+| G05 | April Fool’s Template                        | Occasions and celebrations   | P09       |
+| G06 | Poetry Template                              | Expression and storytelling  | P13       |
+| G07 | Poetry / Shayari / Ghazal Challenge Template | Expression and storytelling  | P04       |
+| G08 | Random Act of Love Template                  | Expression and storytelling  | P13 → P12 |
+| G09 | Theatre Template                             | Expression and storytelling  | P12       |
+| G10 | Apology Template                             | Expression and storytelling  | P08       |
+| G11 | Thank You Template                           | Expression and storytelling  | P08       |
+| G12 | Travel Template                              | Memories and personal pages  | P03       |
+| G13 | Photo Album Template                         | Memories and personal pages  | P08       |
+| G14 | Personal Aesthetic Album Template            | Memories and personal pages  | P08       |
+| G15 | Personalised Bio Link                        | Memories and personal pages  | P01       |
+| G16 | Jigsaw Puzzle Template                       | Games and challenges         | P07       |
+| G17 | Boyfriend’s Test Template                    | Games and challenges         | P07 → P06 |
+| G18 | AI Future Prediction Template                | AI concepts                  | P11       |
+| G19 | AI Future Prediction Tool                    | AI concepts                  | P11 → P10 |
+| G20 | Self-Gift Template                           | AI concepts                  | P05       |
+| G21 | Weekend Plan Reveal Cards                    | Experiences and distribution | P10       |
+| G22 | Free Templates                               | Experiences and distribution | P05       |
 
 ## 1. Occasions and celebrations
 

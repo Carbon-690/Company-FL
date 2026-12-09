@@ -1,0 +1,3 @@
+What we do is we create a simple HTML, CSS, and JavaScript site, which we call Digital Gift. And we code it like so that it extracts the gift token from its the gift URL and uses it to query the database and receive the real user data and hydrate itself with that real user data.
+
+Thats why i name this folder as Dynamic Hydrated Artifacts 
