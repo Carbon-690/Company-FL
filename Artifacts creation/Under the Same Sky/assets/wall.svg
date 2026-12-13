@@ -1,0 +1,12 @@
+<svg width="84" height="108" viewBox="0 0 84 108" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+ <g id="lotus" opacity=".105" fill="none" stroke="#ffc287" stroke-width="1">
+   <path d="M0 19C-19 17 -21 8 -23 0Q-12 1 -7 6M0 19C19 17 21 8 23 0Q12 1 7 6M0 19Q-17 0 0 -15Q17 0 0 19Z"/>
+   <path fill="#ffca91" stroke="none" d="M0 12Q-9 1 0 -7Q9 1 0 12M0 -32Q1 -25 6 -24Q1 -23 0 -17Q-1 -23 -6 -24Q-1 -25 0 -32"/>
+   <circle cy="26" r="1"/>
+ </g>
+ </defs>
+ <use href="#lotus" x="42" y="54"/>
+ <use href="#lotus"/><use href="#lotus" x="84"/>
+ <use href="#lotus" y="108"/><use href="#lotus" x="84" y="108"/>
+</svg>
