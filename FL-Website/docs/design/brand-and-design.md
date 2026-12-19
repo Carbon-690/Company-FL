@@ -17,8 +17,76 @@ Forever Link makes personal digital gifts for meaningful moments. The design sho
 - [Custom and support](../../reference/custom-and-support/) includes the public page and the request/FAQ prototypes. Explain the WhatsApp consultation and saved request clearly.
 - [Messaging](../../reference/messaging/) has the preview artwork and synthetic screenshots. The [email design system](email-design-system.md) covers email-specific fonts, fallback styles, and template sources.
 
+## Website loading · Owner direction, 18 December 2026
+
+The owner chose **05 — The Bloom** from the supplied loading preview. The [full-screen loader](../../app/components/BloomLoader.tsx) uses the homepage paper, four scarf colours and a quiet wordmark. Keep the 1.8-second breathing cycle and 150ms stagger. Let fast navigation, in-page links and background updates pass without covering the page. [Check](../../tests/bloom-loader.spec.ts) the static reduced-motion mark, longer waits, failed scripts and the return to usable content.
+
+## Homepage How It Works · Owner direction, 18 December 2026
+
+The first scroll from the hero should land on step one, even after a fast flick. When the story fits and motion is enabled, each new scroll moves one step in either direction. The next downward scroll after step four continues into reviews. Keep direct links, arrows and diamonds available. [Check fast swipes, wheel momentum and keyboard paging](../../tests/story-gestures.spec.ts).
+
+## Gift Store direction · 14 December 2026
+
+The owner asked to redesign the existing Store as a continuation of the website after reviewing earlier concepts. The [shared catalogue](../../app/components/Storefront.tsx) on the homepage and `/gifts` is a local draft for review. It reuses the homepage paper, type, couple from `gift-steps.webp` and scarf colours. Inline search and occasion filters leave room for the original covers and prices. Check both entry points on desktop and mobile, including enlarged text, empty results and returning from a gift with filters intact.
+
+**Product cards · 14 December 2026 · Concepts under review.** The owner likes the Store design and wants to keep its surroundings. The current cards feel like a gallery of images and captions. Compare six standalone treatments that group the cover, editorial tag, title, short description, illustrated features and separate Preview and Personalise actions. Keep the price at the top right. Verify free, full-price and discounted examples on phones and desktop. No card design or sample promotion has been approved.
+
+**Store preview · Approved 17 December 2026.** Open the [gift in a ticket frame](../../app/components/StorePreview.tsx) above the catalogue on both the homepage and Gift Store. Start wide on desktop. Resize the same gift with the desktop and phone switcher so playback continues. On phones, keep the compact title and Close control. Return to the same ticket and filters on dismissal. [Check playback and recovery](../../tests/store-page.spec.ts) and [homepage scroll restoration](../../tests/storefront.spec.ts).
+
+The [website build](../../scripts/store-demos.mjs) reads the public sample assets from the sibling Digital-Artifacts workspace. Keep the [published demo addresses](../../app/data/store-demos.json) in sync with the catalogue. Rebuild the website when samples change. Recipient pages keep their existing embedding restrictions.
+
+**Our evening · Approved for local review 18 December 2026.** Use the [catalogue defaults](../../app/data/our-evening.json) for the local listing and new Admin drafts. The approved price is ₹69 for six calendar months, with the New label in Love and Anniversary. The sender edits five messages. Their timestamps are fixed story details, so display them as plain text in the editor and preview. Buyers need three photos of their own. Show this requirement at both entry points to the editor. Keep the Store ticket, square product cover, social image and recipient favicon distinct. Reserve the email and QR artwork for delivery.
+
+## Homepage invitations and help · 15 December 2026
+
+The owner asked to refresh sections 5–7 in place, as with the Gift Store. Both [earlier concepts](../../storehouse/homepage-closing/README.md) are archived. The local draft keeps the original sequence, copy and actions. The main invitation leads to the catalogue, the custom strip offers a second path and the questions stay together with WhatsApp support.
+
+**Scroll boundary · Owner direction, 15 December 2026.** Keep the artwork and the staggered entrance from the recording. On desktop, hold Explore Gifts below the header while the custom invitation folds. Release both links as soon as the visible custom strip meets the bottom edge of the wrapping. This supersedes the earlier interpretation that held them over the FAQs until the footer. [Check both directions, keyboard focus and section links](../../tests/invitation-stack.spec.ts). Touch, short screens and reduced motion keep normal document flow.
+
+**Mobile scroll · Local draft, 15 December 2026.** The owner asked for transitions where the mobile homepage still felt static, with performance in mind. This pass follows the swipe through the invitation lines, FAQ heading, two speech bubbles, footer ribbon and signature. Keep tap targets still and use native CSS scroll timelines so reduced motion and unsupported browsers retain the complete design. [Check forward and reverse scrolling, FAQ taps and the static fallback](../../tests/closing-motion.spec.ts).
+
+**Illustration use · Owner direction, 15 December 2026.** The owner asked to remove both invitation portraits and reduce visual noise across sections 5–7. Let type, colour, spacing and familiar controls carry the brand. Keep a drawing when it helps someone understand a choice, follow a story or feel the intended emotion. Check the smallest layout with the drawing removed and favour the clearer reading path.
+
+## Shared footer · 15 December 2026 · Owner direction
+
+The owner chose **03 Dusk with the background from 01 Rosewood**. The [footer](../../app/components/Footer.tsx) centers the [store’s gift ribbon](../../app/components/StorefrontArtwork.tsx), serif wordmark and handwritten line on a [burgundy gradient](../../app/components/Footer.module.css). Keep Dusk’s ivory links, gold headings and blush accents. This replaces the paper footer and scarf diamonds.
+
+Open link groups keep orders and support one tap away. Policies sit beside the copyright. Both waitlists remain informational. Keep four columns while the labels fit, then two on phones and one for large text on narrow screens. Preserve the space needed for the desktop invitations and [store filters](../../tests/store-sticky.spec.ts) to release. [Check](../../tests/footer.spec.ts) that a buyer can open My Orders, go back and reach Contact Us, and that Back to top returns keyboard navigation to the header.
+
+## Your space and administration · 15 December 2026 · Local draft for review
+
+The owner asked for Your space, sign-in, My dashboard and the admin workspace to feel consistent with the website. [Your space](../../app/components/AccountDialog.tsx) carries the menu’s airmail edge into [sign-in](../../app/components/AccountPaper.tsx). The small jar of messages is a CSS crop of the existing [custom gift illustration](../../public/assets/custom/sketchbook-gifts.webp). It drops away when space is tight. Keep handwritten type for short greetings and use the interface font for form labels, amounts, statuses and actions.
+
+We compared a welcome page of summaries with a [shared section index](../../app/components/Workspace.tsx). The local version opens My orders directly so returning buyers can continue a draft or check delivery in one step. A chosen account shortcut survives email or Google sign-in. Administrators see failed jobs and open support requests above totals, with links to the relevant lists. Keep the separate access check before showing staff records.
+
+At 320px, a horizontal strip alone made the last sections easy to miss. **All sections** exposes the full list and utility links. Check keyboard focus, rotation, large text and direct links on both sides of the sidebar breakpoint. Revisit the index if people still miss settings or admin access. Retest [sign-in recovery](../../tests/auth.spec.ts), [customer records and private gift access](../../tests/dashboard.spec.ts) and [admin actions](../../tests/admin-dashboard.spec.ts) together.
+
+### Admin delivery contacts · 19 December 2026 · Owner request
+
+The owner flagged masked contact details in Gift delivery. Show the full current email and WhatsApp number in Store Orders. In Operations, show the destination recorded for each attempt while retained. [Check long addresses on mobile](../../tests/admin-dashboard.spec.ts) and [keep customer delivery status masked](../../tests/gift-delivery.spec.ts).
+
+### Inside the dashboard · 15 December 2026 · Local draft for review
+
+The owner’s six screenshots showed that the old design remained inside each section. Check the full task, including the record, its controls and the return trip. Five purchases of the same gift made the cover alone a poor way to find the right order.
+
+We compared a compact list with a side panel against [dated gift cards](../../app/components/AccountOrders.tsx) with a separate detail view. The cards keep the date, reference, amount and status together on phones. Search and the Delayed filter limit scrolling. [Payment history](../../app/components/PaymentHistory.tsx) keeps a denser list for comparing transactions. Keep payment, delivery and hosting distinct, including for staff. Show saved words only on request and keep gift links and QR codes out of order details.
+
+[Retest](../../tests/dashboard.spec.ts) two identical purchases, returning from an open receipt, a long custom reference, deliberate star selection and discarding profile edits. Check the [admin editors](../../tests/admin-dashboard.spec.ts) on narrow screens with large text. Revisit the card layout if repeat buyers struggle to compare many orders.
+
+## Gift product pages · 15 December 2026
+
+**Owner direction.** Refine the existing composition only where it helps a buyer understand, preview or personalize a gift. Keep the summary to one description. Leave out the preview caption and the [archived walkthrough](../../storehouse/product-page-walkthrough/README.md). Keep the gift-specific personalization guidance available on request.
+
+**Design B approved and implemented locally.** The owner selected [inline details](../../playgrounds/product-page/README.md) after comparing them with illustrated cover tabs. Keep the gift visible when the buyer checks personalization or delivery. On phones, lead with the name and price, then the artwork and both actions. The [shared page](../../app/components/GiftDetail.tsx) uses the catalogue’s delivery channels and the review list’s rating. [Check the complete path](../../tests/product-cover.spec.ts) on a small phone, including free gifts, unavailable previews, enlarged type and keyboard navigation.
+
 ## Approval and marketing
 
 Develop a visual reference for the owner to review. Implement against the approved reference, compare responsive screenshots and interactions, and document changes that affect future work. Retain approved compositions and editable source artwork beside their corresponding references.
 
 For [short-form examples](../../reference/marketing/), lead with the feeling or gift interaction, use legible captions and deliberate motion, and let the reveal have room. Use sample gift footage and keep pricing, delivery, and product claims consistent with the working product rules.
+
+### WhatsApp Delivery · 19 December 2026 · Approved workflow, local implementation
+
+The owner approved a notification-only admin email and a dedicated delivery section. The ordinal counts all paid orders, including email-only purchases. Keep it separate from the pending badge and the count of WhatsApp sends. A numbered, dated alert opens the exact protected task. The Admin queue works independently of email.
+
+Use the existing section navigation and an oldest-first list leading to one order at a time. An inline editor in every row would put several customers’ send controls together on small screens. Keep the buyer and current number visible above the message and QR actions. On mobile, prepare the card before switching apps. Retest failed alerts, contact corrections and QR-only resume with [delivery fixtures](../../tests/gift-delivery.spec.ts). Phone handoff remains a separate release check.

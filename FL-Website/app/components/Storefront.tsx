@@ -1,115 +1,134 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useCatalog } from '../lib/useCatalog';
 import { coverSources } from '../lib/cover-sources';
-import { giftFromProduct, giftSlug, type Gift } from '../data/gifts';
-import { GiftIcon, HeartIcon, PencilIcon, PhotoIcon, SearchIcon, WandIcon } from './icons';
-import { GiftFeatureIcon } from './GiftFeatureIcon';
+import { storeTicket } from '../data/store-tickets';
+import { ArrowIcon, CloseIcon, PhotoIcon, SearchIcon } from './icons';
+import { StorePreview } from './StorePreview';
+import { GiftRibbon, InkArrow, OccasionIcon, StorePortrait, StoreTitle } from './StorefrontArtwork';
 import styles from './Storefront.module.css';
 import { useCardDissolve } from './useCardDissolve';
-import { useStorefrontMesh } from './useStorefrontMesh';
 import { useDesktopMotion } from './desktop-motion';
 import { ProductLabel } from './ProductLabel';
 import { LoadingSkeleton } from './LoadingSkeleton';
 
 const filters = [ ['all', 'All'], ['love', 'Love'], ['birthday', 'Birthday'], ['anniversary', 'Anniversary'], ['party', 'Party'], ['sorry', 'Sorry'] ] as const;
-const searchPrompts = ['Find a gift they’ll love...', 'Make their birthday special...', 'Turn memories into gifts...'];
 
-function SearchPrompt() {
-  const [prompt, setPrompt] = useState(0);
-  const [fading, setFading] = useState(false);
+// Restore the last selection only when returning to the same history entry.
+// Gift searches stay in this tab's memory, out of links and persistent storage.
+let lastVisit: { key: string; category: string; query: string } | undefined;
 
-  useEffect(() => {
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let fadeTimer: ReturnType<typeof setTimeout>;
-    let nextTimer: ReturnType<typeof setTimeout>;
-    function play() {
-      clearTimeout(fadeTimer);
-      clearTimeout(nextTimer);
-      setFading(false);
-      if (motion.matches) return;
-      fadeTimer = setTimeout(() => setFading(true), searchPrompts[prompt].split(' ').length * 180 + 2400);
-      nextTimer = setTimeout(() => { setPrompt(value => (value + 1) % searchPrompts.length); }, searchPrompts[prompt].split(' ').length * 180 + 2850);
-    }
-    play();
-    motion.addEventListener('change', play);
-    return () => {
-      clearTimeout(fadeTimer);
-      clearTimeout(nextTimer);
-      motion.removeEventListener('change', play);
-    };
-  }, [prompt]);
+// New catalogue covers sit inside the ticket's 3% paper margin.
+const cardImageSizes = '(max-width: 767px) 41vw, (max-width: 1023px) 27vw, min(20vw, 295px)';
 
-  return <span className={styles.searchPrompt} aria-hidden="true" data-fading={fading}>
-    <span className={styles.mistWords} key={prompt}>{searchPrompts[prompt].split(' ').map((word, index) => <span className={styles.mistWord} style={{ animationDelay: `${index * 180}ms` }} key={index}>{word}{' '}</span>)}</span>
-    <span className={styles.mistDot} />
-  </span>;
-}
-
-function FilterIcon({ category }: { category: string }) {
-  if (category === 'love') return <HeartIcon />;
-  if (category === 'birthday') return <GiftIcon />;
-  if (category === 'all') return <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" /></svg>;
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {category === 'anniversary' ? <><rect x="3.5" y="5" width="17" height="16" rx="2" /><path d="M7.5 3v5m9-5v5m-13 4h17M7.5 16h2" /></> : <path d={category === 'party' ? 'm3 21 5-14 9 9L3 21Zm3-8 5 5M12 3l1 3m5-2-2 4m5 2-4 1M6 3v1m14 12h1' : 'M3 6h18v14H3zM3 7l9 7 9-7'} />}
-  </svg>;
-}
-
-// Match the two-column mobile layout and four-column desktop layout of the catalogue.
-const cardImageSizes = '(max-width: 599px) calc(50vw - 37px), (max-width: 767px) calc(50vw - 56px), (max-width: 1023px) min(calc(45.6vw - 46px), 404px), min(calc(22.8vw - 52px), 333px)';
-
-function GiftCard({ gift, primary = false, position = 0 }: { gift: Gift; primary?: boolean; position?: number }) {
+function GiftCard({ gift, primary, position }: { gift: ReturnType<typeof storeTicket>; primary: boolean; position: number }) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const Heading = primary ? 'h2' : 'h3';
-  const features = gift.featureBadges || gift.features.map(label => ({ label, icon: label }));
-  const description = gift.description;
-  const productUrl = `/gifts/${giftSlug(gift)}`;
-  const artwork = coverSources(gift.image, gift.cover, cardImageSizes);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+  const illustration = gift.illustration && !failedImages.includes(gift.illustration.src) ? gift.illustration : null;
+  const artwork = illustration ?? coverSources(gift.image, gift.cover, cardImageSizes);
+  const src = artwork?.src;
+  const priceId = useId();
+  const requirementId = useId();
+  const priceIsLabel = gift.catalogLabel === 'Free' && gift.price === 'Free';
+  const details = `/gifts/${gift.slug}`;
+  const preview = /^https:\/\//i.test(gift.preview);
+
+  // A prerendered image can fail before React attaches its error listener.
+  useEffect(() => {
+    const image = imageRef.current;
+    if (src && image?.complete && !image.naturalWidth) {
+      setFailedImages(previous => previous.includes(src) ? previous : [...previous, src]);
+    }
+  }, [src]);
+
   return <article className={styles.card} data-gift={gift.id}>
-    <div className={styles.media}>
-      <Link className={styles.art} to={productUrl} aria-label={`View ${gift.title}`}>
-        {artwork ? <img crossOrigin="anonymous" {...artwork} alt={gift.imageAlt || gift.title} width={736} height={736} decoding="async" loading={primary && position < 2 ? 'eager' : 'lazy'} fetchPriority={primary && position === 0 ? 'high' : undefined} /> : <span className={styles.artPlaceholder}><PhotoIcon /><span>Artwork coming soon</span></span>}
+    <div className={styles.ticket}>
+      <Link className={styles.gift} to={details} aria-label={`View ${gift.title}`} aria-describedby={priceId}>
+        <div className={styles.media}>
+          <div className={styles.art}>
+            {artwork && !failedImages.includes(artwork.src) ? <img ref={imageRef} crossOrigin="anonymous" {...artwork}
+              alt={illustration?.alt || gift.imageAlt || gift.title} width={686} height={373}
+              decoding="async" loading={primary && position < 2 ? 'eager' : 'lazy'} fetchPriority={primary && position === 0 ? 'high' : undefined}
+              onError={() => setFailedImages(previous => [...previous, artwork.src])} />
+              : <span className={styles.artPlaceholder}><PhotoIcon />Artwork coming soon</span>}
+          </div>
+          {!priceIsLabel && <ProductLabel label={gift.catalogLabel} />}
+        </div>
+        <div className={styles.caption}>
+          <div className={styles.identity}>
+            <Heading>{gift.title}</Heading>
+            <span className={styles.price} id={priceId} data-product-label={priceIsLabel ? 'Free' : undefined}>{gift.price}</span>
+          </div>
+          {gift.caption && <p className={styles.description}>{gift.caption}</p>}
+          {gift.photoRequirement && <p id={requirementId} className={styles.requirement}><PhotoIcon />{gift.photoRequirement}</p>}
+        </div>
       </Link>
-      <ProductLabel label={gift.catalogLabel} />
-    </div>
-    <div className={styles.cardBody}>
-      <Heading><Link to={productUrl}>{gift.title}</Link></Heading>
-      <p className={styles.description}>{description}</p>
-      <ul className={styles.features} aria-label={`${gift.title} features`}>{features.map(feature => <li key={feature.label} title={feature.label}><GiftFeatureIcon icon={feature.icon} /><span className="sr-only">{feature.label}</span></li>)}</ul>
-      <Link className={styles.personalize} to={productUrl} aria-label={`Personalize ${gift.title} — ${gift.price}`}>
-        <span className={styles.tagContent} aria-hidden="true">
-          <span className={`${styles.tagFace} ${styles.price}`}>{gift.price}</span>
-          <span className={`${styles.tagFace} ${styles.actionLabel}`}>Personalize <WandIcon /></span>
-        </span>
-      </Link>
+      <div className={styles.actions}>
+        {preview && <button type="button" className={styles.preview} aria-haspopup="dialog"
+          aria-label={`Preview ${gift.title}`} title={`Preview ${gift.title}`}
+          onClick={() => navigate({ search: location.search, hash: '#gift-preview' }, {
+            state: { storePreview: gift.id }, preventScrollReset: true,
+          })}>
+          <svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" strokeWidth="1.55" aria-hidden="true">
+            <path d="M2 2q0-.8 1-.3l9 5.6q1 .7 0 1.4l-9 5.6q-1 .5-1-.3Z" />
+          </svg>
+          <span>Preview</span>
+        </button>}
+        {gift.personalizable
+          ? <Link className={styles.personalize} to={`/personalise/${gift.slug}`} aria-label={`Personalize ${gift.title}`} aria-describedby={gift.photoRequirement ? `${priceId} ${requirementId}` : priceId}>Personalize <ArrowIcon /></Link>
+          : <Link className={styles.personalize} to={details} aria-label={`Details for ${gift.title}`}>Details <ArrowIcon /></Link>}
+      </div>
     </div>
   </article>;
 }
 
-export function Storefront({ standalone = false, entrance = false }: { standalone?: boolean; entrance?: boolean }) {
+export function Storefront({ standalone = false, entrance = false, children }: { standalone?: boolean; entrance?: boolean; children?: ReactNode }) {
   const { catalog, loading, error } = useCatalog();
-  const availableGifts = catalog?.products.map(giftFromProduct) || [];
-  const sectionRef = useRef<HTMLElement>(null);
+  const ResultHeading = entrance ? 'h2' : 'h3';
+  const availableGifts = catalog?.products.map(storeTicket) || [];
+  const { key, hash, state } = useLocation();
+  const preview = hash === '#gift-preview' && availableGifts.find(gift => gift.id === state?.storePreview && /^https:\/\//i.test(gift.preview));
+  const searchRef = useRef<HTMLInputElement>(null);
+  const filtersRef = useRef<HTMLDivElement>(null);
   const introRef = useRef<HTMLElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const cardLineRef = useRef<HTMLSpanElement>(null);
   const customDialogRef = useRef<HTMLDialogElement>(null);
   const customDialogId = useId();
-  const [query, setQuery] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [category, setCategory] = useState<string>('all');
+  const [query, setQuery] = useState(() => lastVisit?.key === key ? lastVisit.query : '');
+  const [category, setCategory] = useState(() => lastVisit?.key === key ? lastVisit.category : 'all');
   const desktopMotion = useDesktopMotion();
-  useStorefrontMesh(sectionRef);
+
+  useEffect(() => { lastVisit = { key, query, category }; }, [key, query, category]);
+
+  useEffect(() => {
+    // Keep the current occasion visible at narrow widths, including after Back or reset.
+    const strip = filtersRef.current;
+    const selected = strip?.querySelector('button[aria-pressed="true"]');
+    if (!strip || !selected) return;
+    const observer = new ResizeObserver(() => {
+      const frame = strip.getBoundingClientRect();
+      const item = selected.getBoundingClientRect();
+      if (item.left < frame.left) strip.scrollLeft += item.left - frame.left;
+      else if (item.right > frame.right) strip.scrollLeft += item.right - frame.right;
+    });
+    observer.observe(strip);
+    observer.observe(selected);
+    return () => observer.disconnect();
+  }, [category]);
+
   useEffect(() => {
     if (!desktopMotion) return;
     const intro = introRef.current;
-    const navigation = document.querySelector<HTMLElement>('header[role="banner"]');
+    const navigation = document.querySelector<HTMLElement>('[data-forever-header] header');
     const section = intro?.closest<HTMLElement>('#store');
     if (!intro || !navigation || !section) return;
     const rows = [...intro.children] as HTMLElement[];
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sequence = section.closest<HTMLElement>('[data-spatial-sequence]');
-    const spacer = sequence?.querySelector<HTMLElement>('[data-spatial-spacer]');
     const progress = rows.map(() => 0);
     let frame = 0;
     let previousTime = 0;
@@ -131,10 +150,7 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
       const navBottom = navigation.getBoundingClientRect().bottom;
       const introTop = intro.getBoundingClientRect().top;
       const sectionRect = section.getBoundingClientRect();
-      // The preceding spatial arrival transforms the storefront. Wait until
-      // it finishes before applying the separate scroll-away effect.
-      const arrivalComplete = !sequence || !spacer || window.scrollY >= sequence.getBoundingClientRect().top + window.scrollY + spacer.offsetHeight - 1;
-      if (!arrivalComplete || sectionRect.bottom <= navBottom || sectionRect.top > navBottom + window.innerHeight) { clear(); return; }
+      if (sectionRect.bottom <= navBottom || introTop > navBottom + 20) { clear(); return; }
       // Read the untransformed geometry together, before writing animation styles.
       const targets = rows.map(row => {
         const top = introTop + row.offsetTop;
@@ -177,12 +193,14 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
     };
   }, [desktopMotion]);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = availableGifts.filter(gift => (category === 'all' || gift.categories.includes(category)) && words.every(word => `${gift.title} ${gift.description} ${gift.search} ${gift.categories.join(' ')}`.toLowerCase().includes(word)));
-  const visible = matches;
+  const visible = availableGifts.filter(gift => {
+    if (category !== 'all' && !gift.categories.includes(category)) return false;
+    const searchable = [gift.title, gift.caption, gift.description, gift.search, gift.price, ...gift.features, ...gift.categories].join(' ').toLowerCase();
+    return words.every(word => searchable.includes(word));
+  });
   useCardDissolve(controlsRef, cardLineRef, visible.map(gift => gift.id).join(','));
 
-  const selectCategory = (value: string) => {
-    if (value === category) return;
+  const revealResults = () => {
     const controls = controlsRef.current;
     const results = resultsRef.current;
     if (controls && results) {
@@ -191,59 +209,93 @@ export function Storefront({ standalone = false, entrance = false }: { standalon
       const offset = results.getBoundingClientRect().top - dockedBottom;
       if (offset < -1) window.scrollBy({ top: offset, behavior: 'instant' });
     }
-    setCategory(value);
   };
 
-  return <section id="store" ref={sectionRef} className={`${styles.section}${standalone ? '' : ` ${styles.withHeader}`}${entrance ? ` ${styles.opening}` : ''}`} aria-labelledby="store-heading" data-aura-section="storefront">
-    <div className={styles.mesh} data-storefront-mesh aria-hidden="true">
-      <span className={`${styles.meshOrb} ${styles.meshGold}`} />
-      <span className={`${styles.meshOrb} ${styles.meshRose}`} />
-      <span className={`${styles.meshOrb} ${styles.meshPeach}`} />
-      <span className={`${styles.meshOrb} ${styles.meshGlow}`} />
-    </div>
+  const reset = () => {
+    revealResults();
+    setQuery('');
+    setCategory('all');
+    filtersRef.current?.querySelector('button')?.focus({ preventScroll: true });
+  };
+
+  return <section id="store" data-gift-store className={`${styles.section}${standalone ? '' : ` ${styles.withHeader}`}${entrance ? ` ${styles.opening}` : ''}`}
+    aria-labelledby="store-heading" data-aura-section="storefront">
+    {!entrance && <GiftRibbon />}
     <div className={styles.inner}>
       <header className={styles.header} ref={introRef}>
-        <p className={styles.eyebrow}>The store</p>
-        {entrance ? <h1 id="store-heading">Gifts for every <em>feeling.</em></h1> : <h2 id="store-heading">Gifts for every <em>feeling.</em></h2>}
-        <p className={styles.lead}>Discover digital gifts that turn your moments into something unforgettable.</p>
+        <StorePortrait side="sender" eager={entrance} />
+        <StoreTitle primary={entrance} />
+        <StorePortrait side="recipient" eager={entrance} />
       </header>
       <div className={styles.controls} ref={controlsRef}>
-        <form className={styles.search} role="search" onSubmit={event => { event.preventDefault(); event.currentTarget.querySelector('input')?.focus(); }}>
-          <div className={styles.searchInterior}>
-            <div className={styles.searchField}>
-              <span className={styles.searchSparkle} aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.2 9.8 22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z" /></svg></span>
-              <label className="sr-only" htmlFor="store-search">Search gifts</label>
-              <input id="store-search" type="search" value={query} onChange={event => setQuery(event.target.value)} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} placeholder="Search for a gift they’ll remember..." />
-              {desktopMotion && !query && !searchFocused && <SearchPrompt />}
-              {query && <button className={styles.clearSearch} type="button" aria-label="Clear search" onClick={() => setQuery('')}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm3.5 12.1-1.4 1.4-2.1-2.1-2.1 2.1-1.4-1.4 2.1-2.1-2.1-2.1 1.4-1.4 2.1 2.1 2.1-2.1 1.4 1.4-2.1 2.1 2.1 2.1Z" /></svg></button>}
-            </div>
-            <button className={styles.searchSubmit} type="submit" aria-label="Search gifts"><SearchIcon /></button>
-          </div>
+        <form className={styles.search} role="search" onSubmit={event => {
+          event.preventDefault();
+          revealResults();
+          searchRef.current?.focus({ preventScroll: true });
+        }}>
+          <label className="sr-only" htmlFor="store-search">Search gifts</label>
+          <button type="submit" aria-label="Search gifts"><SearchIcon /></button>
+          <input id="store-search" type="search" ref={searchRef} value={query} placeholder="Search gifts"
+            onChange={event => { revealResults(); setQuery(event.target.value); }} />
+          {query && <button className={styles.clearSearch} type="button" aria-label="Clear search" onClick={() => {
+            revealResults();
+            setQuery('');
+            searchRef.current?.focus({ preventScroll: true });
+          }}>
+            <CloseIcon />
+          </button>}
         </form>
-        <div className={styles.filterScroll}><div className={styles.filters} aria-label="Gift categories">
-          {filters.map(([value, label], index) => <span key={value} className={styles.filterItem}><button type="button" aria-pressed={category === value} className={category === value ? styles.active : undefined} onClick={() => selectCategory(value)}><FilterIcon category={value} /><span>{label}</span></button>{index === 0 && <Link to="/custom" aria-haspopup="dialog" onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); customDialogRef.current?.showModal(); } }}><PencilIcon /><span>Custom order</span></Link>}</span>)}
-        </div></div>
+        <div className={styles.filters} ref={filtersRef} role="group" aria-label="Gift categories">
+          {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={category === value}
+            onClick={() => { revealResults(); setCategory(value); }}>
+            <OccasionIcon name={value} /><span>{label}</span>
+          </button>)}
+        </div>
+        <Link className={styles.custom} to="/custom" aria-haspopup="dialog" onClick={event => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !customDialogRef.current) return;
+          event.preventDefault();
+          customDialogRef.current.showModal();
+        }}><OccasionIcon name="custom" />Custom order</Link>
         <span className={styles.cardColorLine} ref={cardLineRef} aria-hidden="true" />
       </div>
       <p className="sr-only" aria-live="polite">{!loading && `${visible.length} ${visible.length === 1 ? 'gift' : 'gifts'} shown.`}</p>
       <div className={styles.results} ref={resultsRef}>
-        {loading ? <LoadingSkeleton variant="cards" count={4} label="Loading gifts…" /> : visible.length ? <div className={styles.grid}>{visible.map((gift, position) => <GiftCard gift={gift} primary={entrance} position={position} key={gift.id} />)}</div> : <div className={styles.empty} data-store-empty>
-          <img className={styles.emptyIcon} src="/assets/storefront-custom-gift.webp" alt="" aria-hidden="true" width="112" height="112" />
-          <h3>{error ? 'The gift store is temporarily unavailable.' : 'Couldn’t find the right gift?'}</h3>
-          <p>If you have something more personal in mind, we can create it for you through a custom order.</p>
-          <Link className={styles.emptyCustom} to="/custom">Create a custom gift</Link>
-          <button type="button" onClick={() => { setQuery(''); setCategory('all'); }}>Show all gifts</button>
-        </div>}
+        {loading ? <LoadingSkeleton variant="cards" count={4} label="Loading gifts…" /> : visible.length ?
+          <div className={styles.grid}>
+            {visible.map((gift, position) => <GiftCard gift={gift} primary={entrance} position={position} key={gift.id} />)}
+            {children}
+          </div> :
+          <div className={styles.empty} data-store-empty>
+            <OccasionIcon name="sorry" />
+            {error && !availableGifts.length ? <>
+              <ResultHeading>The gift store is temporarily unavailable.</ResultHeading>
+              <p>We couldn’t load the gifts. Please try again.</p>
+              <button type="button" onClick={() => window.location.reload()}>Try again</button>
+            </> : <>
+              <ResultHeading>Couldn’t find the right gift?</ResultHeading>
+              <p>{words.length ? 'Try another search or browse the full collection.' : 'There are no gifts in this collection yet.'}</p>
+              <button type="button" onClick={reset}>Show all gifts</button>
+            </>}
+            <Link className={styles.emptyCustom} to="/custom">Create a custom gift <InkArrow /></Link>
+          </div>}
       </div>
     </div>
-    <dialog ref={customDialogRef} className={styles.customDialog} aria-labelledby={`${customDialogId}-title`} aria-describedby={`${customDialogId}-description`} onClick={event => { if (event.target === event.currentTarget) { const bounds = event.currentTarget.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) event.currentTarget.close(); } }}>
-      <div className={styles.customDialogIcon} aria-hidden="true"><PencilIcon /></div>
+    {preview && <StorePreview key={preview.id} gift={preview} />}
+    <dialog ref={customDialogRef} className={styles.customDialog} aria-labelledby={`${customDialogId}-title`}
+      aria-describedby={`${customDialogId}-description`} onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+          event.currentTarget.close();
+        }
+      }}>
+      <OccasionIcon name="custom" />
       <p className={styles.customDialogEyebrow}>MADE FOR YOUR MOMENT</p>
       <h2 id={`${customDialogId}-title`}>Create something <em>personal?</em></h2>
-      <p id={`${customDialogId}-description`} className={styles.customDialogDescription}>Have an idea in mind? Explore custom orders and let’s bring it to life together.</p>
+      <p id={`${customDialogId}-description`} className={styles.customDialogDescription}>Tell us your idea and we’ll design a gift around it. Custom gifts start at ₹199.</p>
       <div className={styles.customDialogActions}>
         <button type="button" onClick={() => customDialogRef.current?.close()}>Keep browsing</button>
-        <Link to="/custom">Continue to custom orders <span aria-hidden="true">→</span></Link>
+        <Link to="/custom">Continue to custom orders <InkArrow /></Link>
       </div>
     </dialog>
   </section>;

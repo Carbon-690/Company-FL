@@ -1,4 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockStoreCatalogue } from './helpers/store-catalogue';
+
+// Stabilize the store height before sampling scroll positions below it.
+test.beforeEach(async ({ page }) => { await mockStoreCatalogue(page); });
 
 const aura = (page: Page) => page.locator('[data-aura-background]');
 
@@ -15,7 +19,7 @@ async function scrollTo(page: Page, top: number) {
     // These checks sample intermediate scroll positions; native chapter snapping
     // is independently exercised by natural-snap.spec.ts.
     document.documentElement.style.scrollSnapType = 'none';
-    const position = Math.max(0, Math.min(value, document.documentElement.scrollHeight - innerHeight));
+    const position = Math.max(0, Math.min(Math.round(value), document.documentElement.scrollHeight - innerHeight));
     window.scrollTo({ top: position, behavior: 'instant' });
     return position;
   }, top);
@@ -23,6 +27,7 @@ async function scrollTo(page: Page, top: number) {
 }
 
 async function scrollToSection(page: Page, name: string) {
+  await expect(page.locator('[data-aura-section="storefront"] a[href="/gifts/melody-secret"]').first()).toBeAttached();
   const top = await page.locator(`[data-aura-section="${name}"]`).first().evaluate(element =>
     element.getBoundingClientRect().top + window.scrollY,
   );
@@ -190,7 +195,10 @@ test('reloading and browser back restore a deep chapter with its matching aura',
   await page.goBack();
   await expect(page).toHaveURL(/\/#discover$/);
   await expect(experience).toHaveAttribute('data-motion', 'cinematic');
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(deepPosition, 0);
+  // The final native snap area extends past this chapter. Browser Back may
+  // place it a few pixels inside the same pinned scene.
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(deepPosition - 1);
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(deepPosition + 5);
   await expect(page.locator('[data-story-scene][data-active="true"]')).toHaveAttribute('data-index', '3');
   await expect.poll(() => auraAppearance(page)).toEqual(deep.appearance);
 
@@ -204,10 +212,15 @@ test('the aura persists across other website pages without horizontal overflow o
   page.on('pageerror', error => errors.push(error.message));
   for (const route of ['/gifts', '/custom', '/about']) {
     await page.goto(route);
-    await expect(aura(page)).toHaveCount(1);
-    await expect(aura(page)).toHaveAttribute('aria-hidden', 'true');
+    if (route === '/custom') {
+      // The custom-order sketchbook supplies its own paper background.
+      await expect(aura(page)).toHaveCount(0);
+    } else {
+      await expect(aura(page)).toHaveCount(1);
+      await expect(aura(page)).toHaveAttribute('aria-hidden', 'true');
+      await expect(page.locator('main [data-aura-section]').first()).toBeAttached();
+    }
     await expect(page.locator('main h1')).toBeVisible();
-    await expect(page.locator('main [data-aura-section]').first()).toBeAttached();
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), route).toBe(false);
   }

@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { PageError } from '../components/PageError';
 import type { Catalog } from '../lib/backend';
 import { productDescription, productStructuredData, seoMeta } from '../lib/seo';
 import { useCatalog } from '../lib/useCatalog';
@@ -12,16 +12,18 @@ export const meta: Route.MetaFunction = ({ params, matches, error }) => {
   const product = catalog?.products.find(item => item.published && item.slug === params.slug);
   if (!product || error) return [{ title: 'Gift unavailable | Forever Link' }, { name: 'robots', content: 'noindex, nofollow' }];
   const description = productDescription(product);
-  return seoMeta({ title: `${product.title} Personalized Digital Gift | Forever Link`, description, path: `/gifts/${product.slug}`, image: product.image_url, imageAlt: product.image_alt || product.title, structuredData: productStructuredData(product) });
+  const evening = product.slug === 'our-evening' && product.template_key === 'our-evening' && product.template_version === 2;
+  return seoMeta({
+    title: `${product.title} Personalized Digital Gift | Forever Link`, description, path: `/gifts/${product.slug}`,
+    image: evening ? '/assets/store/social/our-evening.png' : product.image_url,
+    imageAlt: evening ? 'A couple watching the crescent moon together' : product.image_alt || product.title,
+    structuredData: productStructuredData(product),
+  });
 };
 export default function GiftDetailRoute({ params }: Route.ComponentProps) {
   const { catalog, loading, error } = useCatalog();
   const product = catalog?.products.find(item => item.slug === params.slug);
   if (loading) return <section className={styles.pageHero} data-aura-section="hero"><div className={styles.inner}><LoadingSkeleton variant="detail" label="Loading gift…" /></div></section>;
-  if (product) return <GiftDetail key={product.id} product={product} error={error} artifactsEnabled={catalog?.capabilities.artifacts_enabled === true} />;
-  return <section className={styles.pageHero} data-aura-section="hero"><div className={styles.inner}>
-    <h1 className={styles.heading}>{error ? 'Gift unavailable.' : 'Gift not found.'}</h1>
-    {error ? <p>The catalogue is temporarily unavailable. Please try again shortly.</p> : null}
-    <Link className={styles.pill} to="/gifts">BACK TO GIFTS</Link>
-  </div></section>;
+  if (catalog && product) return <GiftDetail key={product.id} product={product} error={error} capabilities={catalog.capabilities} />;
+  return <PageError kind={error ? 'catalogue' : 'gift'} embedded />;
 }

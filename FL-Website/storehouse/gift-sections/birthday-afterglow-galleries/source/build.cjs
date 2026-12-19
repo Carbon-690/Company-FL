@@ -1,0 +1,11 @@
+const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm')
+const gift=__dirname
+const read=s=>fs.readFileSync(path.join(gift,s),'utf8')
+const data=vm.runInNewContext(read('config.js')+'; GIFT_DATA')
+const embed=s=>'data:'+({woff2:'font/woff2',webp:'image/webp',mp3:'audio/mpeg'})[path.extname(s).slice(1)]+';base64,'+fs.readFileSync(path.join(gift,s),'base64')
+data.memories.forEach(m=>m.photo=embed(m.photo))
+data.music=embed(data.music)
+const css=read('style.css').replace(/url\('assets\/([^']+)'\)/g,(_,name)=>"url('"+embed('assets/'+name)+"')")
+const js=['main','tide','poem','porcelain','street','zoom','app'].map(f=>read(f+'.js')).join('\n')
+const notices=fs.readdirSync(path.join(gift,'assets/fonts')).filter(f=>/caveat|cormorant|dm-sans/.test(f)&&f.endsWith('txt')).map(f=>read('assets/fonts/'+f)).join('\n')
+fs.writeFileSync(path.join(gift,'..','Gallery-Studies.html'),read('shell.html').replace('/*styles*/',()=>css).replace('/*code*/',()=>'const gift='+JSON.stringify(data)+';\n'+js).replace('<!--notices-->',()=>'<!--'+notices+'-->'))

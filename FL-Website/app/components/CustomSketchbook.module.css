@@ -1,0 +1,2 @@
+.sketch { display: block; position: relative; overflow: hidden; mix-blend-mode: multiply; }
+.sketch img { position: absolute; max-width: none; height: auto; pointer-events: none; }

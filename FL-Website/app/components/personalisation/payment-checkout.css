@@ -332,6 +332,14 @@
   }
 }
 
+/* Leave the full total above the payment dock on short portrait phones. */
+@media (max-width: 760px) and (min-height: 541px) and (max-height: 720px) {
+  .payment-stage .stepper { padding-block: 8px 0; }
+  .payment-stage h1 { margin-top: 4px; }
+  .payment-stage .screen-description { margin-bottom: 10px; }
+  .payment-stage .payment-card { padding-block: 14px; }
+}
+
 /* Keep all controls reachable on short landscape screens and with large text. */
 @media (max-width: 760px) and (max-height: 540px) {
   .personalisation-journey .journey-layout.stage-payment {

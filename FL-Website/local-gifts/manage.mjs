@@ -1,5 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { readFile, writeFile, mkdir, readdir, chmod, access } from 'node:fs/promises';
+import evening from '../app/data/our-evening.json' with { type: 'json' };
+import demos from '../app/data/store-demos.json' with { type: 'json' };
 import { randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +20,8 @@ function run(command, args, options = {}) {
   if (result.status !== 0) throw new Error(`${command} ${args.slice(0, 2).join(' ')} failed. ${result.stderr || result.error || ''}`);
   return result.stdout;
 }
-function sql(source) {
-  return run('docker', ['exec', '-i', database, 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At'], { input: source });
+function sql(source, variables = []) {
+  return run('docker', ['exec', '-i', database, 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At', ...variables], { input: source });
 }
 async function initialize() {
   await mkdir(state, { recursive: true, mode: 0o700 });
@@ -43,7 +45,8 @@ async function initialize() {
   const settings = JSON.parse(run(cli, ['status', '--workdir', local, '--output', 'json']));
   validateLocalSettings(settings);
   const guard = "SET foreverlink.local_development='isolated-local-only';\n";
-  sql(guard + await readFile(resolve(local, 'seed.sql'), 'utf8') + await readFile(resolve(local, 'capture.sql'), 'utf8'));
+  sql(guard + await readFile(resolve(local, 'seed.sql'), 'utf8') + await readFile(resolve(local, 'capture.sql'), 'utf8'),
+    ['-v', 'evening=' + JSON.stringify({ ...evening, demo_url: demos['our-evening'] })]);
   let saved = {};
   if (await exists(resolve(state, 'settings.json'))) saved = JSON.parse(await readFile(resolve(state, 'settings.json'), 'utf8'));
   const config = {

@@ -1,53 +1,32 @@
 import { expect, test } from '@playwright/test';
+import { openReviews } from './helpers/featured-reviews';
 
-test('hover highlights one review without stopping the drift', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop-chromium', 'Hover is a mouse interaction.');
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/#reviews');
-  const section = page.locator('[data-reviews]');
-  const viewport = section.getByRole('group', { name: /Review cards/ });
-  await viewport.scrollIntoViewIfNeeded();
-  await page.mouse.move(0, 0);
-  const card = viewport.locator('[data-review-card]:not([inert])').nth(2);
-  const box = (await card.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForTimeout(400);
-  const track = viewport.locator('ol');
-  const offset = () => track.evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).m41);
-  const before = await offset();
-  await page.waitForTimeout(600);
-  expect(before - await offset()).toBeGreaterThan(5);
-  const appearance = await viewport.evaluate(element => {
-    const hovered = element.querySelector<HTMLElement>('[data-review-card]:hover');
-    const other = Array.from(element.querySelectorAll<HTMLElement>('[data-review-card]:not([inert])')).find(card => card !== hovered);
-    return hovered && other && {
-      lift: new DOMMatrixReadOnly(getComputedStyle(hovered).transform).m42,
-      hoveredFilter: getComputedStyle(hovered).filter,
-      otherFilter: getComputedStyle(other).filter,
-    };
-  });
-  expect(appearance).not.toBeNull();
-  expect(appearance!.lift).toBeLessThan(-2);
-  expect(appearance!.hoveredFilter).toBe('none');
-  expect(appearance!.otherFilter).toContain('blur(');
-});
+test('hover slows only the row under the pointer and the pause control stops both', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Mouse interaction.');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const section = await openReviews(page);
+  const rows = section.locator('[data-review-row]');
+  await expect(rows).toHaveCount(2);
+  await page.mouse.wheel(0, 80);
+  await expect(section.locator('[data-reviews-revealed]')).toHaveCSS('opacity', '1');
 
-test('keyboard focus and reduced motion still stop automatic drift', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/#reviews');
-  const viewport = page.getByRole('group', { name: /Review cards/ });
-  await viewport.scrollIntoViewIfNeeded();
-  await page.mouse.move(0, 0);
-  const track = viewport.locator('ol');
-  const offset = () => track.evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).m41);
-  await viewport.focus();
-  const focused = await offset();
-  await page.waitForTimeout(500);
-  expect(await offset()).toBeCloseTo(focused, 0);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await viewport.evaluate(element => (element as HTMLElement).blur());
-  await page.waitForTimeout(200);
-  const reduced = await offset();
-  await page.waitForTimeout(500);
-  expect(await offset()).toBeCloseTo(reduced, 0);
+  const playback = () => rows.evaluateAll(elements => elements.map(row => {
+    const animation = row.querySelector('[data-review-card]')!.getAnimations()[0];
+    return [animation.playState, animation.playbackRate];
+  }));
+  await expect.poll(playback).toEqual([['running', 1], ['running', 1]]);
+  for (const index of [0, 1]) {
+    const note = rows.nth(index).getByRole('article').nth(1);
+    const bounds = (await note.boundingBox())!;
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await expect.poll(playback).toEqual(index === 0 ? [['running', .22], ['running', 1]] : [['running', 1], ['running', .22]]);
+    await expect(note).toHaveCSS('filter', 'none');
+  }
+  await page.mouse.move(30, 140);
+  await expect.poll(playback).toEqual([['running', 1], ['running', 1]]);
+
+  await section.getByRole('button', { name: 'Pause reviews' }).click();
+  await expect.poll(playback).toEqual([['paused', 1], ['paused', 1]]);
+  await section.getByRole('button', { name: 'Play reviews' }).click();
+  await expect.poll(playback).toEqual([['running', 1], ['running', 1]]);
 });

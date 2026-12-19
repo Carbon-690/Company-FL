@@ -56,7 +56,7 @@ async function setup(page: Page, options: { flow?: Flow; locked?: boolean; initi
     if (route.request().method() === 'OPTIONS') return route.fallback();
     const command = route.request().postDataJSON(); commands.push(command);
     const json = (data: unknown) => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify({ data }) });
-    if (command.action === 'catalog.list') return json({ products: [{ id: 'xxx2', slug: 'melody-secret', title: 'Melody Secret', kind: 'paid', price_minor: 6900, currency: 'INR', published: true, template_key: 'melody-secret', template_version: 2 }], capabilities: { payments_enabled: options.enabled ?? true, payments_mode: options.mode ?? 'test', guest_checkout_enabled: false, free_claims_enabled: false, artifacts_enabled: true, coupons_enabled: Boolean(options.couponQuote) } });
+    if (command.action === 'catalog.list') return json({ products: options.locked === false ? [] : [{ id: 'xxx2', slug: 'melody-secret', title: 'Melody Secret', kind: 'paid', price_minor: 6900, currency: 'INR', published: true, template_key: 'melody-secret', template_version: 2 }], capabilities: { payments_enabled: options.enabled ?? true, payments_mode: options.mode ?? 'test', guest_checkout_enabled: false, free_claims_enabled: false, artifacts_enabled: true, coupons_enabled: Boolean(options.couponQuote) } });
     if (command.action === 'orders.list') return json({ orders: options.orders || [order], payments: payment ? [payment] : [], tickets: [] });
     if (command.action === 'coupons.status') return json(couponStatus);
     if (command.action === 'coupons.quote' && options.couponQuote) return json({ coupon: options.couponQuote });
@@ -111,12 +111,19 @@ test('account review applies a coupon to a signed-in purchaser’s locked order'
 });
 
 test('account locking opens the final summary and server-confirmed test checkout', async ({ page }) => {
-  const { account, commands, errors } = await setup(page, { locked: false });
-  const card = await account();
+  const { commands, errors } = await setup(page, { locked: false });
+  // Unlisted gifts still use the account editor. Current catalogue drafts
+  // resume in /personalise, covered in dashboard and personalisation-journey.
+  await page.goto('/account#orders');
+  const card = page.getByRole('article').filter({ hasText: 'FL-O-CHECKOUT' });
+  await card.getByRole('button', { name: /^View draft/ }).click();
+  await page.getByRole('button', { name: 'Continue personalising' }).click();
   await expect(card.getByRole('button', { name: 'Pay in test mode' })).toHaveCount(0);
-  await card.getByText('Edit personalization', { exact: true }).click();
-  await card.getByRole('checkbox').check();
+  await card.getByRole('button', { name: 'Edit details' }).click();
+  await card.getByRole('checkbox', { name: /I have checked/ }).check();
   await card.getByRole('button', { name: 'Lock reviewed content' }).click();
+  await expect(card.getByRole('region', { name: 'Saved personalisation' })).toBeVisible();
+  await card.getByRole('button', { name: 'Close dialog' }).click();
   const checkout = card.getByRole('region', { name: 'Review and payment' });
   await expect(checkout).toContainText('FL-O-CHECKOUT');
   await expect(checkout).toContainText('₹69');
@@ -186,7 +193,6 @@ test('account checkout leaves authorized payments pending and refreshes capture 
   await checkout.getByRole('button', { name: 'Refresh payment status' }).click();
   await expect(checkout).toContainText('Test payment confirmed');
   await page.reload();
-  await selectOrder(page);
   await expect(card.getByRole('region', { name: 'Review and payment' })).toContainText('Test payment confirmed');
   await page.getByRole('navigation', { name: 'Account sections' }).getByRole('link', { name: 'Payments', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Your payments' })).toContainText('Test mode');
@@ -252,6 +258,10 @@ test('free, historical, custom, non-purchaser, untagged and closed orders never 
   const state = await setup(page, { orders });
   await page.goto('/account#orders');
   for (const saved of orders) {
+    if (saved.status === 'CANCELLED') {
+      await expect(page.getByText(saved.reference, { exact: false })).toHaveCount(0);
+      continue;
+    }
     await selectOrder(page, saved.reference);
     await expect(page.getByRole('button', { name: 'Pay in test mode' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Back to my orders', exact: true }).click();
@@ -327,7 +337,7 @@ test('historical Test Mode orders remain isolated when live checkout is enabled'
   await expect(checkout.getByRole('button', { name: 'Pay securely', exact: true })).toHaveCount(0);
   expect(state.commands.some(command => command.action.startsWith('payments.'))).toBe(false);
   state.setPayment({ ...readyPayment(), status: 'captured' });
-  await page.reload(); await selectOrder(page);
+  await page.reload();
   await expect(checkout).toContainText('Test payment confirmed');
   await expect(checkout).toContainText('Your gift has not been released');
 });

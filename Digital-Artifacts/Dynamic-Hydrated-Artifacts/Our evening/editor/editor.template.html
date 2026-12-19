@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#fcf8f2">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Personalise Our evening</title>
+  <link rel="icon" href="data:,">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body data-scene="names">
+  <!-- SYMBOLS -->
+  <svg class="symbols" aria-hidden="true"><defs>
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1c0-3 2.8-5.1 6.5-5.1s6.5 2.1 6.5 5.1v1M16 5a3.5 3.5 0 0 1 0 6.6m2 3c2.2.8 3.5 2.3 3.5 5.4"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M6.5 18.2 3 21l.8-5.5A8 8 0 0 1 2.5 11c0-4.8 4.1-8 9.5-8s9.5 3.2 9.5 8-4.2 8.3-9.5 8.3a12 12 0 0 1-5.5-1.1Z"/><path stroke-width="2.4" d="M8 11h.01m4 0h.01m4 0h.01"/></symbol>
+    <symbol id="photos" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="17" rx="3"/><circle cx="8.5" cy="9" r="1.65"/><path d="m4 18 5.2-5 3.3 3 4.8-5 3.7 4"/></symbol>
+    <symbol id="mail-icon" viewBox="0 0 24 24"><rect x="2.4" y="4.7" width="19.2" height="14.6" rx="2.4"/><path d="m3.3 6 7.2 6a2.4 2.4 0 0 0 3 0l7.2-6"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M1.5 12S5.2 5 12 5s10.5 7 10.5 7-3.7 7-10.5 7S1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3.1"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="M3 21l1.2-5L17 3.2a2 2 0 0 1 2.8 0l1 1a2 2 0 0 1 0 2.8L8 19.8 3 21ZM15 5.4l3.6 3.6"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6.5 4.6a1 1 0 0 1 1.6-.9l12 7.5a1 1 0 0 1 0 1.6l-12 7.5a1 1 0 0 1-1.6-.9Z"/></symbol>
+    <symbol id="save" viewBox="0 0 24 24"><path d="M18 18.5a4.8 4.8 0 0 0 .7-9.5 7 7 0 0 0-13.3-1A5.5 5.5 0 0 0 6 18.5M8.5 14l2.5 2.5 5-5"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="ink" viewBox="0 0 45 40"><path d="M14 35C-9 10 1 1 9 7c5 3 9 12 9 12S22-1 33 3s4 18-21 35"/></symbol>
+    <symbol id="turn" viewBox="0 0 24 24"><path d="M3.4 9A9 9 0 1 1 4 16M3 3.5V9h5.5"/></symbol>
+  </defs></svg>
+
+  <div class="mast">
+    <div class="brand"><svg aria-hidden="true"><use href="#moon-mark"/></svg>Our <i>evening</i></div>
+    <nav aria-label="Personalisation">
+      <button data-go="names" aria-current="step"><svg><use href="#people"/></svg>Names</button>
+      <button data-go="messages"><svg><use href="#chat"/></svg>Messages</button>
+      <button data-go="photos"><svg><use href="#photos"/></svg>Photos</button>
+      <button data-go="letter"><svg><use href="#mail-icon"/></svg>Letter</button>
+      <button data-go="advanced" aria-label="Advanced personalisation"><svg><use href="#moon-mark"/></svg>Advanced</button>
+    </nav>
+    <button class="subtle" id="preview" aria-label="Preview gift"><svg><use href="#play"/></svg><span>Preview<span class="wide"> gift</span></span></button>
+  </div>
+
+  <main class="workspace" inert>
+    <form autocomplete="off" novalidate>
+      <div class="page" data-page="names">
+        <h1>The two of <i>you</i><svg class="ink" aria-hidden="true"><use href="#ink"/></svg></h1>
+        <label class="sample-option"><input type="checkbox">Use sample names</label>
+        <label>Their name<span class="entry"><input name="to" maxlength="32" autocapitalize="words" spellcheck="false" enterkeyhint="next" required><svg><use href="#edit"/></svg></span></label>
+        <label>Your name<span class="entry"><input name="from" maxlength="32" autocapitalize="words" spellcheck="false" enterkeyhint="go" required><svg><use href="#edit"/></svg></span></label>
+      </div>
+      <div class="page" data-page="messages" hidden>
+        <h1>What you <i>miss</i></h1>
+        <label class="sample-option"><input type="checkbox">Use sample messages</label>
+        <div id="timeline"></div>
+      </div>
+      <div class="page" data-page="photos" hidden>
+        <h1>Your <i>photos</i></h1>
+        <p id="photo-status" role="status"></p>
+        <p class="tip" id="photo-count"></p>
+        <div class="picks" role="group" aria-label="Photos in gift order" aria-describedby="photo-count order-tip"></div>
+        <div class="photo-actions">
+          <button type="button" id="pick"><svg><use href="#photos"/></svg>Add photo</button>
+          <input id="photo-file" type="file" hidden multiple accept="image/jpeg,image/png,image/webp">
+          <div class="photo-order">
+            <button type="button" id="move-left" aria-label="Move selected photo left"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+            <span id="order-tip">Drag to reorder</span>
+            <button type="button" id="move-right" aria-label="Move selected photo right"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+          </div>
+        </div>
+        <label class="sample-option"><input type="checkbox">Use sample captions and notes</label>
+        <button type="button" id="restore-photo" hidden>Remove photo</button>
+        <span id="order-status" class="sr" role="status"></span>
+        <div id="photo-fields"></div>
+      </div>
+      <div class="page" data-page="letter" hidden>
+        <h1>Your <i>letter</i></h1>
+        <label class="sample-option"><input type="checkbox">Use sample letter</label>
+        <label class="writing"><span class="sr">Your letter</span><textarea name="letter" required rows="9" maxlength="3000"></textarea></label>
+        <div class="details"><span id="count"></span><button type="button" data-go="names">Edit names</button></div>
+        <button type="button" class="extra" data-go="advanced"><svg><use href="#moon-mark"/></svg>Advanced personalisation<svg><use href="#right"/></svg></button>
+      </div>
+      <div class="page" data-page="advanced" hidden>
+        <p class="kicker">Advanced personalisation</p>
+        <h1><span class="wide">Until I see you <i>again…</i></span><span class="phone">Your <i>promises</i></span></h1>
+        <label class="sample-option"><input type="checkbox">Use sample promises and closing line</label>
+        <div id="vows"></div>
+        <label class="closing"><span>Closing line</span><textarea name="closing" rows="2" required maxlength="160"></textarea></label>
+        <label class="gift-lock">Gift PIN (optional)
+          <input id="gift-lock" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password" placeholder="4 digits" aria-describedby="pin-help">
+          <small id="pin-help">Share it separately. Your PIN won’t be saved in this browser.</small>
+        </label>
+      </div>
+      <p class="error" role="alert"></p>
+      <div class="controls">
+        <button type="button" id="previous" hidden><svg class="left"><use href="#right"/></svg>Back</button>
+        <button class="main" type="submit" id="next"><span>Next</span><svg><use href="#right"/></svg></button>
+      </div>
+      <div class="foot">
+        <span><svg><use href="#save"/></svg><span id="saved" role="status">Saved on this device</span></span>
+        <button type="button" id="reset"><svg><use href="#turn"/></svg>Start over</button>
+      </div>
+    </form>
+
+    <aside class="scene" aria-label="Live preview">
+      <p class="live wide"><svg><use href="#eye"/></svg><span>Live preview</span></p>
+      <button type="button" id="fold" class="live phone" aria-expanded="true" aria-controls="live-gift">
+        <svg><use href="#eye"/></svg><span>Live preview</span><svg class="chevron" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
+      </button>
+      <div class="preview-window">
+      <div id="live-gift">
+      <div class="moment" data-show="names">
+        <div class="welcome">
+          <p class="greeting">Hey, <span data-name="to"></span>…</p>
+          <h2>I miss <i>you.<svg viewBox="0 0 144 20" aria-hidden="true"><path pathLength="1" d="M3 17Q48 1 140 6M95 9q23-3 42-1"/></svg></i></h2>
+          <p class="intro-line"></p>
+        </div>
+        <div id="portrait-place"></div>
+        <p class="signed-by"><svg><use href="#love"/></svg> From <span data-name="from"></span></p>
+      </div>
+      <div class="moment" data-show="messages" hidden>
+        <h2>You know what <i>I miss?</i></h2>
+        <div id="print-place"></div>
+        <div id="messages"></div>
+      </div>
+      <div class="moment" data-show="photos" hidden>
+        <h2>The little <i>things…</i></h2>
+        <div id="stack"></div>
+        <button type="button" id="flip"><svg><use href="#repeat"/></svg><span>Read the back</span></button>
+      </div>
+      <div class="moment" data-show="letter" hidden>
+        <article id="paper">
+          <h2>Hey <span data-name="to"></span>,</h2>
+          <div id="letter"></div>
+          <p class="sign">I miss you. <span data-name="from"></span></p>
+          <div class="birds" aria-hidden="true"></div>
+        </article>
+      </div>
+      <div class="moment" data-show="advanced" hidden>
+        <div id="moon"><svg viewBox="0 0 60 60"><use href="#moon-mark"/></svg></div>
+        <h2>Until I see you <i>again…</i></h2>
+        <div id="promises"></div>
+        <div class="signed">
+          <p>To <span data-name="to"></span>,</p><p data-line="closing"></p>
+          <p>I miss you. <span data-name="from"></span></p>
+        </div>
+      </div>
+      </div>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="review" aria-label="Gift preview">
+    <div class="toolbar">
+      <button id="edit-again" autofocus><svg class="left"><use href="#right"/></svg>Back to editing</button>
+      <button id="continue" class="main">Continue to delivery<svg><use href="#right"/></svg></button>
+    </div>
+    <div class="preview-notices">
+      <button id="finish" hidden><span>Sample text</span> <strong></strong></button>
+      <button id="samples" hidden><span></span> <strong>Edit photos</strong></button>
+    </div>
+    <!-- The gift closes its chapter menu and postscript via form method="dialog". -->
+    <iframe title="Personalised Our evening gift" referrerpolicy="no-referrer"></iframe>
+  </dialog>
+  <dialog id="restart" aria-labelledby="ask">
+    <h2 id="ask">Start over?</h2>
+    <p>This will clear your words and photos from this draft on this device.</p>
+    <div class="actions"><button class="subtle" autofocus>Keep editing</button><button id="clear" class="main">Start over</button></div>
+  </dialog>
+  <noscript>Open this form in a browser with JavaScript enabled.</noscript>
+  <template id="gift-source"><!-- SCENE --></template>
+  <script src="sample.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>

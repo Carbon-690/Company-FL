@@ -33,7 +33,7 @@ test('native scrolling stops at complete chapters and reverses through the same 
     viewport: window.innerHeight,
   }));
   // Enter through the real discovery action, including any tall-hero reading stop.
-  await page.getByRole('link', { name: 'Scroll to discover Forever Link' }).click();
+  await page.locator('[data-hero-copy]').getByRole('link', { name: 'How it works', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(top, 0);
   await expect(page.locator('[data-story-scene][data-active="true"]')).toHaveAttribute('data-index', '0');
   await page.mouse.move(100, 150);
@@ -82,11 +82,11 @@ test('the final chapter exits without an extra snap acceleration', async ({ page
     top: element.getBoundingClientRect().top + window.scrollY,
     viewport: window.innerHeight,
   }));
-  await scrollToStoryChapter(page, 4);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(top + 4 * viewport, 0);
+  await scrollToStoryChapter(page, 3);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(top + 3 * viewport, 0);
   await page.mouse.move(100, 150);
   await page.mouse.wheel(0, Math.round(viewport * .95));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(Math.round(top + 4 * viewport) + Math.round(viewport * .95), 0);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(Math.round(top + 3 * viewport) + Math.round(viewport * .95), 0);
   const before = await page.evaluate(() => window.scrollY);
   await page.mouse.wheel(0, Math.round(viewport * .1));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(before + Math.round(viewport * .1), 0);
@@ -108,8 +108,10 @@ test('short-phone hero stays readable and static layouts have no snap enforcemen
   await expect(page.locator('html')).toHaveCSS('scroll-snap-type', 'none');
 });
 
-test('the footer immediately follows the final invitation', async ({ page }) => {
+test('the footer immediately follows the final invitation and its help section', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('main > :last-child')).toHaveAttribute('id', 'final-invitation');
+  const closingSection = page.locator('main > [data-invitation-boundary]:last-child');
+  await expect(closingSection.locator('#final-invitation')).toHaveCount(1);
+  await expect(closingSection.locator('#faq-help')).toHaveCount(1);
   await expect(page.locator('main + footer')).toHaveCount(1);
 });

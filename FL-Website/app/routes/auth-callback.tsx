@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { signInReturn } from '../auth/sign-in-return';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
-import styles from './account.module.css';
+import { AccountPaper } from '../components/AccountPaper';
 
 export const meta = () => [
   { title: 'Signing you in — Forever Link' },
@@ -44,12 +44,10 @@ export default function AuthCallbackPage() {
     return () => { active = false; };
   }, [finishGoogleSignIn, navigate]);
 
-  return <section className={styles.page}>
-    <div className={styles.card}>
-      <span className={styles.eyebrow}>YOUR SPACE</span>
-      <h1>{error ? <>Let’s try<br /><em>that again.</em></> : <>A moment,<br /><em>just for you.</em></>}</h1>
-      {error ? <p className={styles.status} role="alert">{error}</p> : <LoadingSkeleton variant="form" count={2} label="Finishing your sign-in…" />}
-      {error && <Link className={styles.retry} to="/account" replace>Return to sign in</Link>}
-    </div>
-  </section>;
+  return <AccountPaper title={error ? <>Let’s try<br /><em>that again.</em></> : <>A moment,<br /><em>just for you.</em></>}>
+    {error ? <>
+      <p role="alert">{error}</p>
+      <Link to="/account" replace>Return to sign in</Link>
+    </> : <LoadingSkeleton variant="form" count={2} label="Finishing your sign-in…" />}
+  </AccountPaper>;
 }

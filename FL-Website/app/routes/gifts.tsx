@@ -1,10 +1,8 @@
-import { useRef } from 'react';
 import { Link } from 'react-router';
 import { breadcrumbs, seoMeta } from '../lib/seo';
-import { useDesktopMotion } from '../components/desktop-motion';
-import { ArrowIcon } from '../components/icons';
+import { PostageStamp } from '../components/PostageStamp';
 import { Storefront } from '../components/Storefront';
-import { useInvitationReveal } from '../components/useInvitationReveal';
+import { InkArrow } from '../components/StorefrontArtwork';
 import styles from './gifts.module.css';
 
 export const meta = () => seoMeta({
@@ -13,17 +11,16 @@ export const meta = () => seoMeta({
   path: '/gifts',
   structuredData: [breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Digital Gifts', path: '/gifts' }])],
 });
-export default function Gifts() {
-  const invitationRef = useRef<HTMLElement>(null);
-  const desktopMotion = useDesktopMotion();
-  useInvitationReveal(invitationRef, desktopMotion);
 
-  return <>
-    <Storefront entrance />
-    <section ref={invitationRef} className={styles.customOrder} aria-labelledby="store-custom-order-heading">
-      <h2 id="store-custom-order-heading" data-invitation-reveal>Reached the end but <em>still searching?</em></h2>
-      <p data-invitation-reveal>Let our studio build exactly what you’re imagining. <strong>Starting at ₹199.</strong></p>
-      <Link className={styles.customOrderLink} to="/custom" data-invitation-reveal>Request custom order <ArrowIcon /></Link>
+export default function Gifts() {
+  return <Storefront entrance>
+    <section className={styles.customOrder} aria-labelledby="store-custom-order-heading">
+      <div className={styles.postcard}>
+        <PostageStamp portrait />
+        <h2 id="store-custom-order-heading">Something else <em>in mind?</em></h2>
+        <p>Tell us your idea and we’ll create a gift just for them. <strong>Starting at ₹199.</strong></p>
+        <Link to="/custom">Request custom order <InkArrow /></Link>
+      </div>
     </section>
-  </>;
+  </Storefront>;
 }

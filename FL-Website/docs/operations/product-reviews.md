@@ -4,6 +4,16 @@ Original purchasers of released paid gifts can review the eligible product once 
 
 Run the commands below from the website directory with the [isolated gift stack](../engineering/local-gift-development.md) for local application.
 
+## Profile pictures
+
+The [profile picture migration](../../supabase/migrations/20261217122758_profile_avatars.sql) is already live. The [December 17 release](../history/releases/WEBSITE-REDESIGN-20261217.json) records hosted version `20261217173305` for local version `20261217122758`. Treat those versions as the same migration when comparing histories. Do not replay the SQL against production.
+
+Each existing and new profile receives a stored picture number from 1 to 30. A verified owner can change their own picture in Account settings independently of their username and contact details. The picker uses the existing Supabase profile update path.
+
+The review comment is stored in `body`. The account, moderation, featured and product review queries return the author's current `avatar_id` each time they load. Changing pictures leaves the published text, rating, purchase status and votes intact. The existing API forwards the new field. Imported reviews and reviews whose author account was removed use a stable picture derived from the review ID. Never match a legacy byline to a current account.
+
+The [rollback test](../../supabase/tests/product_reviews.sql) covers picture permissions, valid IDs, existing reviews and public visibility. Keep the [picture numbers](../../app/lib/avatars.ts) aligned with the [approved sheets](../design/artwork-provenance.md).
+
 ## Legacy review source
 
 [The legacy review snapshot](../../data/legacy-reviews.json) preserves all 20 entries from `OLD-FL/FL-Website-Codebase/data-reviews.js`, including original IDs, product associations, reviewer names, ratings, exact text, dates and flags. Its source-file SHA-256 is recorded in the snapshot. The owner's confirmation is recorded as an operator attestation, separately from each old `isVerified` flag. Badges for these records reflect that owner-confirmed legacy purchase provenance.

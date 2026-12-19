@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-18",
+  "step": 9,
+  "status": "published",
+  "gift": "Our evening",
+  "product": {
+    "id": "gift_our_evening",
+    "slug": "our-evening",
+    "kind": "paid",
+    "price_minor": 6900,
+    "currency": "INR",
+    "hosting_months": 6,
+    "template_version": 2,
+    "required_photos": 3,
+    "position": 8,
+    "categories": [
+      "love",
+      "anniversary"
+    ],
+    "catalog_label": "New",
+    "cover": {
+      "id": "1873a7b7-d84d-4258-94f5-9256332e2768",
+      "alt": "A couple sharing a hug in the evening light",
+      "url": "/assets/store/our-evening.webp"
+    },
+    "preset": "app/data/our-evening.json",
+    "published_at": "2026-12-18 09:29:56.21828+00",
+    "urls": [
+      "https://foreverlink.online/gifts/our-evening",
+      "https://foreverlink.online/personalise/our-evening"
+    ]
+  },
+  "website": {
+    "pages_project": "foreverlink",
+    "environment": "production",
+    "branch": "main",
+    "deployment_id": "e2788061-d746-4e46-9e14-685d598631f5",
+    "deployment_url": "https://e2788061.forever-dot-link.pages.dev",
+    "deployed_at": "2026-12-18T09:30:25.879292Z",
+    "production_domain": "foreverlink.online",
+    "package": "web.zip",
+    "files": 421,
+    "release_identity": "247e92c0b8ff9c7a7e813c9a08c9076b573917a54bc2be0810c87a9effcdd8ea",
+    "zip_sha256": "6ae07787ffa348d9dd20d091d817e72da01bbd3c9f41b0913a72a050a93a1034",
+    "source": {
+      "base_commit": "81481efc6741381a1b6bfad445cf88de41bca209",
+      "working_tree_included": true,
+      "committed_for_release": false,
+      "pushed": false
+    }
+  },
+  "backend": {
+    "project": "wbmymigalgpaictdhxhq",
+    "api_version": 54,
+    "previous_step": "OUR-EVENING-20261218.json",
+    "change": "Created the new product as a draft, bound its website-hosted cover to the ticket and published it. No schema, API, payment or delivery settings changed.",
+    "recipient_deployment": "1ceba8d8-7795-45d8-a913-75c2227a01d8",
+    "recipient_url": "https://our-evening.foreverlink.online/v2/",
+    "recipient_digest": "36d4d10d759d474d18015d4ef3a4dc47551cd40391a304a5a975dc13e96919de"
+  },
+  "verification": {
+    "existing_products_and_drafts_unchanged": true,
+    "public_product_count": 7,
+    "seo_and_http_tests_passed": 21,
+    "live_comparisons": 19,
+    "hosted_qr_background_verified": true,
+    "recipient_dns_and_index_verified": true,
+    "browser": "Live Chromium at 390 and 1366 pixels. Store search, demo, product, three-photo requirement, price, editor, keyboard entry after initialization, sample fill, three disposable images via visible controls, personalised preview and delivery step before payment. Read-only backend requests. No test orders, payments or messages.",
+    "observations": "Cloudflare inserts its analytics beacon in browser HTML. The editor and demo policies block that script. Removing only the injected beacon for comparison matched the website package.",
+    "deferred_by_owner": "Manual acceptance after publication. Full production order and recipient journey, real inbox and physical phone QR scan remain unverified."
+  },
+  "recovery": {
+    "previous_deployment_id": "ade0d49a-758b-4dd8-9f28-cd028129e694",
+    "archive": ".cache/releases/our-evening-launch-20261218-e2788061/",
+    "instructions": "For launch issues, unpublish only gift_our_evening, verify the public catalogue, and restore the previous website deployment if still appropriate. Check for later releases before reverting. Preserve all orders, the Step 7 API, recipient host and delivery assets. Keep the cover available to existing orders."
+  }
+}

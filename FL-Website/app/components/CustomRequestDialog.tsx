@@ -2,7 +2,7 @@ import { LoadingIndicator, LoadingSkeleton } from './LoadingSkeleton';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
-import { CloseIcon, GiftIcon } from './icons';
+import { CloseIcon } from './icons';
 import { SignInForm } from './SignInForm';
 import { ProcessIllustration, TicketArtwork } from './CustomRequestArtwork';
 import { getWhatsAppSupportUrl } from '../config/support';
@@ -13,8 +13,8 @@ type View = 'process' | 'fading' | 'ticket' | 'confirmation' | 'error';
 const process = [
   { kind: 'conversation', title: 'Share your idea.', detail: 'Tell us what you have in mind on WhatsApp.' },
   { kind: 'plan', title: 'Agree the details.', detail: 'We confirm the scope, price, timing, and revisions together.' },
-  { kind: 'create', title: 'Create and review.', detail: 'We make your gift, and you review and approve it.' },
-  { kind: 'gift', title: 'Receive and share.', detail: 'Your finished gift is delivered, ready to share.' },
+  { kind: 'create', title: 'Create and review.', detail: 'Pay on Forever Link, then review the design on WhatsApp.' },
+  { kind: 'gift', title: 'Receive and share.', detail: 'After approval and release, find your gift in your dashboard.' },
 ] as const;
 function preparedMessage(session: CustomRequestSession) {
   return `Hi Forever Link! I’d like to discuss a custom gift.\nRequest: ${session.reference}${session.username ? `\nUsername: @${session.username}` : ''}`;
@@ -74,7 +74,7 @@ export function CustomRequestDialog({ onClose, trigger }: { onClose: () => void;
   const account = loading || !user;
   const currentView = owner === userId ? view : 'process';
   const ticketView = currentView === 'ticket' || currentView === 'error';
-  const labels = account ? ['Account', 'Process', 'Ticket', 'Handoff'] : ['Process', 'Ticket', 'Handoff'];
+  const labels = account ? ['Sign in', 'Terms', 'Ticket', 'WhatsApp'] : ['Terms', 'Ticket', 'WhatsApp'];
   const currentIndex = account ? 0 : currentView === 'confirmation' ? 2 : ticketView ? 1 : 0;
   const whatsAppUrl = session?.reference ? getWhatsAppSupportUrl(import.meta.env.VITE_WHATSAPP_BUSINESS_NUMBER, preparedMessage(session)) : null;
   function cancelTransition() {
@@ -137,8 +137,13 @@ export function CustomRequestDialog({ onClose, trigger }: { onClose: () => void;
     const attempt = run.current;
     const started = performance.now();
     const valid = () => run.current === attempt && !dismissed.current && activeUser.current === userId;
-    setView('fading'); setRevealed(false); setSlowSave(false); setError(''); setNotice('');
-    schedule(() => { if (valid()) setView('ticket'); }, 500);
+    setRevealed(false); setSlowSave(false); setError(''); setNotice('');
+    if (currentView === 'error') {
+      setView('ticket');
+    } else {
+      setView('fading');
+      schedule(() => { if (valid()) setView('ticket'); }, 500);
+    }
     schedule(() => { if (valid()) setSlowSave(true); }, 3000);
     try {
       const saved = await saveCustomRequest(userId);
@@ -172,7 +177,7 @@ export function CustomRequestDialog({ onClose, trigger }: { onClose: () => void;
   }
   useEffect(() => { if (copyFallback) { referenceInput.current?.focus(); referenceInput.current?.select(); } }, [copyFallback]);
   function closeTerms() { setTermsOpen(false); }
-  return <dialog ref={dialog} className={styles.dialog} aria-label="Start a custom order" aria-describedby={`${id}-description`}
+  return <dialog ref={dialog} className={styles.dialog} aria-label="Start a custom order"
     onCancel={event => { event.preventDefault(); requestClose(); }}
     onClick={event => {
       if (event.target !== event.currentTarget) return;
@@ -187,27 +192,41 @@ export function CustomRequestDialog({ onClose, trigger }: { onClose: () => void;
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }}>
     <header className={styles.header}>
-      <div className={styles.top}><div><span className={styles.eyebrowLabel}><span aria-hidden="true" />CUSTOM REQUEST</span><p id={`${id}-description`} className={styles.headerNote}>Your request is saved to your account after you accept the terms and create a ticket.</p></div><button ref={close} className={styles.close} type="button" aria-label="Close custom order request" onClick={requestClose}><CloseIcon /></button></div>
+      <div className={styles.top}><span className={styles.eyebrowLabel}>Custom gift request</span><button ref={close} className={styles.close} type="button" aria-label="Close custom order request" onClick={requestClose}><CloseIcon /></button></div>
       <ol className={styles.progress} aria-label="Request progress">{labels.map((label, index) => <li key={label} aria-current={index === currentIndex ? 'step' : undefined} data-complete={index < currentIndex}><span className={styles.stepNumber} aria-hidden="true">{index < currentIndex ? '✓' : index + 1}</span><span>{label}</span></li>)}</ol>
     </header>
     <div ref={viewport} className={styles.viewport}>
       {account ? <section className={styles.account}>
-        <span className={styles.badge} aria-hidden="true"><GiftIcon /></span><p className={styles.eyebrow}>MADE JUST FOR YOU</p>
-        <h2 ref={heading} tabIndex={-1}>A little closer<br /><em>to your idea.</em></h2>
-        <p className={styles.description}>Custom orders begin with an account, so your request and its progress have a home.</p>
+        <h2 ref={heading} tabIndex={-1}>Sign in to <em>get started</em></h2>
+        <p className={styles.description}>We’ll save your free request to your account so you can return to it and follow your gift’s progress.</p>
         <div className={styles.signIn}>{loading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : <SignInForm />}</div>
-        <p className={styles.footnote}>Sign in to keep your request, agreed scope, payments, and progress together.</p><p className={styles.footnote}>No payment is collected at this step.</p>
       </section> : currentView === 'process' || currentView === 'fading' ? <section className={styles.processView} data-exiting={currentView === 'fading'} inert={currentView === 'fading'}>
-        <p className={styles.eyebrow}>HOW IT WORKS</p><h2 ref={heading} tabIndex={-1}>Your idea, <em>brought to life.</em></h2>
+        <h2 ref={heading} tabIndex={-1}>Your idea, <em>brought to life.</em></h2>
         <ol className={styles.process} aria-label="How your custom gift is made">{process.map(item => <li key={item.kind}><span className={styles.processArt}><ProcessIllustration kind={item.kind} /></span><div><h3>{item.title}</h3><p>{item.detail}</p></div></li>)}</ol>
-        <div className={styles.acceptance}><input id={`${id}-terms`} type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} /><span><label htmlFor={`${id}-terms`}>I agree to the </label><button ref={termsButton} type="button" onClick={() => setTermsOpen(true)}>Terms and Conditions</button>.</span></div>
-        <button className={styles.primary} type="button" disabled={!accepted || currentView === 'fading'} onClick={() => void createTicket()}><WhatsAppIcon />Continue on WhatsApp</button><p className={styles.footnote}>No payment is collected at this step.</p>
-      </section> : ticketView ? <section className={styles.ticketView} aria-busy={currentView === 'ticket'}>
-        <TicketArtwork username={session?.username || profile?.username || ''} reference={session?.reference || null} revealed={revealed} saving={currentView === 'ticket' && !revealed} />
-        <div className={styles.ticketStatus} role="status"><h2 ref={heading} tabIndex={-1}>{currentView === 'error' ? 'Ticket creation paused' : revealed ? whatsAppUrl ? <LoadingIndicator>Opening WhatsApp…</LoadingIndicator> : 'Your ticket is saved.' : <LoadingIndicator>Creating your request ticket…</LoadingIndicator>}</h2><p>{currentView === 'error' ? 'WhatsApp handoff was not started.' : revealed ? `Reference ${session?.reference} saved to your account` : slowSave ? 'Still saving your reference, just a moment…' : 'Saving your custom request to your account'}</p></div>
-        {currentView === 'error' && <div className={styles.errorCard} role="alert"><strong>Couldn’t save your request ticket</strong><p>{error}</p><p>Please try again before opening WhatsApp so your reference is saved.</p><button className={styles.primary} type="button" onClick={() => void createTicket()}>Try Again</button></div>}
+        <div className={styles.acceptance}><input id={`${id}-terms`} type="checkbox" aria-label="I agree to the Terms and Conditions" checked={accepted} onChange={event => setAccepted(event.target.checked)} /><span><label htmlFor={`${id}-terms`}>I agree to the </label><button ref={termsButton} type="button" onClick={() => setTermsOpen(true)}>Terms and Conditions</button>.</span></div>
+        <button className={styles.primary} type="button" disabled={!accepted || currentView === 'fading'} onClick={() => void createTicket()}><WhatsAppIcon />Continue on WhatsApp</button><p className={styles.footnote}>We’ll save your ticket for free and open WhatsApp. You choose when to send the message.</p>
+      </section> : currentView === 'error' ? <section className={styles.retry}>
+        <svg className={styles.pausedTicket} viewBox="0 0 96 68" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" aria-hidden="true">
+          <path fill="#f9ebcd" d="M9 14 83 8l3 15a9 9 0 0 0 1 18l1 15-74 6-2-15a9 9 0 0 0-1-18Z" />
+          <path d="m62 11 4 46" strokeDasharray="3 5" />
+          <path d="m35 30 1 15m9-16 1 15" strokeWidth="4" />
+          <path d="m22 9-5-7m-2 10-9-4" />
+        </svg>
+        <h2 ref={heading} tabIndex={-1}>Ticket creation <em>paused</em></h2>
+        <p role="alert" className={styles.description}>{error}</p>
+        <button className={styles.primary} type="button" onClick={() => void createTicket()}>Try Again</button>
+        <p className={styles.footnote}>WhatsApp will open once your ticket is saved.</p>
+      </section> : currentView === 'ticket' ? <section className={styles.ticketView} aria-busy={!revealed}>
+        <TicketArtwork username={session?.username || profile?.username || ''} reference={session?.reference || null} revealed={revealed} saving={!revealed} />
+        <div className={styles.ticketStatus} role="status">
+          <h2 ref={heading} tabIndex={-1}>{revealed
+            ? whatsAppUrl ? <LoadingIndicator>Opening WhatsApp…</LoadingIndicator> : 'Your ticket is saved.'
+            : <LoadingIndicator>Creating your request ticket…</LoadingIndicator>}
+          </h2>
+          <p>{revealed ? `Reference ${session?.reference} saved to your account` : slowSave ? 'Still saving your reference, just a moment…' : 'Saving your custom request to your account'}</p>
+        </div>
       </section> : <section className={styles.confirmation}>
-        <span className={styles.badge} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 13 4 4L19 7" /></svg></span><p className={styles.eyebrow}>TICKET SAVED</p><h2 ref={heading} tabIndex={-1}>Ready to <em>chat with us.</em></h2><p className={styles.description}>Your custom gift request is saved. Continue in WhatsApp to share your idea—your reference is pre-filled.</p>
+        <span className={styles.badge} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 13 4 4L19 7" /></svg></span><p className={styles.eyebrow}>TICKET SAVED</p><h2 ref={heading} tabIndex={-1}>Ready to <em>chat with us.</em></h2><p className={styles.description}>Your request is saved. We’ve added your reference to the WhatsApp message. Add your idea and send it when you’re ready.</p>
         <div className={styles.savedReference}><div><span>Saved Reference</span><strong>{session?.reference}</strong></div><button className={styles.copy} type="button" aria-label="Copy ticket reference" onClick={() => void copyReference()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>{copied ? 'Copied' : 'Copy'}</button></div>
         {whatsAppUrl ? <a className={styles.primary} href={whatsAppUrl} referrerPolicy="no-referrer"><WhatsAppIcon />Open WhatsApp</a> : <p className={styles.contactNotice}>The WhatsApp contact is being configured. Your ticket is saved in your account.</p>}
         <p className={styles.footnote}>Returning or retrying reuses <span className={styles.inlineReference}>{session?.reference}</span>.</p>

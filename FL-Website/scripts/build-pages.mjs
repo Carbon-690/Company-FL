@@ -2,14 +2,17 @@ import { copyFile, mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promise
 import { spawn } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadEnv } from 'vite';
+import { loadEnv, runnerImport } from 'vite';
+import { demoHeaders, editorHeaders } from './store-demos.mjs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { coverMaxEdge, coverThumbnailEdge } from '../supabase/functions/_shared/webp.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const origin = 'https://foreverlink.online';
 const publicPages = ['/', '/gifts', '/custom', '/about', '/help', '/privacy-policy.html', '/terms-and-conditions.html', '/refund-policy.html'];
 const policies = publicPages.filter(path => path.endsWith('.html'));
-const privatePages = ['/account', '/admin', '/auth/callback'];
+const privatePages = ['/view-gift', '/account', '/admin', '/auth/callback'];
 const textFields = ['tagline', 'head_description', 'sub_description', 'personalization_description', 'image_url', 'image_alt', 'demo_url', 'search_keywords'];
 const labels = new Set(['Trending', 'Most popular', 'New', 'Featured', 'Free']);
 
@@ -90,6 +93,28 @@ async function flattenPrerenderedDocuments(snapshot) {
   }
 }
 
+// Direct visits to unknown URLs never reach React Router on Pages. Render the
+// same recovery links with inline styles so the 404 works even without JS.
+export async function renderNotFound() {
+  const { module: { PageError } } = await runnerImport(join(root, 'app/components/PageError.tsx'), { configFile: false });
+  const styles = await Promise.all(['tokens', 'global', 'hero-foundation', 'page-error'].map(name =>
+    readFile(join(root, 'app/styles', `${name}.css`), 'utf8')));
+  const screen = renderToStaticMarkup(createElement(PageError, { kind: 'page' }));
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Page not found | Forever Link</title>
+  <meta name="description" content="This Forever Link page is unavailable. Discover personalized digital gifts in our gift store.">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <style>${styles.join('\n')}</style>
+</head>
+<body><main id="main-content">${screen}</main></body>
+</html>\n`;
+}
+
 export async function writeSeoResources(snapshot) {
   const client = join(root, 'build/client');
   const escapeXml = value => value.replace(/[<>&"']/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[character]);
@@ -116,8 +141,10 @@ export async function writeSeoResources(snapshot) {
   ];
   await writeFile(join(client, '_redirects'), `${redirects.join('\n')}\n`);
   const privateHeaders = [...privatePages, ...privatePages.map(path => `${path}/`), '/personalise/*', '/__spa-fallback', '/__spa-fallback.html', '/404', '/404.html', '/loading-preview', '/loading-preview.html', '/storefront-playground', '/playgrounds/*', '/*.data'].map(path => `${path}\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store`);
+  privateHeaders.push(['/gift-editors/*', ...Object.entries(editorHeaders).map(([name, value]) => `  ${name}: ${value}`)].join('\n'));
+  privateHeaders.push(['/gift-previews/*', ...Object.entries(demoHeaders).map(([name, value]) => `  ${name}: ${value}`)].join('\n'));
   await writeFile(join(client, '_headers'), `${privateHeaders.join('\n\n')}\n\n/catalog-cover-ids.json\n  X-Robots-Tag: noindex\n  Cache-Control: no-store\n`);
-  await writeFile(join(client, '404.html'), '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Page Not Found | Forever Link</title><meta name="description" content="This Forever Link page is unavailable. Discover personalized digital gifts in our gift store."><link rel="icon" type="image/x-icon" href="/favicon.ico"><style>body{margin:0;background:#fff8f0;color:#392d31;font:18px/1.6 system-ui,sans-serif}main{max-width:42rem;padding:18vh 7vw;margin:auto}h1{font-family:Georgia,serif;font-weight:400;font-size:clamp(2.5rem,7vw,4.5rem);line-height:1.1}a{color:#943b51;margin-right:1.5rem}</style></head><body><main><p>FOREVER LINK</p><h1>Page not found.</h1><p>This page may have moved, or the gift may no longer be available.</p><nav aria-label="Find your way"><a href="/gifts">Explore digital gifts</a><a href="/">Return home</a></nav></main></body></html>\n');
+  await writeFile(join(client, '404.html'), await renderNotFound());
   // The root fallback must never expose public home metadata on private paths.
   const fallback = await readFile(join(client, '__spa-fallback.html'), 'utf8');
   if (!/noindex/.test(fallback)) throw new Error('The private application fallback must contain noindex metadata.');

@@ -7,7 +7,7 @@ async function expectAtTop(page: Page, url: string | RegExp) {
 
 async function expectFirstChapter(page: Page) {
   await expect(page).toHaveURL(/\/#discover$/);
-  await expect(page.getByRole('region', { name: 'The Red Thread Journey' })).toBeInViewport();
+  await expect(page.getByRole('region', { name: 'How it works' })).toBeInViewport();
   await expect(page.locator('[data-story-scene][data-active="true"]')).toHaveAttribute('data-index', '0');
   await expect.poll(() => page.locator('[data-story-start]').evaluate(element => Math.abs(element.getBoundingClientRect().top))).toBeLessThan(4);
 }
@@ -35,7 +35,7 @@ test('page links open their destination at the top', async ({ page, isMobile }) 
   await footer.getByRole('link', { name: 'Help & Support', exact: true }).click();
   await expectAtTop(page, /\/help$/);
 
-  await footer.getByRole('link', { name: 'ForeverLink.', exact: true }).click();
+  await footer.getByRole('link', { name: 'Forever Link.', exact: true }).click();
   await expectAtTop(page, /\/$/);
 
   if (isMobile) {

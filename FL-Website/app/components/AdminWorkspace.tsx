@@ -9,47 +9,143 @@ import { AdminProductCreator } from './AdminProductCreator';
 import { AdminCoupons } from './AdminCoupons';
 import { AdminMembers, AdminReviews } from './AdminCommunity';
 import { AdminOperations } from './AdminOperations';
+import { WhatsAppQueue, useWhatsAppQueue } from './WhatsAppQueue';
 import { AdminWhatsAppTask } from './AdminWhatsAppTask';
 import { orderIdPattern } from '../auth/sign-in-return';
 import { CustomEditor, SupportEditor } from './AdminRecordEditors';
 import { ArrowIcon, SearchIcon } from './icons';
+import { TopicIcon } from './HelpArtwork';
+import { InkArrow, OccasionIcon } from './StorefrontArtwork';
+import { Workspace } from './Workspace';
 import styles from './AdminWorkspace.module.css';
 
 const sections = [
-  { id: 'overview', label: 'Overview', description: 'Orders, requests, and the work that needs your attention.', icon: 'home' },
-  { id: 'catalogue', label: 'Gift Catalogue', description: 'Thoughtful gifts, clearly presented. Manage what customers discover.', icon: 'gift' },
-  { id: 'coupons', label: 'Coupons', description: 'Manage discounts and review coupon redemption activity.', icon: 'coupon' },
-  { id: 'orders', label: 'Store Orders', description: 'Payment, gift release, delivery, and hosting — clearly kept apart.', icon: 'orders' },
-  { id: 'custom-orders', label: 'Custom Orders', description: 'From a first idea to an approved gift. Keep every request moving.', icon: 'custom' },
-  { id: 'reviews', label: 'Reviews', description: 'Customer stories and the reviews featured on your homepage.', icon: 'reviews' },
-  { id: 'support', label: 'Customers & Support', description: 'Customer enquiries, order questions, and the help they need.', icon: 'support' },
-  { id: 'operations', label: 'Operations', description: 'Background jobs, delivery records, and admission settings.', icon: 'operations' },
-  { id: 'access', label: 'Admin Access', description: 'The verified accounts trusted to manage Forever Link.', icon: 'access' },
+  { id: 'overview', label: 'Overview', description: 'Recent orders and requests across Forever Link.' },
+  { id: 'catalogue', label: 'Gift Catalogue', description: 'Edit gifts, prices and what appears in the store.' },
+  { id: 'coupons', label: 'Coupons', description: 'Create discounts and check redemptions.' },
+  { id: 'orders', label: 'Store Orders', description: 'Check payment, release, delivery and hosting separately.' },
+  { id: 'whatsapp', label: 'WhatsApp Delivery', description: '' },
+  { id: 'custom-orders', label: 'Custom Orders', description: 'Review briefs, prepare quotes and track approvals.' },
+  { id: 'reviews', label: 'Reviews', description: '' },
+  { id: 'support', label: 'Customers & Support', description: 'Review customer messages and update each request.' },
+  { id: 'operations', label: 'Operations', description: '' },
+  { id: 'access', label: 'Admin Access', description: '' },
 ] as const;
-type Selection = { kind: 'product' | 'order' | 'ticket' | 'support'; id: string } | { kind: 'new-product' } | null;
 
-function AdminIcon({ name }: { name: string }) {
-  if (name === 'coupon') return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 13 12 21 3 12V4h8l9 9Z" /><circle cx="7.5" cy="8.5" r="1" /></svg>;
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {name === 'home' ? <><path d="m3 10 9-7 9 7v11h-6v-8H9v8H3V10Z" /></> : name === 'gift' ? <><rect x="3" y="9" width="18" height="12" rx="1" /><path d="M2 9h20V5H2v4Zm10-4v16M12 5C6 5 5 1 8 1c2 0 4 4 4 4Zm0 0c6 0 7-4 4-4-2 0-4 4-4 4Z" /></> : name === 'orders' ? <><path d="M2 4h3l3 12h11l3-9H6" /><circle cx="9" cy="21" r="1" /><circle cx="18" cy="21" r="1" /></> : name === 'custom' ? <><path d="M14 21H4V3h15v9M7 7h8M7 11h6M7 15h4m3 3 6-6 2 2-6 6-3 1 1-3Z" /></> : name === 'reviews' ? <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z" /> : name === 'support' ? <><path d="M4 13v-2a8 8 0 0 1 16 0v2M19 19v2h-6" /><rect x="2" y="12" width="4" height="7" rx="1" /><rect x="18" y="12" width="4" height="7" rx="1" /></> : name === 'access' ? <><circle cx="8" cy="7" r="3" /><circle cx="18" cy="7" r="3" /><path d="M2 21v-3a6 6 0 0 1 12 0v3m2-8a6 6 0 0 1 6 5v3" /></> : name === 'refresh' ? <><path d="M20 7a9 9 0 0 0-15-2L2 8m0-6v6h6m-4 9a9 9 0 0 0 15 2l3-3m0 6v-6h-6" /></> : <><path d="m12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5" /></>}
-  </svg>;
-}
+type Selection = { kind: 'product' | 'order' | 'ticket' | 'support'; id: string } | { kind: 'new-product' } | null;
 
 function Status({ value }: { value: string }) {
   return <span className={`${styles.badge} ${styles[adminStatusTone(value)]}`}>{statusLabel(value)}</span>;
 }
 
+function AdminOrder({ order }: { order: OrderSummary }) {
+  const stages = [
+    { label: 'Payment', at: order.paid_at || order.coupon_confirmed_at,
+      yes: order.paid_at ? 'Captured' : 'Covered by coupon', no: order.kind === 'free' ? 'Free gift' : 'Not captured' },
+    { label: 'Gift ready', at: order.ready_at, yes: 'Ready', no: 'Not ready' },
+    { label: 'Release', at: order.released_at, yes: 'Released', no: 'Not released' },
+    { label: 'Delivery', at: order.delivered_at, yes: 'Confirmed', no: 'Not confirmed' },
+  ];
+
+  return <article className={styles.orderDetail} aria-label={order.reference}>
+    <header className={styles.recordHeader}>
+      <div>
+        <span className={styles.reference}>Order #{order.reference} · {adminDate(order.created_at)}</span>
+        <h2>{order.product_title}</h2>
+        <Status value={giftDeliveryProgress(order) || order.fulfilment_status || order.status} />
+      </div>
+      <strong>{order.kind === 'free' ? 'Free gift' : formatMoney(order.amount_minor, order.currency)}</strong>
+    </header>
+    <dl className={styles.lifecycle}>
+      {stages.map(stage => <div key={stage.label} data-confirmed={!!stage.at}>
+        <dt>{stage.label}</dt>
+        <dd>{stage.at ? stage.yes : stage.no}</dd>
+        {stage.at && <dd><time dateTime={stage.at}>{adminDateTime(stage.at)}</time></dd>}
+      </div>)}
+    </dl>
+    <div className={styles.orderFacts}>
+      <section aria-label="Gift delivery">
+        <h3><OccasionIcon name="sorry" />Gift delivery</h3>
+        <GiftDeliveryStatus order={order} contacts={order.delivery} />
+      </section>
+      <section>
+        <h3><TopicIcon topic="technical" />Hosting &amp; retention</h3>
+        <p>Hosting is {order.hosting_active ? 'active' : order.released_at ? 'ended' : 'not started'}.</p>
+        {order.expires_at && <p>Hosting deadline: {adminDateTime(order.expires_at)}</p>}
+        {order.content_deleted_at && <p>Gift content has been removed. The order reference remains available for support.</p>}
+      </section>
+    </div>
+  </article>;
+}
+
 function OrderList({ orders, onSelect, compact = false }: { orders: OrderSummary[]; onSelect: (id: string) => void; compact?: boolean }) {
   return <div className={compact ? styles.compactOrders : styles.orderList}>
-    <div className={styles.orderHead} aria-hidden="true"><span>Order / Gift</span><span>Status</span><span>Amount</span><span>Created</span><span /></div>
+    <div className={styles.orderHead} aria-hidden="true"><span>Gift and reference</span><span>Status</span><span>Amount</span><span>Created</span><span /></div>
     {orders.map(order => <article key={order.id} className={styles.orderRow}>
-      <div className={styles.recordTitle}><span className={styles.reference}>{order.reference}</span><h3>{order.product_title}</h3></div>
+      <div className={styles.recordTitle}><h3>{order.product_title}</h3><span className={styles.reference}>{order.reference}</span></div>
       <div><Status value={order.fulfilment_status || order.status} /></div>
       <span className={styles.amount}>{order.kind === 'free' ? 'Free' : formatMoney(order.amount_minor, order.currency)}</span>
       <time className={styles.date} dateTime={order.created_at}>{adminDate(order.created_at)}</time>
-      <button className={styles.rowAction} type="button" aria-label={`View order ${order.reference}`} onClick={() => onSelect(order.id)}><ArrowIcon /></button>
+      <button className={styles.rowAction} type="button" aria-label={`View order ${order.reference}`} onClick={() => onSelect(order.id)}><InkArrow /></button>
     </article>)}
   </div>;
+}
+
+function Overview({ data, onNavigate, openOrder, openTicket }: {
+  data: AdminOverview;
+  onNavigate: () => void;
+  openOrder: (id: string) => void;
+  openTicket: (id: string) => void;
+}) {
+  const failed = data.jobs.filter(job => job.status === 'failed').length;
+  const open = data.support_requests.filter(request => /^(open|in_progress)$/i.test(request.status)).length;
+  const totals = [
+    { id: 'catalogue', label: 'Catalogue products', count: data.products.length },
+    { id: 'orders', label: 'Store orders', count: data.orders.length },
+    { id: 'custom-orders', label: 'Custom requests', count: data.tickets.length },
+    { id: 'support', label: 'Support requests', count: data.support_requests.length },
+  ];
+  const latestOrders = data.orders.slice().sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 5);
+
+  return <>
+    {(failed > 0 || open > 0) && <section className={styles.attention} aria-labelledby="attention-heading">
+      <h2 id="attention-heading">Needs attention</h2>
+      <div>
+        {failed > 0 && <Link to="/admin#operations" onClick={onNavigate}>{failed} failed {failed === 1 ? 'job' : 'jobs'} <InkArrow /></Link>}
+        {open > 0 && <Link to="/admin#support" onClick={onNavigate}>{open} open support {open === 1 ? 'request' : 'requests'} <InkArrow /></Link>}
+      </div>
+    </section>}
+    <nav className={styles.summaryBand} aria-label="Record totals">
+      {totals.map(({ id, label, count }) => <Link key={id} to={`/admin#${id}`} onClick={onNavigate}>
+        <span>{label}</span>
+        <strong>{count.toLocaleString('en-IN')}</strong>
+        <InkArrow />
+      </Link>)}
+    </nav>
+    <div className={styles.overviewColumns}>
+      <section aria-labelledby="recent-heading">
+        <div className={styles.sectionTitle}>
+          <h2 id="recent-heading">Recent store orders</h2>
+          <Link to="/admin#orders" onClick={onNavigate}>View all <InkArrow /></Link>
+        </div>
+        {latestOrders.length ? <OrderList compact orders={latestOrders} onSelect={openOrder} /> : <p className={styles.muted}>No orders recorded yet.</p>}
+      </section>
+      <section aria-labelledby="custom-heading">
+        <div className={styles.sectionTitle}>
+          <h2 id="custom-heading">Custom requests</h2>
+          <Link to="/admin#custom-orders" onClick={onNavigate}>View all <InkArrow /></Link>
+        </div>
+        {data.tickets.length ? data.tickets.slice(0, 3).map(ticket => <button type="button" className={styles.queueItem} key={ticket.id} onClick={() => openTicket(ticket.id)} aria-label={`View request ${ticket.reference}`}>
+          <span>
+            <span className={styles.reference}>{ticket.reference}</span>
+            <strong>{ticket.brief || 'Custom gift request'}</strong>
+            <small>{ticket.approval_recorded_at ? 'Approval recorded' : ticket.design_started_at ? 'Design in progress' : ticket.quote_accepted_at ? 'Quote accepted' : ticket.scope ? 'Quote awaiting acceptance' : 'Quote to prepare'}</small>
+          </span>
+          <InkArrow />
+        </button>) : <p className={styles.muted}>No custom requests recorded.</p>}
+      </section>
+    </div>
+  </>;
 }
 
 export function AdminWorkspace() {
@@ -65,9 +161,7 @@ export function AdminWorkspace() {
   const [selection, setSelection] = useState<Selection>(null);
   const [catalogueNotice, setCatalogueNotice] = useState('');
   const [orderTab, setOrderTab] = useState<'orders' | 'payments'>('orders');
-  const heading = useRef<HTMLHeadingElement>(null);
-  const mobileNav = useRef<HTMLElement>(null);
-  const previousSection = useRef(section.id);
+  const records = useRef<HTMLDivElement>(null);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -78,11 +172,26 @@ export function AdminWorkspace() {
   }, [revision]);
   useEffect(() => {
     setQuery('');
-    if (section.id !== previousSection.current) { window.scrollTo({ top: 0, behavior: 'instant' }); heading.current?.focus({ preventScroll: true }); previousSection.current = section.id; }
-    mobileNav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [section.id]);
 
-  const updateProduct = (product: BackendProduct) => setData(previous => previous ? { ...previous, products: previous.products.map(item => item.id === product.id ? product : item) } : previous);
+  // Opening a record from a long list should start at its details, including on a phone.
+  useEffect(() => {
+    const list = records.current;
+    if (!list || !selection) return;
+    list.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [selection]);
+
+  const showList = () => {
+    setSelection(null);
+    setOrderTab('orders');
+  };
+  // Cover operations return public fields only. Retain the Admin sort position.
+  const updateProduct = (product: BackendProduct) => setData(previous => previous ? {
+    ...previous,
+    products: previous.products.map(item => item.id === product.id
+      ? { ...product, position: product.position ?? item.position } : item),
+  } : previous);
   const createProduct = (product: BackendProduct) => {
     setData(previous => previous ? { ...previous, products: [product, ...previous.products] } : previous);
     setQuery(''); setSelection({ kind: 'product', id: product.id });
@@ -100,38 +209,42 @@ export function AdminWorkspace() {
   const activeOrder = selection?.kind === 'order' ? data?.orders.find(item => item.id === selection.id) : undefined;
   const activeTicket = selection?.kind === 'ticket' ? data?.tickets.find(item => item.id === selection.id) : undefined;
   const activeSupport = selection?.kind === 'support' ? data?.support_requests.find(item => item.id === selection.id) : undefined;
-  const navLinks = sections.map(item => <Link key={item.id} to={`/admin#${item.id}`} preventScrollReset aria-current={section.id === item.id ? 'page' : undefined} onClick={() => setSelection(null)}><AdminIcon name={item.icon} /><span>{item.label}</span></Link>);
-  const identity = <div className={styles.identity}><AdminIcon name="operations" /><div><p>Administration</p><span>Forever Link workspace</span></div></div>;
   const back = (label: string) => <button className={styles.backButton} type="button" onClick={() => setSelection(null)}><ArrowIcon />{label}</button>;
   const search = (label: string) => <div className={styles.search}><SearchIcon /><input type="search" aria-label={label} placeholder={label} value={query} onChange={event => setQuery(event.target.value)} />{query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search">×</button>}</div>;
   const empty = (title: string, detail: string) => <div className={styles.empty}><h2>{title}</h2><p>{detail}</p></div>;
 
-  return <div className={styles.page}><div className={styles.workspace}>
-    <aside className={styles.sidebar}>{identity}<nav className={styles.navigation} aria-label="Administration sections">{navLinks}</nav><div className={styles.sidebarBottom}><Link to="/account">Back to my account <ArrowIcon /></Link><Link to="/gifts">View storefront <ArrowIcon /></Link></div></aside>
-    <div className={styles.mobileTop}>{identity}<nav ref={mobileNav} className={styles.capsules} aria-label="Administration sections">{navLinks}</nav></div>
-    <div className={styles.content}>
-      <header className={styles.sectionHeader}><div className={styles.titleGroup}><h1 ref={heading} tabIndex={-1}>{section.label}</h1><p>{section.description}</p></div>{section.id !== 'coupons' && <div className={styles.refreshControls}><button type="button" className={styles.secondary} disabled={loading} onClick={() => setRevision(value => value + 1)}><AdminIcon name="refresh" />{loading && data ? <LoadingIndicator>Refreshing…</LoadingIndicator> : 'Refresh records'}</button>{refreshed && <span>Refreshed {refreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>}</div>}</header>
-      {loading && !data && <LoadingSkeleton variant="list" label="Loading saved records…" />}
-      {error && <div className={styles.errorPanel}><p role="alert">{error}</p><button type="button" className={styles.secondary} disabled={loading} onClick={() => setRevision(value => value + 1)}>Try again</button></div>}
-      {data && <div className={styles.sectionContent}>
-        {section.id === 'overview' && <>
-          <dl className={styles.summaryBand}>{[['Catalogue products', data.products.length], ['Store orders', data.orders.length], ['Custom requests', data.tickets.length], ['Support requests', data.support_requests.length]].map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
-          {(data.jobs.some(job => job.status === 'failed') || data.support_requests.some(request => /^(open|in_progress)$/i.test(request.status))) && <div className={styles.attention}><strong>Needs attention</strong><div>{data.jobs.filter(job => job.status === 'failed').length > 0 && <Link to="/admin#operations">{data.jobs.filter(job => job.status === 'failed').length} failed {data.jobs.filter(job => job.status === 'failed').length === 1 ? 'job' : 'jobs'}</Link>}{data.support_requests.filter(request => /^(open|in_progress)$/i.test(request.status)).length > 0 && <Link to="/admin#support">{data.support_requests.filter(request => /^(open|in_progress)$/i.test(request.status)).length} open support {data.support_requests.filter(request => /^(open|in_progress)$/i.test(request.status)).length === 1 ? 'request' : 'requests'}</Link>}</div></div>}
-          <div className={styles.overviewColumns}><section><div className={styles.sectionTitle}><h2>Recent store orders</h2><Link to="/admin#orders" onClick={() => setSelection(null)}>View all <ArrowIcon /></Link></div>{data.orders.length ? <OrderList compact orders={data.orders.slice().sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 5)} onSelect={openOrder} /> : empty('No orders recorded yet.', 'Saved store orders will appear here.')}</section><aside className={styles.overviewAside}><div className={styles.sectionTitle}><h2>Custom requests</h2><Link to="/admin#custom-orders" onClick={() => setSelection(null)}>View all <ArrowIcon /></Link></div>{data.tickets.length ? data.tickets.slice(0, 3).map(ticket => <button type="button" className={styles.queueItem} key={ticket.id} onClick={() => openTicket(ticket.id)} aria-label={`View request ${ticket.reference}`}><span><span className={styles.reference}>{ticket.reference}</span><strong>{ticket.brief || 'Custom gift request'}</strong><small>{ticket.approval_recorded_at ? 'Approval recorded' : ticket.design_started_at ? 'Design in progress' : ticket.quote_accepted_at ? 'Quote accepted' : ticket.scope ? 'Quote awaiting acceptance' : 'Quote to prepare'}</small></span><ArrowIcon /></button>) : <p className={styles.muted}>No custom requests recorded.</p>}<section className={styles.operationsSummary}><h2>Operations</h2><p>{data.jobs.filter(job => job.status === 'failed').length ? `${data.jobs.filter(job => job.status === 'failed').length} ${data.jobs.filter(job => job.status === 'failed').length === 1 ? 'job needs' : 'jobs need'} attention` : 'No failed jobs in these records.'}</p><span>Delivery and hosting are tracked separately.</span><Link to="/admin#operations">Open operations <ArrowIcon /></Link></section></aside></div>
-        </>}
-        {section.id === 'catalogue' && catalogueNotice && <p role="status" className={styles.catalogueNotice}>{catalogueNotice}</p>}
-        {section.id === 'catalogue' && (selection?.kind === 'new-product' ? <div className={styles.editorSurface}><AdminProductCreator onCreate={createProduct} onCancel={() => setSelection(null)} /></div> : activeProduct ? <>{back('Back to catalogue')}<div className={styles.editorSurface}><AdminProductEditor key={activeProduct.id} product={activeProduct} onSave={updateProduct} onRemove={removeProduct} /></div></> : <><div className={styles.catalogueToolbar}>{search('Search catalogue')}<button type="button" className={styles.primary} onClick={() => { setCatalogueNotice(''); setSelection({ kind: 'new-product' }); }}>Add gift</button></div><p className={styles.contextNote}>Catalogue changes apply to future orders. Existing orders keep their saved price, template, and hosting period.</p><div className={styles.catalogueList}>{data.products.filter(product => matches(product.title, product.slug)).map(product => <article className={styles.catalogueRow} key={product.id}><div className={styles.catalogueIdentity}>{product.image_url && <img src={product.image_url} alt="" width="60" height="60" />}<div><h2>{product.title}</h2><span>{product.slug}</span></div></div><span className={styles.amount}>{product.price_minor === 0 ? 'Free' : formatMoney(product.price_minor, product.currency)}</span><Status value={product.published ? 'Published' : 'Draft'} /><button type="button" className={styles.secondary} onClick={() => setSelection({ kind: 'product', id: product.id })} aria-label={`Edit gift ${product.title}`}>Edit gift <ArrowIcon /></button></article>)}</div>{!data.products.some(product => matches(product.title, product.slug)) && empty('No gifts found.', query ? 'Try another title or URL slug.' : 'Add your first gift to start the catalogue.')}</>)}
-        {section.id === 'orders' && (activeOrder ? <>{back('Back to store orders')}<article className={styles.orderDetail} aria-label={activeOrder.reference}><span className={styles.reference}>{activeOrder.reference}</span><div className={styles.detailTitle}><h2>{activeOrder.product_title}</h2><Status value={giftDeliveryProgress(activeOrder) || activeOrder.fulfilment_status || activeOrder.status} /></div><p className={styles.detailAmount}>{activeOrder.kind === 'free' ? 'Free gift' : formatMoney(activeOrder.amount_minor, activeOrder.currency)}</p><dl className={styles.lifecycle}><div><dt>Payment</dt><dd>{activeOrder.paid_at ? 'Captured' : 'Not captured'}</dd><span>{adminDateTime(activeOrder.paid_at)}</span></div><div><dt>Gift ready</dt><dd>{activeOrder.ready_at ? 'Ready' : 'Not ready'}</dd><span>{adminDateTime(activeOrder.ready_at)}</span></div><div><dt>Release</dt><dd>{activeOrder.released_at ? 'Released' : 'Not released'}</dd><span>{adminDateTime(activeOrder.released_at)}</span></div><div><dt>Delivery</dt><dd>{activeOrder.delivered_at ? 'Confirmed' : 'Not confirmed'}</dd><span>{adminDateTime(activeOrder.delivered_at)}</span></div></dl><section aria-label="Gift delivery"><h3>Gift delivery</h3><GiftDeliveryStatus order={activeOrder} /></section><section className={styles.hosting}><h3>Hosting & retention</h3><p>Hosting is {activeOrder.hosting_active ? 'active' : activeOrder.released_at ? 'ended' : 'not started'}.</p>{activeOrder.expires_at && <p>Hosting deadline: {adminDateTime(activeOrder.expires_at)}</p>}{activeOrder.content_deleted_at && <p>Gift content has been removed. The order reference remains available for support.</p>}</section></article></> : <><div className={styles.subtabs} role="group" aria-label="Order records"><button type="button" aria-pressed={orderTab === 'orders'} onClick={() => setOrderTab('orders')}>Orders</button><button type="button" aria-pressed={orderTab === 'payments'} onClick={() => setOrderTab('payments')}>Payment records</button></div>{orderTab === 'orders' ? <>{search('Search orders')}{data.orders.some(order => matches(order.reference, order.product_title, order.status, order.fulfilment_status)) ? <OrderList orders={data.orders.filter(order => matches(order.reference, order.product_title, order.status, order.fulfilment_status))} onSelect={openOrder} /> : empty('No orders found.', query ? 'Try a gift title, reference, or status.' : 'Saved store orders will appear here.')}</> : <>{data.payments.length ? <div className={styles.paymentList}>{data.payments.map(payment => <article key={payment.id}><div><h2>{formatMoney(payment.amount_minor, payment.currency)}</h2><p>{statusLabel(payment.purpose)}{payment.provider_mode === 'test' ? ' · Test mode, no real money charged' : ''}</p><span className={styles.reference}>{payment.id}</span></div><Status value={payment.status} /><time dateTime={payment.created_at}>{adminDate(payment.created_at)}</time></article>)}</div> : empty('No payment records yet.', 'Saved payment records will appear here.')}</>}</>)}
-        {section.id === 'custom-orders' && (activeTicket ? <>{back('Back to custom orders')}<div className={styles.editorSurface}><CustomEditor ticket={activeTicket} payments={data.payments} onChange={updateTicket} /></div></> : <>{search('Search custom orders')}<div className={styles.requestList}>{data.tickets.filter(ticket => matches(ticket.reference, ticket.brief, ticket.status)).map(ticket => <article key={ticket.id}><div><span className={styles.reference}>{ticket.reference}</span><h2>{ticket.brief || 'Custom gift request'}</h2><p>{adminDate(ticket.created_at)} · {formatMoney(ticket.amount_minor, ticket.currency)}</p></div><Status value={ticket.status} /><button type="button" className={styles.secondary} aria-label={`View request ${ticket.reference}`} onClick={() => setSelection({ kind: 'ticket', id: ticket.id })}>View request <ArrowIcon /></button></article>)}</div>{!data.tickets.some(ticket => matches(ticket.reference, ticket.brief, ticket.status)) && empty('No custom requests found.', 'Saved requests and quotes will appear here.')}</>)}
-        {section.id === 'support' && (activeSupport ? <>{back('Back to support requests')}<div className={styles.editorSurface}><SupportEditor key={activeSupport.id} request={activeSupport} onChange={request => setData(previous => previous ? { ...previous, support_requests: previous.support_requests.map(item => item.id === request.id ? request : item) } : previous)} /></div></> : <>{search('Search support requests')}<div className={styles.requestList}>{data.support_requests.filter(request => matches(request.reference, request.subject, request.status, request.order_reference)).map(request => <article key={request.id}><div><span className={styles.reference}>{request.reference}</span><h2>{request.subject}</h2><p>{adminDate(request.created_at)}{request.order_reference ? ` · ${request.order_reference}` : ''}</p></div><Status value={request.status} /><button type="button" className={styles.secondary} aria-label={`View request ${request.reference}`} onClick={() => setSelection({ kind: 'support', id: request.id })}>View request <ArrowIcon /></button></article>)}</div>{!data.support_requests.some(request => matches(request.reference, request.subject, request.status, request.order_reference)) && empty('No support requests found.', 'Customer enquiries will appear here.')}</>)}
-        {section.id === 'reviews' && <AdminReviews />}
-        {section.id === 'coupons' && <AdminCoupons products={data.products} orders={data.orders} onOpenOrder={openOrder} onRefreshCatalogue={() => setRevision(value => value + 1)} />}
-        {section.id === 'operations' && (deliveryJob && orderIdPattern.test(deliveryJob)
-          ? <AdminWhatsAppTask key={deliveryJob} jobId={deliveryJob} />
-          : <AdminOperations />)}
-        {section.id === 'access' && <AdminMembers />}
-      </div>}
-      <footer className={styles.footer}><p>Payment confirmation, gift release, delivery, and hosting are separate states.</p><Link to="/account">Back to my account <ArrowIcon /></Link></footer>
-    </div>
-  </div></div>;
+  const taskId = deliveryJob && orderIdPattern.test(deliveryJob) ? deliveryJob : null;
+  const queue = useWhatsAppQueue(section.id === 'whatsapp' && !taskId);
+  const navigation = sections.map(item => item.id === 'whatsapp' ? { ...item, count: queue.count } : item);
+  const hasOwnRefresh = ['whatsapp', 'access', 'coupons', 'operations', 'reviews'].includes(section.id);
+  return <Workspace kind="admin" sections={navigation} section={section} onNavigate={showList}
+    actions={!hasOwnRefresh && <div className={styles.refreshControls}>
+      <button type="button" className={styles.secondary} disabled={loading} onClick={() => setRevision(value => value + 1)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20 7a9 9 0 0 0-15-2L2 8m0-6v6h6m-4 9a9 9 0 0 0 15 2l3-3m0 6v-6h-6" />
+        </svg>
+        {loading && data ? <LoadingIndicator>Refreshing…</LoadingIndicator> : 'Refresh records'}
+      </button>
+      {refreshed && <span>Refreshed {refreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>}
+    </div>}>
+    {section.id !== 'whatsapp' && loading && !data && <LoadingSkeleton variant="list" label="Loading saved records…" />}
+    {section.id !== 'whatsapp' && error && <div className={styles.errorPanel}><p role="alert">{error}</p><button type="button" className={styles.secondary} disabled={loading} onClick={() => setRevision(value => value + 1)}>Try again</button></div>}
+    {section.id === 'whatsapp' && <div className={styles.sectionContent}>
+      {taskId ? <AdminWhatsAppTask key={taskId} jobId={taskId} onChange={queue.refresh} /> : <WhatsAppQueue queue={queue} />}
+    </div>}
+    {data && section.id !== 'whatsapp' && <div ref={records} tabIndex={-1} className={styles.sectionContent}>
+      {section.id === 'overview' && <Overview data={data} onNavigate={showList} openOrder={openOrder} openTicket={openTicket} />}
+      {section.id === 'catalogue' && catalogueNotice && <p role="status" className={styles.catalogueNotice}>{catalogueNotice}</p>}
+      {section.id === 'catalogue' && (selection?.kind === 'new-product' ? <div className={styles.editorSurface}><AdminProductCreator onCreate={createProduct} onCancel={() => setSelection(null)} /></div> : activeProduct ? <>{back('Back to catalogue')}<div className={styles.editorSurface}><AdminProductEditor key={activeProduct.id} product={activeProduct} onSave={updateProduct} onRemove={removeProduct} /></div></> : <><div className={styles.catalogueToolbar}>{search('Search catalogue')}<button type="button" className={styles.primary} onClick={() => { setCatalogueNotice(''); setSelection({ kind: 'new-product' }); }}>Add gift</button></div><p className={styles.contextNote}>Catalogue changes apply to future orders. Existing orders keep their saved price, template, and hosting period.</p><div className={styles.catalogueList}>{data.products.filter(product => matches(product.title, product.slug)).map(product => <article className={styles.catalogueRow} key={product.id}><div className={styles.catalogueIdentity}>{product.image_url && <img src={product.image_url} alt="" width="60" height="60" />}<div><h2>{product.title}</h2><span>{product.slug}</span></div></div><span className={styles.amount}>{product.price_minor === 0 ? 'Free' : formatMoney(product.price_minor, product.currency)}</span><Status value={product.published ? 'Published' : 'Draft'} /><button type="button" className={styles.secondary} onClick={() => setSelection({ kind: 'product', id: product.id })} aria-label={`Edit gift ${product.title}`}>Edit gift <ArrowIcon /></button></article>)}</div>{!data.products.some(product => matches(product.title, product.slug)) && empty('No gifts found.', query ? 'Try another title or URL slug.' : 'Add your first gift to start the catalogue.')}</>)}
+      {section.id === 'orders' && (activeOrder ? <>{back('Back to store orders')}<AdminOrder order={activeOrder} /></> : <><div className={styles.subtabs} role="group" aria-label="Order records"><button type="button" aria-pressed={orderTab === 'orders'} onClick={() => setOrderTab('orders')}>Orders</button><button type="button" aria-pressed={orderTab === 'payments'} onClick={() => setOrderTab('payments')}>Payment records</button></div>{orderTab === 'orders' ? <>{search('Search orders')}{data.orders.some(order => matches(order.reference, order.product_title, order.status, order.fulfilment_status)) ? <OrderList orders={data.orders.filter(order => matches(order.reference, order.product_title, order.status, order.fulfilment_status))} onSelect={openOrder} /> : empty('No orders found.', query ? 'Try a gift title, reference, or status.' : 'Saved store orders will appear here.')}</> : <>{data.payments.length ? <div className={styles.paymentList}>{data.payments.map(payment => <article key={payment.id}><div><h2>{formatMoney(payment.amount_minor, payment.currency)}</h2><p>{statusLabel(payment.purpose)}{payment.provider_mode === 'test' ? ' · Test mode, no real money charged' : ''}</p><span className={styles.reference}>{payment.id}</span></div><Status value={payment.status} /><time dateTime={payment.created_at}>{adminDate(payment.created_at)}</time></article>)}</div> : empty('No payment records yet.', 'Saved payment records will appear here.')}</>}</>)}
+      {section.id === 'custom-orders' && (activeTicket ? <>{back('Back to custom orders')}<div className={styles.editorSurface}><CustomEditor ticket={activeTicket} payments={data.payments} onChange={updateTicket} /></div></> : <>{search('Search custom orders')}<div className={styles.requestList}>{data.tickets.filter(ticket => matches(ticket.reference, ticket.brief, ticket.status)).map(ticket => <article key={ticket.id}><div><span className={styles.reference}>{ticket.reference}</span><h2>{ticket.brief || 'Custom gift request'}</h2><p>{adminDate(ticket.created_at)} · {formatMoney(ticket.amount_minor, ticket.currency)}</p></div><Status value={ticket.status} /><button type="button" className={styles.secondary} aria-label={`View request ${ticket.reference}`} onClick={() => setSelection({ kind: 'ticket', id: ticket.id })}>View request <ArrowIcon /></button></article>)}</div>{!data.tickets.some(ticket => matches(ticket.reference, ticket.brief, ticket.status)) && empty('No custom requests found.', 'Saved requests and quotes will appear here.')}</>)}
+      {section.id === 'support' && (activeSupport ? <>{back('Back to support requests')}<div className={styles.editorSurface}><SupportEditor key={activeSupport.id} request={activeSupport} onChange={request => setData(previous => previous ? { ...previous, support_requests: previous.support_requests.map(item => item.id === request.id ? request : item) } : previous)} /></div></> : <>{search('Search support requests')}<div className={styles.requestList}>{data.support_requests.filter(request => matches(request.reference, request.subject, request.status, request.order_reference)).map(request => <article key={request.id}><div><span className={styles.reference}>{request.reference}</span><h2>{request.subject}</h2><p>{adminDate(request.created_at)}{request.order_reference ? ` · ${request.order_reference}` : ''}</p></div><Status value={request.status} /><button type="button" className={styles.secondary} aria-label={`View request ${request.reference}`} onClick={() => setSelection({ kind: 'support', id: request.id })}>View request <ArrowIcon /></button></article>)}</div>{!data.support_requests.some(request => matches(request.reference, request.subject, request.status, request.order_reference)) && empty('No support requests found.', 'Customer enquiries will appear here.')}</>)}
+      {section.id === 'reviews' && <AdminReviews />}
+      {section.id === 'coupons' && <AdminCoupons products={data.products} orders={data.orders} onOpenOrder={openOrder} onRefreshCatalogue={() => setRevision(value => value + 1)} />}
+      {section.id === 'operations' && (deliveryJob && orderIdPattern.test(deliveryJob)
+        ? <AdminWhatsAppTask key={deliveryJob} jobId={deliveryJob} onChange={queue.refresh} />
+        : <AdminOperations />)}
+      {section.id === 'access' && <AdminMembers />}
+    </div>}
+  </Workspace>;
 }

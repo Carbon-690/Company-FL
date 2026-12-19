@@ -1,0 +1,66 @@
+.receipts, .empty {
+  composes: paper from './AccountStationery.module.css';
+  padding: 0 var(--pad) 16px;
+  background-color: #fffcf5;
+}
+.receipts::after {
+  content: '';
+  position: absolute;
+  height: 9px;
+  bottom: -8px;
+  inset-inline: -1px;
+  background: #fffcf5;
+  mask: radial-gradient(circle at 50% 100%, transparent 4px, #000 4.5px) 0 bottom / 13px 100% repeat-x;
+}
+.receipts header, .receipts h2, .details, .details button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.receipts header, .details { flex-wrap: wrap; justify-content: space-between; }
+.receipts header { padding-block: 18px; border-bottom: 1px solid var(--edge); }
+.receipts h2, .empty h2 { margin: 0; font: 400 1.5rem/1.2 var(--hero-heading-font); letter-spacing: -.02em; }
+.receipts h2 svg, .empty > svg { width: 34px; height: auto; }
+.receipts select { background: transparent; border: 1px solid #bea898; border-radius: 4px; color: var(--cover-ink); font-size: .93rem; padding: 9px; min-height: 44px; max-width: 100%; }
+.test { background: #fbefd6; margin: 14px 0 0; padding: 12px 16px; color: #714a26; font-size: .875rem; }
+.record + .record { border-top: var(--fold); }
+.record summary {
+  display: grid;
+  list-style: none;
+  grid-template-columns: minmax(0, .78fr) minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(60px, .65fr) 18px;
+  padding-block: 22px;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+}
+.record summary::-webkit-details-marker { display: none; }
+.gift { display: grid; gap: 5px; }
+.gift strong { font: 400 1.31rem/1.2 var(--hero-heading-font); letter-spacing: -.015em; }
+.amount { text-align: end; font: 630 1.2rem/1.3 var(--hero-interface-font); font-variant-numeric: tabular-nums; }
+.day, .gift > span, .details p { font-size: .875rem; color: var(--muted); }
+.details { padding: 14px 18px; margin: 0 0 20px; background: #f6f0e4; }
+.details > div { flex: 1 1 20rem; }
+.details p { margin: 0; }
+.details p + p { margin-top: 6px; }
+.details button { border: 0; background: transparent; padding: 0; min-height: 44px; color: var(--cover-rose); font-size: .94rem; font-weight: 580; }
+.details button:hover { text-decoration: underline; }
+.chevron { color: var(--cover-rose); }
+.record[open] .chevron { transform: rotate(180deg); }
+.record summary:hover strong, .record[open] .gift strong { color: var(--cover-rose); }
+.empty { padding-block: 46px; text-align: center; }
+.empty p { margin: 10px 0 0; color: var(--muted); }
+@container records (max-width: 45rem) {
+  .record summary { grid-template-columns: minmax(0,1fr) auto 18px; gap: 10px; padding-block: 18px; }
+  .day { grid-row: 2; grid-column: 1; }
+  .outcome { grid-row: 2; grid-column: 2 / -1; justify-self: end; }
+  .amount { font-size: 1.12rem; }
+  .gift strong { font-size: 1.15rem; }
+  .outcome { max-width: 43cqi; }
+}
+@container records (max-width: 23rem) {
+  .record summary { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) 18px; }
+  .gift, .day { grid-column: 1 / 3; }
+  .chevron { grid-column: 3; grid-row: 1; }
+  .amount { grid-column: 2 / -1; grid-row: 3; justify-self: end; }
+  .outcome { grid-row: 3; grid-column: 1; justify-self: start; max-width: 100%; }
+}

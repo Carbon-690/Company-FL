@@ -14,6 +14,7 @@ export function AdminProductEditor({ product, onSave, onRemove }: { product: Bac
   const [values, setValues] = useState(() => valuesFor(product));
   const [price, setPrice] = useState(String((product.price_minor || 0) / 100));
   const [hosting, setHosting] = useState(String(product.hosting_months || 6));
+  const [position, setPosition] = useState<string>();
   const [version, setVersion] = useState(String(product.template_version || 1));
   const [badges, setBadges] = useState(JSON.stringify(product.feature_badges || [], null, 2));
   const [steps, setSteps] = useState(JSON.stringify(product.detail_steps || [], null, 2));
@@ -45,14 +46,21 @@ export function AdminProductEditor({ product, onSave, onRemove }: { product: Bac
       let feature_badges: unknown, detail_steps: unknown;
       try { feature_badges = JSON.parse(badges); detail_steps = JSON.parse(steps); } catch { throw new Error('Feature badges and steps must contain valid JSON arrays.'); }
       if (!Array.isArray(feature_badges) || !Array.isArray(detail_steps)) throw new Error('Feature badges and steps must be JSON arrays.');
-      const result = await backendRequest<{ product: BackendProduct }>('admin.catalog.update', { product_id: product.id, ...Object.fromEntries(Object.entries(values).map(([key,value]) => [key, value.trim()])), catalog_label: catalogLabel || null, price_minor: amount, currency: 'INR', published, hosting_months: Number(hosting), template_version: Number(version), feature_badges, detail_steps, search_keywords: keywords.trim(), categories: categories.split(',').map(item => item.trim()).filter(Boolean) });
+      const result = await backendRequest<{ product: BackendProduct }>('admin.catalog.update', { product_id: product.id, ...(position !== undefined && { position: Number(position) }), ...Object.fromEntries(Object.entries(values).map(([key,value]) => [key, value.trim()])), catalog_label: catalogLabel || null, price_minor: amount, currency: 'INR', published, hosting_months: Number(hosting), template_version: Number(version), feature_badges, detail_steps, search_keywords: keywords.trim(), categories: categories.split(',').map(item => item.trim()).filter(Boolean) });
+      if (result.product.position !== undefined) setPosition(undefined);
       invalidateCatalog(); onSave(result.product); setNotice('Product saved. Existing orders keep their saved price, template and hosting period.');
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'This product could not be saved.'); }
     finally { setPending(false); }
   }
   const field = (name: typeof publicFields[number]) => <label key={name}>{labels[name]}{['sub_description','personalization_description'].includes(name) ? <textarea rows={3} maxLength={10000} value={values[name]} disabled={pending} onChange={event => setValues(previous => ({ ...previous, [name]: event.target.value }))} /> : <input value={values[name]} required={['title','slug','template_key'].includes(name)} maxLength={name === 'demo_url' ? 2048 : 500} disabled={pending} onChange={event => setValues(previous => ({ ...previous, [name]: event.target.value }))} />}</label>;
   return <article className={styles.record} aria-label={product.title}>
-    <span className={styles.reference}>{product.id}</span><h2 className={ui.editorTitle}>{product.title}</h2><p className={styles.muted}>{product.price_minor === 0 ? 'Free gift' : formatMoney(product.price_minor, product.currency)}</p>
+    <header className={ui.recordHeader}>
+      <div><span className={ui.reference}>{product.id}</span>
+        <h2 className={ui.editorTitle}>{product.title}</h2>
+        <span className={`${ui.badge} ${product.published ? ui.success : ui.neutral}`}>{product.published ? 'Published' : 'Draft'}</span>
+      </div>
+      <strong>{product.price_minor === 0 ? 'Free gift' : formatMoney(product.price_minor, product.currency)}</strong>
+    </header>
     <AdminProductCover key={product.id} product={product} disabled={pending} onSave={onSave} onBusyChange={setMediaPending} />
     <form className={`${styles.form} ${ui.productForm}`} onSubmit={save} onChange={() => setNotice('')}>
       <fieldset className={ui.formGroup}><legend>Gift essentials</legend><div className={ui.formGrid}>
@@ -61,6 +69,9 @@ export function AdminProductEditor({ product, onSave, onRemove }: { product: Bac
           <option value="">No label</option>{productLabelOptions.map(label => <option key={label} value={label}>{label}</option>)}
         </select></label>
         {field('demo_url')}
+        <label>Store position (lower appears first)<input type="number" min={0} max={2147483647} step={1}
+          value={position ?? product.position ?? ''} required={position !== undefined}
+          onChange={event => setPosition(event.target.value)} disabled={pending} /></label>
       </div><p id="gift-label-help" className={styles.muted}>Shown on gift cards and the gift page. Choose “No label” to hide it. This does not change the price.</p></fieldset>
       <fieldset className={ui.formGroup}><legend>Price &amp; hosting</legend><div className={ui.formGrid}>
         <label>Price (INR; 0 means free)<input inputMode="decimal" required value={price} onChange={event => setPrice(event.target.value)} disabled={pending} /></label>

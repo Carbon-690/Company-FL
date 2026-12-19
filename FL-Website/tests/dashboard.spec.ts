@@ -71,7 +71,8 @@ async function setupDashboard(page: Page, options: {
   let releaseOrders!: () => void;
   const ordersGate = new Promise<void>(resolve => { releaseOrders = resolve; });
   const state = {
-    profile: { id: userId, username: 'aarav',
+    pictureError: false,
+    profile: { id: userId, username: 'aarav', avatar_id: 6,
       display_name: options.displayName === undefined ? 'Aarav' : options.displayName,
       whatsapp_number: null as string | null, whatsapp_verified_at: null, created_at: createdAt, updated_at: createdAt },
     records: options.records ?? dashboardRecords(), ordersError: null as string | null, personalizationError: null as string | null,
@@ -104,6 +105,7 @@ async function setupDashboard(page: Page, options: {
         expect(url.searchParams.get('id')).toBe(`eq.${userId}`);
         const values = request.postDataJSON();
         state.patches.push(values);
+        if (state.pictureError && 'avatar_id' in values) return json({ message: 'Unavailable' }, 503);
         Object.assign(state.profile, values);
       }
       return json(request.headers().accept?.includes('object+json') ? state.profile : [state.profile]);
@@ -119,11 +121,11 @@ async function setupDashboard(page: Page, options: {
       if (action === 'catalog.list') return json({ data: {
         products: dashboardRecords().orders.map(saved => ({ id: saved.product_id, title: saved.product_title,
           slug: saved.template_key, template_key: saved.template_key, template_version: 2, kind: 'paid',
-          price_minor: 6900, currency: 'INR', published: true, image_url: `/assets/store/gift-${({ 'hold-me-close': 3, 'melody-secret': 2, 'promises-i-made': 5, 'valentine-edition': 1 } as Record<string, number>)[saved.template_key || 'hold-me-close']}.webp` })),
+          price_minor: 6900, currency: 'INR', published: true, image_url: `/assets/store/gift-${({ 'hold-me-close': '3', 'melody-secret': '2-ivory-v2', 'promises-i-made': '5', 'valentine-edition': '1' } as Record<string, string>)[saved.template_key || 'hold-me-close']}.webp` })),
         capabilities: { payments_enabled: true, payments_mode: 'test', guest_checkout_enabled: false,
           free_claims_enabled: false, artifacts_enabled: true },
       } });
-      if (action === 'reviews.eligibility') return json({ data: { orders: options.eligibleReview ? [state.records.orders[2]] : [], reviews: state.records.orders.length ? state.reviews : [] } });
+      if (action === 'reviews.eligibility') return json({ data: { orders: options.eligibleReview && !state.reviews.some(review => review.order_id === state.records.orders[2].id) ? [state.records.orders[2]] : [], reviews: state.records.orders.length ? state.reviews.map(review => ({ ...review, avatar_id: state.profile.avatar_id })) : [] } });
       if (action === 'reviews.delete') { state.reviews = state.reviews.filter(review => review.id !== payload.review_id); return json({ data: { deleted: true } }); }
       if (action === 'reviews.create') { state.reviews.push({ id: 'new-review', order_id: payload.order_id, product_title: 'Promises I Made', rating: payload.rating, body: payload.body, is_featured: false }); return json({ data: { saved: true } }); }
       if (action === 'orders.cancel') { state.records.orders = state.records.orders.map(saved => saved.id === payload.order_id ? { ...saved, status: 'cancelled', fulfilment_status: 'cancelled' } : saved); return json({ data: { cancelled: true } }); }
@@ -139,7 +141,9 @@ async function setupDashboard(page: Page, options: {
         if (state.personalizationError) return json({ error: { message: state.personalizationError } }, 503);
         const saved = state.records.orders.find(order => order.id === payload.order_id)!;
         return json({ data: { template_key: saved.template_key, template_version: saved.template_version,
-          personalization: { data: { recipient: 'Saved recipient' }, schema_version: 2, locked_at: saved.personalization_locked_at }, uploads: [] } });
+          personalization: { data: { recipient: 'Saved recipient', sender: 'Jamie',
+            promises: saved.template_key === 'promises-i-made' ? ['I promise to keep our Sunday walks.', 'To save you the window seat.', 'To listen first.', 'To celebrate the small things.', 'To keep writing you letters.'] : undefined,
+          }, schema_version: 2, locked_at: saved.personalization_locked_at }, uploads: [] } });
       }
       if (action === 'gifts.prepare') {
         state.records.orders = state.records.orders.map(saved => saved.id === payload.order_id ? { ...saved, released_at: createdAt, hosting_active: true, artifact_available: true } : saved);
@@ -237,12 +241,90 @@ test('order tabs distinguish delivered gifts from unpaid drafts without exposing
   await page.getByRole('button', { name: 'All Orders', exact: true }).click();
   await orderCard(page, 'FL-ORDER-202202').getByRole('button', { name: /^View order/ }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Test payment confirmed.' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Review and payment' })).not.toContainText('Amount:');
   await expect(page.getByRole('button', { name: /^(Preview private gift|Open gift|Copy share link)$/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Prepare gift', exact: true })).toHaveCount(0);
   expect(state.commands).not.toContain('gifts.preview');
   expect(state.commands).not.toContain('gifts.link');
+  await navigation(page).getByRole('link', { name: 'My orders', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'My orders', level: 1 })).toBeVisible();
   expect(state.unexpected).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('repeat gifts can be found by order number and delivery problem, with filters kept on return', async ({ page }) => {
+  const records = dashboardRecords();
+  const gift = records.orders[2];
+  records.orders = [gift, { ...gift, id: records.orders[1].id, reference: '100093', delivered_at: null,
+    delivery_status: [{ channel: 'email', status: 'failed' }] }];
+  await setupDashboard(page, { records });
+  await page.goto('/account#orders');
+  const search = page.getByRole('searchbox', { name: 'Find a gift or order number' });
+  await search.fill('#100093');
+  await expect(orderCard(page, gift.reference)).toHaveCount(0);
+  await search.fill('unmatched');
+  await page.getByRole('button', { name: 'Show all orders' }).click();
+  await expect(search).toHaveValue('');
+  await expect(page.getByRole('button', { name: /^View order/ })).toHaveCount(2);
+  const delayed = page.getByRole('button', { name: 'Delayed' });
+  await delayed.click();
+  await expect(page.getByRole('button', { name: /^View order/ })).toHaveCount(1);
+  await page.getByRole('button', { name: 'View order 100093' }).click();
+  await expect(page.getByRole('region', { name: 'Order summary' })).toContainText('100093');
+  await page.goBack();
+  await expect(delayed).toHaveAttribute('aria-pressed', 'true');
+  await expect(orderCard(page, gift.reference)).toHaveCount(0);
+});
+
+test('payment filters and the open receipt survive a trip to the linked order', async ({ page }) => {
+  const records = dashboardRecords();
+  records.payments[0].status = 'failed';
+  await setupDashboard(page, { records });
+  await page.goto('/account#payments');
+  const filter = page.getByRole('combobox', { name: 'Filter by payment status' });
+  await filter.selectOption('captured');
+  const history = page.getByRole('region', { name: 'Your payments' });
+  await expect(history.locator('summary')).toHaveCount(1);
+  await history.locator('summary').press('Enter');
+  const view = history.getByRole('button', { name: 'View order' });
+  await view.click();
+  await expect(page.getByRole('region', { name: 'Order summary' })).toContainText(records.orders[2].reference);
+  await page.getByRole('button', { name: 'Back to payments' }).click();
+  await expect(filter).toHaveValue('captured');
+  await expect(view).toBeVisible();
+});
+
+test('opening a custom request and its notification settings does not change it', async ({ page }) => {
+  const state = await setupDashboard(page);
+  await page.goto('/account#custom-requests');
+  await page.getByRole('button', { name: /^View request/ }).click();
+  await expect(page.getByRole('heading', { name: 'Request details' })).toBeFocused();
+  await page.getByText('Release notification preference', { exact: true }).click();
+  await page.getByRole('button', { name: 'Back to my custom requests' }).click();
+  await expect(page.getByRole('button', { name: /^View request/ })).toBeVisible();
+  expect(state.commands.some(action => action.startsWith('custom.'))).toBe(false);
+});
+
+test('an unpaid checkout keeps its review and a captured live payment keeps its delivery guidance', async ({ page }) => {
+  const records = dashboardRecords();
+  const [unpaid, paid] = records.orders;
+  Object.assign(unpaid, { role: 'purchaser', status: 'submitted', fulfilment_status: 'submitted', personalization_locked_at: createdAt });
+  Object.assign(paid, { payment_mode: 'live', paid_at: createdAt });
+  records.payments[0].provider_mode = 'live';
+  const state = await setupDashboard(page, { records });
+  await page.goto('/account#orders');
+  const checkout = page.getByRole('region', { name: 'Review and payment' });
+  await orderCard(page, unpaid.reference).getByRole('button', { name: /^View order/ }).click();
+  await expect(checkout).toContainText('Hosting starts when your gift is released.');
+  await expect(checkout).toContainText('₹69');
+  await expect(checkout).toContainText('Test mode');
+  await page.getByRole('button', { name: 'Back to my orders' }).click();
+  await orderCard(page, paid.reference).getByRole('button', { name: /^View order/ }).click();
+  await expect(checkout).toContainText('Payment confirmed.');
+  await expect(checkout).toContainText('Gift release and email delivery have separate statuses');
+  await expect(checkout).not.toContainText('Test payment');
+  await expect(checkout.getByRole('button')).toHaveCount(0);
+  expect(state.commands.some(action => action.startsWith('payments.'))).toBe(false);
 });
 
 test('order details reconcile saved receipts and show the order actions', async ({ page }, testInfo) => {
@@ -265,6 +347,10 @@ test('order details reconcile saved receipts and show the order actions', async 
   await expect(deliveryDetails).not.toContainText('Delivery is being queued');
   await expect(deliveryDetails).not.toContainText('use the link in your delivered email or WhatsApp message');
   await expect(deliveryDetails.locator('details')).toHaveCount(0);
+  await expect(deliveryDetails.getByLabel('Delivery email')).not.toBeVisible();
+  await deliveryDetails.getByRole('button', { name: 'Resend options' }).click();
+  await expect(deliveryDetails.getByLabel('Delivery email')).toBeVisible();
+  expect(state.commands).not.toContain('delivery.update');
   await page.keyboard.press('Escape');
   await expect(viewStatus).toBeFocused();
   const viewHosting = page.getByRole('region', { name: 'Hosting', exact: true }).getByRole('button', { name: 'View hosting', exact: true });
@@ -347,7 +433,9 @@ test('settings action rows open focused dialogs and preserve transfer codes when
   await expect(personalisation.getByRole('alert')).toContainText('could not be loaded');
   state.personalizationError = null;
   await personalisation.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(personalisation.getByLabel('Their name', { exact: true })).toHaveValue('Saved recipient');
+  await expect(personalisation.getByRole('region', { name: 'Saved personalisation' })).toContainText('Saved recipient');
+  await expect(personalisation).toContainText('To keep writing you letters.');
+  await expect(personalisation.locator('textarea,input')).toHaveCount(0);
   await personalisation.getByRole('button', { name: 'Close dialog', exact: true }).click();
   const transferButton = settings.getByRole('button', { name: 'Transfer', exact: true });
   await transferButton.click();
@@ -403,7 +491,12 @@ test('settings save account details and update the greeting across navigation an
   await page.goto('/account#account-settings');
   await expectSection(page, 'Account settings', 'account-settings');
   await expect(page.locator('p:visible').filter({ hasText: /(?:hi|hello|welcome).*Jordan Lee/i }).first()).toBeVisible();
-  await page.getByLabel('Your username', { exact: true }).fill('alex_gifts');
+  const username = page.getByLabel('Your username', { exact: true });
+  await username.fill('test_change');
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(username).toHaveValue(state.profile.username);
+  expect(state.patches).toHaveLength(0);
+  await username.fill('alex_gifts');
   await page.getByLabel('Your name', { exact: false }).fill('Alex');
   await page.getByLabel('WhatsApp number', { exact: false }).fill('+91 98765 43210');
   await page.getByRole('button', { name: 'Save details', exact: true }).click();
@@ -418,6 +511,49 @@ test('settings save account details and update the greeting across navigation an
   await expect(page.getByLabel('Your username', { exact: true })).toHaveValue('alex_gifts');
   await expect(page.getByLabel('Your name', { exact: false })).toHaveValue('Alex');
   await expect(page.getByLabel('WhatsApp number', { exact: false })).toHaveValue('9876543210');
+  expect(state.unexpected).toEqual([]);
+});
+
+test('profile pictures save independently, survive reload and follow existing reviews', async ({ page }, info) => {
+  const state = await setupDashboard(page);
+  state.profile.username = '';
+  await page.goto('/account#account-settings');
+  const edit = page.getByRole('button', { name: 'Change profile picture' });
+  const picker = page.getByRole('dialog', { name: 'Choose a picture' });
+  const save = picker.getByRole('button', { name: 'Save picture' });
+  await expect(edit.locator('[data-avatar="6"]')).toBeVisible();
+  await page.getByLabel('Your name', { exact: false }).fill('Unsaved name');
+  await edit.click();
+  const options = picker.getByRole('radio');
+  await expect(options).toHaveCount(30);
+  await expect(options.nth(5)).toBeFocused();
+  await expect(save).toBeDisabled();
+  await page.keyboard.press('ArrowRight');
+  await expect(options.nth(6)).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(edit).toBeFocused();
+  expect(state.patches).toEqual([]);
+  await edit.click();
+  await expect(options.nth(5)).toBeChecked();
+  await expect(picker.locator('[data-avatar="11"]')).toHaveCSS('background-image', /11-20.webp/);
+  await picker.screenshot({ path: info.outputPath('pictures.png') });
+  await options.last().check();
+  await expect(picker.locator('[data-avatar="30"]')).toHaveCSS('background-position', '100% 100%');
+  state.pictureError = true;
+  await save.click();
+  await expect(picker.getByRole('alert')).toContainText('couldn’t be saved');
+  expect(state.profile.avatar_id).toBe(6);
+  state.pictureError = false;
+  await save.click();
+  await expect(picker).toBeHidden();
+  expect(state.patches).toEqual([{ avatar_id: 30 }, { avatar_id: 30 }]);
+  await expect(page.getByLabel('Your name', { exact: false })).toHaveValue('Unsaved name');
+  await expect(edit.locator('[data-avatar="30"]')).toBeVisible();
+  await page.reload();
+  await expect(edit.locator('[data-avatar="30"]')).toBeVisible();
+  await page.getByRole('region', { name: 'Personal details' }).screenshot({ path: info.outputPath('profile.png') });
+  await navigation(page).getByRole('link', { name: 'Reviews', exact: true }).click();
+  await expect(page.getByRole('article').filter({ hasText: savedReview }).locator('[data-avatar="30"]')).toBeVisible();
   expect(state.unexpected).toEqual([]);
 });
 
@@ -436,7 +572,10 @@ test('review forms open on request and deletion requires explicit confirmation',
   await page.getByRole('button', { name: 'Write a review', exact: true }).click();
   await page.getByRole('combobox', { name: 'Gift to review', exact: true }).selectOption(state.records.orders[2].id);
   await page.getByLabel('Your review', { exact: true }).fill('A thoughtful little gift, beautifully brought to life.');
+  await expect(page.getByRole('button', { name: 'Publish my review', exact: true })).toBeDisabled();
+  await page.getByRole('radio', { name: '4 stars' }).check();
   await page.getByRole('button', { name: 'Publish my review', exact: true }).click();
+  await expect(page.getByRole('img', { name: '4 out of 5 stars' })).toBeVisible();
   await expect(page.getByText('A thoughtful little gift, beautifully brought to life.', { exact: true })).toBeVisible();
   await expect(page.getByRole('status')).toContainText('Your review is published.');
   expect(state.commands.filter(action => action === 'reviews.delete')).toHaveLength(1);

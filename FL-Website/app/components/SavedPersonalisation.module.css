@@ -1,0 +1,8 @@
+.sheet { color: var(--cover-ink); overflow-wrap: anywhere; }
+.sheet header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.sheet time, .sheet .file { font-size: .88rem; color: #65564b; }
+.sheet dl { margin: 4px 0 0; }
+.sheet dl > div { padding-top: 17px; }
+.sheet dl > div + div { margin-top: 17px; border-top: 1px dashed #d7c7b3; }
+.sheet dt { color: #85425b; font-size: .84rem; font-weight: 610; }
+.sheet dd { margin: 5px 0 0; font-size: 1rem; line-height: 1.6; white-space: pre-wrap; }

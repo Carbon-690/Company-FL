@@ -26,15 +26,6 @@ type Palette = keyof typeof atmospheres;
 type Stop = { at: number; palette: Palette };
 const smooth = (value: number) => value * value * (3 - 2 * value);
 
-/** A clipped copy of the shared aura, with an opaque base behind the cards. */
-export function ReviewAuraBackdrop() {
-  return <div className={styles.reviewMesh} data-review-aura aria-hidden="true">
-    <div className={styles.reviewColors} data-review-aura-colors>
-      {Array.from({ length: 4 }, (_, index) => <div key={index} className={styles.cloud} data-review-aura-blob />)}
-    </div>
-  </div>;
-}
-
 export function AuraBackground() {
   const mesh = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
@@ -44,7 +35,6 @@ export function AuraBackground() {
     const surface = mesh.current;
     if (!surface || !desktopMotion) return;
     const clouds = [...surface.querySelectorAll<HTMLElement>('[data-aura-blob]')];
-    const reviewClouds = [...document.querySelectorAll<HTMLElement>('[data-review-aura-blob]')];
     const previousClouds = clouds.map(() => ({ transform: '', opacity: '' }));
     const experience = document.querySelector<HTMLElement>('[data-cinematic-experience]');
     let stops: Stop[] = [];
@@ -100,13 +90,8 @@ export function AuraBackground() {
         const opacity = values[3].toFixed(3);
         const previous = previousClouds[index];
         if (transform === previous.transform && opacity === previous.opacity) return;
-        // Both layers use the same viewport coordinates and scroll sample, so
-        // the reviews backdrop matches the surrounding mesh at full reveal.
-        [cloud, reviewClouds[index]].forEach(layer => {
-          if (!layer) return;
-          if (transform !== previous.transform) layer.style.transform = transform;
-          if (opacity !== previous.opacity) layer.style.opacity = opacity;
-        });
+        if (transform !== previous.transform) cloud.style.transform = transform;
+        if (opacity !== previous.opacity) cloud.style.opacity = opacity;
         previous.transform = transform;
         previous.opacity = opacity;
       });
@@ -140,7 +125,7 @@ export function AuraBackground() {
       window.removeEventListener('pageshow', remeasure);
       window.removeEventListener('load', remeasure, true);
       surface.dataset.auraMotion = 'static';
-      [...clouds, ...reviewClouds].forEach(layer => {
+      clouds.forEach(layer => {
         layer.style.removeProperty('transform');
         layer.style.removeProperty('opacity');
       });

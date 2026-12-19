@@ -1,9 +1,9 @@
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
-import { Link } from 'react-router';
+import { useLocation } from 'react-router';
+import { AccountPaper } from '../components/AccountPaper';
 import { useAuth } from '../auth/AuthProvider';
 import { AccountWorkspace } from '../components/AccountWorkspace';
 import { SignInForm } from '../components/SignInForm';
-import styles from './account.module.css';
 
 export const meta = () => [
   { title: 'Your account — Forever Link' },
@@ -11,15 +11,14 @@ export const meta = () => [
 ];
 
 export default function AccountPage() {
+  const { hash } = useLocation();
   const { user, loading } = useAuth();
-  if (user && !loading) return <AccountWorkspace />;
-  return <section className={styles.page}>
-    <Link className={styles.returnLink} to="/gifts">← Back to the gift store</Link>
-    <div className={styles.card}>
-      <span className={styles.eyebrow}>YOUR SPACE</span>
-      <h1>A little closer.<br /><em>Welcome.</em></h1>
-      <p className={styles.description}>Sign in or create your Forever Link account with Google or a one-time email code.</p>
-      {loading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : <SignInForm />}
-    </div>
-  </section>;
+  if (user && !loading) return <AccountWorkspace key={user.id} />;
+  return <AccountPaper title={<>A little closer.<br /><em>Welcome.</em></>}>
+    {loading ? <LoadingSkeleton variant="form" count={2} label="Checking your account…" /> : <>
+      <p>{hash === '#account-settings' ? 'Sign in to manage your profile and contact details.' :
+        'Sign in with the email you used for your gifts to find your orders and drafts.'}</p>
+      <SignInForm />
+    </>}
+  </AccountPaper>;
 }

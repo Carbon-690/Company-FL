@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#091338">
+  <title>I miss you.</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css?v=11">
+  <script defer src="config.js?v=4"></script>
+  <script defer src="sky.js?v=4"></script>
+  <script defer src="script.js?v=6"></script>
+</head>
+<body data-scene="welcome">
+  <div class="world" aria-hidden="true">
+    <div class="haze"></div>
+    <div class="dawn">
+      <svg class="sunrise" viewBox="0 0 1536 1024" preserveAspectRatio="none">
+        <defs>
+          <radialGradient id="petalEdge">
+            <stop offset=".76" stop-color="white"/>
+            <stop offset="1" stop-color="white" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="warmLight">
+            <stop stop-color="#ffffdc"/><stop offset=".15" stop-color="#ffe198" stop-opacity=".85"/>
+            <stop offset=".48" stop-color="#ffae47" stop-opacity=".32"/>
+            <stop offset="1" stop-color="#ff9830" stop-opacity="0"/>
+          </radialGradient>
+          <!-- Feather the tops of the stems into the still water behind them. -->
+          <mask id="leftTall" x="9%" y="76%" width="8%" height="14%"><ellipse fill="url(#petalEdge)" cx="193" cy="846" rx="54" ry="67"/></mask>
+          <mask id="leftLow" x="1%" y="81%" width="11%" height="13%"><ellipse fill="url(#petalEdge)" cx="98" cy="896" rx="72" ry="63"/></mask>
+          <mask id="rightTall" x="88%" y="73%" width="9%" height="13%"><ellipse fill="url(#petalEdge)" cx="1415" cy="812" rx="62" ry="60"/></mask>
+          <mask id="rightLow" x="90%" y="81%" width="10%" height="12%"><ellipse fill="url(#petalEdge)" cx="1453" cy="888" rx="65" ry="57"/></mask>
+          <mask id="rightFront" x="84%" y="86%" width="9%" height="13%"><ellipse fill="url(#petalEdge)" cx="1354" cy="948" rx="63" ry="58"/></mask>
+        </defs>
+        <image id="jetty" href="assets/dawn-jetty.webp" width="1536" height="1024"/>
+        <g class="bank">
+          <use href="#jetty" class="sway" mask="url(#leftTall)" style="transform-origin:149px 987px"/>
+          <use href="#jetty" class="sway" mask="url(#leftLow)" style="transform-origin:65px 1018px"/>
+          <use href="#jetty" class="sway" mask="url(#rightTall)" style="transform-origin:1508px 956px"/>
+          <use href="#jetty" class="sway" mask="url(#rightLow)" style="transform-origin:1521px 1024px"/>
+          <use href="#jetty" class="sway" mask="url(#rightFront)" style="transform-origin:1406px 1024px"/>
+        </g>
+        <g class="glimmers" fill="url(#warmLight)">
+          <circle cx="105" cy="791" r="19"/><circle cx="65" cy="822" r="14"/>
+          <circle cx="287" cy="917" r="21"/><circle cx="135" cy="986" r="24"/>
+          <circle cx="1302" cy="852" r="21"/><circle cx="1346" cy="873" r="25"/>
+          <circle cx="1431" cy="937" r="19"/>
+          <circle cx="137" cy="627" r="12"/><circle cx="409" cy="631" r="8"/>
+          <circle cx="1116" cy="633" r="9"/><circle cx="1371" cy="625" r="13"/>
+          <ellipse cx="139" cy="661" rx="9" ry="22"/><ellipse cx="409" cy="653" rx="6" ry="15"/>
+          <ellipse cx="1372" cy="656" rx="10" ry="19"/>
+          <ellipse cx="477" cy="680" rx="23" ry="2.5"/><ellipse cx="510" cy="704" rx="15" ry="2"/>
+          <ellipse cx="1014" cy="668" rx="16" ry="2"/><ellipse cx="1042" cy="695" rx="25" ry="2.5"/>
+        </g>
+      </svg>
+      <!-- The narrow crop loses both banks. Reuse two flower heads at the screen edges. -->
+      <svg class="near-flower left" viewBox="0 0 150 240">
+        <clipPath id="leftPetals">
+          <path d="M84 915L80 901Q51 885 53 869L55 869L54 863Q61 863 72 876Q67 854 73 855L76 857L78 854L81 858Q90 853 92 875Q97 858 104 863L108 863L109 866Q119 864 114 880Q131 876 130 881L136 882L136 885L141 889Q141 897 128 903Q151 902 145 910L146 912Q146 918 126 916L131 920Q118 921 99 915Q93 918 84 915"/>
+        </clipPath>
+        <g class="sway" style="transform-origin:0 232px">
+          <path class="stem" d="M-5 243Q15 122 61 84M19 149Q24 111 14 95M12 177Q44 141 70 142"/>
+          <path class="leaves" d="M19 148Q-4 129 3 107Q21 125 19 148M23 162Q51 128 80 140Q55 142 23 162"/>
+          <use href="#jetty" clip-path="url(#leftPetals)" transform="translate(-30 -829)"/>
+        </g>
+        <g class="glimmers" fill="url(#warmLight)"><circle cx="114" cy="126" r="18"/></g>
+      </svg>
+      <svg class="near-flower right" viewBox="0 0 150 240">
+        <clipPath id="rightPetals">
+          <path d="M1428 827L1416 828Q1399 842 1386 839L1388 836Q1370 837 1374 832Q1370 827 1392 824Q1375 822 1375 814L1379 811L1377 808L1382 807Q1380 799 1401 805Q1393 793 1401 786L1403 787L1405 781L1409 782Q1413 778 1423 791Q1429 766 1434 774L1436 772Q1442 776 1440 787L1448 779Q1453 793 1430 814Q1433 821 1428 827"/>
+        </clipPath>
+        <g class="sway" style="transform-origin:152px 236px">
+          <path class="stem" d="M155 251Q137 90 82 53M121 121Q121 103 140 80M133 165Q111 138 91 134"/>
+          <path class="leaves" d="M121 121Q121 86 145 77Q138 99 121 121M133 165Q105 153 84 128Q115 134 133 165"/>
+          <use href="#jetty" clip-path="url(#rightPetals)" transform="translate(-1345 -771)"/>
+        </g>
+        <g class="glimmers" fill="url(#warmLight)"><circle cx="45" cy="110" r="16"/></g>
+      </svg>
+    </div>
+    <canvas id="sky"></canvas>
+    <div id="beacon"><svg viewBox="0 0 100 80"></svg></div>
+    <div class="hangings"></div>
+  </div>
+  <audio id="music" loop preload="metadata"></audio>
+  <button type="button" id="sound" class="round" aria-label="Play music"></button>
+  <main id="pages">
+    <section class="scene welcome" aria-labelledby="title">
+      <button class="orbit" aria-label="Make a shooting star">
+        <img class="moon" alt="A little rabbit hugging a star on a golden crescent moon">
+        <svg viewBox="0 0 320 260" aria-hidden="true">
+          <path d="M55 88C-77 159 76 246 254 153S208 20 129 42" fill="none" stroke="currentColor" stroke-dasharray="1 6" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <p class="greeting" id="greeting"></p>
+      <h1 id="title">I miss <em>you.<svg viewBox="0 0 170 23" aria-hidden="true"><path d="M2 19Q65 1 159 7Q177 9 158 9Q98 9 68 17" pathLength="1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></em></h1>
+      <p class="subtitle" id="intro"></p>
+      <button class="primary" id="enter">Step inside <span data-icon="stars"></span></button>
+    </section>
+
+    <section class="scene letter" hidden>
+      <div class="invitation">
+        <h2>A letter for <em>you.</em></h2>
+        <button id="unseal" aria-label="Open the letter">
+          <span class="mail">
+            <span class="insert"></span>
+            <span class="pocket"></span>
+            <span class="lid"></span>
+            <span class="wax">♥</span>
+            <span class="address"></span>
+          </span>
+          <span class="cue">Tap to break the seal</span>
+        </button>
+      </div>
+      <article class="paper" hidden>
+        <time></time><h3></h3><div id="paragraphs"></div>
+        <button id="more" aria-expanded="false" aria-controls="rest">Keep reading <span data-icon="down"></span></button>
+        <div id="rest" hidden><p id="signature"></p></div>
+      </article>
+    </section>
+
+    <section class="scene stars" hidden>
+      <h2>What i <em>miss</em></h2>
+      <p class="hint" id="starHint">Tap on star</p>
+      <div id="heartSky">
+        <svg viewBox="0 0 100 80" aria-hidden="true"></svg>
+        <span id="initials" aria-hidden="true"></span>
+      </div>
+      <p class="thought" aria-live="polite" id="memory"></p>
+    </section>
+
+    <section class="scene cards" hidden>
+      <h2>Everywhere I <em>look…</em></h2>
+      <p class="hint">Turn over a picture. There’s a story on the back.</p>
+      <div id="reminders"></div>
+    </section>
+
+    <section class="scene song" hidden>
+      <h2>A song for <em>tonight.</em></h2>
+      <div class="player">
+        <div class="deck">
+          <button class="record" aria-label="Play music" title="Tap to play or pause. Turn the record to seek."><i></i></button>
+          <div class="arm" aria-hidden="true"></div>
+        </div>
+        <div class="controls">
+          <h3 id="song"></h3><p id="dedication"></p>
+          <input id="seek" type="range" aria-label="Song position" min="0" max="1" step="0.1" value="0">
+          <div class="times"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
+          <div class="row">
+            <button class="skip" aria-label="Back ten seconds" data-skip="-10" data-icon="rewind"></button>
+            <button id="play" class="primary" aria-label="Play music"></button>
+            <button class="skip" aria-label="Forward ten seconds" data-skip="10" data-icon="forward"></button>
+          </div>
+          <label class="row volume"><span data-icon="volume"></span><input id="volume" type="range" aria-label="Volume" min="0" max="1" value=".72" step=".01"></label>
+          <p role="status" id="musicStatus"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene letters" hidden>
+      <h2>Open <em>when…</em></h2>
+      <p class="hint">Pick the letter you need tonight.</p>
+      <div id="notes"></div>
+    </section>
+
+    <section class="scene counting" hidden>
+      <h2>How much do <em>I miss you?</em></h2>
+      <div class="meter">
+        <canvas id="swirl" aria-hidden="true"></canvas>
+        <span id="number" aria-hidden="true">0</span>
+      </div>
+      <p class="thought" id="result" aria-live="polite">Let’s see if the stars can count that high.</p>
+      <button class="primary" id="measure">Start counting <span data-icon="stars"></span></button>
+    </section>
+
+    <section class="scene flight" hidden>
+      <div class="beforeFlight">
+        <h2>Across <em>the sky.</em></h2>
+        <p class="hint">Make a wish. Tap or flick the plane to let it fly.</p>
+        <button id="plane" aria-label="Launch paper plane"><img alt=""></button>
+        <button class="primary" id="launch">Fly my wish <span data-icon="send"></span></button>
+      </div>
+      <div class="afterFlight" hidden>
+        <p class="greeting" id="signals" role="status"></p>
+        <h2>Look, <em>a light.</em></h2>
+        <p class="subtitle">I left it on for you.</p>
+        <button class="primary" id="land">Follow the light <span data-icon="right"></span></button>
+        <button id="another">Fly another wish</button>
+      </div>
+    </section>
+
+    <section class="scene end" hidden>
+      <span class="sr-only" role="img" aria-label="Two rabbits sit together on a wooden jetty overlooking the lake at dawn."></span>
+      <div class="farewell">
+        <p class="greeting">Until then…</p>
+        <h2 id="goodnight"></h2>
+        <p id="closing"></p>
+        <p class="signed"></p>
+      </div>
+    </section>
+  </main>
+  <canvas id="sparks" aria-hidden="true"></canvas>
+  <nav aria-label="Story pages" hidden>
+    <button class="round" id="prev" aria-label="Previous page" data-icon="left"></button>
+    <button class="round" id="next" aria-label="Next page" data-icon="right"></button>
+    <button id="again" class="round" aria-label="Read it again" title="Read it again" data-icon="again" hidden></button>
+  </nav>
+  <dialog id="detail" aria-labelledby="caption" aria-describedby="message">
+    <div class="paper">
+      <button class="round" id="putBack" aria-label="Put it back" data-icon="close"></button>
+      <img alt=""><h3 id="caption"></h3><p id="message"></p>
+      <p class="signed"></p>
+    </div>
+  </dialog>
+</body>
+</html>

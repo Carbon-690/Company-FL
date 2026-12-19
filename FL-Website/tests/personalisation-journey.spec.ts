@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdtemp, readFile, writeFile, utimes, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,14 +18,14 @@ const templates = {
   'warm-of-kiss': { id: 'xxx4', title: 'Warm of Kiss', photos: 5, songs: 0, recipient: false, sender: false, letter: null },
   'valentine-edition': { id: 'xxx1', title: 'Valentine Edition', photos: 5, songs: 0, recipient: true, sender: true, letter: 'Letter inside the envelope' },
 } as const;
-type Template = keyof typeof templates | 'constellation-love';
+type Template = keyof typeof templates | 'constellation-love' | 'our-evening';
 
 async function savedDraft(page: Page, slug: string) {
   return page.evaluate(async slug => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => { const request = indexedDB.open('foreverlink-personalisation-v1', 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
     try {
       const record = await new Promise<any>((resolve, reject) => { const request = database.transaction('drafts','readonly').objectStore('drafts').get(slug); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
-      return record ? { pin: record.draft.pin, photos: record.draft.photos.map((id: string) => record.files[id]?.name || id), songs: record.draft.musicIds.map((id: string) => record.files[id]?.name || id), useExistingSongs: record.draft.useExistingSongs, fileSizes: Object.values(record.files).map(file => (file as File).size) } : null;
+      return record ? { requestKey: record.requestKey, orderId: record.order?.id ?? null, pin: record.draft.pin, photos: record.draft.photos.map((id: string) => record.files[id]?.name || id), songs: record.draft.musicIds.map((id: string) => record.files[id]?.name || id), useExistingSongs: record.draft.useExistingSongs, fileSizes: Object.values(record.files).map(file => (file as File).size) } : null;
     } finally { database.close(); }
   },slug);
 }
@@ -38,7 +38,7 @@ async function setup(page: Page, { free = false, signedIn = false, pending = fal
   await setupBackendBoundary(page, { signedIn, allowEmailCode, allowGoogleSignIn });
   const commands: { action: string; payload: Record<string, any>; guest?: string; authorization?: string }[] = [];
   const constellation = template === 'constellation-love';
-  const meta = constellation ? { id: 'gift_constellation_love', title: 'Constellation Love' } : templates[template];
+  const meta = template === 'our-evening' ? { id: 'gift_our_evening', title: 'Our evening' } : constellation ? { id: 'gift_constellation_love', title: 'Constellation Love' } : templates[template];
   const product = { id: meta.id, slug: template, title: meta.title, kind: free ? 'free' : 'paid', price_minor: free ? 0 : price, currency: 'INR', published: true, template_key: constellation ? 'night-sky-love' : template, template_version: 2, hosting_months: 9, image_url: '/assets/store/gift-2-ivory-v2.webp' };
   const otherTemplate = template === 'melody-secret' ? 'hold-me-close' : 'melody-secret';
   const otherProduct = { ...product, id: templates[otherTemplate].id, slug: otherTemplate, title: templates[otherTemplate].title, template_key: otherTemplate };
@@ -110,7 +110,8 @@ async function setup(page: Page, { free = false, signedIn = false, pending = fal
     return route.fallback();
   });
   await page.goto(`/personalise/${template}`);
-  await expect(page.getByRole('heading', { name: template === 'hold-me-close' ? 'Personalise Hold Me Close' : 'Make it personal.', exact: true })).toBeVisible();
+  if (template === 'our-evening') await expect(page.frameLocator('iframe[title="Personalise Our evening"]').locator('[name=to]')).toBeVisible();
+  else await expect(page.getByRole('heading', { name: template === 'hold-me-close' ? 'Personalise Hold Me Close' : 'Make it personal.', exact: true })).toBeVisible();
   return { commands, order, product, uploadedFiles, setCouponStatus: (status: CouponCheckoutStatus) => { couponStatus = status; } };
 }
 
@@ -160,6 +161,9 @@ test('payment keeps its total and single action together with the optional coupo
   await expect(pay).toBeEnabled();
   await expect(page.getByText('Personalisation is final once you continue to payment.', { exact: true })).toBeVisible();
   await expect(page.getByText('Secure payment via Razorpay', { exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.screenshot({ path: testInfo.outputPath('payment-default.png'), animations: 'disabled' });
   const placement = await pay.evaluate(button => {
     const action = button.closest('.payment-actions')!;
     const bounds = button.getBoundingClientRect();
@@ -176,7 +180,6 @@ test('payment keeps its total and single action together with the optional coupo
     expect(placement.position).toBe('static');
     expect(placement.buttonBottom).toBeLessThan(placement.cardBottom);
   }
-  await page.screenshot({ path: testInfo.outputPath('payment-default.png'), animations: 'disabled' });
   if (testInfo.project.name === 'mobile-chromium') {
     await page.setViewportSize({ width: 320, height: 568 });
     await summary.locator('.payment-total').evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -222,6 +225,48 @@ test('a signed-in purchaser confirms a paid gift for ₹0 with its usual deliver
   expect(commands.find(({ action }) => action === 'coupons.quote')?.payload).toEqual({ code: 'gift100', product_id: 'xxx2' });
   expect(commands.find(({ action }) => action === 'coupons.start')?.payload).toEqual({ code: 'GIFT100', order_id: orderId, original_amount_minor: 6900, amount_minor: 0 });
   expect(commands.some(({ action }) => action === 'payments.begin' || action === 'gifts.prepare')).toBe(false);
+
+  // Tracking the first order must not overwrite a new purchase in another tab.
+  const second = await page.context().newPage();
+  await setup(second, { signedIn: true });
+  await second.getByLabel('Their name', { exact: true }).fill('Sam');
+  await second.getByRole('button', { name: 'Save & exit' }).click();
+  await expect(second).toHaveURL(/#drafts$/);
+  await page.getByRole('button', { name: 'Back to confirmation' }).click();
+  await expect(page).toHaveURL(/#success$/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your gift is confirmed for ₹0.' })).toBeVisible();
+  await second.reload();
+  await second.getByRole('button', { name: 'Continue my gift' }).click();
+  await expect(second.getByLabel('Their name', { exact: true })).toHaveValue('Sam');
+});
+
+test('buying the same gift from the store after a ₹0 confirmation starts a fresh draft', async ({ page }) => {
+  const { commands } = await setup(page, { signedIn: true, couponsEnabled: true, couponQuote: fullCoupon });
+  await fillJourney(page);
+  await page.getByLabel('Coupon code').fill('GIFT100');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await page.getByRole('button', { name: 'Create my gift' }).click();
+  await expect(page).toHaveURL(/#success$/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your gift is confirmed for ₹0.' })).toBeVisible();
+  await page.getByRole('link', { name: 'Explore more gifts' }).click();
+  await page.getByRole('link', { name: 'Personalize Melody Secret' }).click();
+  await expect(page.getByLabel('Their name', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('Proposal message', { exact: true })).toHaveValue('');
+  await openDeliveryStep(page);
+  await expect(page.getByRole('checkbox', { name: /^Email/ })).not.toBeChecked();
+  await page.getByRole('checkbox', { name: /^Email/ }).check();
+  await page.getByLabel('Your delivery email', { exact: true }).fill('another@example.com');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect(page.getByRole('button', { name: 'Pay ₹69 securely' })).toBeEnabled();
+  await expect(page.getByLabel('Coupon code')).toHaveValue('');
+  const next = await savedDraft(page, 'melody-secret');
+  expect(next?.orderId).toBeNull();
+  expect(next?.requestKey).not.toBe(commands.find(command => command.action === 'orders.draft')?.payload.request_key);
+  expect(commands.filter(command => command.action === 'orders.draft')).toHaveLength(1);
+  expect(commands.filter(command => command.action === 'coupons.start')).toHaveLength(1);
+  expect(commands.some(command => command.action === 'payments.begin')).toBe(false);
 });
 
 test('invalid and changed coupons never turn into a full-price charge', async ({ page }) => {
@@ -935,15 +980,14 @@ test('a signed-in free claim uploads five WebP photos and prepares the gift with
   await page.getByRole('button', { name: 'Continue to delivery', exact: true }).click();
   await page.getByRole('checkbox', { name: /^Email/ }).check();
   await page.getByLabel('Your delivery email', { exact: true }).fill('buyer@example.com');
-  await page.getByRole('checkbox', { name: /^WhatsApp/ }).check();
-  await page.getByLabel('Your WhatsApp number').fill('+91 98765 43210');
+  await expect(page.getByRole('checkbox', { name: /^WhatsApp/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue to confirmation', exact: true }).click();
   await page.getByRole('button', { name: 'Create my free gift', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your free gift is on its way.', level: 1 })).toBeVisible();
   await expect(page.getByText(/QR code/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Play confirmation sound' })).toHaveCount(0);
   await expect(giftProgress(page).getByRole('listitem').filter({ hasText: 'Email delivery' })).toContainText('Needs attention');
-  await expect(giftProgress(page).getByRole('listitem').filter({ hasText: 'WhatsApp delivery' }).getByText('Sent', { exact: true })).toBeVisible();
+  await expect(giftProgress(page).getByRole('listitem').filter({ hasText: 'WhatsApp delivery' })).toHaveCount(0);
   expect(commands.filter(command => command.action === 'orders.draft')).toHaveLength(1);
   expect(commands.filter(command => command.action === 'uploads.complete')).toHaveLength(5);
   const prepared = commands.filter(command => command.action === 'uploads.prepare');
@@ -967,7 +1011,7 @@ test('a signed-in free claim uploads five WebP photos and prepares the gift with
   await page.getByRole('button', { name: 'View your order', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Track your gift.', level: 1 })).toBeVisible();
   await expect(page.getByText('Order type', { exact: true })).toBeVisible();
-  await expect(giftProgress(page).getByRole('listitem').filter({ hasText: 'WhatsApp delivery' }).getByText('Sent', { exact: true })).toBeVisible();
+  await expect(giftProgress(page).getByRole('listitem').filter({ hasText: 'WhatsApp delivery' })).toHaveCount(0);
   await expectPrivateDelivery(page);
   expect(downloads).toHaveLength(0);
 });
@@ -1100,4 +1144,117 @@ test('a dismissed checkout can check the existing payment then retry instead of 
   expect(commands.filter(command => command.action === 'payments.begin')).toHaveLength(2);
   expect(commands.filter(command => command.action === 'payments.status')).toHaveLength(1);
   expect(commands.filter(command => command.action === 'payments.verify')).toHaveLength(1);
+});
+
+test('Our evening keeps the first photos in picker order and reports extras', async ({ page }) => {
+  await setup(page, { template: 'our-evening' });
+  const editor = page.frameLocator('iframe[title="Personalise Our evening"]');
+  await editor.locator('main:not([inert])').waitFor();
+  await editor.locator('nav [data-go="photos"]').click();
+  const images = [40, 80, 120, 160, 200].map(red => ({
+    name: `photo-${red}.png`, mimeType: 'image/png', buffer: tinyPng(red, 20, 50, 40, 40),
+  }));
+  const pick = async (button: Locator, files: typeof images) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button.click()]);
+    await chooser.setFiles(files);
+  };
+  const status = editor.locator('#photo-status');
+  const colours = () => editor.locator('.photo-thumb img').evaluateAll(async elements => {
+    const context = document.createElement('canvas').getContext('2d')!;
+    const values = [];
+    for (const element of elements) {
+      const img = element as HTMLImageElement;
+      await img.decode();
+      context.drawImage(img, 0, 0);
+      values.push(Math.round(context.getImageData(0, 0, 1, 1).data[0] / 40));
+    }
+    return values;
+  });
+  await pick(editor.locator('#pick'), images);
+  await expect(status).toHaveText('Added the first 3 photos. Skipped 2 extra photos.');
+  expect(await colours()).toEqual([1, 2, 3]);
+  await expect.poll(async () => (await savedDraft(page, 'our-evening'))?.fileSizes.length).toBe(3);
+  await editor.locator('.photo-thumb').nth(1).click();
+  await editor.locator('#restore-photo').click();
+  await pick(editor.locator('.photo-add').nth(1), images.slice(3));
+  await expect(status).toHaveText('Added the first photo. Skipped 1 extra photo.');
+  expect(await colours()).toEqual([1, 4, 3]);
+});
+
+test('Our evening keeps the three photo slots with their text through a guest draft and private checkout', async ({ page }) => {
+  const { commands, uploadedFiles } = await setup(page, { template: 'our-evening' });
+  const editor = page.frameLocator('iframe[title="Personalise Our evening"]');
+  const tab = (name: string) => editor.locator(`nav [data-go="${name}"]`).click();
+  const samples = () => editor.locator('.sample-option:visible input');
+  await editor.locator('[name=to]').fill('Ari');
+  await samples().check();
+  await expect(editor.locator('[name=to]')).toHaveValue('Ari');
+  await expect(editor.locator('[name=from]')).toHaveValue('Arnav');
+  await tab('messages');
+  const times = ['6:07 pm', '6:08 pm', '6:09 pm', '6:11 pm', '6:12 pm'];
+  await expect(editor.locator('#timeline time')).toHaveText(times);
+  await expect(editor.locator('#timeline input')).toHaveCount(0);
+  await expect(editor.locator('#messages small')).toHaveText(times);
+  const firstMessage = editor.locator('[name=message0]');
+  await firstMessage.fill('Your laugh');
+  await editor.getByRole('checkbox', { name: 'Use sample messages', exact: true }).check();
+  await expect(firstMessage).toHaveValue('Your laugh');
+  await expect(editor.locator('[name=message1]')).not.toHaveValue('');
+  for (const name of ['letter', 'advanced', 'photos']) {
+    await tab(name);
+    await samples().check();
+  }
+  const images = [0,1,2].map(i => ({ name: `photo-${i}.png`, mimeType: 'image/png', buffer: tinyPng(40 * i, 40, 200, 40, 40) }));
+  const picker = editor.locator('#photo-file');
+  await picker.setInputFiles(images.slice(0, 2));
+  await expect(editor.locator('#photo-count')).toContainText('Add 1 more');
+  await editor.locator('#preview').click();
+  await expect(editor.locator('#continue')).toBeDisabled();
+  await expect(editor.frameLocator('#review iframe').locator('#intro [data-key=to]')).toHaveText('Ari');
+  await editor.locator('#samples').click();
+  await picker.setInputFiles(images.slice(2));
+  await expect(editor.locator('#photo-count')).toContainText('3 of 3');
+  await editor.locator('.photo-thumb').first().click();
+  await editor.locator('[name=title0]').fill('Our trip');
+  await editor.locator('[name=note0]').fill('On the train.');
+  await editor.locator('#move-right').click();
+  await tab('advanced');
+  await editor.locator('#gift-lock').fill('0620');
+  await expect.poll(async () => (await savedDraft(page, 'our-evening'))?.fileSizes.length).toBe(3);
+  await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+  await page.reload();
+  await tab('photos');
+  await expect(editor.locator('[name=title1]')).toHaveValue('Our trip');
+  await samples().uncheck();
+  await expect(editor.locator('[name=title0]')).toHaveValue('');
+  await expect(editor.locator('[name=note1]')).toHaveValue('On the train.');
+  await samples().check();
+  await tab('advanced');
+  await expect(editor.locator('#gift-lock')).toHaveValue('');
+  await editor.locator('#gift-lock').fill('0620');
+  await editor.locator('#preview').click();
+  await editor.locator('#continue').click();
+  await page.getByRole('checkbox', { name: /^Email/ }).check();
+  await page.getByLabel('Your delivery email', { exact: true }).fill('buyer@example.com');
+  await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+  await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
+  await expect(paymentConfirmed(page)).toBeVisible();
+  expect(uploadedFiles).toHaveLength(3);
+  const update = commands.find(c => c.action === 'personalizations.update')!.payload;
+  expect(update.pin).toBe('0620');
+  expect(update.data.pin).toBeUndefined();
+  expect(update.data.photos).toHaveLength(3);
+  expect(update.data.captions[1]).toBe('Our trip');
+  expect(update.data.notes[1]).toBe('On the train.');
+  expect(update.data.messages[0]).toBe('Your laugh');
+  expect(update.data.times).toEqual(['18:07','18:08','18:09','18:11','18:12']);
+  expect(commands.some(c => c.action === 'personalizations.lock')).toBe(true);
+
+  await page.goto('/gifts/our-evening');
+  await page.getByRole('link', { name: 'Personalize this gift', exact: true }).click();
+  await expect(editor.locator('[name=to]')).toHaveValue('');
+  await expect(editor.locator('[name=from]')).toHaveValue('');
+  await tab('photos');
+  await expect(editor.locator('#photo-count')).toContainText('0 of 3');
+  expect(commands.filter(c => c.action === 'checkout.create')).toHaveLength(1);
 });

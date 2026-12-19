@@ -130,21 +130,36 @@ test('public production HTML contains unique metadata and primary content withou
   }
 });
 
-test('each published gift exposes personalization and delivery beside the buying controls', async () => {
+test('each published gift shows delivery details and omits separate personalization copy beside the buying controls', async () => {
   const snapshot = JSON.parse(await readFile('.cache/seo-catalog.json', 'utf8'));
   for (const item of snapshot.catalog.products) {
     const path = `/gifts/${item.slug}`;
     const html = await htmlFor(path);
-    const offer = text(html.slice(html.indexOf('</h1>'), html.indexOf('</section>', html.indexOf('</h1>'))));
-    if (item.personalization_description?.trim()) {
-      assert.ok(offer.includes(item.personalization_description.trim()), `${path}: personalization near price and preview`);
+    const summary = html.slice(html.indexOf('</h1>'), html.indexOf('</section>', html.indexOf('</h1>')));
+    const offer = text(summary.replace(/<details\b[^>]*>[\s\S]*?<\/details>/gi, ''));
+    const personalization = item.personalization_description?.trim();
+    if (personalization) {
+      assert.ok(!offer.includes(personalization), `${path}: no separate personalization paragraph near price and preview`);
+      assert.ok(text(summary).includes(personalization), `${path}: personalization guidance available on request`);
+      assert.doesNotMatch(summary, /<details\b[^>]*\bopen\b/i, path);
     }
-    if (snapshot.catalog.capabilities.artifacts_enabled) {
-      assert.match(offer, /share the gift link/i, path);
+    assert.doesNotMatch(text(html), /A small link\. A big feeling\.|A little glimpse of their next favourite feeling/i, path);
+    const { artifacts_enabled, delivery_channels } = snapshot.catalog.capabilities;
+    if (artifacts_enabled && (delivery_channels?.email || delivery_channels?.whatsapp)) {
+      assert.match(offer, /gift link( and QR code)? via/i, path);
+      assert.match(text(html), /share the gift link/i, path);
       if (item.kind === 'paid') assert.match(offer, /usually ready within 15 minutes of confirmed payment/i, path);
+    } else {
+      assert.match(offer, /delivery is temporarily unavailable/i, path);
     }
     const schema = jsonLd(html).find(entry => entry['@type'] === 'Product');
     assert.deepEqual(meta(html, 'description'), [schema.description], path);
+    if (item.template_key === 'our-evening' && item.template_version === 2 && item.slug === 'our-evening') {
+      assert.deepEqual(meta(html, 'og:image'), [origin + '/assets/store/social/our-evening.png']);
+      assert.deepEqual(schema.image, [new URL(item.image_url, origin).href]);
+      assert.match(offer, /3 photos of your own/);
+      assert.ok((await readFile(join(build, 'assets/store/social/our-evening.png'))).length > 0);
+    }
     for (const source of ['/', '/gifts']) {
       const links = tags(await htmlFor(source), 'a');
       assert.ok(links.some(a => a.href === path && !(a.rel || '').split(/\s+/).includes('nofollow')), `${source} to ${path}`);
@@ -192,18 +207,24 @@ test('private fallback and unknown-page artifacts prevent indexing without repla
     assert.equal(canonical(html).length, 0, `${filename}: no public canonical claim`);
     assert.equal(jsonLd(html).length, 0, `${filename}: no product/customer structured data`);
   }
+  const notFound = await read('404.html');
+  assert.match(text(notFound), /Page not found\./);
+  assert.doesNotMatch(notFound, /<script\b/i, 'error recovery works without hydration');
+  for (const path of ['/', '/gifts', '/help']) {
+    assert.ok(tags(notFound, 'a').some(tag => tag.href === path), `missing 404 recovery link to ${path}`);
+  }
   const headers = await read('_headers');
   const rules = headers.split(/\r?\n/).reduce((groups, line) => {
     if (line && !/^\s|#/.test(line)) groups.push({ path: line.trim(), values: [] });
     else if (line.trim() && groups.length) groups.at(-1).values.push(line.trim());
     return groups;
   }, []);
-  for (const path of ['/account', '/admin', '/auth/callback', '/personalise/*']) {
+  for (const path of ['/view-gift', '/account', '/admin', '/auth/callback', '/personalise/*']) {
     assert.ok(rules.some(rule => rule.path === path && rule.values.some(value => /^X-Robots-Tag:.*noindex/i.test(value))), `${path}: private response header`);
   }
   const redirects = (await read('_redirects')).split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#')).map(line => line.split(/\s+/));
   assert.ok(!redirects.some(([from]) => from === '/*' || from === '/gifts/*'), 'catch-all rewrites must not hide static HTML or unknown product 404s');
-  for (const path of ['/account', '/admin', '/auth/callback', '/personalise/*']) {
+  for (const path of ['/view-gift', '/account', '/admin', '/auth/callback', '/personalise/*']) {
     assert.ok(redirects.some(([from, to, status]) => from === path && to === '/__spa-fallback' && status === '200'), `${path}: scoped application fallback without an external clean-URL redirect`);
   }
   assert.ok(redirects.some(([from, to, status]) => from === '/how-it-works' && to === '/#discover' && ['301', '302', '308'].includes(status)), 'preserve the existing journey redirect');
@@ -266,4 +287,20 @@ test('legacy Valentine edge rule scopes its permanent redirect to exact source U
   assert.deepEqual(rule.action_parameters.from_value, {
     status_code: 301, target_url: { value: origin + '/gifts/valentine-edition' }, preserve_query_string: false,
   });
+});
+
+test('Store demo bundles contain only sample entry screens and no recipient loader', async () => {
+  const demos = JSON.parse(await readFile(new URL('../app/data/store-demos.json', import.meta.url), 'utf8'));
+  const headers = await read('_headers');
+  assert.match(headers, /^\/gift-previews\/\*\n  X-Robots-Tag: noindex, nofollow/m);
+  assert.match(headers, /frame-ancestors 'self'/);
+  const loader = await readFile(new URL('../scripts/store-demo-loader.js', import.meta.url), 'utf8');
+  for (const key of Object.keys(demos)) {
+    const dir = 'gift-previews/' + key;
+    const html = await read(dir + '/index.html');
+    assert.match(html, /id="demo-label"/);
+    assert.doesNotMatch(html, /pin-form|access-screen|gift-pin/);
+    assert.equal(await read(dir + '/gift-loader.js'), loader);
+    assert.ok(!(await readdir(join(build, dir))).includes('runtime-config.js'));
+  }
 });

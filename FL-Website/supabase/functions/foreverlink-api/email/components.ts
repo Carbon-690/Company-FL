@@ -9,17 +9,20 @@ export function escapeHtml(value: string) {
   })[character]!);
 }
 
-function wordmark(size: number) {
-  return `<a href="${site}/" class="email-brand" aria-label="Forever Link home" style="color:${colors.ink};font-family:${serif};font-size:${size}px;line-height:1.15;letter-spacing:-0.035em;text-decoration:none;white-space:nowrap;">Forever&nbsp;Link<span class="email-dot" style="color:${colors.coral};margin-left:2px;">.</span></a>`;
+function wordmark(size: number, linked: boolean) {
+  const tag = linked ? 'a' : 'span';
+  const href = linked ? ` href="${site}/"` : '';
+  const aria = linked ? ' aria-label="Forever Link home"' : '';
+  return `<${tag}${href} class="email-brand"${aria} style="color:${colors.ink};font-family:${serif};font-size:${size}px;line-height:1.15;letter-spacing:-0.035em;text-decoration:none;white-space:nowrap;">Forever&nbsp;Link<span class="email-dot" style="color:${colors.coral};margin-left:2px;">.</span></${tag}>`;
 }
 
-function brandedHeader() {
-  return `<tr><td class="email-header email-rule" bgcolor="${colors.header}" style="background-color:${colors.header};border-bottom:1px solid ${colors.rule};border-radius:18px 18px 0 0;padding:19px 40px;">${wordmark(30)}</td></tr>`;
+function brandedHeader(linked: boolean) {
+  return `<tr><td class="email-header email-rule" bgcolor="${colors.header}" style="background-color:${colors.header};border-bottom:1px solid ${colors.rule};border-radius:18px 18px 0 0;padding:19px 40px;">${wordmark(30, linked)}</td></tr>`;
 }
 
-function brandedFooter(reference: string) {
+function brandedFooter(reference: string, linked: boolean) {
   return `<tr><td class="email-footer email-rule" bgcolor="${colors.header}" style="background-color:${colors.header};border-top:1px solid ${colors.rule};border-radius:0 0 18px 18px;padding:21px 40px;">
-    ${wordmark(21)}
+    ${wordmark(21, linked)}
     <p class="email-muted" style="margin:9px 0 0;color:${colors.muted};font-family:${sans};font-size:13px;line-height:20px;overflow-wrap:anywhere;">${secondaryLink('Contact support', supportUrl)}${reference ? `<br>Support reference ${escapeHtml(reference)}` : ''}</p>
   </td></tr>`;
 }
@@ -56,13 +59,13 @@ type Hero = {
   compact?: boolean;
 };
 
-function editorialHero(hero: Hero) {
+function editorialHero(hero: Hero, internalAlert = false) {
   const align = hero.gift ? 'center' : 'left';
   const background = hero.gift ? colors.peach : colors.blush;
   const heroClass = hero.gift ? ' email-gift-hero' : hero.compact ? ' email-hero-compact' : '';
   const padding = hero.compact ? '25px 40px 28px' : '36px 40px 38px';
   const titleSize = hero.compact ? 37 : 46;
-  return `<tr><td class="email-hero${heroClass}" align="${align}" bgcolor="${background}" style="padding:${padding};background-color:${background};text-align:${align};">
+  return `<tr><td class="email-hero${heroClass}" align="${align}" bgcolor="${background}" style="padding:${padding};background-color:${background};text-align:${align};${internalAlert ? 'border-radius:0 0 18px 18px;' : ''}">
     ${hero.label ? label(hero.label) : ''}
     <h1 class="email-title" style="margin:0;color:${colors.ink};font-family:${serif};font-size:${titleSize}px;line-height:1.08;font-weight:400;letter-spacing:-0.032em;">${escapeHtml(hero.title)}${hero.emphasis ? ` <em class="email-accent" style="color:${colors.action};font-weight:400;">${escapeHtml(hero.emphasis)}</em>` : ''}</h1>
     ${hero.status ? `<p style="margin:13px 0 0;">${statusBadge(hero.status)}</p>` : ''}
@@ -79,7 +82,7 @@ function sectionHeading(text: string) {
   return `<h2 class="email-ink" style="margin:0 0 11px;color:${colors.wine};font-family:${serif};font-size:23px;line-height:1.2;font-weight:400;">${escapeHtml(text)}</h2>`;
 }
 
-export function productPreview(title: string, thumbnail: string | undefined, senderLine: string) {
+export function productPreview(title: string, thumbnail: string | undefined, names: string[]) {
   return `<table ${table} width="100%" class="email-card email-rule" bgcolor="${colors.header}" style="width:100%;background-color:${colors.header};border:1px solid ${colors.rule};border-radius:14px;">
     <tr><td style="padding:12px;">
       <table ${table} width="100%" style="width:100%;table-layout:fixed;"><tr>
@@ -87,7 +90,7 @@ export function productPreview(title: string, thumbnail: string | undefined, sen
         <td valign="middle" style="padding:${thumbnail ? '6px 10px 6px 16px' : '8px 10px'};">
           ${label('Digital gift')}
           <p class="email-ink" style="margin:0;color:${colors.wine};font-family:${serif};font-size:24px;line-height:1.15;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(title)}</p>
-          ${senderLine ? `<p class="email-muted" style="margin:5px 0 0;color:${colors.muted};font-family:${sans};font-size:13px;line-height:20px;overflow-wrap:anywhere;">${escapeHtml(senderLine)}</p>` : ''}
+          ${names.map(name => `<p class="email-muted" style="margin:5px 0 0;color:${colors.muted};font-family:${sans};font-size:13px;line-height:20px;overflow-wrap:anywhere;">${escapeHtml(name)}</p>`).join('')}
         </td>
       </tr></table>
     </td></tr>
@@ -133,7 +136,7 @@ export function supportText(reference: string) {
   return `Contact support: ${supportUrl}${reference ? `\nSupport reference: ${reference}` : ''}`;
 }
 
-export function emailLayout(options: { subject: string; preheader: string; hero: Hero; body?: string; reference?: string }) {
+export function emailLayout(options: { subject: string; preheader: string; hero: Hero; body?: string; reference?: string; internalAlert?: boolean }) {
   const { subject, preheader, hero, body = '', reference = '' } = options;
   return `<!doctype html>
 <html lang="en">
@@ -154,10 +157,10 @@ export function emailLayout(options: { subject: string; preheader: string; hero:
     <tr><td align="center" class="email-gutter" style="padding:30px 12px;">
       <!--[if mso]><table role="presentation" width="${emailWidth}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
       <table ${table} align="center" width="${emailWidth}" class="email-paper email-rule" bgcolor="${colors.paper}" style="width:100%;max-width:${emailWidth}px;background-color:${colors.paper};border:1px solid ${colors.rule};border-radius:19px;border-spacing:0;mso-table-lspace:0pt;mso-table-rspace:0pt;">
-        ${brandedHeader()}
-        ${editorialHero(hero)}
+        ${brandedHeader(!hero.gift && !options.internalAlert)}
+        ${editorialHero(hero, options.internalAlert)}
         ${body ? `<tr><td class="email-content" style="padding:25px 36px 9px;"><table ${table} width="100%" style="width:100%;">${body}</table></td></tr>` : ''}
-        ${brandedFooter(reference)}
+        ${options.internalAlert ? '' : brandedFooter(reference, !hero.gift)}
       </table>
       <!--[if mso]></td></tr></table><![endif]-->
     </td></tr>

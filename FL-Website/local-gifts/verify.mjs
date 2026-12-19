@@ -5,6 +5,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
+import { publicGiftLink } from '../supabase/functions/foreverlink-api/recipient-links.ts';
 import { giftTokenFromHash } from '../supabase/functions/foreverlink-api/gift-token.ts';
 
 const directory = dirname(fileURLToPath(import.meta.url));
@@ -43,7 +44,7 @@ try {
     const order = before.records.orders.find(order => message.text.includes(`Support reference: ${order.reference}`));
     if (!order || new Date(order.expires_at).getTime() < Date.now()) continue;
     const recovered = await api('gifts.link', { order_id: order.id });
-    assert.equal(recovered.url, message.gift_url);
+    assert.equal(recovered.url, publicGiftLink(message.gift_url));
   }
   await worker(); assert.equal((await state()).messages.length, before.messages.length);
   pass('persisted gift links survive restart and idle workers add no duplicate sends');
@@ -91,12 +92,12 @@ try {
   assert.equal(current.delivery_status.find(channel => channel.channel === 'whatsapp').status, 'awaiting_manual_delivery');
   assert.equal(current.delivered_at, null);
   const link = (await api('gifts.link', { order_id: order.id })).url;
-  assert.match(link, /^https:\/\/localhost\/templates\/melody-secret\/v2\/#gift=/);
+  assert.match(link, /^https:\/\/localhost\/templates\/melody-secret\/#gift=/);
   assert.ok(giftTokenFromHash(new URL(link).hash));
   let messages = (await state()).messages;
   const mail = messages.find(item => item.gift_url === link && item.channel === 'email' && item.destination === recipientEmail);
-  assert.equal(mail.destination, recipientEmail); assert.ok(mail.html.includes(link));
-  assert.equal(messages.filter(item => item.gift_url === link && item.channel === 'email').length, 2);
+  assert.equal(mail.destination, recipientEmail); assert.ok(mail.html.includes(`/view-gift#link=${encodeURIComponent(link)}`));
+  assert.equal(messages.filter(item => item.gift_url === link && item.channel === 'email').length, 1);
   const inbox = await (await fetch('http://127.0.0.1:55324/api/v1/messages')).json();
   assert.ok(inbox.messages.some(item => item.To.some(address => address.Address === recipientEmail)));
   pass('recipient email and internal WhatsApp request reach the local inbox independently');
@@ -106,21 +107,22 @@ try {
   assert.equal((await open(link, 'valentine-edition')).status, 404);
   assert.equal((await open(link.replace(/#gift=.*/, `#gift=${'0'.repeat(64)}`), 'melody-secret')).status, 404);
   messages = (await state()).messages;
-  const whatsapp = messages.find(item => item.gift_url === link && item.destination === 'mail-admin@foreverlink.online');
-  assert.ok(whatsapp); assert.equal(whatsapp.channel, 'email');
-  const draft = new URL(whatsapp.html.match(/href="(https:\/\/wa\.me\/[^\"]+)"/)[1].replaceAll('&amp;', '&'));
-  assert.equal(draft.pathname, '/919876543210');assert.ok(draft.searchParams.get('text').endsWith(link));
+  const whatsapp = messages.find(item => item.text.includes('deliveryJob=' + current.delivery_status.find(channel => channel.channel === 'whatsapp').job_id) && item.destination === 'mail-admin@foreverlink.online');
+  assert.ok(whatsapp); assert.equal(whatsapp.channel, 'email'); assert.equal(whatsapp.gift_url, null);
+  const whatsappJob = current.delivery_status.find(channel => channel.channel === 'whatsapp').job_id;
+  assert.ok(whatsapp.text.includes('deliveryJob=' + whatsappJob));
+  const draft = new URL((await api('admin.delivery.whatsapp_task', { job_id: whatsappJob, intent: 'open' })).draft_url);
+  assert.equal(draft.pathname, '/919876543210'); assert.ok(draft.searchParams.get('text').split('\n').includes(link));
   assert.equal(messages.some(item => item.gift_url === link && item.channel === 'whatsapp'), false);
   await local('receipt', { id: whatsapp.id });
   assert.equal((await orderById(order.id)).delivered_at, null);
-  const whatsappJob = current.delivery_status.find(channel => channel.channel === 'whatsapp').job_id;
   await api('admin.delivery.mark_sent', { job_id: whatsappJob });
   await local('receipt', { id: mail.id });
   current = await orderById(order.id);
   assert.equal(current.delivery_status.find(channel => channel.channel === 'email').status, 'delivered');
   assert.equal(current.delivery_status.find(channel => channel.channel === 'whatsapp').status, 'manually_sent');
   assert.equal((await local('receipt', { id: mail.id })).deduplicated, true);
-  pass('operator email preserves the gift draft; its receipt never delivers WhatsApp; admin records manual sending');
+  pass('operator alert opens the protected task; its receipt never delivers WhatsApp; admin records manual sending');
 
   await api('personalizations.pin', { order_id: order.id, pin: '0123' });
   assert.equal((await open(link, 'melody-secret')).value.data.pin_required, true);

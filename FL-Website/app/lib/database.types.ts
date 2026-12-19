@@ -2,6 +2,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type Profile = {
   id: string;
+  avatar_id: number;
   username: string | null;
   display_name: string | null;
   whatsapp_number: string | null;
@@ -17,6 +18,7 @@ export type Database = {
         // Customer clients never create profiles. The Auth trigger creates them.
         Insert: {
           id: string;
+          avatar_id?: number;
           username?: string | null;
           display_name?: string | null;
           whatsapp_number?: string | null;
@@ -24,6 +26,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          avatar_id?: number;
           username?: string | null;
           display_name?: string | null;
           whatsapp_number?: string | null;

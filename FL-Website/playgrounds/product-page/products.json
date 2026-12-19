@@ -1,0 +1,257 @@
+[
+  {
+    "id": "xxx2",
+    "slug": "melody-secret",
+    "title": "Melody Secret",
+    "kind": "paid",
+    "price_minor": 6900,
+    "currency": "INR",
+    "published": true,
+    "template_key": "melody-secret",
+    "template_version": 2,
+    "hosting_months": 6,
+    "tagline": "A stunning music experience that unfolds into a breathtaking confession.",
+    "sub_description": "Some things are easier to say with a song. They open a music player and read your proposal while the music plays. Then the scene changes and your final confession appears in a cinematic way — “I love you.”",
+    "personalization_description": "Make it yours with their name and your message. Add up to two songs that mean something to you, and include your Instagram username if you’d like them to be able to reply there.",
+    "image_url": "/assets/store/legacy-covers/melody-960.webp",
+    "image_alt": "Melody Secret illustrated cover",
+    "demo_url": "https://melody-secret.foreverlink.online/v2/",
+    "feature_badges": [
+      {
+        "label": "Music",
+        "icon": "Music"
+      },
+      {
+        "label": "Note",
+        "icon": "Note"
+      },
+      {
+        "label": "Reveal",
+        "icon": "Reveal"
+      },
+      {
+        "label": "Proposal",
+        "icon": "Proposal"
+      }
+    ],
+    "categories": [
+      "love",
+      "anniversary"
+    ],
+    "catalog_label": "Most popular",
+    "reviews": {
+      "total": 4,
+      "average": 4.25
+    }
+  },
+  {
+    "id": "xxx1",
+    "slug": "valentine-edition",
+    "title": "Valentine Edition",
+    "kind": "paid",
+    "price_minor": 6900,
+    "currency": "INR",
+    "published": true,
+    "template_key": "valentine-edition",
+    "template_version": 2,
+    "hosting_months": 6,
+    "tagline": "A breathtaking interactive journey through your love story.",
+    "sub_description": "Take them back to the day you met. A live counter shows how long it’s been, and a timeline brings them through your first date and proposal. Along the way, they can flip through your photos, scratch to uncover a promise, and open a letter from you before you ask, “Will you be my Valentine?”",
+    "personalization_description": "Make it yours with both your names, three milestone dates, five photos, and one thing you’d love to do together. Write a promise and a letter, and add an optional message for when they say yes.",
+    "image_url": "/valentine-edition.webp",
+    "image_alt": "",
+    "demo_url": "https://valentine-edition.foreverlink.online/v2/",
+    "feature_badges": [
+      {
+        "label": "Timeline",
+        "icon": "Timeline"
+      },
+      {
+        "label": "Photos",
+        "icon": "Photos"
+      },
+      {
+        "label": "Letter",
+        "icon": "Letter"
+      },
+      {
+        "label": "Proposal",
+        "icon": "Proposal"
+      }
+    ],
+    "categories": [
+      "love",
+      "anniversary"
+    ],
+    "catalog_label": null,
+    "reviews": {
+      "total": 4,
+      "average": 4
+    }
+  },
+  {
+    "id": "xxx4",
+    "slug": "warm-of-kiss",
+    "title": "Warm of Kiss",
+    "kind": "free",
+    "price_minor": 0,
+    "currency": "INR",
+    "published": true,
+    "template_key": "warm-of-kiss",
+    "template_version": 2,
+    "tagline": "A playful, interactive digital kiss that they can literally feel.",
+    "sub_description": "A kiss they get to charge up themselves. They tap or hold the heart until it’s full, then break the wax seal on an envelope and swipe through five photos you tucked inside. A teddy bear blows them a kiss to finish.",
+    "personalization_description": "Make it yours with five photos. Put the one you want them to see first at the top of the stack.",
+    "image_url": "/assets/store/legacy-covers/warm-of-kiss-960.webp",
+    "image_alt": "",
+    "demo_url": "https://warm-of-kiss.foreverlink.online/v2/",
+    "feature_badges": [
+      {
+        "label": "Interactive",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Photos",
+        "icon": "Photos"
+      },
+      {
+        "label": "Animation",
+        "icon": "Animation"
+      }
+    ],
+    "categories": [
+      "love",
+      "anniversary"
+    ],
+    "catalog_label": "Free",
+    "reviews": {
+      "total": 4,
+      "average": 4
+    }
+  },
+  {
+    "id": "xxx3",
+    "slug": "hold-me-close",
+    "title": "Hold Me Close",
+    "kind": "free",
+    "price_minor": 0,
+    "currency": "INR",
+    "published": true,
+    "template_key": "hold-me-close",
+    "template_version": 2,
+    "tagline": "A digital hug to give them the warmth they need.",
+    "sub_description": "For the days you wish you could hug them in person. They tap and watch two Bubu bears hug each other, and your message appears right after the hug. Then there’s a wax-sealed letter to open and a stack of three photos to look through.",
+    "personalization_description": "Make it yours with both your names, a message for the hug, a letter, and three photos.",
+    "image_url": "/assets/store/legacy-covers/hold-me-close-960.webp",
+    "image_alt": "",
+    "demo_url": "https://hold-me-close.foreverlink.online/v2/",
+    "feature_badges": [
+      {
+        "label": "Playful",
+        "icon": "Playful"
+      },
+      {
+        "label": "Photos",
+        "icon": "Photos"
+      },
+      {
+        "label": "Animation",
+        "icon": "Animation"
+      }
+    ],
+    "categories": [
+      "care"
+    ],
+    "catalog_label": "Free",
+    "reviews": {
+      "total": 4,
+      "average": 4.25
+    }
+  },
+  {
+    "id": "xxx5",
+    "slug": "promises-i-made",
+    "title": "Promises I made",
+    "kind": "free",
+    "price_minor": 0,
+    "currency": "INR",
+    "published": true,
+    "template_key": "promises-i-made",
+    "template_version": 2,
+    "tagline": "A playful deck that unlocks a customized collection of your sweetest promises.",
+    "sub_description": "First, they have to catch a cat that won’t sit still. Once they do, they unlock a sealed envelope with five cards inside. Each card flips to reveal a promise you wrote and a photo you chose to go with it.",
+    "personalization_description": "Make it yours with their name, five promises, and a photo for each one. Mix the big promises with the small ones only the two of you would understand.",
+    "image_url": "/assets/store/legacy-covers/promises-i-made-960.webp",
+    "image_alt": "Promises I made illustrated cover",
+    "demo_url": "https://promises-i-made.foreverlink.online/v2/",
+    "feature_badges": [
+      {
+        "label": "Playful",
+        "icon": "Playful"
+      },
+      {
+        "label": "Interactive",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Note",
+        "icon": "Note"
+      },
+      {
+        "label": "Photos",
+        "icon": "Photos"
+      }
+    ],
+    "categories": [
+      "love",
+      "anniversary",
+      "sorry"
+    ],
+    "catalog_label": "Free",
+    "reviews": {
+      "total": 4,
+      "average": 4.75
+    }
+  },
+  {
+    "id": "gift_constellation_love",
+    "slug": "constellation-love",
+    "title": "Constellation Love",
+    "kind": "paid",
+    "price_minor": 11900,
+    "currency": "INR",
+    "published": true,
+    "template_key": "night-sky-love",
+    "template_version": 2,
+    "hosting_months": 6,
+    "tagline": "Turn your favourite memories into a sky of your own.",
+    "sub_description": "Give them a night sky with your story hidden among the stars. They open each star, finding the words you wrote, the photos you picked, and any dates you want to remember together.",
+    "personalization_description": "Make it yours with their name, your story, and one to eight photos. You can add up to twelve special dates, from the day you met to an ordinary Tuesday you still talk about.",
+    "image_url": "/constellation-love.webp",
+    "image_alt": "",
+    "demo_url": "https://constellation-love.pages.dev/v2/",
+    "feature_badges": [
+      {
+        "label": "Story",
+        "icon": "Story"
+      },
+      {
+        "label": "Special dates",
+        "icon": "SpecialDates"
+      },
+      {
+        "label": "Premium",
+        "icon": "Premium"
+      }
+    ],
+    "categories": [
+      "love",
+      "anniversary"
+    ],
+    "catalog_label": null,
+    "reviews": {
+      "total": 0,
+      "average": null
+    }
+  }
+]

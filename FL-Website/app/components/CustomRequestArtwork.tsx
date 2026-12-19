@@ -45,8 +45,8 @@ export function TicketArtwork({ username, reference, revealed, saving }: {
       <path className={styles.ticketOutline} d={ticketShape} stroke="#6E1E32" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
       <g className={styles.perforation}>
         <path d="M40 94H280" stroke="#E2C2CA" strokeWidth="1.8" strokeDasharray="5 5" />
-        <text x="160" y="42" textAnchor="middle" fill="#6E1E32" fontFamily="'Request Inter', sans-serif" fontSize="9.5" fontWeight="600" letterSpacing="2">FOREVER LINK • CUSTOM STUDIO</text>
-        <text x="160" y="64" textAnchor="middle" fill="#756A6C" fontFamily="'Request Inter', sans-serif" fontSize="11.5">{username ? `@${username}` : ''}</text>
+        <text x="160" y="42" textAnchor="middle" fill="#6E1E32" fontFamily="'DM Sans', sans-serif" fontSize="9.5" fontWeight="600" letterSpacing="2">FOREVER LINK • CUSTOM STUDIO</text>
+        <text x="160" y="64" textAnchor="middle" fill="#756A6C" fontFamily="'DM Sans', sans-serif" fontSize="11.5">{username ? `@${username}` : ''}</text>
       </g>
     </svg>
     {saving && !revealed ? <div className={styles.shimmerClip} aria-hidden="true"><span className={styles.shimmer} /></div> : null}

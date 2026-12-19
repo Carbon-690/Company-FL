@@ -15,9 +15,9 @@ export function GiftPersonalizer({ title, giftId, onClose }: { title: string; gi
   const { user, profile, loading: authLoading } = useAuth();
   const { catalog, error: catalogError } = useCatalog();
   const product = catalog?.products.find(item => item.id === giftId);
-  const whatsappAvailable = catalog?.capabilities.delivery_channels?.whatsapp !== false;
+  const whatsappAvailable = product?.kind !== 'free' && catalog?.capabilities.delivery_channels?.whatsapp !== false;
   const freeAdmissionOpen = product?.kind !== 'free' || catalog?.capabilities.free_claims_enabled !== false;
-  const integratedV2 = product?.template_version === 2 && ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition', 'night-sky-love'].includes(product.template_key);
+  const integratedV2 = product?.template_version === 2 && ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition', 'night-sky-love', 'our-evening'].includes(product.template_key);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const activeRef = useRef(false);
   const requestKey = useRef<string | null>(null);

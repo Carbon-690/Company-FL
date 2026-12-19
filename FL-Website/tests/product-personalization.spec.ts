@@ -16,7 +16,7 @@ const titles: Record<Product, string> = { 'promises-i-made': 'Promises I made', 
 async function setup(page: Page, template: Product, initial: Record<string, unknown>, options: { version?: number; locked?: boolean } = {}) {
   await setupBackendBoundary(page, { signedIn: true });
   const version = options.version ?? 2;
-  const order = { id: orderId, reference: 'FL-O-PRODUCTS', product_id: 'product', product_title: titles[template], template_key: template, template_version: version, kind: 'paid', status: 'ACCEPTED', fulfilment_status: 'draft', role: 'purchaser_owner', amount_minor: 6900, currency: 'INR', created_at: now, paid_at: null, ready_at: null, delivered_at: null, expires_at: null };
+  const order = { id: orderId, reference: 'FL-O-PRODUCTS', product_id: 'product', product_title: titles[template], template_key: template, template_version: version, kind: 'paid', status: 'ACCEPTED', fulfilment_status: options.locked ? 'submitted' : 'draft', role: 'purchaser_owner', amount_minor: 6900, currency: 'INR', created_at: now, paid_at: options.locked ? now : null, ready_at: null, delivered_at: null, expires_at: null };
   let locked = Boolean(options.locked), data = initial;
   let uploads = [...photoIds.map((id, index) => ({ id, filename: `memory-${index + 1}.jpg`, content_type: 'image/jpeg', size_bytes: 1024, status: 'ready' })), ...musicIds.map((id, index) => ({ id, filename: `song-${index + 1}.mp3`, content_type: 'audio/mpeg', size_bytes: 2048, status: 'ready' }))];
   let prepared: { id: string; filename: string; content_type: string; size_bytes: number; status: string };
@@ -48,13 +48,16 @@ async function setup(page: Page, template: Product, initial: Record<string, unkn
   const card = page.getByRole('article').filter({ hasText: 'FL-O-PRODUCTS' });
   async function openEditor() {
     await expect(card).toBeVisible();
-    await card.getByRole('button', { name: /^View draft / }).click();
-    await page.getByRole('button', { name: 'Continue personalising', exact: true }).click();
+    if (!await card.getByRole('region', { name: 'Order summary' }).isVisible()) {
+      await card.getByRole('button', { name: /^View draft / }).click();
+      await page.getByRole('button', { name: 'Continue personalising', exact: true }).click();
+    }
     await expect(page.getByRole('button', { name: 'Back to my orders', exact: true })).toBeVisible();
     await card.getByRole('button', { name: 'Edit details', exact: true }).click();
     await expect(card.getByRole('button', { name: 'Save draft', exact: true })).toBeVisible();
   }
-  await openEditor();
+  if (options.locked) await card.getByRole('button', { name: /^View order / }).click();
+  else await openEditor();
   return { card, commands, errors, uploadedFiles, openEditor };
 }
 
@@ -84,7 +87,8 @@ test('Promises pairs five bounded promises with five ordered private photos and 
   await page.screenshot({ path: `/tmp/promises-form-${test.info().project.name}.png`, fullPage: true });
   await card.getByRole('button', { name: 'Lock reviewed content' }).click();
   await expect(card).toContainText('Your reviewed content is locked.');
-  await expect(card.getByLabel('Promise 1', { exact: true })).toBeDisabled();
+  await expect(card.getByRole('region', { name: 'Saved personalisation' })).toContainText('I will always make time for us.');
+  await expect(card.getByLabel('Promise 1', { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -258,7 +262,8 @@ test('historical schema 1 product orders keep their broad existing editor', asyn
 });
 
 for (const template of Object.keys(titles) as Product[]) test(`${template} exposes the private gift controls from its persisted version`, async ({ page }) => {
-  const { card } = await setup(page, template, {});
-  expect(await card.getByRole('region', { name: 'Gift access' }).count()).toBe(1);
+  const { card } = await setup(page, template, {}, { locked: true });
+  await card.getByRole('button', { name: 'Review options' }).click();
+  await expect(card.getByRole('dialog', { name: 'Gift preparation' })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toBeVisible();
 });

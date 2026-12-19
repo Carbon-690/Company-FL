@@ -6,9 +6,17 @@ export function signInReturn(value: string) {
   const url = new URL(value, appOrigin);
   if (url.origin !== appOrigin) return null;
   if (url.pathname === '/custom' && url.hash === '#request') return '/custom#request';
+  if (url.pathname === '/help' && (url.hash === '#contact' || url.hash === '#issue')) return '/help' + url.hash;
   const deliveryJob = url.searchParams.get('deliveryJob');
-  if (url.pathname === '/admin' && url.hash === '#operations' && deliveryJob && orderIdPattern.test(deliveryJob)) {
-    return `/admin?deliveryJob=${deliveryJob}#operations`;
+  if (url.pathname === '/admin' && (url.hash === '#operations' || url.hash === '#whatsapp') && deliveryJob && orderIdPattern.test(deliveryJob)) {
+    return `/admin?deliveryJob=${deliveryJob}${url.hash}`;
+  }
+  // Keep only the chosen workspace section. Query strings can contain private data.
+  if (url.pathname === '/account' && /^#(orders|custom-requests|payments|reviews|account-settings)$/.test(url.hash)) {
+    return '/account' + url.hash;
+  }
+  if (url.pathname === '/admin' && (!url.hash || /^#(overview|catalogue|coupons|orders|custom-orders|reviews|support|operations|whatsapp|access)$/.test(url.hash))) {
+    return '/admin' + url.hash;
   }
 
   const slug = /^\/personalise\/([a-z0-9-]+)$/.exec(url.pathname)?.[1];

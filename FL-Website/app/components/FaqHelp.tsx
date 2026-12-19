@@ -3,6 +3,21 @@ import { getWhatsAppSupportUrl } from '../config/support';
 import { faqs } from '../data/faqs';
 import styles from './FaqHelp.module.css';
 
+function SupportChat() {
+  return <span className={styles.chat} aria-hidden="true">
+    <svg viewBox="0 0 72 56" width="72" height="56">
+      <path fill="#ffedc9" d="M9 34C-4 23 4 7 23 5C38 3 50 11 48 23C47 35 31 40 18 37L6 43Z" />
+      <path stroke="#dfa465" strokeWidth="2.6" d="M8 28Q11 33 17 34M21 34.7l6-.1" />
+      <path stroke="#723843" strokeWidth="4.8" d="M13 21v.3M21 20v.4M29 19v.2" />
+    </svg>
+    <svg viewBox="0 0 72 56" width="72" height="56">
+      <path fill="#ef9b9e" d="M60 44C73 35 67 20 51 19C37 17 27 25 29 36C31 46 43 50 53 47L64 53Z" />
+      <path fill="#fff5de" strokeWidth="1.65" d="M48 41C44 37 37 33 40 29C42 26 46 28 48 31C50 27 55 27 56 31Q57 35 48 41Z" />
+      <path stroke="#c3782e" strokeWidth="2.5" d="M53 11l2-7M60 14l6-5M65 19l5-1" />
+    </svg>
+  </span>;
+}
+
 export function FaqHelp() {
   const id = useId();
   const [expandedId, setExpandedId] = useState<string | null>(faqs[0].id);
@@ -42,8 +57,11 @@ export function FaqHelp() {
                 aria-controls={answerId}
                 onClick={() => setExpandedId(current => current === item.id ? null : item.id)}
               >
-                <span className={styles.question}>{item.question}</span>
-                <span className={styles.toggle} aria-hidden="true" />
+                <span>{item.question}</span>
+                <svg className={styles.toggle} aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 13Q13 11 21 12" />
+                  <path d="M12 3Q11 10 12 21" />
+                </svg>
               </button>
             </h3>
             <div id={answerId} role="region" aria-labelledby={questionId} hidden={!expanded}>
@@ -53,7 +71,8 @@ export function FaqHelp() {
         })}
       </div>
       <div className={styles.support} data-faq-support>
-        <p><strong>We're here if you need us.</strong>For questions about delivery or an existing order, help is available through WhatsApp.</p>
+        <h3 className={styles.supportHeading}><SupportChat />We're here if you need us.</h3>
+        <p>For questions about delivery or an existing order, help is available through WhatsApp.</p>
         {supportUrl
           ? <a className={styles.supportCta} href={supportUrl} target="_blank" rel="noopener noreferrer">{supportLabel}</a>
           : <button className={styles.supportCta} type="button" disabled>{supportLabel}</button>}

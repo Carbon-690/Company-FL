@@ -1,24 +1,32 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useRouteError, useLocation, useNavigation, useNavigationType } from 'react-router';
 import type { Route } from './+types/root';
 import type { ShouldRevalidateFunction } from 'react-router';
 import type { Catalog } from './lib/backend';
 import { serverCatalog } from './lib/catalog.server';
 import { cachedCatalog, requestCatalog } from './lib/useCatalog';
+import { policyFor } from './legal/policies';
 import { Header } from './components/Header';
+import { PageError } from './components/PageError';
 import { Footer } from './components/Footer';
 import { AuraBackground } from './components/AuraBackground';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
-import { LoadingIndicator } from './components/LoadingSkeleton';
+import { BloomLoader } from './components/BloomLoader';
 import tokens from './styles/tokens.css?url';
 import global from './styles/global.css?url';
 import loading from './styles/loading.css?url';
+import './styles/page-error.css';
 
 const catalogPage = (pathname: string) => pathname === '/' || pathname === '/gifts' || pathname.startsWith('/gifts/');
 function catalogData(catalog: Catalog | null, pathname: string) {
   const slug = /^\/gifts\/([^/]+)\/?$/.exec(pathname)?.[1];
-  if (catalog && slug && !catalog.products.some(product => product.slug === decodeURIComponent(slug))) {
-    throw new Response('Gift not found', { status: 404 });
+  if (catalog && slug) {
+    let decoded: string;
+    try { decoded = decodeURIComponent(slug); }
+    catch { throw new Response('Gift not found', { status: 404 }); }
+    if (!catalog.products.some(product => product.slug === decoded)) {
+      throw new Response('Gift not found', { status: 404 });
+    }
   }
   return { catalog };
 }
@@ -46,11 +54,23 @@ export async function clientLoader({ request, serverLoader }: Route.ClientLoader
   return catalogData(catalog, pathname);
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl, defaultShouldRevalidate }) =>
-  currentUrl.pathname !== nextUrl.pathname || defaultShouldRevalidate;
+export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl, defaultShouldRevalidate }) => {
+  if (currentUrl.pathname !== nextUrl.pathname) return true;
+  // Closing a Store preview must also work offline, without refetching the catalogue.
+  if (currentUrl.hash === '#gift-preview' && nextUrl.hash !== currentUrl.hash && currentUrl.search === nextUrl.search) return false;
+  return defaultShouldRevalidate;
+};
 
-// Each public route supplies its complete metadata. The unmatched/private shell
-// and error boundaries default to noindex even before application hydration.
+function errorKind(error: unknown, pathname: string) {
+  if (isRouteErrorResponse(error)) {
+    if (error.status === 404) return /^\/gifts\/[^/]+\/?$/.test(pathname) ? 'gift' : 'page';
+    if (error.status === 503) return 'catalogue';
+  }
+  return 'error';
+}
+
+const errorTitles = { page: 'Page not found', gift: 'Gift not found', catalogue: 'Catalogue temporarily unavailable', error: 'Something went wrong' };
+// The unmatched/private shell stays noindex before hydration.
 export const meta = () => [{ title: 'Forever Link' }, { name: 'robots', content: 'noindex, nofollow' }];
 
 export const links = () => [
@@ -62,37 +82,34 @@ export const links = () => [
 ];
 
 export function Layout({ children }: {children: ReactNode}) {
-  return <html lang="en"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><Meta/><Links/></head><body>{children}<ScrollRestoration/><Scripts/></body></html>;
+  const error = useRouteError();
+  const { pathname } = useLocation();
+  // A component failure can leave the original route matched. Its metadata
+  // would describe a working page, including its canonical URL and product data.
+  return <html lang="en">
+    <head>
+      <meta charSet="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      {error ? <>
+        <title>{`${errorTitles[errorKind(error, pathname)]} | Forever Link`}</title>
+        <meta name="robots" content="noindex, nofollow" />
+        <meta name="referrer" content="no-referrer" />
+      </> : <Meta />}
+      <Links />
+    </head>
+    <body id="top">{children}<ScrollRestoration /><Scripts /></body>
+  </html>;
 }
 
 export function HydrateFallback() {
   return <main id="main-content" className="loading-page" aria-busy="true">
-    <span className="loading-status" role="status">Loading Forever Link…</span>
-    <div className="loading-wireframe" aria-hidden="true">
-      <div className="loading-header">
-        <span className="loading-shape loading-logo" />
-        <div className="loading-nav"><span className="loading-shape" /><span className="loading-shape" /><span className="loading-shape" /><span className="loading-shape" /></div>
-        <span className="loading-shape loading-icon" />
-      </div>
-      <div className="loading-hero">
-        <div className="loading-copy">
-          <span className="loading-shape loading-eyebrow" />
-          <span className="loading-shape loading-title" />
-          <span className="loading-shape loading-title loading-title-short" />
-          <span className="loading-shape loading-line" />
-          <span className="loading-shape loading-line loading-line-short" />
-          <div className="loading-actions"><span className="loading-shape" /><span className="loading-shape" /></div>
-        </div>
-        <div className="loading-shape loading-art" />
-      </div>
-      <div className="loading-features"><span className="loading-shape" /><span className="loading-shape" /><span className="loading-shape" /><span className="loading-shape" /></div>
-    </div>
+    <BloomLoader />
   </main>;
 }
 
-function AccountAwareFooter({ pathname, legalPage }: { pathname: string; legalPage: boolean }) {
+function AccountAwareFooter({ pathname }: { pathname: string }) {
   const { user, loading } = useAuth();
-  if (legalPage || (['/account', '/admin'].includes(pathname) && (user || loading))) return null;
+  if (['/account', '/admin'].includes(pathname) && (user || loading)) return null;
   return <Footer />;
 }
 
@@ -100,20 +117,42 @@ export default function App() {
   const { pathname, key, hash } = useLocation();
   const navigationType = useNavigationType();
   const navigation = useNavigation();
-  const legalPage = ['/privacy-policy.html', '/terms-and-conditions.html', '/refund-policy.html'].includes(pathname);
   const personalising = pathname.startsWith('/personalise/');
+  const changingPage = navigation.state !== 'idle' && navigation.location.pathname !== pathname;
+  // Personalisation renders its own full-page wait while opening the gift.
+  const [phase, setPhase] = useState<'startup' | 'navigation' | 'idle'>(personalising ? 'idle' : 'startup');
+  const bloom = phase === 'navigation' && !changingPage ? 'idle' : phase;
+  useEffect(() => {
+    if (!changingPage) {
+      setPhase('idle');
+      return;
+    }
+    // Only cover the current page if the next one takes time to arrive.
+    const timer = window.setTimeout(() => setPhase('navigation'), 180);
+    return () => window.clearTimeout(timer);
+  }, [changingPage]);
   useEffect(() => {
     // Leave history restoration and links to specific sections to the router.
     if (navigationType !== 'POP' && !hash) {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
   }, [key, hash, navigationType]);
-  return <AuthProvider>{navigation.state !== 'idle' && <div className="route-loading"><LoadingIndicator>Loading page…</LoadingIndicator></div>}{pathname !== '/custom' && !personalising && <AuraBackground/>}{pathname !== '/' && !personalising && <Header/>}<main id="main-content" aria-busy={navigation.state !== 'idle'}><Outlet/></main>{!personalising && <AccountAwareFooter pathname={pathname} legalPage={legalPage} />}</AuthProvider>;
+  // The private email link needs neither a sign-in session nor storefront navigation.
+  if (pathname === '/view-gift' || pathname === '/view-gift/') return <main id="main-content"><Outlet /></main>;
+  const showAura = !personalising && !pathname.startsWith('/gifts/') && !policyFor(pathname) && !['/custom', '/help', '/account', '/admin', '/auth/callback'].includes(pathname);
+  return <AuthProvider>
+    <BloomLoader state={bloom} label={bloom === 'startup' ? 'Loading Forever Link…' : 'Loading page…'} />
+    <div className="site-content" inert={bloom === 'navigation'}>
+      {showAura && <AuraBackground />}
+      {pathname !== '/' && !personalising && <Header />}
+      <main id="main-content" aria-busy={navigation.state !== 'idle'}><Outlet /></main>
+      {!personalising && <AccountAwareFooter pathname={pathname} />}
+    </div>
+  </AuthProvider>;
 }
 
 export function ErrorBoundary() {
   const error = useRouteError();
-  const missing = isRouteErrorResponse(error) && error.status === 404;
-  const unavailable = isRouteErrorResponse(error) && error.status === 503;
-  return <div style={{padding:'8rem 7.5vw',minHeight:'65vh'}}><h1>{missing ? 'Gift not found.' : unavailable ? 'Catalogue temporarily unavailable.' : 'Something went wrong.'}</h1><p>{missing ? 'This gift may no longer be available. Explore the current collection.' : unavailable ? 'Please try again shortly.' : 'This page could not be displayed.'}</p><a href="/gifts">Explore digital gifts</a></div>;
+  const { pathname } = useLocation();
+  return <main id="main-content"><PageError kind={errorKind(error, pathname)} /></main>;
 }

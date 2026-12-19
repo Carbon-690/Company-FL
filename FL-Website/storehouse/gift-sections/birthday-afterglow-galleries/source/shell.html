@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Five galleries  ·  Birthday Afterglow</title>
+<link rel="icon" href="data:,">
+<style>/*styles*/</style>
+</head>
+<body>
+<header class="switcher">
+ <div class="brand"><span id="brandmark"></span>Gallery studies</div>
+ <nav aria-label="Compare concepts" id="concepts"></nav>
+ <div class="mobileSwitch">
+  <button id="backDesign" aria-label="Previous design"></button>
+  <label><select id="choose" aria-label="Choose a gallery"></select><i></i></label>
+  <button id="nextDesign" aria-label="Next design"></button>
+ </div>
+ <div class="tools">
+  <button id="mute" aria-label="Enable sound" aria-pressed="false"></button>
+  <button id="hide" aria-label="Hide comparison bar" title="Hide comparison bar"></button>
+ </div>
+</header>
+<button id="restore" hidden aria-label="Show comparison bar" title="Show comparison bar"></button>
+<main id="experience"></main>
+<div class="sr" role="status" id="announce"></div>
+<dialog id="viewer" aria-label="Full photograph">
+ <div class="focusPhoto">
+  <button class="x" aria-label="Close photograph" data-close></button>
+  <img id="full" alt=""><p id="fullcap"></p>
+  <div class="vnav"><button aria-label="Previous photograph" id="vleft"></button><span></span><button aria-label="Next photograph" id="vright"></button></div>
+ </div>
+</dialog>
+<dialog id="note" aria-label="Letter from Riya">
+ <article><button class="x" aria-label="Close letter" data-close></button>
+ <h2>Dear <em>Aarav,</em></h2><p></p><address>With love, Riya</address>
+ <button class="return" data-close>Back to our memories</button></article>
+</dialog>
+<script>/*code*/</script>
+<!--notices-->
+</body></html>

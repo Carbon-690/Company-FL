@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { Database } from '../lib/database.types';
 import { normalizeProfileInput, type Profile } from '../lib/profile';
+import { isAvatarId } from '../lib/avatars';
 import { signInReturn } from './sign-in-return';
 
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_'));
@@ -20,15 +21,17 @@ function authFailure(error: { code?: string; status?: number }, fallback: string
   return new Error(fallback);
 }
 
+type ProfileEdit = Parameters<typeof normalizeProfileInput>[0] | { avatarId: number };
+
 type AuthContextValue = {
   user: User | null; profile: Profile | null; loading: boolean; profileLoading: boolean;
   error: string | null; configured: boolean;
   sendEmailCode: (email: string) => Promise<void>;
   verifyEmailCode: (email: string, code: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (destination?: string) => Promise<void>;
   finishGoogleSignIn: (code: string) => Promise<void>;
   signOut: () => Promise<void>;
-  saveProfile: (input: { username?: string; displayName: string; whatsappNumber: string }) => Promise<void>;
+  saveProfile: (input: ProfileEdit) => Promise<void>;
   refreshProfile: () => Promise<void>;
 };
 const unavailable = async () => { throw new Error('Sign-in is being set up. Please try again later.'); };
@@ -109,11 +112,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(nextUser);
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (destination?: string) => {
     const client = await getClient();
     try {
       const { pathname, search, hash } = window.location;
-      const returnTo = signInReturn(pathname + search + hash);
+      const returnTo = signInReturn(destination ?? pathname + search + hash);
       if (returnTo) window.sessionStorage.setItem('foreverlink:auth-return', returnTo);
       else window.sessionStorage.removeItem('foreverlink:auth-return');
     } catch { /* Sign-in can still proceed to the account when session storage is unavailable. */ }
@@ -137,12 +140,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return exchange;
   }, []);
 
-  const saveProfile = useCallback(async (input: { username?: string; displayName: string; whatsappNumber: string }) => {
+  const saveProfile = useCallback(async (input: ProfileEdit) => {
     const id = user?.id;
     if (!id) throw new Error('Please sign in before saving your details.');
-    const values = normalizeProfileInput(input);
+    if ('avatarId' in input && !isAvatarId(input.avatarId)) throw new Error('Choose a picture from the collection.');
+    // A picture can be saved independently, even before choosing a username.
+    const values = 'avatarId' in input ? { avatar_id: input.avatarId } : normalizeProfileInput(input);
     const client = await getClient();
     const { data, error: failure } = await client.from('profiles').update(values).eq('id', id).select('*').single();
+    if ('avatarId' in input && (failure || data?.avatar_id !== input.avatarId)) {
+      throw new Error('Your picture couldn’t be saved. Please try again.');
+    }
     if (failure?.code === '23505') throw new Error('That username is already taken. Please choose another.');
     if (failure?.code === '23514') throw new Error('That username is unavailable or your details need checking. Please choose another username and check your contact number.');
     if (failure || !data) throw new Error('Your details couldn’t be saved. Please try again.');

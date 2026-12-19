@@ -15,18 +15,24 @@ export function whatsAppDisplayText(value: unknown): string {
     .trim();
 }
 
-export function renderWhatsAppDraft({
-  purchaserFirstName, title, giftUrl, destination, hasQrCard,
-}: {
-  purchaserFirstName: string; title: string; giftUrl: string;
-  destination: string; hasQrCard: boolean;
-}): string {
-  const message = [
+export function whatsAppIntroduction(purchaserFirstName: string, title: string): string {
+  return [
     '*Your gift is ready.*',
     '',
     purchaserFirstName ? `Hi ${purchaserFirstName},` : 'Hi there,',
     '',
     `Your personalized digital gift, *${title}*, is ready for its special moment.`,
+  ].join('\n');
+}
+
+export function renderWhatsAppDraft({
+  purchaserFirstName, title, giftUrl, destination, hasQrCard, message: introduction,
+}: {
+  purchaserFirstName: string; title: string; giftUrl: string;
+  destination: string; hasQrCard: boolean; message?: string;
+}): string {
+  const message = [
+    introduction || whatsAppIntroduction(purchaserFirstName, title),
     '',
     '*Gift link*',
     giftUrl,

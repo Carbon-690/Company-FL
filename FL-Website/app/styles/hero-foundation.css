@@ -1,17 +1,9 @@
 @font-face {
-  font-family: 'Forever Link Editorial';
+  font-family: 'Forever Link Hand';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('/assets/fonts/cormorant-garamond/medium-latin.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Forever Link Editorial';
-  font-style: italic;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/assets/fonts/cormorant-garamond/medium-italic-latin.woff2') format('woff2');
+  src: url('/assets/fonts/caveat/medium-latin.woff2') format('woff2');
 }
 
 @font-face {
@@ -46,8 +38,9 @@
   src: url('/assets/fonts/dm-serif-display/italic.woff2') format('woff2');
 }
 
-/* These tokens are consumed only by the hero and its homepage navigation. */
-:where([data-cinematic-experience], [data-aura-section='hero'], [data-forever-header]) {
+/* Shared stationery for the illustrated homepage sections and navigation. */
+:where([data-cinematic-experience], [data-aura-section='hero'], [data-forever-header], [data-reviews], [data-gift-store], [data-custom-studio], [data-paper-page]) {
+  --cover-paper: #f6f2e9;
   --hero-burgundy: #bd1631;
   --hero-coral: #f33e59;
   --hero-ink: #382735;
@@ -60,3 +53,15 @@
   --hero-interface-font: 'Forever Link Interface', 'DM Sans', var(--sans);
   --hero-gutter: clamp(28px, 5.55vw, 100px);
 }
+
+/* Standalone pages using the same stationery outside the homepage scroll sequence. */
+:where([data-gift-store], [data-custom-studio], [data-paper-page]) {
+  --cover-ink: #2d2520;
+  --cover-rose: #8f3454;
+  --cover-gutter: max(7.5vw, (100vw - 1344px) / 2);
+  --cover-header: 64px;
+  --cover-rule: #2d252029;
+}
+@media (max-width: 1100px) { :where([data-gift-store], [data-custom-studio], [data-paper-page]) { --cover-gutter: 5.5vw; } }
+@media (max-width: 600px) { :where([data-gift-store], [data-custom-studio], [data-paper-page]) { --cover-header: 60px; } }
+@media (orientation: landscape) and (max-height: 520px) { :where([data-gift-store], [data-custom-studio], [data-paper-page]) { --cover-header: 52px; } }

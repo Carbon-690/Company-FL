@@ -1,0 +1,58 @@
+/* Use the same ivory stock for a gift, its receipt and the sender’s writing paper. */
+.paper {
+  --edge: #e2d6c5;
+  --fold: 1px dashed #d7c7b3;
+  --muted: #65564b;
+  --pad: clamp(18px, 3.3cqi, 32px);
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  background: #fffaf0;
+  box-shadow: 0 2px 3px #58372408, 0 7px 18px -8px #74451d21;
+  color: var(--cover-ink);
+  overflow-wrap: anywhere;
+}
+.paper::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: url('/assets/story/mesh-grain.svg');
+  opacity: .08;
+  mix-blend-mode: multiply;
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: 0;
+  color: #794055;
+  font: 680 .73rem/1.45 var(--hero-interface-font);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.kicker svg { width: 1.45rem; height: auto; flex: none; }
+.status {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: .46em;
+  width: fit-content;
+  max-width: 100%;
+  padding: .32em .8em;
+  border-radius: 4px 7px 3px 6px;
+  background: #ece6db;
+  color: #594f45;
+  font: 620 .86rem/1.4 var(--hero-interface-font);
+}
+.status[data-tone='ready'] { color: #27573c; background: #dfedde; }
+.status[data-tone='progress'] { color: #754916; background: #fae8c5; }
+.status[data-tone='draft'] { color: #654664; background: #f1e3ee; }
+.status[data-tone='delayed'] { color: #922e38; background: #f9dfda; }
+.status svg { flex: none; width: 1.15em; height: 1.15em; }
+@media (prefers-reduced-motion: no-preference) {
+  .paper:has(> button:hover, > footer button:hover) { box-shadow: 0 7px 18px -6px #74451d2e; border-color: #cfa99a; }
+}

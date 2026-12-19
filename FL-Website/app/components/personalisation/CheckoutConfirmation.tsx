@@ -119,7 +119,7 @@ export function CheckoutConfirmation({
   const ready = !testPayment && Boolean(order.ready_at || order.released_at);
   const preparing = confirmed && !closed && !testPayment && !ready;
 
-  const delivery = channels.map(({ key, label, icon }) => {
+  const delivery = channels.filter(({ key }) => paid || key === 'email' || order.delivery?.whatsapp || order.delivery_status?.some(event => event.channel === key)).map(({ key, label, icon }) => {
     const event = order.delivery_status?.find(item => item.channel === key);
     // A closed job can still carry an earlier confirmed delivery outcome.
     const status = event?.delivered_at ? 'delivered' : event?.manual_sent_at ? 'manually_sent' : event?.status;
@@ -298,7 +298,7 @@ export function CheckoutConfirmation({
       <span className="success-mark"><Icon name="check" size={22} /></span>
       <p className="eyebrow">Order tracking</p>
       <h1 id="screen-heading" tabIndex={-1}>Track your gift.</h1>
-      <p className="success-subtitle">{testPayment ? 'No money was charged for this test payment.' : 'See the latest status for email and WhatsApp delivery.'}</p>
+      <p className="success-subtitle">{testPayment ? 'No money was charged for this test payment.' : delivery.length === 1 ? 'See the latest status for email delivery.' : 'See the latest status for email and WhatsApp delivery.'}</p>
     </header>
 
     <section className="progress-card" aria-labelledby="progress-heading">

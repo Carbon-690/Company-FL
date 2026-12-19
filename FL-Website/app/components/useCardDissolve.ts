@@ -53,8 +53,6 @@ export function useCardDissolve(
     const section = controls?.closest<HTMLElement>('#store');
     if (!controls || !line || !section) return;
     const panels = [...section.querySelectorAll<HTMLElement>('[data-gift], [data-store-empty]')];
-    const sequence = section.closest<HTMLElement>('[data-spatial-sequence]');
-    const spacer = sequence?.querySelector<HTMLElement>('[data-spatial-spacer]');
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
     let previousTime = 0;
@@ -75,8 +73,6 @@ export function useCardDissolve(
       frame = 0;
       const sectionBounds = section.getBoundingClientRect();
       if (sectionBounds.bottom < 0 || sectionBounds.top > window.innerHeight) { clear(); return; }
-      const arrived = !sequence || !spacer || window.scrollY >= sequence.getBoundingClientRect().top + window.scrollY + spacer.offsetHeight - 1;
-      if (!arrived) { clear(); return; }
       cleared = false;
       const boundary = controls.getBoundingClientRect().bottom;
       const geometry = panels.map(panel => panel.getBoundingClientRect());

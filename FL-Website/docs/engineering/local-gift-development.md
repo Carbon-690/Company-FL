@@ -20,17 +20,23 @@ Keep the terminal running. Repeating startup reports the existing session. Stop 
 | Mailpit | http://127.0.0.1:55324 |
 | Renderer host | https://localhost |
 
-The renderer host needs port 443 and uses a generated development certificate. Accept this certificate in your development browser for the loopback renderer. Keep the registered template path and gift fragment together when opening a local gift. Configuration, certificates, process records, and outbox evidence are held in the ignored `local-gifts/.runtime/` directory.
+The renderer host needs port 443 and uses a generated development certificate. Accept this certificate in your development browser for the loopback renderer. New local links use `https://localhost/templates/<key>/#gift=<token>`. Earlier links with `/v2/` before the fragment still open the same renderer. Configuration, certificates, process records, and outbox evidence are held in the ignored `local-gifts/.runtime/` directory.
 
 ## Exercise an order and its recovery
 
 1. Sign in as `local.buyer@example.test` with the email code in Mailpit. The fixture account can access local Admin. Use synthetic names, uploads, and contact choices.
 2. Choose and personalise a gift in the website, or use the Melody Secret fixture in the workbench. Lock the content. Use **Confirm simulated local payment** for a paid gift. Free gifts use the local admission controls.
 3. Let the worker prepare and release the gift. Open the email in Mailpit and use its gift link to check the recipient template, media, and optional PIN.
-4. For a WhatsApp-selected fixture, check the internal operator email in Mailpit and the Admin task. Record the synthetic manual completion in the local tool. The internal email receipt describes the operator email. The manual job has its own status.
+4. For a WhatsApp-selected fixture, check the daily number and Admin link in Mailpit. The alert must omit the private URL, phone number and attachment. Open the task through Admin → WhatsApp Delivery. Record the synthetic manual completion in the local tool. The internal email receipt describes the operator email. The manual job has its own status.
 5. For customer-email confirmation, the workbench can post a signed simulated receipt through the regular webhook path. To exercise failure and recovery, use **Refuse next email once**, then observe backoff or retry the eligible failed job. Ambiguous sends require reconciliation.
 
 Payment evidence is marked `LOCAL-SIMULATED`. Production payment, real provider delivery, and a genuine WhatsApp Send action are outside this stack. Keep the local seed, capture SQL, and private runtime data in the isolated environment.
+
+## Our evening delivery
+
+Use [Our evening](http://127.0.0.1:5175/gifts/our-evening) with three different images. Reorder one and check its caption and back note in the unlocked gift. For the ₹69 simulation allow at least three minutes for release and five minutes from payment for the first gift-ready messages. The inbox displays the local email cover and stores the PNG attachment. The workbench lists only its filename. The local manual WhatsApp template links to the protected Admin task on the development website.
+
+Compare the QR download and the buyer attachment. A resend reuses the gift link and hosting expiry. Operator receipts, manual completion and buyer email receipts are independent. Use only synthetic contacts and keep WhatsApp closed. See [the delivery guide](../operations/gift-delivery.md#our-evening).
 
 ## Verify
 

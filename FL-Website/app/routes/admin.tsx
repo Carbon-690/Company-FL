@@ -1,11 +1,10 @@
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { AccountPaper } from '../components/AccountPaper';
 import { useAuth } from '../auth/AuthProvider';
 import { SignInForm } from '../components/SignInForm';
 import { AdminWorkspace } from '../components/AdminWorkspace';
 import { backendRequest } from '../lib/backend';
-import styles from './admin.module.css';
 
 export const meta = () => [{ title: 'Administration — Forever Link' }, { name: 'robots', content: 'noindex, nofollow' }];
 
@@ -23,11 +22,14 @@ export default function AdminPage() {
   }, [user?.id, revision]);
   const checked = access?.userId === user?.id;
   if (user && !loading && checked && access?.allowed) return <AdminWorkspace key={user.id} />;
-  return <div className={styles.gate}>
-    <Link className={styles.back} to="/account">← Back to your account</Link>
-    {loading || (user && !checked && !error) ? <LoadingSkeleton variant="section" label="Checking administration access…" /> : <section className={styles.accessPanel}>
-      <h1>Admin access required</h1>
-      {!user ? <><p className={styles.muted}>Sign in with your authorized Forever Link account.</p><SignInForm /></> : error ? <><p role="alert" className={styles.muted}>{error}</p><button className={styles.retry} type="button" onClick={() => setRevision(value => value + 1)}>Try again</button></> : <p className={styles.muted}>Your account does not have administration access.</p>}
-    </section>}
-  </div>;
+  const checking = loading || (user && !checked && !error);
+  return <AccountPaper admin title={checking ? 'Checking access…' : <>Admin access <em>required</em></>}>
+    {checking ? <LoadingSkeleton variant="section" label="Checking administration access…" /> : !user ? <>
+      <p>Sign in with your authorized Forever Link account.</p>
+      <SignInForm />
+    </> : error ? <>
+      <p role="alert">{error}</p>
+      <button type="button" onClick={() => setRevision(value => value + 1)}>Try again</button>
+    </> : <p>Your account does not have administration access.</p>}
+  </AccountPaper>;
 }

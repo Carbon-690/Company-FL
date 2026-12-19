@@ -1,3 +1,4 @@
+import { localGiftCheckoutEnabled } from '../LocalGiftCheckout';
 import { LoadingIndicator } from '../LoadingSkeleton';
 import type { ReactNode } from 'react';
 import { ErrorText, Field } from './PersonalisationStep';
@@ -34,6 +35,7 @@ export function PaymentStep({ draft: d, product, locked, paymentState, coupon, c
   coupon?: CouponQuote; couponNeedsSignIn?: boolean; couponControls?: ReactNode; action?: ReactNode;
 }) {
   const artwork = coverSources(product.cover_image?.url || product.image_url, product.cover_image, '(max-width: 760px) 64px, 76px');
+  const simulated = localGiftCheckoutEnabled && product.id === 'local-our-evening';
   const noPayment = d.kind === 'free' || coupon?.amount_minor === 0;
   const months = product.hosting_months || 6;
   const hosting = d.kind === 'free' ? '24 hours' : `${months} ${months === 1 ? 'month' : 'months'}`;
@@ -62,7 +64,7 @@ export function PaymentStep({ draft: d, product, locked, paymentState, coupon, c
     {action && <div className="payment-actions">
       {!locked && !couponNeedsSignIn && <p className="payment-finality" id="payment-finality">Personalisation is final once you {noPayment ? 'confirm your gift' : 'continue to payment'}.</p>}
       {action}
-      {!couponNeedsSignIn && <p className="payment-assurance" id="payment-assurance">{d.kind === 'free' ? 'No payment needed. Your free-gift allowance is checked when you confirm.' : noPayment ? 'Your coupon covers the full price.' : 'Secure payment via Razorpay'}</p>}
+      {!couponNeedsSignIn && <p className="payment-assurance" id="payment-assurance">{simulated ? 'Local test only. No money will be charged.' : d.kind === 'free' ? 'No payment needed. Your free-gift allowance is checked when you confirm.' : noPayment ? 'Your coupon covers the full price.' : 'Secure payment via Razorpay'}</p>}
     </div>}
   </section>;
 }

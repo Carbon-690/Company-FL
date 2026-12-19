@@ -7,6 +7,7 @@ import { sans, site } from './theme.ts';
 // Gift titles are frozen on orders. Only these public storefront covers can
 // become image requests. Unmapped or older titles still appear as text.
 const coverSlugs = new Map([
+  ['our evening', 'our-evening'],
   ['constellation love', 'constellation-love'],
   ['hold me close', 'hold-me-close'],
   ['melody secret', 'melody-secret'],
@@ -22,32 +23,42 @@ type GiftEmail = {
   sender: string;
   title: string;
   hasQrCard: boolean;
+  qrTemplate?: string;
 };
 
-export function renderGiftEmail({ url, reference, recipient, sender, title, hasQrCard }: GiftEmail) {
-  const subject = 'Your Forever Link gift is ready to share';
-  const description = recipient
-    ? `We’ve prepared the gift you made for ${recipient}. Share it when the moment feels right.`
-    : 'We’ve prepared your personalized gift. Share it when the moment feels right.';
-  const senderLine = sender ? `Gift sender: ${sender}` : '';
-  const sharing = 'To share the gift, copy the link from the “Open gift” button.';
-  const qrNote = 'Share the attached QR card or print it for the occasion. It opens the same gift.';
-  const cover = coverSlugs.get(title.trim().toLowerCase());
+export function renderGiftEmail({ url, reference, recipient, sender, title, hasQrCard, qrTemplate }: GiftEmail) {
+  const orderId = reference.replace(/[\r\n]+/g, ' ').trim();
+  const order = orderId ? `Order #${orderId}` : '';
+  const subject = `Your digital gift is ready${order ? ` — ${order}` : ''}`;
+  // Keep the full, version-bound recipient URL out of the HTTP request.
+  const fragment = new URLSearchParams({ link: url });
+  if (hasQrCard && qrTemplate) fragment.set('qr', qrTemplate);
+  const viewUrl = `${site}/view-gift#${fragment}`;
+  const preheader = hasQrCard
+    ? 'View your gift, copy its link or download your QR code.'
+    : 'View your gift and copy its private link.';
+  const description = 'We’ve prepared the digital gift you ordered.';
+  const names = [recipient && `Recipient: ${recipient}`, sender && `Sender: ${sender}`].filter(Boolean);
+  const sharing = 'To share your gift, select “View your gift” and then “Copy gift link”. Send the copied link to your recipient.';
+  const qrNote = 'You can also send or print the attached QR card. Scanning it opens the same gift.';
+  // A renamed listing keeps the cover that belongs to its bound QR card.
+  const cover = qrTemplate === 'evening' ? 'our-evening' : coverSlugs.get(title.trim().toLowerCase());
   const thumbnail = cover ? `${site}/assets/store/email-covers/${cover}.jpg` : undefined;
   return {
     subject,
     text: [
-      description, '', ...[title, senderLine].filter(Boolean), 'Open gift:', url,
-      ...(hasQrCard ? ['', 'QR card attached', qrNote] : []), '', supportText(reference),
+      subject, '', description, '', ...[title, ...names].filter(Boolean), '', 'View your gift:', viewUrl,
+      '', 'To share your gift, send this link to your recipient:', url,
+      ...(hasQrCard ? ['', 'QR card attached', qrNote] : []), '', supportText(''),
     ].join('\n'),
     html: emailLayout({
-      subject, preheader: 'Open your personalized gift and share it whenever you’re ready.', reference,
+      subject, preheader,
       hero: {
-        title: 'Your gift is', emphasis: 'ready to share.', description, gift: true,
-        action: { label: 'Open gift', url },
+        label: order, title: 'Your gift is', emphasis: 'ready.', description, gift: true,
+        action: { label: 'View your gift', url: viewUrl },
       },
       body: contentStack(
-        title ? productPreview(title, thumbnail, senderLine) : senderLine ? paragraph(senderLine) : '',
+        title ? productPreview(title, thumbnail, names) : names.map(paragraph).join(''),
         paragraph(sharing),
         hasQrCard ? qrAttachmentInfo(qrNote) : '',
       ),
@@ -172,6 +183,37 @@ export function renderAccountEmail({ payment, url, reference }: { payment: boole
         { label: 'Order reference', value: reference },
         { label: statusLabel, value: status, status: true },
       ])),
+    }),
+  };
+}
+
+// The date and ordinal come from the original purchase, even on a later resend.
+export function renderWhatsAppAlert({
+  reference, title, taskUrl, readyAt, orderDay, dayNumber,
+}: {
+  reference: string; title: string; taskUrl: string; readyAt: string; orderDay?: string; dayNumber?: number;
+}) {
+  const day = orderDay && new Date(orderDay + 'T00:00:00Z').toLocaleDateString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric',
+  });
+  const waiting = new Date(readyAt).toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
+  }) + ' IST';
+  let heading = 'WhatsApp delivery waiting';
+  if (day && dayNumber) {
+    const suffix = dayNumber % 100 >= 11 && dayNumber % 100 <= 13 ? 'th'
+      : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[dayNumber % 10] ?? 'th';
+    heading = `${dayNumber}${suffix} order of the day`;
+  }
+  const subject = [heading, day, day ? 'WhatsApp delivery' : '', '#' + reference.replace(/[\r\n]+/g, ' ')].filter(Boolean).join(' · ');
+  const description = `Order #${reference} · ${title} is ready for WhatsApp delivery. Waiting since ${waiting}.`;
+  const action = { label: 'Open WhatsApp delivery', url: taskUrl };
+  return {
+    subject,
+    text: [heading, day, '', description, '', action.label, taskUrl].join('\n'),
+    html: emailLayout({
+      subject, reference, preheader: description, internalAlert: true,
+      hero: { label: day ? 'WhatsApp delivery · ' + day : 'Forever Link', title: heading, description, action, compact: true },
     }),
   };
 }

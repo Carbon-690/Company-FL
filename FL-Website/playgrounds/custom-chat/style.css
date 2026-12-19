@@ -1,0 +1,27 @@
+body {
+  --cover-header: 0px;
+  background: var(--cover-paper);
+}
+main {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+}
+main::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/assets/story/mesh-grain.svg');
+  opacity: .05;
+  z-index: -1;
+}
+main > .desk {
+  --height: clamp(300px, 100svh - 48px, 780px);
+  padding: 0;
+}
+@media (max-width: 760px) {
+  main > .desk { --height: clamp(300px, 100svh - 28px, 780px); }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  main > .desk { --height: max(300px, 100svh - 24px); }
+}

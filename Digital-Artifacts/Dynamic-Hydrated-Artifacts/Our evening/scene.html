@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fcf8f2">
+  <title>Our evening</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+<meta name="referrer" content="no-referrer">
+<script defer src="lake.js"></script>
+<script defer src="script.js"></script>
+</head>
+<body data-part="0">
+<svg width="0" height="0" aria-hidden="true" class="symbols">
+  <defs>
+    <symbol id="right" viewBox="0 0 28 20"><path d="M2 10h23M18 3l7 7-7 7"/></symbol>
+    <symbol id="repeat" viewBox="0 0 24 24"><path d="M3.5 10a9 9 0 1 1 2 8M3 4v7h7"/></symbol>
+    <symbol id="love" viewBox="0 0 24 24"><path d="M12 21C9 18 2 13 2 7.8A5.5 5.5 0 0 1 12 5a5.5 5.5 0 0 1 10 2.8C22 13 15 18 12 21Z"/></symbol>
+    <symbol id="star" viewBox="0 0 32 32"><path d="M16 0C17 12 19 15 29 16C19 17 17 20 16 32C15 20 13 17 3 16C13 15 15 12 16 0Z"/></symbol>
+    <path id="crescent" pathLength="1" d="M34 6A24 24 0 1 0 53 37A21 21 0 0 1 34 6Z"/>
+    <symbol id="moon-mark" viewBox="0 0 60 60">
+      <use href="#crescent"/>
+      <use href="#star" x="41" y="10" width="14" height="14"/>
+      <use href="#star" x="32" y="24" width="7" height="7"/>
+    </symbol>
+    <symbol id="ink-bird" viewBox="0 0 63 62">
+      <path fill="currentColor" stroke="none" d="M56 19l6 3-7 1c-2 4-3 6-3 9-1 12-10 19-23 17l-8 1L4 60l9-11L1 54l12-12c8-9 13-14 16-21C36 4 49 5 56 19Z"/>
+      <path fill="none" stroke-width="1.6" d="M32 47l-1 7m9-8 2 8M28 54h6m5 0h6"/>
+      <circle fill="var(--paper)" stroke="none" cx="49" cy="18" r="1.25"/>
+    </symbol>
+  </defs>
+</svg>
+<div id="dusk" aria-hidden="true"></div>
+<canvas id="light" aria-hidden="true"></canvas>
+<header>
+  <button class="icon" id="menuButton" aria-label="Choose a moment" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24"><path d="M3 8h18M3 15h13"/></svg>
+  </button>
+  <button class="icon" id="back" aria-label="Go back" hidden><svg class="left"><use href="#right"/></svg></button>
+  <button id="chapters" aria-haspopup="dialog">
+    <span id="brand">Our evening</span>
+    <span id="steps" aria-hidden="true" hidden></span>
+  </button>
+  <button class="icon" id="sound" aria-label="Mute sound" aria-pressed="true">
+    <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="waves" d="M16 8.5a5 5 0 0 1 0 7m3-10a9.5 9.5 0 0 1 0 13"/><path id="silent" d="m16 9 6 6m0-6-6 6"/></svg>
+  </button>
+</header>
+<main>
+  <section id="intro" aria-labelledby="title">
+    <div class="hello">
+      <p class="greeting">Hey, <span data-key="to"></span>…</p>
+      <h1 id="title">I miss <i>you.<svg viewBox="0 0 144 20" aria-hidden="true"><path pathLength="1" d="M3 17Q48 1 140 6M95 9q23-3 42-1"/></svg></i></h1>
+      <p class="intro-line" data-key="introduction"></p>
+    </div>
+    <button class="main" data-next>Come closer <svg><use href="#right"/></svg></button>
+    <button id="together" class="vignette" data-next aria-label="Come closer and read what I miss">
+      <span class="halo"></span>
+      <span class="art">
+        <img src="assets/portrait.webp" alt="The couple share a quiet glance, her chin resting on her hand." width="1254" height="1254" draggable="false" fetchpriority="high">
+        <svg class="eyes" aria-hidden="true" viewBox="0 0 1254 1254">
+          <g transform="translate(329 141)">
+            <g class="his">
+              <path d="M67 116Q75 72 141 86Q182 92 196 132L188 189Q175 197 148 191Q65 166 67 116Z"/>
+              <path d="M214 183Q218 144 256 149Q283 154 281 187L259 239L230 225L221 207L216 203Z"/>
+              <path class="lid-line" d="M76 147Q119 186 177 177M217 191Q231 222 260 224"/>
+            </g>
+            <g class="hers">
+              <path d="M323 239Q360 200 405 260L408 287Q384 298 353 307L331 278Z"/>
+              <path d="M415 197Q458 145 535 176L558 191L543 241L458 271L424 241Z"/>
+              <path class="lid-line" d="M336 286Q366 297 403 264M431 240Q493 253 542 208M525 223l17-3M514 230l17 1M503 235l13 4"/>
+            </g>
+          </g>
+        </svg>
+      </span>
+      <svg class="ink-heart" viewBox="0 0 54 56" aria-hidden="true">
+        <path pathLength="1" d="M27 49C24 40 2 25 5 13C7 1 22 4 27 19C33 5 48 5 49 17C50 29 33 39 25 51"/>
+      </svg>
+      <svg class="glint one"><use href="#star"/></svg><svg class="glint two"><use href="#star"/></svg>
+    </button>
+  </section>
+  <section id="texts" aria-labelledby="missed" hidden>
+    <h2 id="missed">You know what <i>I miss?</i></h2>
+    <button id="keepsake" class="keepsake" aria-label="See our photos" data-next>
+      <img src="assets/together.jpeg" width="735" height="520" alt="A couple in wedding clothes smile at each other under a little heart." draggable="false">
+      <span class="caption">It’s the little things I miss most.</span>
+    </button>
+    <div id="messages" aria-live="polite"></div>
+    <button class="main" id="read"><span>Read all</span> <svg><use href="#right"/></svg></button>
+  </section>
+  <section id="album" aria-labelledby="albumTitle" hidden>
+    <h2 id="albumTitle">The little <i>things…</i></h2>
+    <div id="stack"></div>
+    <button class="text-link" data-next>If you were here… <svg><use href="#right"/></svg></button>
+  </section>
+  <section id="embrace" aria-labelledby="here" hidden>
+    <h2 id="here">If you were <i>here</i></h2>
+    <button id="couple" aria-label="Hug again. Hold for a longer hug." aria-describedby="portrait embraceLine">
+      <span class="vignette">
+        <span class="halo"></span>
+        <span class="art">
+          <img id="portrait" src="assets/embrace.webp" alt="They close their eyes, smile, and wrap their arms around each other." width="1254" height="1254" draggable="false">
+        </span>
+        <svg class="heartbeat" viewBox="0 0 52 52" aria-hidden="true">
+          <use href="#love" x="14" y="14" width="24" height="24"/>
+          <path d="M8 14a21 21 0 1 1-2 19M7 6v9h9"/>
+        </svg>
+      </span>
+      <span class="embrace-line" id="embraceLine" data-key="embrace"></span>
+      <span class="hint">Hold for a longer hug</span>
+    </button>
+    <button class="main" data-next>A letter for you <svg><use href="#right"/></svg></button>
+  </section>
+  <section id="post" aria-label="My letter" hidden>
+    <div id="unopened">
+      <h2>Since I can’t be <i>there…</i></h2>
+      <p>I wrote you something.</p>
+      <button id="mail" aria-label="Break the seal and unfold the letter">
+        <span class="env">
+          <span class="lid"></span>
+          <span class="insert" aria-hidden="true"><span>Hey <span data-key="to"></span>,</span></span>
+          <span class="fold"></span>
+          <span class="wax"><svg><use href="#moon-mark"/></svg></span>
+          <span class="address">For <span data-key="to"></span></span>
+        </span>
+      </button>
+      <button class="text-link" id="breakSeal">Open my letter <svg><use href="#right"/></svg></button>
+    </div>
+    <div id="opened" hidden>
+      <article id="paper">
+        <h2>Hey <span data-key="to"></span>,</h2>
+        <div id="letter"></div>
+        <p class="sign">I miss you. <span data-key="from"></span></p>
+        <button id="hugScene" class="wire" aria-label="Bring the two birds together">
+          <span class="pair"></span>
+        </button>
+        <p id="hugNote" aria-live="polite"></p>
+      </article>
+      <div class="actions">
+        <button id="hug" class="subtle"><svg><use href="#love"/></svg><span>Hug back</span></button>
+        <button class="text-link" data-next>One last thing <svg><use href="#right"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <section id="until" aria-label="The same sky" hidden>
+    <div id="promise">
+      <button id="moon" aria-label="Find a hidden note in the moon">
+        <svg viewBox="0 0 60 60" aria-hidden="true">
+          <use href="#crescent"/>
+          <use href="#star" x="41" y="10" width="14" height="14"/>
+          <use href="#star" x="32" y="24" width="7" height="7"/>
+        </svg>
+      </button>
+      <h2>Until I see you <i>again…</i></h2>
+      <div id="promises"></div>
+      <div class="signed">
+        <p>To <span data-key="to"></span>,</p>
+        <p data-key="closing"></p>
+        <p>I miss you. <span data-key="from"></span></p>
+      </div>
+      <button class="main" id="look">Look at the stars <svg><use href="#star"/></svg></button>
+    </div>
+    <div id="goodnight" hidden>
+      <button id="constellation" aria-label="Touch the stars for a secret note">
+        <svg viewBox="0 0 300 184" id="stars"></svg>
+      </button>
+      <h2>Maybe we’re looking<br>at the <i>same sky.</i></h2>
+      <p>Goodnight, <span data-key="to"></span>.</p>
+      <div class="actions">
+        <button class="text-link" id="ps">P.S. <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg></button>
+        <button class="text-link" id="again"><svg><use href="#repeat"/></svg> Read it again</button>
+      </div>
+      <img id="nightPortrait" src="assets/goodnight.webp" width="1080" height="720" alt="His arm around her shoulders, they look up at the stars together." draggable="false">
+    </div>
+  </section>
+</main>
+<dialog id="menu" aria-label="Choose a moment">
+  <form method="dialog"><button class="icon cross" aria-label="Close">×</button></form>
+  <h2>Our <i>evening</i></h2>
+  <div id="goto"></div>
+</dialog>
+<dialog id="secret" aria-label="A secret note">
+  <form method="dialog"><button class="icon cross" aria-label="Close">×</button></form>
+  <div class="wire"><div class="pair close"></div></div>
+  <p data-key="postscript"></p>
+</dialog>
+<noscript>This gift needs JavaScript. Please open it in a browser.</noscript>
+</body>
+</html>

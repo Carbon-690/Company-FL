@@ -1,10 +1,16 @@
 import { LoadingSkeleton, LoadingIndicator } from './LoadingSkeleton';
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { backendRequest, formatMoney, statusLabel, type AccountRecords, type CustomTicket, type GiftPreparation, type OrderSummary, type PaymentSummary } from '../lib/backend';
 import { PersonalizationEditor } from './PersonalizationEditor';
 import { isCheckoutTemplate, OrderCheckout } from './OrderCheckout';
+import { InkArrow, OccasionIcon } from './StorefrontArtwork';
+import { TopicIcon } from './HelpArtwork';
+import { RecordStatus } from './AccountStationery';
+import { Sketch } from './CustomSketchbook';
+import { SearchIcon } from './icons';
+import { PaymentHistory } from './PaymentHistory';
 import { GiftDelivery } from './GiftDelivery';
 import { OrderTransfer, RedeemTransfer } from './OrderTransfer';
 import { OrderSettingRow, OrderSettingsDialog } from './OrderSettingsDialog';
@@ -15,6 +21,56 @@ import { normalizeWhatsAppNumber, whatsAppNumberError, whatsAppNumberForInput } 
 import { deleteJourneySession, listJourneyDrafts, type SavedJourneyDraft } from './personalisation/draft-store';
 import styles from '../styles/backend.module.css';
 import ui from './AccountOrders.module.css';
+
+function GiftCover({ src }: { src?: string }) {
+  const [failedSrc, setFailedSrc] = useState<string>();
+  return <span className={ui.cover} aria-hidden="true">
+    {src && failedSrc !== src
+      ? <img src={src} alt="" loading="lazy" width={84} height={84} onError={() => setFailedSrc(src)} />
+      : <OccasionIcon name="all" />}
+  </span>;
+}
+
+function GiftIdentity({ title, reference, created, price, imageUrl }: {
+  title: string; reference?: string; created: string; price: string; imageUrl?: string;
+}) {
+  const date = displayDate(created);
+  return <div className={ui.identity}>
+    <GiftCover src={imageUrl} />
+    <div>
+      {date && <time dateTime={created}>{date}</time>}
+      <h2>{title}</h2>
+      <p className={ui.reference}>{reference ? <>Order #{reference}</> : 'Saved on this device'}</p>
+    </div>
+    <p className={ui.price}>{price}</p>
+  </div>;
+}
+
+function RequestNote({ ticket, full = false }: { ticket: CustomTicket; full?: boolean }) {
+  const cancelled = Boolean(ticket.cancellation_requested_at) || /cancel/i.test(ticket.status);
+  const quote = ticket.amount_minor == null ? 'Quote to be agreed' : formatMoney(ticket.amount_minor, ticket.currency);
+  return <>
+    <div className={ui.requestLead}>
+      <div>
+        <p className={ui.requestDate}>Requested {displayDate(ticket.created_at)}</p>
+        {!full && <h2>Custom gift request</h2>}
+        <p className={ui.reference}>{ticket.reference}</p>
+        {ticket.brief && <p className={full ? ui.wholeBrief : ui.brief}>{ticket.brief}</p>}
+      </div>
+      {!full && <Sketch art="designer" className={ui.designer} lazy />}
+    </div>
+    <div className={ui.requestProgress}>
+      <div>
+        <RecordStatus tone={cancelled ? 'archived' : ticket.released_at ? 'ready' : 'progress'}>{statusLabel(ticket.status)}</RecordStatus>
+        <p>{ticketHelper(ticket)}</p>
+      </div>
+      <div>
+        <span>{ticket.quote_version ? `Quote revision ${ticket.quote_version}` : 'Estimate'}</span>
+        <strong>{quote}</strong>
+      </div>
+    </div>
+  </>;
+}
 
 function TicketNotifications({ ticket, onChanged }: { ticket: CustomTicket; onChanged: () => void }) {
   const { user, profile } = useAuth();
@@ -64,13 +120,14 @@ function CustomTicketCard({ ticket, onChanged }: { ticket: CustomTicket; onChang
   }
   const cancelled = Boolean(ticket.cancellation_requested_at) || ticket.status.toLowerCase().includes('cancel');
   const quoted = ticket.amount_minor != null && Boolean(ticket.scope) && Boolean(ticket.revision_terms);
-  return <article className={`${styles.record} ${ui.detailRecord}`}>
-    <span className={styles.reference}>{ticket.reference}</span>
-    <div className={styles.row}><h2>Custom gift request</h2><span className={styles.badge}>{statusLabel(ticket.status)}</span></div>
-    {ticket.brief && <p className={styles.muted}>Your request: {ticket.brief}</p>}
-    {ticket.scope && <p>{ticket.scope}</p>}
-    {ticket.revision_terms && <p className={styles.muted}>Revisions: {ticket.revision_terms}</p>}
-    {ticket.amount_minor != null && <p>Quote{ticket.quote_version ? ` revision ${ticket.quote_version}` : ''}: {formatMoney(ticket.amount_minor, ticket.currency)}{ticket.hosting_months ? ` · ${ticket.hosting_months} calendar months from release` : ''}</p>}
+  return <article className={ui.detailRecord}>
+    <RequestNote ticket={ticket} full />
+    {(ticket.scope || ticket.revision_terms || (quoted && ticket.hosting_months)) && <section className={ui.agreement}>
+      <h3>Scope and revisions</h3>
+      {ticket.scope && <p>{ticket.scope}</p>}
+      {ticket.revision_terms && <p>Revisions: {ticket.revision_terms}</p>}
+      {quoted && ticket.hosting_months && <p>Hosting lasts {ticket.hosting_months} calendar months from release.</p>}
+    </section>}
     {quoted && !ticket.quote_accepted_at && !cancelled && <div className={styles.form}><p className={styles.muted}>Accepting records your agreement to the scope, quote and revision terms above. It does not take a payment.</p><button className={styles.secondary} type="button" disabled={Boolean(busy)} onClick={() => void command('custom.accept_quote', { quote_version: ticket.quote_version }, 'Your agreement to this quote is recorded.')}>{busy === 'custom.accept_quote' ? <LoadingIndicator>Accepting quote…</LoadingIndicator> : 'Accept this quote and scope'}</button></div>}
     {ticket.quote_accepted_at && <p className={styles.muted}>Quote accepted {new Date(ticket.quote_accepted_at).toLocaleString()}.</p>}
     {ticket.design_started_at && !ticket.approval_recorded_at && !cancelled && <form className={styles.form} onSubmit={event => { event.preventDefault(); if (confirmed) void command('custom.approve', { approval_note: approval.trim() }, 'Your design approval has been recorded.'); }}><label>Design approval note<textarea rows={2} maxLength={2000} required value={approval} onChange={event => setApproval(event.target.value)} disabled={Boolean(busy)} /></label><label className={styles.check}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required disabled={Boolean(busy)} /><span>I have reviewed the actual design and approve it for release.</span></label><button className={styles.secondary} disabled={Boolean(busy) || !confirmed}>{busy === 'custom.approve' ? <LoadingIndicator>Recording approval…</LoadingIndicator> : 'Record my design approval'}</button></form>}
@@ -113,13 +170,13 @@ function GiftManagementControls({ order, locked, onChanged }: { order: OrderSumm
   }
   return <>
     {canPrepare && <OrderSettingRow icon="prepare" title="Gift preparation" description="Restart preparation if your gift needs attention." action="Review options" headingLevel={3} onClick={() => { setActive('prepare'); setError(''); setNotice(''); }} />}
-    {(canPrepare || active === 'prepare') && <OrderSettingsDialog title="Gift preparation" open={active === 'prepare'} onClose={() => setActive(null)} busy={Boolean(pending)}><div>
+    {(canPrepare || active === 'prepare') && <OrderSettingsDialog icon="prepare" title="Gift preparation" open={active === 'prepare'} onClose={() => setActive(null)} busy={Boolean(pending)}><div>
       <p className={styles.muted}>Your saved content is ready. If preparation needs to be started again, you can request it here. Preparing an eligible gift starts its hosting period.</p>
       <button className={styles.secondary} type="button" disabled={!canPrepare || Boolean(pending)} onClick={() => void command('prepare')}>{pending === 'prepare' ? <LoadingIndicator>Preparing…</LoadingIndicator> : 'Prepare gift'}</button>
       {error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}
     </div></OrderSettingsDialog>}
     {canManagePin && <><OrderSettingRow icon="pin" title="Gift PIN" description="Manage the PIN used to open your gift." action="Manage PIN" headingLevel={3} onClick={() => { setActive('pin'); setError(''); setNotice(''); }} />
-    <OrderSettingsDialog title="Manage gift PIN" open={active === 'pin'} onClose={() => setActive(null)} busy={Boolean(pending)}><form className={styles.form} onSubmit={event => { event.preventDefault(); if (validPin) void command('pin'); }}>
+    <OrderSettingsDialog icon="pin" title="Manage gift PIN" open={active === 'pin'} onClose={() => setActive(null)} busy={Boolean(pending)}><form className={styles.form} onSubmit={event => { event.preventDefault(); if (validPin) void command('pin'); }}>
       <p className={styles.muted}>Add or change the PIN needed to open your delivered gift.</p>
       {!order.hosting_active && <p className={styles.muted}>Gift viewing has ended. You can update the PIN during the remaining retention period, but this will not reopen the gift.</p>}
       <label>New gift PIN<input aria-label="New gift PIN" type="password" autoComplete="new-password" inputMode="numeric" pattern={giftPinPattern} minLength={giftPinLength} maxLength={giftPinLength} value={pin} onChange={event => setPin(event.target.value)} disabled={Boolean(pending)} placeholder="4 digits" /></label>
@@ -155,22 +212,22 @@ function AccountOrderCard({ order, payment, imageUrl, now, onChanged }: { order:
   return <article className={ui.orderDetail}>
     <section className={ui.orderSummary} aria-label="Order summary">
       <div className={ui.summaryIdentity}>
-        {imageUrl ? <img className={ui.summaryImage} src={imageUrl} width={80} height={80} alt="" /> : <span className={ui.summaryPlaceholder} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8.5a2.5 2.5 0 1 1 2.4-3.2L12 8Zm0 0h3.5a2.5 2.5 0 1 0-2.4-3.2L12 8Z" /></svg></span>}
-        <div><h2>{order.product_title}</h2><p className={ui.reference}>Order reference: {order.reference}</p><p className={ui.reference}>Order placed: {displayDate(order.created_at) || 'Date unavailable'}</p></div>
+        <GiftCover src={imageUrl} />
+        <div>
+          <p className={ui.requestDate}>{displayDate(order.created_at) || 'Date unavailable'}</p>
+          <h2>{order.product_title}</h2>
+          <p className={ui.reference}>Order #{order.reference}</p>
+        </div>
       </div>
       <div className={ui.summaryAmount}><span>{order.role === 'owner' ? 'Gift ownership' : order.coupon_confirmed_at ? 'Confirmed order total' : order.paid_at || payment?.status === 'captured' ? payment?.provider_mode === 'test' ? 'Test payment' : 'Amount paid' : 'Order total'}</span><strong>{order.role === 'owner' && order.amount_minor == null ? 'Transferred gift' : order.kind === 'free' ? 'Free gift' : orderPrice(order)}</strong></div>
     </section>
     {!(canManageSettings && order.source !== 'custom') && <section className={ui.orderStatusPanel} aria-label="Order status"><h3>{deliveryState.label}</h3><p>{deliveryState.helper}</p>{order.content_deleted_at && <p>Gift content has been removed after its retention period. Your order reference remains for support.</p>}{!currentOwner && <p>Gift settings are available to the current owner.</p>}</section>}
     <OrderCheckout order={order} locked={locked} payment={payment} onChanged={onChanged} />
     <section className={ui.orderSettings} aria-label="Order settings" tabIndex={-1}>
-    {canManageSettings && <>
-      <OrderSettingRow icon="personalisation" title="Personalisation" description="Review your saved words and memories." action={progress.toLowerCase() === 'draft' ? 'Edit details' : 'View details'} headingLevel={3} onClick={() => { setPersonalisationLoaded(true); setEditing(true); }} />
-      <OrderSettingsDialog title="Your personalisation" wide open={editing} onClose={() => setEditing(false)}>{personalisationLoaded && <PersonalizationEditor orderId={order.id} onChanged={onChanged} onLocked={() => setContentLocked(true)} />}</OrderSettingsDialog>
-    </>}
     {canManageSettings && order.source !== 'custom' && <GiftDelivery order={order} state={deliveryState} onChanged={onChanged} />}
     <section aria-label="Hosting">
       <OrderSettingRow icon="hosting" title="Hosting" description={hostingDescription} action="View hosting" headingLevel={3} onClick={() => setHostingOpen(true)} />
-      <OrderSettingsDialog title="Hosting" open={hostingOpen} onClose={() => setHostingOpen(false)}>
+      <OrderSettingsDialog icon="hosting" title="Hosting" open={hostingOpen} onClose={() => setHostingOpen(false)}>
         <div className={ui.hostingPanel}>
           <dl className={ui.hostingFacts}>
             <div><dt>Hosting status</dt><dd>{hostingStatus}</dd></div>
@@ -182,16 +239,20 @@ function AccountOrderCard({ order, payment, imageUrl, now, onChanged }: { order:
       </OrderSettingsDialog>
     </section>
     {canManageSettings && <>
+      <OrderSettingRow icon="personalisation" title="Personalisation" description="Review your saved words and memories." action={progress.toLowerCase() === 'draft' ? 'Edit details' : 'View details'} headingLevel={3} onClick={() => { setPersonalisationLoaded(true); setEditing(true); }} />
+      <OrderSettingsDialog icon="personalisation" title="Your personalisation" wide open={editing} onClose={() => setEditing(false)}>{personalisationLoaded && <PersonalizationEditor summaryWhenLocked orderId={order.id} onChanged={onChanged} onLocked={() => setContentLocked(true)} />}</OrderSettingsDialog>
+    </>}
+    {canManageSettings && <>
       {integratedV2 && <GiftManagementControls order={order} locked={locked} onChanged={onChanged} />}
-      {order.kind === 'paid' && order.released_at && order.hosting_active && <><OrderSettingRow icon="ownership" title="Gift ownership" description="Pass management of this gift to its recipient." action="Transfer" headingLevel={3} onClick={() => setTransferring(true)} /><OrderSettingsDialog title="Transfer gift ownership" open={transferring} onClose={() => setTransferring(false)}><OrderTransfer orderId={order.id} onChanged={onChanged} /></OrderSettingsDialog></>}
-      {order.product_id && progress.toLowerCase() === 'draft' && <><OrderSettingRow icon="cancel" title="Cancel this draft" description="Remove this unfinished gift from your orders." action="Review cancellation" headingLevel={3} onClick={() => setCanceling(true)} /><OrderSettingsDialog title="Cancel this draft" open={canceling} onClose={() => setCanceling(false)} busy={pending}><div className={ui.confirmation}><p>Cancel this draft? You will no longer be able to continue this order.</p><div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => setCanceling(false)} disabled={pending}>Keep draft</button><button type="button" className={ui.dangerButton} onClick={() => void cancel()} disabled={pending}>{pending ? <LoadingIndicator>Cancelling…</LoadingIndicator> : 'Confirm cancellation'}</button></div></div>{error && <p role="alert" className={styles.error}>{error}</p>}</OrderSettingsDialog></>}
+      {order.kind === 'paid' && order.released_at && order.hosting_active && <><OrderSettingRow icon="ownership" title="Gift ownership" description="Pass management of this gift to its recipient." action="Transfer" headingLevel={3} onClick={() => setTransferring(true)} /><OrderSettingsDialog icon="ownership" title="Transfer gift ownership" open={transferring} onClose={() => setTransferring(false)}><OrderTransfer orderId={order.id} onChanged={onChanged} /></OrderSettingsDialog></>}
+      {order.product_id && progress.toLowerCase() === 'draft' && <><OrderSettingRow icon="cancel" title="Cancel this draft" description="Remove this unfinished gift from your orders." action="Review cancellation" headingLevel={3} onClick={() => setCanceling(true)} /><OrderSettingsDialog icon="cancel" title="Cancel this draft" open={canceling} onClose={() => setCanceling(false)} busy={pending}><div className={ui.confirmation}><p>Cancel this draft? You will no longer be able to continue this order.</p><div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => setCanceling(false)} disabled={pending}>Keep draft</button><button type="button" className={ui.dangerButton} onClick={() => void cancel()} disabled={pending}>{pending ? <LoadingIndicator>Cancelling…</LoadingIndicator> : 'Confirm cancellation'}</button></div></div>{error && <p role="alert" className={styles.error}>{error}</p>}</OrderSettingsDialog></>}
     </>}
     </section>
     {error && <p className={styles.error} role="alert">{error}</p>}
   </article>;
 }
 type AccountSection = 'orders' | 'custom-requests' | 'payments';
-type OrderFilter = 'all' | 'delivered' | 'draft';
+type OrderFilter = 'all' | 'delivered' | 'draft' | 'delayed';
 const orderFilters: { value: OrderFilter; label: string }[] = [
   { value: 'all', label: 'All Orders' }, { value: 'delivered', label: 'Delivered' }, { value: 'draft', label: 'Draft' },
 ];
@@ -224,51 +285,55 @@ function ticketHelper(ticket: CustomTicket) {
 
 function DraftActions({ title, price, imageUrl, to, onContinue, onDelete }: { title: string; price: string; imageUrl?: string; to?: string; onContinue?: () => void; onDelete: () => Promise<void> }) {
   const [confirming, setConfirming] = useState(false), [pending, setPending] = useState(false), [error, setError] = useState('');
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
+  const [open, setOpen] = useState(false);
+  function close() {
+    setOpen(false);
+    setConfirming(false);
+    setError('');
+  }
   async function remove() {
     if (pending) return;
     setPending(true); setError('');
-    try { await onDelete(); dialog.current?.close(); }
+    try { await onDelete(); close(); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Your draft could not be deleted.'); }
     finally { setPending(false); }
   }
   return <>
-    <button type="button" className={ui.outlineButton} aria-label={`View draft ${title}`} onClick={() => dialog.current?.showModal()}>View draft</button>
-    <dialog ref={dialog} className={ui.draftDialog} aria-labelledby={titleId} onClose={() => { setConfirming(false); setError(''); }}
-      onCancel={event => { if (pending) event.preventDefault(); }}
-      onClick={event => {
-        if (pending || event.target !== event.currentTarget) return;
-        const bounds = event.currentTarget.getBoundingClientRect();
-        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) event.currentTarget.close();
-      }}>
-    <div className={ui.draftDialogHeader}><span>Your draft</span><button type="button" className={ui.draftClose} aria-label="Close draft" disabled={pending} onClick={() => dialog.current?.close()}><span aria-hidden="true">×</span></button></div>
-    <div className={ui.draftProduct}>
-      {imageUrl ? <img className={ui.draftImage} src={imageUrl} alt="" width={96} height={96} /> : <span className={ui.draftImagePlaceholder} aria-hidden="true">Gift</span>}
-      <div><h2 id={titleId}>{title}</h2><p>{price}</p></div>
-    </div>
-    <div className={ui.draftActions}>
-    {confirming ? <>
-      <p>Delete this saved draft?</p>
-      <button type="button" className={ui.outlineButton} disabled={pending} onClick={() => setConfirming(false)}>Keep draft</button>
-      <button type="button" className={ui.dangerButton} disabled={pending} onClick={() => void remove()}>{pending ? <LoadingIndicator>Deleting…</LoadingIndicator> : 'Confirm delete'}</button>
-    </> : <>
-      {to ? <Link className={ui.primaryButton} to={to}>Continue personalising</Link> : <button className={ui.primaryButton} type="button" onClick={() => { dialog.current?.close(); onContinue?.(); }}>Continue personalising</button>}
-      <button type="button" className={ui.outlineButton} onClick={() => setConfirming(true)}>Delete draft</button>
-    </>}
-    {error && <p className={ui.draftError} role="alert">{error}</p>}
-    </div>
-    </dialog>
+    <button type="button" className={ui.rowAction} aria-haspopup="dialog" aria-label={`View draft ${title}`} onClick={() => setOpen(true)}>View draft <InkArrow /></button>
+    {open && <OrderSettingsDialog icon="personalisation" open title={title} onClose={close} busy={pending}>
+      <div className={ui.draftProduct}>
+        <GiftCover src={imageUrl} />
+        <div><span>Your draft</span><p className={ui.price}>{price}</p></div>
+      </div>
+      <div className={ui.draftActions}>
+        {confirming ? <>
+          <p>Delete this saved draft? You won’t be able to continue it.</p>
+          <button type="button" className={ui.outlineButton} disabled={pending} onClick={() => setConfirming(false)}>Keep draft</button>
+          <button type="button" className={ui.dangerButton} disabled={pending} onClick={() => void remove()}>{pending ? <LoadingIndicator>Deleting…</LoadingIndicator> : 'Confirm delete'}</button>
+        </> : <>
+          {to ? <Link className={ui.primaryButton} to={to}>Continue personalising</Link> : <button className={ui.primaryButton} type="button" onClick={() => { close(); onContinue?.(); }}>Continue personalising</button>}
+          <button type="button" className={ui.outlineButton} onClick={() => setConfirming(true)}>Delete draft</button>
+        </>}
+        {error && <p className={ui.draftError} role="alert">{error}</p>}
+      </div>
+    </OrderSettingsDialog>}
   </>;
 }
 
-export function AccountOrders({ section = 'orders', onOrderViewChange }: { section?: AccountSection; onOrderViewChange?: (open: boolean) => void }) {
+export function AccountOrders({ section = 'orders', onRecordChange }: { section?: AccountSection; onRecordChange?: (open: 'orders' | 'custom-requests' | null) => void }) {
+  const location = useLocation();
   const { user } = useAuth();
   const { catalog } = useCatalog();
   const [records, setRecords] = useState<{ userId: string; data: AccountRecords } | null>(null);
   const [error, setError] = useState(''), [loading, setLoading] = useState(true), [revision, setRevision] = useState(0);
   const [filter, setFilter] = useState<OrderFilter>('all');
-  const [selection, setSelection] = useState<{ section: 'orders' | 'custom-requests'; id: string } | null>(null);
+  const [query, setQuery] = useState('');
+  const navigate = useNavigate();
+  // History state keeps the selected record off the URL and preserves Back from payment history.
+  const selection = location.state?.accountRecord;
+  function openRecord(section: 'orders' | 'custom-requests', id: string) {
+    navigate('/account#' + section, { state: { accountRecord: { section, id, from: location.hash } } });
+  }
   const [claiming, setClaiming] = useState(false);
   const [localDrafts, setLocalDrafts] = useState<SavedJourneyDraft[]>([]);
   const [draftError, setDraftError] = useState('');
@@ -276,7 +341,6 @@ export function AccountOrders({ section = 'orders', onOrderViewChange }: { secti
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   const userId = user?.id;
   const data = userId && records?.userId === userId ? records.data : null;
-  useEffect(() => { setSelection(null); }, [section]);
   useEffect(() => {
     let active = true;
     setLoading(true); setError('');
@@ -307,20 +371,32 @@ export function AccountOrders({ section = 'orders', onOrderViewChange }: { secti
     return () => { active = false; window.clearInterval(timer); };
   }, [section, userId]);
   const selectedOrder = section === 'orders' && selection?.section === 'orders' ? data?.orders.find(order => order.id === selection.id) : undefined;
-  const viewingOrder = Boolean(selectedOrder);
-  useEffect(() => {
-    onOrderViewChange?.(viewingOrder);
-    return () => onOrderViewChange?.(false);
-  }, [onOrderViewChange, viewingOrder]);
-  if (!user) return null;
   const selectedTicket = section === 'custom-requests' && selection?.section === 'custom-requests' ? data?.tickets.find(ticket => ticket.id === selection.id) : undefined;
+  const detail = selectedOrder ? 'orders' : selectedTicket ? 'custom-requests' : null;
+  useEffect(() => {
+    onRecordChange?.(detail);
+    return () => onRecordChange?.(null);
+  }, [onRecordChange, detail]);
+  if (!user) return null;
   const presentation = (order: OrderSummary) => orderDeliveryState(order, now, data?.payments.some(payment => payment.order_id === order.id && payment.purpose === 'purchase' && payment.status === 'captured'));
-  const orders = data?.orders.filter(order => {
-    if (!order.paid_at && !order.coupon_confirmed_at && /cancel/i.test(`${order.status} ${order.fulfilment_status || ''}`)) return false;
-    return filter === 'all' || presentation(order).stage === filter;
-  }) || [];
+  const currentOrders = data?.orders.filter(order =>
+    order.paid_at || order.coupon_confirmed_at || !/cancel/i.test(`${order.status} ${order.fulfilment_status || ''}`)
+  ) ?? [];
+  const term = query.trim().toLowerCase();
+  const matches = (title: string, reference?: string) => !term || title?.toLowerCase().includes(term) || reference?.toLowerCase().includes(term.replace(/^#/, ''));
+  const orders = currentOrders.filter(order => (filter === 'all' || presentation(order).stage === filter) && matches(order.product_title, order.reference));
+  const delayed = currentOrders.filter(order => presentation(order).stage === 'delayed').length;
   const deviceDrafts = localDrafts.filter(item => (!item.session.order || !data?.orders.some(order => order.id === item.session.order!.id)) && catalog?.products.some(product => product.slug === item.slug));
-  const visibleDrafts = filter === 'delivered' ? [] : deviceDrafts;
+  const visibleDrafts = filter === 'all' || filter === 'draft' ? deviceDrafts.filter(item => {
+    const product = catalog?.products.find(product => product.slug === item.slug);
+    return product && matches(product.title, item.session.order?.reference);
+  }) : [];
+  const hasOrders = currentOrders.length > 0 || deviceDrafts.length > 0;
+  const counts = {
+    all: currentOrders.length + deviceDrafts.length, delayed,
+    draft: currentOrders.filter(order => presentation(order).stage === 'draft').length + deviceDrafts.length,
+    delivered: currentOrders.filter(order => presentation(order).stage === 'delivered').length,
+  };
   async function deleteDraft(order?: OrderSummary | null, local?: SavedJourneyDraft) {
     const saved = local || localDrafts.find(item => item.session.order?.id === order?.id);
     if (order) await backendRequest('orders.cancel', { order_id: order.id }, { guestToken: saved?.session.guestToken });
@@ -332,63 +408,69 @@ export function AccountOrders({ section = 'orders', onOrderViewChange }: { secti
     {error && <div className={ui.loadError}><p role="alert">{error}</p><button className={ui.outlineButton} type="button" onClick={refresh}>Try again</button></div>}
     {section === 'orders' && draftError && <p role="alert" className={ui.draftError}>{draftError}</p>}
     {data && section === 'orders' && (selectedOrder ? <section className={ui.selected} aria-label="Selected order">
-      <button type="button" className={ui.backButton} onClick={() => setSelection(null)}><span aria-hidden="true">←</span> Back to my orders</button>
+      <button type="button" className={ui.backButton} onClick={() => navigate(-1)}><InkArrow /> {selection.from === '#payments' ? 'Back to payments' : selection.from === '#custom-requests' ? 'Back to my custom requests' : 'Back to my orders'}</button>
       <AccountOrderCard key={selectedOrder.id} order={selectedOrder} payment={data.payments.find(payment => payment.order_id === selectedOrder.id && payment.purpose === 'purchase')} imageUrl={catalog?.products.find(product => product.id === selectedOrder.product_id || product.template_key === selectedOrder.template_key)?.image_url} now={now} onChanged={refresh} />
     </section> : <section aria-label="Your orders">
-      <div className={ui.filters} role="group" aria-label="Filter orders">{orderFilters.map(item => <button key={item.value} type="button" aria-pressed={filter === item.value} className={`${ui.filter} ${filter === item.value ? ui.activeFilter : ''}`} onClick={() => setFilter(item.value)}>{item.label}</button>)}</div>
-      {orders.length + visibleDrafts.length ? <>
-        <div className={ui.columnHead} aria-hidden="true"><span>Gift</span><span>Status</span><span>Next step</span></div>
-        <div className={ui.orderList}>{orders.map(order => {
+      {hasOrders && <div className={ui.toolbar}>
+        <div className={ui.filters} role="group" aria-label="Filter orders">
+          {orderFilters.map(item => <button key={item.value} type="button" aria-pressed={filter === item.value} className={ui.filter} onClick={() => setFilter(item.value)}>
+            <span>{item.label}</span> <span aria-hidden="true">{counts[item.value]}</span>
+          </button>)}
+          {(delayed > 0 || filter === 'delayed') && <button type="button" aria-pressed={filter === 'delayed'} className={ui.filter} onClick={() => setFilter('delayed')}>
+            <span>Delayed</span> <span aria-hidden="true">{delayed}</span>
+          </button>}
+        </div>
+        <label className={ui.search}><SearchIcon />
+          <input type="search" placeholder="Gift or order number" aria-label="Find a gift or order number" value={query} onChange={event => setQuery(event.target.value)} />
+        </label>
+      </div>}
+      {orders.length + visibleDrafts.length ? <div className={ui.giftBook}>{orders.map(order => {
           const state = presentation(order);
           const product = catalog?.products.find(product => product.id === order.product_id || (order.template_key && product.template_key === order.template_key));
           const saved = localDrafts.find(item => item.session.order?.id === order.id);
-          const couponReview = catalog?.capabilities.coupons_enabled === true && order.role === 'purchaser_owner'
-            && order.source === 'standard' && order.kind === 'paid' && order.template_version === 2 && isCheckoutTemplate(order.template_key)
-            && product?.published && product.template_version === 2
-            && (order.personalization_locked_at || order.fulfilment_status?.toLowerCase() === 'submitted')
-            && !data.payments.some(payment => payment.order_id === order.id && payment.purpose === 'purchase');
-          const canContinue = state.stage === 'draft' && !couponReview && ['owner', 'purchaser_owner'].includes(order.role || '') && order.can_manage !== false;
-          return <article className={ui.orderRow} key={order.id}>
-            <div className={ui.identity}>{product?.image_url && <img className={ui.thumbnail} src={product.image_url} alt="" loading="lazy" width={84} height={84} />}<div className={ui.productText}><h3>{order.product_title}</h3><p className={ui.reference}>Order reference: {order.reference}</p><p className={ui.price}>{orderPrice(order)}</p></div></div>
-            <div className={ui.orderStatus}><span className={`${ui.statusDot} ${ui[state.tone]}`} aria-hidden="true" /><div><p className={ui.statusLabel}>{state.label}</p><p className={ui.statusHelper}>{state.helper}</p></div></div>
-            {canContinue ? <DraftActions title={order.product_title} price={orderPrice(order)} imageUrl={product?.image_url} to={product?.template_version === 2 ? `/personalise/${product.slug}?order=${encodeURIComponent(order.id)}${saved ? `&draft=${encodeURIComponent(saved.key)}` : ''}#personalisation` : undefined} onContinue={() => setSelection({ section: 'orders', id: order.id })} onDelete={() => deleteDraft(order)} /> : <button type="button" className={ui.outlineButton} onClick={() => setSelection({ section: 'orders', id: order.id })} aria-label={`View order ${order.reference}`}>View order<span aria-hidden="true" className={ui.actionArrow}> →</span></button>}
+          // Unpaid orders stay in the Draft filter. Locked content can only be
+          // reviewed, so open the order and its payment status instead of editing it.
+          const locked = order.personalization_locked_at || order.fulfilment_status?.toLowerCase() === 'submitted';
+          const canContinue = state.stage === 'draft' && !locked && ['owner', 'purchaser_owner'].includes(order.role || '') && order.can_manage !== false;
+          return <article className={ui.orderRow} key={order.id} data-tone={state.tone}>
+            <GiftIdentity title={order.product_title} reference={order.reference} price={orderPrice(order)} created={order.created_at} imageUrl={product?.image_url} />
+            {state.stage !== 'delivered' && state.stage !== 'draft' && <p className={ui.statusHelper}>{state.helper}</p>}
+            <footer>
+              <RecordStatus tone={state.tone}>{state.label}</RecordStatus>
+              {canContinue ? <DraftActions title={order.product_title} price={orderPrice(order)} imageUrl={product?.image_url} to={product?.template_version === 2 ? `/personalise/${product.slug}?order=${encodeURIComponent(order.id)}${saved ? `&draft=${encodeURIComponent(saved.key)}` : ''}#personalisation` : undefined} onContinue={() => openRecord('orders', order.id)} onDelete={() => deleteDraft(order)} /> : <button type="button" className={ui.rowAction} onClick={() => openRecord('orders', order.id)} aria-label={`View order ${order.reference}`}>View order <InkArrow /></button>}
+            </footer>
           </article>;
         })}{visibleDrafts.map(item => {
           const product = catalog!.products.find(product => product.slug === item.slug)!;
+          const price = product.kind === 'free' ? 'Free' : formatMoney(product.price_minor, product.currency);
           return <article className={ui.orderRow} key={`device:${item.key}`}>
-            <div className={ui.identity}>{product.image_url && <img className={ui.thumbnail} src={product.image_url} alt="" loading="lazy" width={84} height={84} />}<div className={ui.productText}><h3>{product.title}</h3><p className={ui.reference}>{item.session.order ? `Order reference: ${item.session.order.reference}` : 'Saved on this device'}</p><p className={ui.price}>{product.kind === 'free' ? 'Free' : formatMoney(product.price_minor, product.currency)}</p></div></div>
-            <div className={ui.orderStatus}><span className={`${ui.statusDot} ${ui.draft}`} aria-hidden="true" /><div><p className={ui.statusLabel}>Draft</p><p className={ui.statusHelper}>Your gift is saved. Continue when you’re ready.</p></div></div>
-            <DraftActions title={product.title} price={product.kind === 'free' ? 'Free' : formatMoney(product.price_minor, product.currency)} imageUrl={product.image_url} to={`/personalise/${item.slug}?draft=${encodeURIComponent(item.key)}#personalisation`} onDelete={() => deleteDraft(item.session.order, item)} />
+            <GiftIdentity title={product.title} reference={item.session.order?.reference} price={price} created={item.session.createdAt} imageUrl={product.image_url} />
+            <footer>
+              <RecordStatus tone="draft">Draft</RecordStatus>
+              <DraftActions title={product.title} price={price} imageUrl={product.image_url} to={`/personalise/${item.slug}?draft=${encodeURIComponent(item.key)}#personalisation`} onDelete={() => deleteDraft(item.session.order, item)} />
+            </footer>
           </article>;
         })}</div>
-      </> : <div className={ui.emptyState}><h2>{data.orders.length || deviceDrafts.length ? 'No orders in this view' : 'Your next little gesture starts here.'}</h2><p>{data.orders.length || deviceDrafts.length ? 'Choose another filter to find your gifts.' : 'Your saved drafts and purchased gifts will appear here.'}</p>{!data.orders.length && !deviceDrafts.length && <Link className={ui.outlineButton} to="/gifts">Explore gifts <span aria-hidden="true"> →</span></Link>}</div>}
-      <details className={ui.claim} open={claiming} onToggle={event => setClaiming(event.currentTarget.open)}><summary><span>Received an ownership code?</span> <span className={ui.claimAction}>Claim your gift <span aria-hidden="true">→</span></span></summary>{claiming && <div className={ui.claimForm}><RedeemTransfer onChanged={refresh} /></div>}</details>
+      : <div className={ui.emptyState}>
+        <TopicIcon topic="orders" />
+        <h2>{hasOrders ? 'No orders in this view' : 'Your next little gesture starts here.'}</h2>
+        <p>{hasOrders ? 'Try another gift name, order number or filter.' : 'Your saved drafts and purchased gifts will appear here.'}</p>
+        {hasOrders && <button className={ui.outlineButton} onClick={() => { setFilter('all'); setQuery(''); }}>Show all orders</button>}
+      </div>}
+      <details className={ui.claim} open={claiming} onToggle={event => setClaiming(event.currentTarget.open)}><summary><span>Received an ownership code?</span> <span className={ui.claimAction}>Claim your gift <InkArrow /></span></summary>{claiming && <div className={ui.claimForm}><RedeemTransfer onChanged={refresh} /></div>}</details>
     </section>)}
     {data && section === 'custom-requests' && (selectedTicket ? <section className={ui.selected} aria-label="Selected custom request">
-      <button type="button" className={ui.backButton} onClick={() => setSelection(null)}><span aria-hidden="true">←</span> Back to my custom requests</button>
+      <button type="button" className={ui.backButton} onClick={() => navigate(-1)}><InkArrow /> Back to my custom requests</button>
       <CustomTicketCard key={selectedTicket.id} ticket={selectedTicket} onChanged={refresh} />
-      {selectedTicket.order_id && data.orders.some(order => order.id === selectedTicket.order_id) && <Link className={ui.outlineButton} to="/account#orders">Go to my orders <span aria-hidden="true">→</span></Link>}
+      {selectedTicket.order_id && data.orders.some(order => order.id === selectedTicket.order_id) && <button type="button" className={ui.outlineButton} onClick={() => openRecord('orders', selectedTicket.order_id!)}>View linked order <InkArrow /></button>}
     </section> : <section aria-label="Your custom requests">
       {data.tickets.length ? <div className={ui.ticketList}>{data.tickets.map(ticket => <article className={ui.ticketRow} key={ticket.id}>
-        <div className={ui.ticketIdentity}><p className={ui.reference}>{ticket.reference}</p><h3>Custom gift request</h3>{ticket.brief && <p className={ui.brief}>{ticket.brief}</p>}<p className={ui.price}>{ticket.amount_minor == null ? 'Quote to be agreed' : formatMoney(ticket.amount_minor, ticket.currency)}</p></div>
-        <div className={ui.ticketStatus}><p className={ui.statusLabel}>{statusLabel(ticket.status)}</p><p className={ui.statusHelper}>{ticketHelper(ticket)}</p></div>
-        <button type="button" className={ui.outlineButton} onClick={() => setSelection({ section: 'custom-requests', id: ticket.id })} aria-label={`View request ${ticket.reference}`}>View request <span aria-hidden="true">→</span></button>
-      </article>)}</div> : <div className={ui.emptyState}><h2>A gift that’s entirely your idea.</h2><p>Save a custom request to discuss your idea and a quote.</p><Link className={ui.outlineButton} to="/custom">Start a custom request <span aria-hidden="true">→</span></Link></div>}
+        <RequestNote ticket={ticket} />
+        <button type="button" className={ui.primaryButton} onClick={() => openRecord('custom-requests', ticket.id)} aria-label={`View request ${ticket.reference}`}>View request <InkArrow /></button>
+      </article>)}</div> : <div className={ui.emptyState}><TopicIcon topic="custom" /><h2>A gift that’s entirely your idea.</h2><p>Save a custom request to discuss your idea and a quote.</p><Link className={ui.outlineButton} to="/custom">Start a custom request <InkArrow /></Link></div>}
     </section>)}
-    {data && section === 'payments' && <section aria-label="Your payments">
-      {data.payments.some(payment => payment.provider_mode === 'test') && <p className={ui.testDisclosure}><strong>Test mode</strong> · No real money was charged for test payments. They do not release a gift or start hosting.</p>}
-      {data.payments.length ? <div className={ui.paymentList}>
-        <div className={ui.paymentHead} aria-hidden="true"><span>Amount & purpose</span><span>Status</span><span>Date</span></div>
-        {data.payments.map(payment => {
-          const order = data.orders.find(order => order.id === payment.order_id);
-          const date = displayDate(payment.created_at);
-          return <article className={ui.paymentRow} key={payment.id}>
-            <div><h3 className={ui.paymentAmount}>{formatMoney(payment.amount_minor, payment.currency)}</h3><p className={ui.statusHelper}>{statusLabel(payment.purpose)}{order ? ` · ${order.reference}` : ''}</p></div>
-            <div className={ui.paymentStatus}><span className={ui.paymentBadge}>{statusLabel(payment.status)}</span>{payment.provider_mode === 'test' && <span className={ui.testBadge}>Test mode</span>}</div>
-            {date ? <time className={ui.paymentDate} dateTime={payment.created_at}>{date}</time> : <span className={ui.paymentDate}>Date unavailable</span>}
-          </article>;
-        })}
-      </div> : <div className={ui.emptyState}><h2>No payments recorded yet.</h2><p>Your payment history will appear here when you use checkout.</p></div>}
-    </section>}
+    {data && (section === 'payments' || selectedOrder && selection.from === '#payments') && <div hidden={section !== 'payments'}>
+      <PaymentHistory data={data} onViewOrder={id => openRecord('orders', id)} />
+    </div>}
   </div>;
 }

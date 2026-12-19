@@ -70,7 +70,6 @@ test('Hold schema 2 saves the letter, optional finale and exactly three ordered 
   await expect(card.getByRole('group', { name: /^Photo [123]$/ })).toHaveCount(3);
   await expect(card.locator('input[type=file]')).toHaveCount(3);
   await expect(card.locator('input[type=file][accept*="video"]')).toHaveCount(0);
-  const first = card.getByRole('group', { name: 'Photo 1', exact: true });
   const second = card.getByRole('group', { name: 'Photo 2', exact: true });
   const third = card.getByRole('group', { name: 'Photo 3', exact: true });
   await second.getByRole('button', { name: 'Remove photo 2', exact: true }).click();
@@ -95,7 +94,8 @@ test('Hold schema 2 saves the letter, optional finale and exactly three ordered 
   await expect(card).toContainText('Your reviewed content is locked.');
   expect(commands.some(command => command.action === 'gifts.prepare')).toBe(false);
   await expect(card.getByRole('button', { name: 'Prepare gift', exact: true })).toHaveCount(0);
-  await expect(first).toContainText('memory-1.jpg');
+  const summary = card.getByRole('region', { name: 'Saved personalisation' });
+  await expect(summary.getByText('Photo 1', { exact: true }).locator('..')).toContainText('memory-1.jpg');
 });
 
 test('previous purchasers cannot access the current owner gift controls', async ({ page }) => {
@@ -125,7 +125,7 @@ test('locked unpaid orders expose no gift preview or sharing controls', async ({
 test('reopened submitted orders can prepare without a separate lock timestamp in the order response', async ({ page }) => {
   const { card } = await setup(page, { locked: true, paid: true });
   await page.reload();
-  await selectOrder(page);
+  await expect(card.getByRole('region', { name: 'Order summary' })).toBeVisible();
   await card.getByRole('button', { name: 'Review options', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Gift preparation' });
   await dialog.getByRole('button', { name: 'Prepare gift', exact: true }).click();
@@ -135,19 +135,18 @@ test('reopened submitted orders can prepare without a separate lock timestamp in
 test('reopened released orders retain PIN management without owner preview', async ({ page }) => {
   const { card, commands } = await setup(page, { locked: true, released: true, dispatchPending: true });
   await page.reload();
-  await selectOrder(page);
+  await expect(card.getByRole('region', { name: 'Order summary' })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Manage PIN', exact: true })).toBeEnabled();
   await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toHaveCount(0);
   expect(commands.some(command => command.action.startsWith('gifts.'))).toBe(false);
 });
 
-test('released current owners retrieve the stable share link and can change or remove the PIN', async ({ page }) => {
-  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (value: string) => { (window as unknown as { copiedShare: string }).copiedShare = value; } }, configurable: true }); });
+test('released current owners can manage the PIN without exposing share links in the dashboard', async ({ page }) => {
   const { card, commands } = await setup(page, { locked: true, released: true });
-  await card.getByRole('button', { name: 'Open gift', exact: true }).click();
-  await expect(card.getByRole('link', { name: 'Open gift', exact: true })).toHaveAttribute('href', shareUrl);
-  await card.getByRole('button', { name: 'Copy share link', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { copiedShare: string }).copiedShare)).toBe(shareUrl);
+  await expect(card.getByRole('button', { name: 'Copy share link' })).toHaveCount(0);
+  await expect(card).not.toContainText(shareUrl);
+  expect(commands.some(command => command.action === 'gifts.link')).toBe(false);
+  await card.getByRole('button', { name: 'Manage PIN' }).click();
   await card.getByLabel('New gift PIN', { exact: true }).fill('0123');
   await card.getByRole('button', { name: 'Save gift PIN', exact: true }).click();
   expect(commands.filter(command => command.action === 'personalizations.pin').at(-1)?.payload).toEqual({ order_id: orderId, pin: '0123' });
@@ -165,31 +164,36 @@ test('failed preparation stays retryable', async ({ page }) => {
   await expect(dialog.getByRole('button', { name: 'Prepare gift', exact: true })).toBeEnabled();
 });
 
-test('a server-confirmed release during preparation refreshes hosting and share availability', async ({ page }) => {
-  const { card } = await setup(page, { locked: true, releaseOnPrepare: true });
+test('a server-confirmed release during preparation enables PIN management without exposing share links', async ({ page }) => {
+  const { card } = await setup(page, { locked: true, paid: true, releaseOnPrepare: true });
+  await card.getByRole('button', { name: 'Review options' }).click();
   await card.getByRole('button', { name: 'Prepare gift', exact: true }).click();
   await expect(card).toContainText('Gift prepared and released. Hosting has started.');
-  await expect(card.getByRole('button', { name: 'Copy share link', exact: true })).toBeVisible();
+  await card.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(card.getByRole('button', { name: 'Manage PIN' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Copy share link', exact: true })).toHaveCount(0);
 });
 
 test('released owners can manage the PIN during private grace while viewing and sharing stay closed', async ({ page }) => {
   const { card, commands } = await setup(page, { locked: true, released: true, privateGrace: true });
+  await card.getByRole('button', { name: 'Manage PIN' }).click();
   await card.getByLabel('New gift PIN', { exact: true }).fill('0421');
   await card.getByRole('button', { name: 'Save gift PIN', exact: true }).click();
   expect(commands.filter(command => command.action === 'personalizations.pin').at(-1)?.payload).toEqual({ order_id: orderId, pin: '0421' });
   await expect(card.getByRole('button', { name: 'Remove gift PIN', exact: true })).toBeVisible();
-  await expect(card).toContainText('Your gift is in private grace. PIN changes do not reopen viewing or sharing.');
+  await expect(card).toContainText('Gift viewing has ended. You can update the PIN during the remaining retention period, but this will not reopen the gift.');
   await expect(card.getByRole('button', { name: 'Open gift', exact: true })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Copy share link', exact: true })).toHaveCount(0);
-  await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toBeDisabled();
+  await expect(card.getByRole('button', { name: 'Preview private gift', exact: true })).toHaveCount(0);
 });
 
 test('released owners awaiting gift-ready dispatch can manage the PIN while public gift access stays closed', async ({ page }) => {
   const { card, commands } = await setup(page, { locked: true, released: true, dispatchPending: true });
   await expect(card.getByRole('button', { name: 'Open gift', exact: true })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Copy share link', exact: true })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Manage PIN' }).click();
   await expect(card.getByLabel('New gift PIN', { exact: true })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Remove gift PIN', exact: true })).toBeVisible();
-  await expect(card).not.toContainText('Your gift is in private grace.');
+  await expect(card).not.toContainText('Gift viewing has ended.');
   expect(commands.some(command => command.action === 'gifts.link')).toBe(false);
 });

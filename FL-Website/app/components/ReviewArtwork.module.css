@@ -1,0 +1,5 @@
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--star-gap, 3px);
+}

@@ -35,7 +35,12 @@ begin
  exception when sqlstate 'P0001' then if sqlerrm like 'FAIL:%' then raise; end if; end;
  update foreverlink_private.template_releases set enabled=true where template_key='hold-me-close' and template_version=2;
  insert into foreverlink_private.catalog_media(product_id,status,url,legacy_url,alt,ready_at) values(gift_id,'ready','/assets/store/gift-1.webp','/assets/store/gift-1.webp','Cover',now()) returning id into cover_id;
- perform public.fl_production('admin.catalog.update',admin_id,jsonb_build_object('product_id',gift_id,'published',true));
+ result:=public.fl_production('admin.catalog.update',admin_id,jsonb_build_object('product_id',gift_id,'published',true,'position',42));
+ perform pg_temp.catalog_assert(result->'product'->>'position'='42','save returns Store position');
+ perform pg_temp.catalog_assert(exists(select 1 from jsonb_array_elements(public.fl_production('admin.overview',admin_id,'{}')->'products') p
+   where p->>'id'=gift_id and p->>'position'='42'),'Admin can reopen the saved Store position');
+ perform pg_temp.catalog_assert(exists(select 1 from jsonb_array_elements(public.fl_production('catalog.list',null,'{}')->'products') p
+   where p->>'id'=gift_id and not (p?'position')),'ordering stays out of the public product response');
  result:=public.fl_production('orders.draft',buyer_id,jsonb_build_object('product_id',gift_id,'request_key','catalog-existing-order')); v_order_id:=(result->'order'->>'id')::uuid;
  select to_jsonb(o) into before_order from foreverlink_private.orders o where id=v_order_id;
  select to_jsonb(p) into before_personalization from foreverlink_private.personalizations p where p.order_id=v_order_id;

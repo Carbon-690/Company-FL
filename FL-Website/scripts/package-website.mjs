@@ -17,7 +17,7 @@ if (positional.length > 1 || positional.some(value => value.startsWith('--'))) t
 const output = resolve(positional[0] || '/tmp/foreverlink-website-pages');
 const zip = `${output}.zip`, manifest = `${output}.manifest.json`;
 const publicExtensions = new Set(['.data', '.xml', '.html', '.js', '.css', '.json', '.svg', '.ico', '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.mp4', '.webm', '.wasm']);
-const publicFilesWithProtectedNames = new Set(['assets/store/email-covers/melody-secret.jpg']);
+const publicFilesWithProtectedNames = new Set(['assets/store/email-covers/melody-secret.jpg', 'assets/store/tickets/melody-secret.webp']);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const run = (command, argv, options = {}) => new Promise((resolveRun, reject) => {
   const child = spawn(command, argv, { cwd: root, stdio: 'inherit', ...options });

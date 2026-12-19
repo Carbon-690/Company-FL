@@ -1,0 +1,19 @@
+{
+  "center": [
+    623,
+    606
+  ],
+  "symbolSize": 448,
+  "ink": [
+    25,
+    43,
+    73
+  ],
+  "paper": [
+    253,
+    246,
+    228
+  ],
+  "reservedSide": 624,
+  "artwork": "qr-blank.png"
+}

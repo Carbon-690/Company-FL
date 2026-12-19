@@ -10,7 +10,8 @@ The 584px layout uses presentation tables, inline styles and solid background co
 | --- | --- |
 | Gift delivery, with or without a QR card | `renderGiftEmail` |
 | Payment confirmation and custom gift release | `renderAccountEmail` |
-| Internal WhatsApp request with a protected Admin task, with or without a QR card | `renderWhatsAppTaskEmail` (`manual-whatsapp-v2`) |
+| WhatsApp delivery notification with daily order number and protected Admin link | `renderWhatsAppAlert` (`manual-whatsapp-v3`) |
+| Earlier WhatsApp request with a protected Admin task and optional QR | `renderWhatsAppTaskEmail` (`manual-whatsapp-v2`) |
 | Earlier internal WhatsApp request with a draft in the email | `renderManualWhatsAppEmail` (`manual-whatsapp-v1`) |
 | Auth sign-up confirmation | `supabase/templates/email-confirmation.html` |
 | Auth sign-in code | `supabase/templates/email-otp.html` |
@@ -23,7 +24,11 @@ The shared components and Resend templates live under `supabase/functions/foreve
 
 Gift emails and WhatsApp drafts hand the finished gift to the purchaser, who chooses when to share the link or QR card. The gallery generator uses the earlier WhatsApp template and shows its draft alongside the operator email. The protected Admin handoff is covered by the [delivery worker tests](../../tests/gift-delivery-worker.test.ts).
 
+**Buyer delivery email · 19 December 2026.** The owner requested clearer order information while retaining Forever Link’s existing visual design. Keep the order number in the subject and above the headline. The sender and recipient are gift details, so neither name should be assumed to identify the buyer. Check both previews and mention a QR card only when one is attached.
+
 The Resend request includes HTML and plain text together. Auth sources produce both formats. The built-in Supabase Auth template setting takes the HTML body and renders its Go placeholders. The matching text files are available for review or an Auth transport that accepts both MIME parts. Keep Auth sign-up and sign-in on the one-time code templates. [Supabase Auth email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+**Buyer gift page · 19 December 2026.** The owner requested **View your gift** in the email and a dedicated page for opening, copying and downloading. Keep those actions visible together so a buyer can share without viewing the gift first. The illustrated layout is an implementation choice. Check [mobile](../../reference/messaging/view-gift-mobile.png) and [desktop](../../reference/messaging/view-gift-desktop.png) with long titles, link-only gifts and blocked clipboard access.
 
 ## Updating and previewing
 

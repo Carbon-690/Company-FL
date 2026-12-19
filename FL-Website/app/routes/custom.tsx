@@ -2,9 +2,11 @@ import { breadcrumbs, seoMeta } from '../lib/seo';
 import { CustomOrder } from '../components/CustomOrder';
 
 export const links = () => [
-  { rel: 'preload', as: 'image', href: '/assets/custom/digital-story.webp', imageSrcSet: '/assets/custom/digital-story-960.webp 960w, /assets/custom/digital-story.webp 1448w', imageSizes: '(max-width: 900px) min(calc(100vw - 4px), 610px), min(59vw, 850px)', fetchPriority: 'high' },
-  { rel: 'preload', as: 'font', href: '/assets/fonts/eb-garamond/regular-latin.woff2', type: 'font/woff2', crossOrigin: 'anonymous' },
-  { rel: 'preload', as: 'font', href: '/assets/fonts/eb-garamond/italic-latin.woff2', type: 'font/woff2', crossOrigin: 'anonymous' },
+  { rel: 'preload', as: 'image', href: '/assets/custom/sketchbook-gifts.webp', fetchPriority: 'high' },
+  { rel: 'preload', as: 'image', href: '/assets/custom/sketchbook-memories.webp' },
+  { rel: 'prefetch', as: 'image', href: '/assets/custom/sketchbook-surprises.webp' },
+  { rel: 'preload', as: 'font', href: '/assets/fonts/dm-serif-display/regular.woff2', type: 'font/woff2', crossOrigin: 'anonymous' },
+  { rel: 'preload', as: 'font', href: '/assets/fonts/caveat/medium-latin.woff2', type: 'font/woff2', crossOrigin: 'anonymous' },
 ];
 
 export const meta = () => seoMeta({

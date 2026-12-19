@@ -1,7 +1,6 @@
 @import '../styles/hero-foundation.css';
 
 .header { z-index: 50; width: 100%; position: relative; border-bottom: 1px solid rgb(176 184 189 / .5); background: var(--paper); }
-.homeHeader { background-image: url('/images/hero-atmosphere-v2.webp'); background-position: right top; background-size: max(100%, 1689px) auto; background-repeat: no-repeat; }
 .inner { margin: auto; height: 74px; max-width: 1689px; padding: 0 clamp(24px, 8.3vw, 146px); display: flex; gap: 22px; align-items: center; }
 .logo { justify-self: start; font-family: var(--serif); font-size: clamp(1.42rem, 1.8vw, 1.75rem); white-space: nowrap; letter-spacing: -.015em; line-height: 1; font-weight: 600; }
 .logo span { display: inline-block; vertical-align: middle; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; background: var(--accent); font-size: 0; }
@@ -24,64 +23,25 @@
 .actions .iconButton:last-child svg { width: 26px; }
 .cinematicHeader { background-image: none; }
 .cinematicHeader .inner { height: 64px; }
-.menuRootActive { position: relative; z-index: 100; }
+.menuRootActive {
+  --menu-gutter: var(--cover-gutter, calc(var(--hero-gutter) + max(0px, (100vw - 1800px) / 2)));
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
 .menuRootFixed { position: fixed; inset: 0; }
 /* Stick the full header root: its child header alone has a short containing block. */
 .stickyRoot { position: sticky; top: 0; z-index: 50; }
 .stickyRoot.menuRootActive { z-index: 100; }
-.menuLayer { position: fixed; inset: 0; z-index: 100; visibility: hidden; opacity: 0; pointer-events: none; background: rgba(250, 250, 250, .4); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: opacity .4s ease, visibility 0s .6s; }
-.menuLayer[data-open='true'] { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity .4s ease, visibility 0s; }
-.drawer { position: absolute; inset: 0; padding: 100px 10% 40px; overflow-y: auto; background: rgba(250, 250, 250, .95); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); color: #091413; transform: translateY(-100%); transition: transform .6s cubic-bezier(.25, 1, .25, 1); }
-.menuLayer[data-open='true'] .drawer { transform: translateY(0); }
-.header.menuHeaderActive { z-index: 110; }
-.drawerNav { display: flex; flex-direction: column; max-width: 620px; font-family: var(--hero-interface-font, 'DM Sans', sans-serif); font-size: clamp(1.05rem, 2vw, 1.5rem); line-height: 1.3; font-weight: 400; letter-spacing: -.025em; }
-.menuGroup { display: flex; flex-direction: column; gap: 8px; padding: 13px 0; border-bottom: 1px solid #d9d2cf; }
-.menuGroup:last-child { border-bottom: 0; }
-.drawerNav a, .drawerNav button, .unavailable { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 44px; color: #091413; text-align: left; text-decoration: none; }
-.drawerNav button { width: 100%; border: 0; padding: 0; background: transparent; font: inherit; cursor: pointer; }
-.drawerNav a, .drawerNav button { transition: color .2s ease; }
-.drawerNav a:hover, .drawerNav button:hover { color: #f63049; }
-.menuIcon { display: inline-block; width: 22px; height: 22px; flex: none; background-color: currentColor; mask-repeat: no-repeat; mask-position: center; mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; -webkit-mask-size: contain; }
-.giftIcon { background-color: var(--accent); mask-image: url('/assets/icons/phosphor/gift-fill.svg'); -webkit-mask-image: url('/assets/icons/phosphor/gift-fill.svg'); }
-.wandIcon { mask-image: url('/assets/icons/phosphor/magic-wand-light.svg'); -webkit-mask-image: url('/assets/icons/phosphor/magic-wand-light.svg'); }
-.leafIcon { mask-image: url('/assets/icons/phosphor/leaf-light.svg'); -webkit-mask-image: url('/assets/icons/phosphor/leaf-light.svg'); }
-.supportIcon { opacity: .65; mask-image: url('/assets/icons/material/support-outlined.svg'); -webkit-mask-image: url('/assets/icons/material/support-outlined.svg'); }
-.unavailable { color: #756f6e; }
-.unavailable:not(:has(.menuIcon)) { padding-right: 46px; }
-.unavailable small { margin-left: auto; font-size: .7rem; font-weight: 400; white-space: nowrap; }
-@media(max-width:1100px) { .homeHeader { background-image: none; } }
 @media(max-width:600px) { .inner { height: 65px; padding: 0 var(--gutter); gap: 12px; } .actions { gap: 0; } .logo { font-size: 1.44rem; } .logo span { width: 6px; height: 6px; margin-left: 4px; } }
-@media(max-width:1100px) {
-  .homeHeader .inner { padding: 0 clamp(36px, 6vw, 64px); }
-  .homeHeader .logo { font-size: 1.65rem; }
-}
-@media(max-width:600px) {
-  .homeHeader .inner { padding: 0 clamp(20px, 6.15vw, 30px); }
-  .homeHeader .logo { font-size: 1.5rem; }
-}
-/* The mobile homepage header floats over the illustration's quiet sky. */
-@media(max-width:600px) {
-  .homeHeader { position: absolute; top: 0; left: 0; border: 0; background: transparent; }
-  .homeHeader .inner { height: 12.7vw; min-height: 44px; padding: 0 4.1vw 0 6.9vw; gap: 0; }
-  .homeHeader .logo { font-family: Georgia, 'Times New Roman', serif; font-size: max(4.4vw, 1rem); font-weight: 700; letter-spacing: -.025em; }
-  .homeHeader .logo span { width: 1.3vw; height: 1.3vw; margin-left: .6vw; }
-  .homeHeader .actions { gap: 0; }
-  .homeHeader .iconButton { width: 9.2vw; min-width: 30px; height: 44px; }
-  .homeHeader .iconButton svg { width: 4.8vw; height: 4.8vw; }
-  .homeHeader .iconButton:last-child svg { width: 4.1vw; height: 4.1vw; }
-}
-@media (max-height:570px) and (min-width:601px) {
-  .cinematicHeader .inner { height:52px; }
-}
 
 /* Keep the homepage navigation independent of the fading hero layer. */
 .cinematicHeader { position: fixed; top: 0; left: 0; background: rgba(250, 250, 250, .75); background-image: none; border-bottom: 1px solid rgba(176, 184, 189, .35); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 
 @media (min-width:951px) and (max-width:1200px) { .inner { padding-inline: 28px; gap: 16px; } .desktopNav { gap: 24px; } }
-@media (max-width:600px) { .accountButton { width: 44px; padding: 10px; border: 0; background: transparent; } .accountButton span { display: none; } .homeHeader .accountButton { width: max(36px, 9.2vw); min-width: 36px; } .homeHeader .accountButton svg { width: max(20px, 4.8vw); height: max(20px, 4.8vw); } }
-@media (prefers-reduced-motion: reduce) { .menuLayer, .drawer, .drawerNav a, .drawerNav button, .burgerLine { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none; } }
+@media(max-width:600px) { .accountButton { width: 44px; padding: 10px; border: 0; background: transparent; } .accountButton span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .burgerLine { transition: none; } }
 
-/* Step 1: visual refinements scoped to the homepage navigation. */
 .homeHeader.cinematicHeader {
   color: var(--hero-ink);
   background: #fff;
@@ -89,25 +49,6 @@
   font-family: var(--hero-interface-font);
 }
 .homeHeader.cinematicHeader::after { content: ''; position: absolute; top: 100%; left: 50%; width: min(68vw, 680px); height: 1.5px; pointer-events: none; opacity: var(--store-line-opacity, 0); transform: translateX(-50%) scaleX(var(--store-line-scale, .45)); background: linear-gradient(90deg, transparent, #64646a 14%, #171617 39%, #c40c32 68%, #e93146 83%, transparent); box-shadow: 0 2px 10px #c40c3210; }
-.homeHeader .inner { max-width: 1689px; padding-inline: var(--hero-gutter); }
-.homeHeader .logo { color: var(--hero-ink); }
-.homeHeader .logo span { background: var(--hero-coral); }
-.homeHeader .desktopNav { font-size: .875rem; letter-spacing: .01em; }
-.homeHeader .accountButton { color: var(--hero-burgundy); border-color: #76132f30; background: #fff9f680; }
-.homeHeader .iconButton { color: var(--hero-ink); }
-.homeHeader .burgerLine { background: currentColor; }
-.homeHeader .actions { gap: 8px; }
-@media (max-width: 600px) {
-  .homeHeader .inner { height: 12.7vw; min-height: 48px; padding: 0 6.2%; }
-  .homeHeader .logo { font-size: clamp(19px, 4.8vw, 28px); letter-spacing: -.025em; }
-  .homeHeader .logo span { margin-left: 4px; }
-  .homeHeader .actions { gap: 6px; }
-  .homeHeader .iconButton, .homeHeader .accountButton { width: 44px; min-width: 44px; height: 44px; }
-  .homeHeader .accountButton { padding: 10px; border: 0; background: transparent; }
-  .homeHeader .accountButton svg { width: 22px; height: 22px; }
-  .homeHeader .iconButton svg { width: 24px; height: 24px; }
-  .homeHeader .burgerLine { width: 24px; }
-}
 
 @media (prefers-reduced-motion: no-preference) {
   .homeHeader .accountButton, .homeHeader .menuTrigger { transition: color 220ms ease, background-color 220ms ease, border-color 220ms ease, transform 220ms ease; }
@@ -122,7 +63,7 @@
 
 /* The homepage navigation provides the shared site header. */
 .sharedHeader { color: var(--hero-ink); background: #fff9f6f2; border-bottom-color: var(--hero-rule); font-family: var(--hero-interface-font); }
-.sharedHeader .inner { position: relative; height: 64px; max-width: 1800px; padding-inline: var(--hero-gutter); }
+.sharedHeader .inner { position: relative; height: var(--shared-header-height, 64px); max-width: 1800px; padding-inline: var(--hero-gutter); }
 .sharedHeader .logo { color: var(--hero-ink); font-family: var(--hero-heading-font); font-size: clamp(26px, 2.1vw, 34px); font-weight: 400; letter-spacing: -.035em; }
 .sharedHeader .logo span { width: 6px; height: 6px; margin-left: 5px; background: var(--hero-coral); }
 .sharedHeader .desktopNav { position: absolute; left: 49.3%; transform: translateX(-50%); margin: 0; gap: clamp(22px, 2.5vw, 42px); font-size: clamp(.8125rem, .98vw, 1rem); letter-spacing: -.025em; font-weight: 400; }
@@ -139,20 +80,17 @@
 .sharedHeader .signInButton:focus-visible { outline: 2px solid var(--hero-burgundy); outline-offset: 3px; }
 .sharedHeader .iconButton { color: inherit; }
 .sharedHeader .burgerLine { width: 21px; background: currentColor; }
-.homeHeader.cinematicHeader[data-hero-overlay='true'] { color: var(--hero-ink); border-bottom: 1px solid #6e2f4852; background: var(--paper); backdrop-filter: none; -webkit-backdrop-filter: none; }
-.homeHeader.cinematicHeader[data-hero-overlay='true'] .logo { color: var(--hero-ink); }
-.homeHeader.cinematicHeader[data-hero-overlay='true'] .desktopNav a:hover { color: var(--hero-burgundy); }
 .waitlists { position: relative; }
 .waitlists summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; min-height: 44px; }
 .waitlists summary::-webkit-details-marker { display: none; }
 .waitlists summary img { opacity: .9; }
-.homeHeader.cinematicHeader[data-hero-overlay='true'] .waitlists summary img { filter: none; }
 .waitlists summary:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
 .waitlistMenu { position: absolute; top: calc(100% + 12px); left: -22px; display: grid; gap: 3px; width: 260px; padding: 12px; border: 1px solid #ffffff26; border-radius: 14px; background: #3b3042f5; box-shadow: 0 14px 40px #211b3233; color: #fff8f5; }
 .waitlistMenu > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 10px; border-radius: 7px; font-size: .8125rem; }
 .waitlistMenu span { color: #dec5ce; font-size: .625rem; }
 @media (max-width: 600px) {
-  .sharedHeader .inner { height: 56px; gap: 12px; padding-inline: 7%; }
+  :global([data-forever-header]) { --shared-header-height: 56px; }
+  .sharedHeader .inner { gap: 12px; padding-inline: 7%; }
   .sharedHeader .logo { font-size: 24px; }
   .sharedHeader .logo span { width: 4px; height: 4px; margin-left: 3px; }
   .sharedHeader .actions { gap: 0; }
@@ -166,11 +104,85 @@
 .accountPending { position: fixed; z-index: 120; top: 72px; right: 16px; margin: 0; padding: 10px 16px; border-radius: 8px; background: #fff9f6; }
 @media (max-width: 767px), (hover: none), (pointer: coarse) {
   .sharedHeader, .homeHeader.cinematicHeader { background: #fff9f6; }
-  .homeHeader.cinematicHeader, .menuLayer, .drawer { backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .menuLayer { transition: opacity 180ms ease, visibility 0s 180ms; }
-  .menuLayer[data-open='true'] { transition: opacity 180ms ease, visibility 0s; }
-  .drawer { background: #fafafa; transition: transform 180ms ease-out; }
+  .homeHeader.cinematicHeader { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .menuLayer, .menuLayer[data-open='true'], .drawer { transition: none; }
+
+/* Keep the same wordmark, spacing and ink when entering the Gift Store. */
+.homeHeader {
+  --hero-burgundy: var(--cover-rose);
+  --hero-coral: var(--cover-rose);
+  --hero-ink: var(--cover-ink);
 }
+:global([data-gift-store]) .homeHeader,
+:global([data-paper-page]) .homeHeader {
+  color: var(--cover-ink);
+  background: var(--cover-paper);
+  border-bottom-color: transparent;
+  --cover-divider: 0 1px var(--cover-rule);
+}
+.homeHeader .inner {
+  max-width: none;
+  margin-inline: var(--cover-gutter);
+  height: var(--cover-header);
+  padding: 0;
+  box-shadow: var(--cover-divider, none);
+}
+.homeHeader[data-invitation-pinned] { --header-paper: var(--cover-paper); }
+/* Keep the paper header through the last review, up to the store transition. */
+:global([data-cinematic-experience]:not([data-stack-complete='true'])) .homeHeader:not(.menuHeaderActive),
+:global([data-cinematic-experience][data-reviews-visible]) .homeHeader:not(.menuHeaderActive) {
+  --cover-divider: 0 1px #2d252026;
+  background: var(--header-paper, rgb(246 242 233 / .97));
+  border-bottom-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.homeHeader .logo { letter-spacing: -.035em; word-spacing: -.065em; }
+.homeHeader .logo span { margin-left: 3px; overflow: hidden; vertical-align: baseline; }
+.homeHeader .desktopNav {
+  font-size: clamp(.875rem, 1.05vw, 1rem);
+  letter-spacing: -.01em;
+  font-weight: 475;
+}
+.homeHeader .desktopNav:not([data-fit='false']) {
+  position: static;
+  transform: none;
+  margin-inline: auto;
+}
+.homeHeader .desktopNav:not([data-fit='false']) + .actions { margin-left: 0; }
+@media (max-width: 64em) {
+  .homeHeader .desktopNav:not([data-fit]) { position: absolute; visibility: hidden; width: 0; overflow: hidden; }
+  .homeHeader .desktopNav:not([data-fit]) + .actions { margin-left: auto; }
+}
+.homeHeader .desktopNav a { display: inline-flex; align-items: center; min-height: 44px; }
+.homeHeader .active, .homeHeader .desktopNav a:hover, .homeHeader summary:hover { color: var(--cover-rose); }
+.homeHeader .active::after {
+  bottom: 4px;
+  height: 3px;
+  transform: rotate(-3deg);
+  clip-path: polygon(0 46%, 25% 7%, 62% 0, 100% 60%, 65% 70%, 14% 100%);
+}
+.homeHeader .signInButton { color: var(--cover-rose); border-color: #8f345459; background: transparent; }
+.homeHeader .signInButton:hover { background: #8f34540d; }
+.homeHeader .actions { margin-right: -10px; }
+.homeHeader :focus-visible { outline-color: var(--cover-rose); }
+@media (max-width: 22.5em) {
+  .homeHeader .signInButton { width: 44px; padding: 9px; border: 0; }
+  .homeHeader .signInButton span { display: none; }
+}
+
+/* Reserve the account button's space while the desktop postcard takes it over. */
+.accountButton[inert] { visibility: hidden; }
+.header.menuHeaderActive {
+  --hero-ink: #2d2520;
+  --hero-coral: #8f3454;
+  --cover-divider: 0 1px #2d252026;
+  z-index: 110;
+  background: var(--cover-paper);
+  border-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.menuHeaderActive .inner { box-shadow: var(--cover-divider); }
+.menuHeaderActive::after { display: none; }
+.sharedHeader .burgerActive { color: #992f51; }

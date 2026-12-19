@@ -1,0 +1,116 @@
+html:has(.viewer[open]) { overflow: hidden; }
+.viewer {
+  --edge: #c45569;
+  --pad: 12px;
+  --cut: 13px;
+  --bar: 82px;
+  width: min(440px, 100vw - 20px);
+  height: min(900px, 100dvh - 52px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  filter: drop-shadow(0 16px 28px #34171e55);
+  color: var(--cover-ink);
+  font-family: var(--hero-interface-font);
+  overscroll-behavior: contain;
+}
+.viewer::backdrop { background: rgb(52 36 29 / 49%); backdrop-filter: blur(3px); }
+.shell {
+  --notch: transparent calc(var(--cut) - .6px), #000 var(--cut);
+  --line: transparent calc(var(--cut) - .6px), var(--edge) var(--cut), var(--edge) calc(var(--cut) + .6px), transparent calc(var(--cut) + 1.2px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--pad) var(--pad);
+  background: #fff7e9;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  mask: radial-gradient(circle at 0 0, var(--notch)) 0 0 / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 0, var(--notch)) 100% 0 / 51% 51% no-repeat,
+    radial-gradient(circle at 0 100%, var(--notch)) 0 100% / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 100%, var(--notch)) 100% 100% / 51% 51% no-repeat;
+  container-type: inline-size;
+}
+.shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 0 0, var(--line)), radial-gradient(circle at 100% 0, var(--line)),
+    radial-gradient(circle at 0 100%, var(--line)), radial-gradient(circle at 100% 100%, var(--line));
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  min-height: var(--bar);
+  padding: 10px 7px 10px 13px;
+  background: repeating-linear-gradient(to right, var(--edge) 0 4px, transparent 4px 10px) bottom / 100% 1px no-repeat;
+}
+.name { flex: 1; min-width: 0; }
+.name span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--cover-rose);
+  font: 650 10px var(--hero-interface-font);
+  text-transform: uppercase;
+  letter-spacing: .16em;
+}
+.name svg { width: 40px; height: auto; }
+.name strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 5px; font: 400 29px/1.05 var(--hero-heading-font); }
+.bar > svg { pointer-events: none; position: absolute; left: 50%; transform: translateX(-50%); width: 30%; height: auto; }
+.bar button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--cover-rose);
+}
+.bar button:focus-visible { outline: 2px solid var(--cover-rose); outline-offset: -3px; }
+.bar button:hover { background: #fae1e2; }
+.stage { flex: 1; min-height: 0; position: relative; margin-top: var(--pad); }
+.stage iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 3px; }
+.notice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 16px;
+  text-align: center;
+  background: #fff7e9;
+  padding: 12px;
+}
+.notice button { background: var(--cover-rose); color: white; padding: 12px; border: none; border-radius: 4px; }
+.external { text-align: center; padding-top: 10px; }
+.external, .notice a { text-decoration: underline; color: var(--cover-rose); }
+.devices { display: none; }
+@media (min-width: 700px) {
+  .wide .name { max-width: 33%; margin-right: auto; }
+  .viewer.wide { width: min(1200px, 89vw, 148dvh); }
+  .devices { display: flex; border: 1px solid #ba5d6a; border-radius: 5px; }
+  .devices button { height: 36px; border-radius: 3px; }
+  .devices button[aria-pressed="true"] { color: #fff7e9; background: var(--cover-rose); }
+  .devices button[aria-pressed="true"]:focus-visible { outline-color: white; }
+  .devices svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
+}
+@container (width < 740px) {
+  .bar > svg { display: none; }
+  .wide .name { max-width: none; }
+  .bar { gap: 5px; padding: 9px 0 9px 8px; min-height: 68px; }
+  .name strong { font-size: 23px; }
+}
+@media (max-width: 520px) {
+  .viewer { height: calc(100dvh - 20px); --pad: 7px; --cut: 9px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .viewer[open] { animation: open-gift .38s cubic-bezier(.2,.85,.23,1); transition: width .32s cubic-bezier(.2,.8,.25,1); }
+  .viewer::backdrop { animation: dim .25s ease; }
+}
+@keyframes open-gift { from { opacity: 0; transform: translateY(28px) scale(.94); } }
+@keyframes dim { from { opacity: 0; } }

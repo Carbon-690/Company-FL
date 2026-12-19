@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 
-/** Experimental handoff: the final story scene recedes as reviews cover it. */
+/** The final story scene recedes as reviews cover it. */
 export function useStackedTransition(experience: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const root = experience.current;
@@ -34,11 +34,7 @@ export function useStackedTransition(experience: RefObject<HTMLDivElement | null
             const complete = String(progress >= 1);
             const inert = progress >= 0.98;
             if (stage.inert !== inert) stage.inert = inert;
-            // The opaque reviews backdrop masks the outgoing scene while its
-            // synchronized mesh colors emerge continuously with the scroll.
             if (root.dataset.stackComplete !== complete) root.dataset.stackComplete = complete;
-            const reveal = progress * progress * (3 - 2 * progress);
-            reviews.style.setProperty('--review-aura-reveal', String(reveal));
           };
 
           const context = gsap.context(() => {
@@ -61,7 +57,6 @@ export function useStackedTransition(experience: RefObject<HTMLDivElement | null
             context.revert();
             stage.inert = false;
             delete root.dataset.stackComplete;
-            reviews.style.removeProperty('--review-aura-reveal');
           };
           ScrollTrigger.refresh();
         };
@@ -70,9 +65,31 @@ export function useStackedTransition(experience: RefObject<HTMLDivElement | null
     };
     const observer = new MutationObserver(updateMotion);
     observer.observe(root, { attributes: true, attributeFilter: ['data-motion'] });
+    // The preceding story changes height on rotation. Keep readers in the
+    // reviews if they were reading them, without redirecting other visitors.
+    let reading = false;
+    let frame = 0;
+    const paper = new IntersectionObserver(([entry]) => {
+      root.toggleAttribute('data-reviews-visible', entry.isIntersecting);
+      reading = entry.intersectionRect.height > (entry.rootBounds?.height ?? innerHeight) / 3;
+    }, { rootMargin: '-64px 0px 0px', threshold: [0, .1, .25, .5, .75] });
+    paper.observe(reviews);
+    const orientation = window.matchMedia('(orientation: portrait)');
+    const rotate = () => {
+      if (!reading) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        reviews.scrollIntoView({ block: 'start', behavior: 'instant' });
+      });
+    };
+    orientation.addEventListener('change', rotate);
     updateMotion();
     return () => {
       disposed = true;
+      cancelAnimationFrame(frame);
+      orientation.removeEventListener('change', rotate);
+      paper.disconnect();
+      delete root.dataset.reviewsVisible;
       observer.disconnect();
       cleanupAnimation?.();
     };

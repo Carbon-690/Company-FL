@@ -23,11 +23,10 @@ async function introTransitionPosition(page: Page, fraction: number) {
 }
 
 const chapterTitles = [
-  'Have something in heart.',
-  'Discover the relevant artefact.',
-  'Personalize it for you.',
-  'Delivered to you.',
-  'Share the QR or link to your loved one.',
+  'He thinks of her.',
+  'He makes it personal.',
+  'The link comes to him.',
+  'He shares it. She smiles.',
 ];
 
 test('mobile hero fills its surface and keeps every control reachable', async ({ page }) => {
@@ -36,12 +35,16 @@ test('mobile hero fills its surface and keeps every control reachable', async ({
     await page.goto('/');
     await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'static');
     const hero = page.locator('section[aria-labelledby="hero-title"]');
-    const discover = hero.getByRole('link', { name: 'Scroll to discover Forever Link' });
+    const discover = hero.getByRole('link', { name: 'How it works', exact: true });
+    const art = hero.locator('[data-hero-art] img');
+    await expect(discover).toBeInViewport({ ratio: 1 });
     const heroBounds = await hero.boundingBox();
     const discoverBounds = await discover.boundingBox();
-    expect(discoverBounds!.y + discoverBounds!.height, `all hero controls fit at ${width}px`)
-      .toBeLessThanOrEqual(heroBounds!.y + heroBounds!.height + 1);
-    expect(heroBounds!.y + heroBounds!.height - discoverBounds!.y - discoverBounds!.height,
+    const artBounds = await art.boundingBox();
+    // The top quarter of the source is blank paper, so the image box itself may overlap the buttons.
+    expect(discoverBounds!.y + discoverBounds!.height, `couple follows the actions at ${width}px`)
+      .toBeLessThan(artBounds!.y + artBounds!.height / 2);
+    expect(heroBounds!.y + heroBounds!.height - artBounds!.y - artBounds!.height,
       `the hero does not leave an unused bottom band at ${width}px`).toBeLessThanOrEqual(12);
   }
 });
@@ -134,20 +137,20 @@ test('scrolling advances through every chapter and reverses without a blank stag
   test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
-  const journey = page.getByRole('region', { name: 'The Red Thread Journey', exact: true });
+  const journey = page.getByRole('region', { name: 'How it works', exact: true });
   const geometry = await journey.locator('[data-story-start]').evaluate(element => ({
     top: element.getBoundingClientRect().top + window.scrollY,
     viewport: window.innerHeight,
   }));
 
-  for (const index of [0, 1, 2, 3, 4, 3, 2, 1, 0]) {
+  for (const index of [0, 1, 2, 3, 2, 1, 0]) {
     await scrollToPosition(page, geometry.top + index * geometry.viewport + 2);
     const activeScene = journey.locator('[data-story-scene][data-active="true"]');
     await expect(activeScene).toHaveAttribute('data-index', String(index));
     await expect(activeScene.getByRole('heading')).toHaveText(chapterTitles[index]);
     await expect(activeScene).toHaveCSS('opacity', '1');
     await expect(activeScene).toBeInViewport();
-    await expect.poll(() => activeScene.locator('img').evaluate(element => {
+    await expect.poll(() => activeScene.locator('img').first().evaluate(element => {
       const image = element as HTMLImageElement;
       return image.complete && image.naturalWidth > 0;
     })).toBe(true);
@@ -161,20 +164,20 @@ test('a chapter deep link opens the pinned story and scrolling reaches the final
   test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/#chapter-delivery');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
-  const journey = page.getByRole('region', { name: 'The Red Thread Journey', exact: true });
+  const journey = page.getByRole('region', { name: 'How it works', exact: true });
   await expect(journey.locator('[data-story-stage]')).toBeInViewport();
-  await expect(journey.getByRole('heading', { name: 'Delivered to you.' })).toBeInViewport();
-  await expect(journey.locator('[data-story-scene][data-active="true"] img')).toHaveAttribute('src', '/assets/story/scene-04-delivery-ready-v3.webp');
-  await scrollToStoryChapter(page, 4);
-  await expect(journey.getByRole('heading', { name: chapterTitles[4] })).toBeInViewport();
+  await expect(journey.getByRole('heading', { name: 'The link comes to him.' })).toBeInViewport();
+  await expect(journey.locator('[data-story-scene][data-active="true"] img').first()).toHaveAttribute('src', '/assets/story/gift-steps.webp');
+  await scrollToStoryChapter(page, 3);
+  await expect(journey.getByRole('heading', { name: chapterTitles[3] })).toBeInViewport();
 });
 
-test('reduced motion exposes all chapters and changing preference resets stale animation styles', async ({ page, isMobile }) => {
+test('reduced motion keeps the selected chapter and changing preference resets stale animation styles', async ({ page, isMobile }) => {
   test.skip(isMobile, 'This animation is a desktop enhancement.');
   await page.goto('/');
   const experience = page.locator('[data-cinematic-experience]');
   await expect(experience).toHaveAttribute('data-motion', 'cinematic');
-  const journey = page.getByRole('region', { name: 'The Red Thread Journey', exact: true });
+  const journey = page.getByRole('region', { name: 'How it works', exact: true });
   const geometry = await journey.locator('[data-story-start]').evaluate(element => ({
     top: element.getBoundingClientRect().top + window.scrollY,
     viewport: window.innerHeight,
@@ -183,9 +186,9 @@ test('reduced motion exposes all chapters and changing preference resets stale a
   await expect(journey.locator('[data-story-scene][data-active="true"]')).toHaveAttribute('data-index', '2');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(experience).toHaveAttribute('data-motion', 'static');
-  await expect(journey.getByRole('heading')).toHaveText(chapterTitles);
+  await expect(journey.getByRole('heading')).toHaveText(chapterTitles[2]);
   const scenes = journey.locator('[data-story-scene]');
-  await expect(scenes).toHaveCount(5);
+  await expect(scenes).toHaveCount(4);
   for (const scene of await scenes.all()) {
     await expect(scene).not.toHaveAttribute('aria-hidden', 'true');
     await expect(scene).toHaveCSS('opacity', '1');
@@ -204,7 +207,7 @@ test('leaving and returning to the homepage reinitializes scrolling without runt
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
-  await page.getByRole('link', { name: /^create a gift$/i }).click();
+  await page.locator('[data-hero-copy]').getByRole('link', { name: /^create a gift$/i }).click();
   await expect(page).toHaveURL(/\/gifts$/);
   await page.getByRole('link', { name: 'Forever Link home' }).click();
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'cinematic');
@@ -214,12 +217,12 @@ test('leaving and returning to the homepage reinitializes scrolling without runt
   expect(errors).toEqual([]);
 });
 
-test('the five chapter story remains readable before JavaScript runs', async ({ browser }) => {
+test('the four-chapter story remains readable before JavaScript runs', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL: 'http://127.0.0.1:5173', viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'static');
-  const journey = page.getByRole('region', { name: 'The Red Thread Journey', exact: true });
+  const journey = page.getByRole('region', { name: 'How it works', exact: true });
   await expect(journey.getByRole('heading')).toHaveText(chapterTitles);
   for (const scene of await journey.locator('[data-story-scene]').all()) {
     await expect(scene).toHaveCSS('position', 'relative');
@@ -233,25 +236,27 @@ test('restoration retains the current chapter after reload and browser back on a
   await page.goto('/#discover');
   const experience = page.locator('[data-cinematic-experience]');
   await expect(experience).toHaveAttribute('data-motion', 'cinematic');
-  const journey = page.getByRole('region', { name: 'The Red Thread Journey', exact: true });
+  const journey = page.getByRole('region', { name: 'How it works', exact: true });
+  // Wait for the initial #discover alignment before moving to another chapter.
+  await expect.poll(() => journey.locator('[data-story-start]').evaluate(el => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(1);
   const deliveryPosition = await journey.locator('[data-story-start]').evaluate(element => (
-    element.getBoundingClientRect().top + window.scrollY + window.innerHeight * 3
+    element.getBoundingClientRect().top + window.scrollY + window.innerHeight * 2
   ));
   await scrollToPosition(page, deliveryPosition);
   const activeScene = journey.locator('[data-story-scene][data-active="true"]');
-  await expect(activeScene).toHaveAttribute('data-index', '3');
+  await expect(activeScene).toHaveAttribute('data-index', '2');
 
   await page.reload();
   await expect(experience).toHaveAttribute('data-motion', 'cinematic');
-  await expect(activeScene).toHaveAttribute('data-index', '3');
+  await expect(activeScene).toHaveAttribute('data-index', '2');
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(deliveryPosition, 0);
 
   await page.goto('/gifts');
-  await expect(page.getByRole('heading', { name: /a little gift.*a forever feeling/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gifts for every feeling.', level: 1 })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/#discover$/);
   await expect(experience).toHaveAttribute('data-motion', 'cinematic');
-  await expect(activeScene).toHaveAttribute('data-index', '3');
+  await expect(activeScene).toHaveAttribute('data-index', '2');
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(deliveryPosition, 0);
 });
 
@@ -276,7 +281,8 @@ test('short landscape viewports use readable flow instead of overlapping hero co
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-cinematic-ready', 'true');
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'static');
   await expect(page.getByRole('heading', { name: /make a moment.*last forever/i })).toBeVisible();
-  const journey = page.getByRole('region', { name: 'The Red Thread Journey', exact: true });
-  await expect(journey.getByRole('heading')).toHaveText(chapterTitles);
+  const journey = page.getByRole('region', { name: 'How it works', exact: true });
+  await expect(journey.locator('h2')).toHaveText(chapterTitles);
+  await expect(journey.getByRole('heading')).toHaveText(chapterTitles[0]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });

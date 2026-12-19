@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { setupBackendBoundary } from './helpers/backend-fixtures';
 
 const primary = ['Home', 'Gift Store', 'Custom Orders', 'About Us'];
 const drawerPrimary = ['Home', 'Gift Store', 'Custom Order', 'About Us'];
 const groups = (menu: import('@playwright/test').Locator) => menu.getByRole('navigation', { name: 'Menu navigation' }).evaluate(nav =>
-  Array.from(nav.children, group => Array.from(group.children, item => item.textContent!.replace('Coming soon', '').trim())));
+  Array.from(nav.children, group => Array.from(group.children, item => item.textContent!.trim())));
 
 test('homepage navigation is shared across the website', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -60,19 +61,25 @@ test('the menu coordinates with the space available in the header', async ({ pag
   await expect(menu.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(menu.getByText('FL Ecosystem')).toBeVisible();
   await expect(menu.getByText('Help & Support')).toBeVisible();
-  expect(await groups(menu)).toEqual([['Sign in', 'FL Ecosystem', 'Help & Support']]);
+  await expect(menu.locator('#site-menu').getByText('Coming soon', { exact: true })).toBeVisible();
+  await expect(menu.getByRole('link', { name: /FL Ecosystem/ })).toHaveCount(0);
+  await expect(menu.locator('header').getByRole('button', { name: /sign in/i })).toHaveCount(0);
+  expect(await groups(menu)).toEqual([['Sign in', 'Help & Support']]);
   await page.setViewportSize({ width: 390, height: 844 });
   const menuNav = menu.getByRole('navigation', { name: 'Menu navigation' });
   for (const label of drawerPrimary) await expect(menuNav.getByRole('link', { name: label, exact: true })).toBeVisible();
   await expect(menuNav.getByRole('link', { name: 'How it works', exact: true })).toBeVisible();
   await expect(menuNav.getByRole('link', { name: 'Custom Order' })).toHaveAttribute('href', '/custom');
   await expect(page.getByRole('button', { name: 'Close menu' })).toBeVisible();
-  expect(await groups(menu)).toEqual([['Home', 'Gift Store', 'Custom Order'], ['Sign in'], ['FL Ecosystem', 'How it works', 'About Us', 'Help & Support']]);
+  await expect(menu.locator('header').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(menuNav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  expect(await groups(menu)).toEqual([['Home', 'Gift Store', 'Custom Order'], ['How it works', 'About Us', 'Help & Support']]);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
   await page.goto('/about');
   await page.getByRole('button', { name: 'Open menu' }).click();
-  await page.getByRole('navigation', { name: 'Menu navigation' }).getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(menuNav.getByRole('link', { name: 'About Us' })).toHaveAttribute('aria-current', 'page');
+  await menuNav.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page).toHaveURL('/');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/about');
@@ -83,7 +90,6 @@ test('the menu coordinates with the space available in the header', async ({ pag
 });
 
 test('sign in opens Google and email authentication from the menu', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const trigger = page.getByRole('button', { name: 'Open menu' });
   await trigger.click();
@@ -97,39 +103,23 @@ test('sign in opens Google and email authentication from the menu', async ({ pag
 });
 
 test('signed-in menu presents the requested account entries at each width', async ({ page }) => {
+  await setupBackendBoundary(page, { signedIn: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const modules = await page.evaluate(() => {
-    const urls = performance.getEntriesByType('resource').map(item => item.name);
-    return {
-      react: urls.find(url => /\/react\.js\?/.test(url))!,
-      dom: urls.find(url => /\/react\.js\?/.test(url))?.replace('/react.js?', '/react-dom_client.js?')!,
-      router: urls.find(url => /\/react-router\.js\?/.test(url))!,
-      header: urls.find(url => /\/Header\.tsx/.test(url))!,
-    };
-  });
-  expect(Object.values(modules).every(Boolean)).toBe(true);
-  const fixture = await page.evaluateHandle(async paths => {
-    const [react, dom, router, { Header }] = await Promise.all([import(paths.react), import(paths.dom), import(paths.router), import(paths.header)]);
-    const container = document.createElement('div');
-    document.body.append(container);
-    const root = (dom.createRoot ?? dom.default.createRoot)(container);
-    const createElement = react.createElement ?? react.default.createElement;
-    root.render(createElement(router.MemoryRouter, null, createElement(Header, { signedIn: true })));
-    return { root, container };
-  }, modules);
-  const container = page.locator('body > div').last();
-  await container.getByRole('button', { name: 'Open menu' }).click();
-  const menu = container.getByRole('dialog', { name: 'Site menu' });
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Your account', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  const menu = page.getByRole('dialog', { name: 'Site menu' });
   await expect(menu.getByText('My Dashboard')).toBeVisible();
   await expect(menu.getByText('Manage Account')).toHaveCount(0);
-  expect(await groups(menu)).toEqual([['My Dashboard', 'FL Ecosystem', 'Help & Support']]);
+  await expect(menu.getByRole('link', { name: 'My Dashboard' })).toHaveAttribute('href', '/account');
+  expect(await groups(menu)).toEqual([['My Dashboard', 'Help & Support']]);
   await expect(menu.getByRole('button', { name: 'Sign in', exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(menu.getByText('Manage Account')).toBeVisible();
-  expect(await groups(menu)).toEqual([['Home', 'Gift Store', 'Custom Order'], ['My Dashboard', 'Manage Account'], ['FL Ecosystem', 'How it works', 'About Us', 'Help & Support']]);
-  await fixture.evaluate(({ root, container }) => { root.unmount(); container.remove(); });
-  await fixture.dispose();
+  expect(await groups(menu)).toEqual([['Home', 'Gift Store', 'Custom Order'], ['My Dashboard', 'Manage Account', 'How it works', 'About Us', 'Help & Support']]);
+  await menu.getByRole('link', { name: 'Manage Account' }).click();
+  await expect(page).toHaveURL('/account#account-settings');
+  await expect(page.getByRole('region', { name: 'Personal details' })).toBeVisible();
 });
 
 test('collapsed navigation creates no horizontal overflow on inner pages', async ({ page }) => {
@@ -159,4 +149,96 @@ test('the header account control opens the original account panel and restores f
     await expect(dialog).toBeHidden();
     await expect(account).toBeFocused();
   }
+});
+
+test('desktop postcard dismisses on the backdrop and opens support from the card', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 840 });
+  await page.goto('/about');
+  await page.evaluate(() => window.scrollTo({ top: 180, behavior: 'instant' }));
+  const before = await page.evaluate(() => window.scrollY);
+  const trigger = page.getByRole('button', { name: 'Open menu' });
+  const menu = page.getByRole('dialog', { name: 'Site menu' });
+  await trigger.click();
+  const paper = menu.locator('#site-menu');
+  await expect(paper).toBeInViewport();
+  await expect.poll(() => paper.evaluate(card => card.getBoundingClientRect().left)).toBeGreaterThan(800);
+  await page.mouse.click(40, 210);
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await trigger.click();
+  await menu.getByRole('link', { name: 'Help & Support' }).click();
+  await expect(page).toHaveURL('/help');
+  await expect(menu).toBeHidden();
+});
+
+test('phone postcard keeps every destination reachable after rotation with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  const menu = page.getByRole('navigation', { name: 'Menu navigation' });
+  await expect(menu.getByRole('link')).toHaveCount(6);
+  const [left, right] = await menu.evaluate(nav => Array.from(nav.children, group => group.getBoundingClientRect().left));
+  expect(right).toBeGreaterThan(left);
+  await expect(menu.getByRole('link', { name: 'Help & Support' })).toBeInViewport();
+  await page.setViewportSize({ width: 320, height: 470 });
+  await expect.poll(() => menu.evaluate(nav => nav.firstElementChild!.getBoundingClientRect().left === nav.lastElementChild!.getBoundingClientRect().left)).toBe(true);
+  expect(await menu.evaluate(nav => Array.from(nav.querySelectorAll('a')).every(link => {
+    const rect = link.getBoundingClientRect();
+    return rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth;
+  }))).toBe(true);
+  await expect(page.locator('#site-menu')).toHaveCSS('transform', 'none');
+  await page.getByRole('link', { name: 'Forever Link home' }).focus();
+  await page.keyboard.press('Shift+Tab');
+  const help = menu.getByRole('link', { name: 'Help & Support' });
+  await expect(help).toBeFocused();
+  await expect(help).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/help');
+});
+
+test('Waitlists and the postcard share the header without trapping Escape or overlapping', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 768 });
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: 'Open menu' });
+  const menu = page.getByRole('dialog', { name: 'Site menu' });
+  const waitlists = page.getByRole('banner').getByText('Waitlists', { exact: true });
+  await trigger.click();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(waitlists).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await waitlists.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole('banner').getByText('Creator Waitlist')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(waitlists).toBeFocused();
+  await expect(page.getByRole('banner').getByText('Creator Waitlist')).toBeHidden();
+});
+
+test('the postcard covers the docked gift search and restores the browsing position', async ({ page, isMobile }) => {
+  await setupBackendBoundary(page);
+  await page.goto('/gifts');
+  await expect(page.getByRole('link', { name: 'View Melody Secret', exact: true })).toBeVisible();
+  const search = page.getByRole('search');
+  await page.evaluate(() => window.scrollTo({ top: 420, behavior: 'instant' }));
+  await expect(search).toBeInViewport();
+  const offset = await page.evaluate(() => scrollY);
+  const trigger = page.getByRole('button', { name: 'Open menu' });
+  await trigger.click();
+  const menu = page.getByRole('dialog', { name: 'Site menu' });
+  await expect(menu).toBeVisible();
+  if (isMobile) await expect(menu.getByRole('link', { name: 'Gift Store' })).toHaveAttribute('aria-current', 'page');
+  expect(await search.evaluate(form => {
+    const rect = form.getBoundingClientRect();
+    return !!document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)?.closest('[role="dialog"]');
+  })).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(offset);
 });

@@ -1,10 +1,11 @@
 import { ApiError, fail, fields, guestActions, normalize, object, publicActions, type Payload } from './validation.ts';
 import { storageService } from './storage.ts';
-import { NotificationError, isManualWhatsAppVersion, manualWhatsAppTaskResponse, notificationChannels, notificationTemplate, sendNotification } from './notifications.ts';
+import { NotificationError, isManualWhatsAppVersion, manualWhatsAppQr, manualWhatsAppTaskResponse, notificationChannels, notificationTemplate, sendNotification } from './notifications.ts';
 import { notificationWebhook } from './notification-webhooks.ts';
 import { paymentService } from './payments.ts';
 import { couponPaymentService } from './coupon-payments.ts';
 import { giftService, supportedGiftTemplate } from './gifts.ts';
+import { publicGiftLink } from './recipient-links.ts';
 type Env=Record<string,string|undefined>;
 type Deps={env:Env;fetch?:typeof fetch};
 const encoder=new TextEncoder();
@@ -176,6 +177,7 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
           result=await rpc(action,user,{...p,_mode:couponMode},'fl_coupon');
         } else if(action.startsWith('gifts.')) {
           result=await rpc(action,user,p,'fl_gift');
+          if(action==='gifts.link'&&typeof result?.url==='string')result={...result,url:publicGiftLink(result.url)};
         } else if(action.startsWith('admin.catalog.media.')) {
           if(action.endsWith('.prepare')) {
             const prepared=await rpc(action,user,{...p,_public_base:base()},'fl_catalog_media');
@@ -219,8 +221,9 @@ export function createHandler({env,fetch:fetcher=fetch}:Deps) {
         else if(['reviews.list','reviews.featured','reviews.helpful'].includes(action))result=await rpc(action,user,p,'fl_reviews');
         else if(['admin.operations','admin.settings.update'].includes(action))result=await rpc(action,user,p,'fl_operations');
         else if(action==='admin.delivery.whatsapp_task') {
-          const task=await rpc(action,user,p);
-          try {result=manualWhatsAppTaskResponse(task,p.intent==='open');}
+          const {message,...taskRequest}=p;
+          const task=await rpc(action,user,taskRequest);
+          try {result=p.intent==='qr'?await manualWhatsAppQr(task,fetcher):manualWhatsAppTaskResponse(task,p.intent==='open',typeof message==='string'?message:undefined);}
           catch(error) {
             if(error instanceof NotificationError)fail(409,'WHATSAPP_TASK_UNAVAILABLE',error.message);
             throw error;

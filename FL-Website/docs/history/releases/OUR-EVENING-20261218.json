@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-18",
+  "gift": "Our evening",
+  "step": 7,
+  "status": "recipient_and_backend_active_store_unpublished",
+  "recipient": {
+    "public_demo": "https://our-evening.foreverlink.online/v2/",
+    "preview_only_fallback": "https://our-evening.pages.dev/v2/",
+    "project": "our-evening",
+    "deployment_id": "1ceba8d8-7795-45d8-a913-75c2227a01d8",
+    "deployment_url": "https://1ceba8d8.our-evening.pages.dev",
+    "custom_domain_status": "active",
+    "release_identity": "36d4d10d759d474d18015d4ef3a4dc47551cd40391a304a5a975dc13e96919de",
+    "source_identity": "bdde2aaeaefb415dcc4504814ebfd39ac00893cd288cd6371f44640e91dc8004",
+    "public_files": 49,
+    "archive": "hosted.zip",
+    "archive_sha256": "a924ad9362c373b9cbb07ac63a8bda1e789dcd18edf937bd2a60e50478d03d32",
+    "public_qr_blank": "delivery/qr-e06c7c44098e8600.bin",
+    "blank_sha256": "e06c7c44098e86000b6df6698d5232f6d67c1071cceae9a9799ac1c0e3383042"
+  },
+  "backend": {
+    "project": "wbmymigalgpaictdhxhq",
+    "name": "foreverlink-api",
+    "api_version": 54,
+    "api_sha256": "16049f1568043d372d2231f47a772ac4d354784ea07912af259c781e78065ce3",
+    "verify_jwt": false,
+    "auth": "Existing request-specific session, worker and webhook checks preserved.",
+    "previous_version": 53,
+    "previous_api_sha256": "cd422349df9d9e7bd215e2190596c542062313e0084fd5928bb0cb6d68bec44e",
+    "migration": {
+      "version": "20261218090159",
+      "name": "our_evening_v2_and_delivery"
+    },
+    "migration_sha256": "588eddaac676860dc8059895493d16cf0938a3bbf1238b0ed79160e3c23c0564",
+    "source_migrations": [
+      "20261218070500_our_evening",
+      "20261218080226_our_evening_delivery"
+    ],
+    "migration_note": "Applied together with pre/post function definition guards. On the host the two timing wrappers are absent. Resolved the original release_order and hold_job_ready instead. Do not rerun these source migrations on this host.",
+    "other_migrations_excluded": [
+      "dashboard_order_delivery_flow",
+      "delivery_resend_limits",
+      "admin_store_position"
+    ],
+    "registered_at": "2026-12-18T09:02:56.789308+00:00",
+    "storage": "Existing private upload and recipient media handlers, no bucket or object changes."
+  },
+  "website": {
+    "production_deployment_unchanged": "ade0d49a-758b-4dd8-9f28-cd028129e694",
+    "prepared_archive": "website.zip",
+    "zip_sha256": "388a3ed836e114a402b51a354e129fdea970f5172ea36fd1cf273cd832d8a804",
+    "release_identity": "0ec6fa557bc51eb8a44e88a8edd62cc7d5a904c197132066d281db2876f2180d",
+    "files": 419,
+    "store_published": false,
+    "hosted_product_rows": 0,
+    "local_draft": "app/data/our-evening.json",
+    "existing_product_count": 6,
+    "action": "Rebuild for launch against the approved catalogue. The preparation package contains the editor, preview and artwork. Its six-product snapshot intentionally omits the Our evening purchase page and sitemap entry."
+  },
+  "verification": {
+    "all_10_function_digests_and_privileges_matched": true,
+    "prior_template_releases_unchanged": true,
+    "catalogue_unchanged": true,
+    "production_orders_for_new_template": 0,
+    "production_payments_or_messages_initiated": false,
+    "backend_tests": 163,
+    "local_transport": 12,
+    "artifact_packaging": 9,
+    "desktop_and_emulated_mobile": 36,
+    "website_package_and_http": 21,
+    "sql": "Restored all ten production definitions in a local transaction, rehearsed the migration against them and ran the Our evening and QR contracts. Rolled back. No hosted test orders.",
+    "host": "All 49 asset hashes matched on the Pages domain and the TLS custom host using a public DNS answer. Google and Cloudflare DNS returned addresses. Local system lookup was still failing at handoff.",
+    "browser": "Hosted demo, photos and invalid link denial in Chromium at 390 and 1366. The valid PIN and three-photo test used the deployed client with the isolated local API and synthetic purchase. No positive production purchase or physical phone test.",
+    "qr": "Hosted blank checked before rendering. Compact and historical synthetic cards matched the earlier attachments exactly and decoded with ZBar. Admin download matched Mailpit."
+  },
+  "recovery": {
+    "private_local_directory": ".cache/releases/our-evening-20261218-080e8935/",
+    "database": "Verified prior function DDL, grants and pre/post digests are in rollback/. Stop new use before recovery and preserve any subsequent customer data. No automatic rollback.",
+    "api": "The connector could not export version 53. Archived the last repository source at 97a945894305a7639ee3d6a84134d4a2b49df262, including _shared/webp.ts. It is not a verified copy of the deployed binary.",
+    "recipient": "First release. Keep the versioned host and the immutable blank available for all issued links. Earlier preview deployments lack the QR blank."
+  },
+  "committed": false,
+  "pushed": false
+}

@@ -1,0 +1,147 @@
+.dialog {
+  --muted-ink: #615249;
+  position: fixed;
+  inset: 0;
+  width: min(480px, 100% - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 30px 32px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cbbca8 transparent;
+  background: #fffbf4;
+  border: 1px solid #ded2c3;
+  border-radius: 14px;
+  box-shadow: 0 26px 78px -14px #2917214a;
+  font: 400 .97rem/1.5 var(--hero-interface-font);
+  color: var(--cover-ink);
+  overflow-wrap: anywhere;
+}
+.dialog::backdrop { background: #3b2e3052; backdrop-filter: blur(6px); }
+.dialog :is(button, input, textarea, a):focus-visible {
+  outline: 2px solid var(--cover-rose);
+  outline-offset: 3px;
+}
+.dialog :is(button, input, textarea, a) { scroll-margin-block: 12px; }
+.dialog :is(button, input, textarea) { font-family: inherit; }
+.dialog p { margin: 0; color: var(--muted-ink); }
+.dialog strong { color: var(--cover-ink); font-weight: 620; }
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.top h2 {
+  font: 400 clamp(1.8rem, 8vw, 2.25rem)/1.1 var(--hero-heading-font);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  margin: 0;
+  outline: none;
+}
+.top em {
+  font: 500 1.2em/.94 'Forever Link Hand', cursive;
+  letter-spacing: -.03em;
+  color: var(--cover-rose);
+  display: inline-block;
+  transform: rotate(-3deg);
+}
+.close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #6e1e3259;
+  background: transparent;
+  color: var(--cover-rose);
+}
+.close:hover { background: #f9ecea; }
+.close svg { width: 18px; height: 18px; }
+.primary, .edit, .whatsapp {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  width: 100%;
+  background: transparent;
+  color: var(--cover-rose);
+  min-height: 44px;
+  margin-top: 10px;
+  font-weight: 560;
+  text-align: center;
+}
+.primary {
+  min-height: 50px;
+  padding: 13px 18px;
+  margin-top: 22px;
+  border-radius: 4px;
+  background: var(--cover-rose);
+  color: white;
+}
+.primary:not(:disabled):hover { background: #70203e; }
+.primary svg, .whatsapp svg { flex: none; }
+.primary:disabled, .edit:disabled { cursor: wait; opacity: .65; }
+.guest a, .edit, .whatsapp:hover { color: var(--cover-rose); text-decoration: underline; text-underline-offset: .2em; }
+.whatsapp { margin: 16px 0 -6px; color: #335d4a; font-size: .94rem; }
+.guest { border-top: 1px dashed var(--cover-rule); margin-top: 24px; padding-top: 20px; }
+.guest h3, .review h3 { margin: 0 0 8px; font-weight: 620; line-height: 1.35; }
+.guest p + p { margin-top: 12px; }
+.signIn { margin-top: 22px; }
+.signIn :is(button, input) { border-radius: 4px; }
+.signIn :is(button[type=submit], button:has(> span)) { background: var(--cover-rose); color: white; border-color: transparent; }
+.signIn button > span { color: inherit; }
+.signIn p { font-size: .84rem; color: var(--muted-ink); margin-top: 16px; }
+.form label { display: grid; gap: 6px; font-weight: 580; font-size: .91rem; }
+.form label + label { margin-top: 16px; }
+.form input, .form textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  line-height: 1.45;
+  padding: 10px 12px;
+  color: var(--cover-ink);
+  background: #fffefa;
+  border: 1px solid #aa9a8b;
+  border-radius: 5px;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.form textarea { resize: vertical; min-height: 94px; margin-top: 6px; display: block; }
+.form :is(input, textarea)::placeholder { color: #75675d; }
+.form .privacy { margin-top: 10px; font-size: .84rem; }
+.review p:first-child { font-size: .91rem; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px dashed var(--cover-rule); }
+.review p:last-child { white-space: pre-wrap; }
+.dialog .error { margin-top: 16px; color: #94243a; }
+.receipt strong {
+  display: block;
+  margin-top: 20px;
+  padding-block: 16px;
+  border-block: 1px dashed var(--cover-rule);
+  color: var(--cover-rose);
+  font-size: 1.3rem;
+  text-align: center;
+  user-select: all;
+}
+@media (max-width: 600px) {
+  .dialog {
+    inset: auto 0 0;
+    width: 100%;
+    margin: 0;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
+    padding: 22px max(20px, 6vw) max(24px, env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] { animation: appear .2s ease-out; }
+  .primary svg { transition: transform .18s ease-out; }
+  .primary:hover svg { transform: translateX(3px); }
+  @keyframes appear { from { opacity: 0; transform: translateY(10px); } }
+}

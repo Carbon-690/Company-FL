@@ -57,7 +57,8 @@ test('direct tracking restores the authorized order after Google sign-in and den
   await page.getByRole('button', { name: 'Back to confirmation' }).click();
   await expect(page).toHaveURL(/#success$/);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Payment confirmed', exact: true })).toBeVisible();
+  await expect(page.locator('main header').getByText('Payment confirmed', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /A little joy/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download receipt' })).toBeVisible();
 
   await page.goto(trackingPath(deniedId));

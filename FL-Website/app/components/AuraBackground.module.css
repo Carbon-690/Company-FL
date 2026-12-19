@@ -10,18 +10,6 @@
   background: #faf9f7;
   contain: strict;
 }
-.reviewMesh {
-  display: none;
-  position: fixed;
-  z-index: -1;
-  inset: 0 0 auto;
-  height: 100lvh;
-  overflow: hidden;
-  pointer-events: none;
-  background: #faf9f7;
-  contain: strict;
-}
-.reviewColors { position: absolute; inset: 0; opacity: var(--review-aura-reveal, 0); }
 .cloud {
   position: absolute;
   left: -44vw;

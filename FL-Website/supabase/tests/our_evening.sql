@@ -1,0 +1,90 @@
+-- Synthetic database contract. No provider calls, customer data or persistent changes.
+begin;
+insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,is_anonymous)
+values ('f4980000-0000-4000-8000-000000000021','00000000-0000-0000-0000-000000000000',
+  'authenticated','authenticated','evening-owner@example.invalid',now(),'{}','{}',false);
+insert into foreverlink_private.products(id,slug,title,template_key,template_version,kind,price_minor,currency,hosting_months,published)
+values ('evening-fixture','evening-fixture','Our evening fixture','our-evening',2,'paid',10000,'INR',6,false);
+
+do $$
+declare
+  owner_id constant uuid:='f4980000-0000-4000-8000-000000000021';
+  issued timestamptz:=now()-interval '7 months'; inspect_args jsonb; result jsonb;
+  oid uuid; other_order uuid; ids uuid[]:='{}'; target uuid; payload jsonb; bad jsonb; k text;
+begin
+  for i in 1..2 loop
+    insert into foreverlink_private.orders(product_id,product_title,template_key,template_version,kind,
+      purchaser_id,current_owner_id,request_subject,request_key,amount_minor,currency,status,hosting_months,operational_delivery)
+    values ('evening-fixture','Our evening fixture','our-evening',2,'paid',owner_id,owner_id,
+      'evening-test','evening-test-'||i,10000,'INR','PAYMENT_PENDING',6,'{"email":"test@example.invalid"}')
+    returning id into target;
+    insert into foreverlink_private.personalizations(order_id,schema_version,data) values (target,2,'{}');
+    if i=1 then oid:=target; else other_order:=target; end if;
+  end loop;
+  for i in 1..5 loop
+    ids:=array_append(ids,gen_random_uuid());
+    target:=case when i=4 then other_order else oid end;
+    insert into foreverlink_private.uploads(id,order_id,path,filename,content_type,size_bytes,status,verified_at,upload_expires_at)
+    values(ids[i],target,'orders/'||target||'/'||ids[i],'synthetic-file',
+      case when i=5 then 'audio/mpeg' else 'image/jpeg' end,32,'ready',now(),now()-interval '1 minute');
+  end loop;
+  payload:=jsonb_build_object('recipient','Jo','sender','Lee','message','A letter','final_message','Good night',
+    'messages',array['one','two','three','four','five'],'times',array['00:00','06:07','12:09','18:00','23:59'],
+    'captions',array['C','A','B'],'notes',array['Third','First','Second'],'promises',array['x','y','z'],
+    'photos',array[ids[3],ids[1],ids[2]]);
+  perform foreverlink_private.validate_personalization(oid,payload,2,true);
+  perform foreverlink_private.validate_personalization(oid,'{"messages":["short draft"]}',2,false);
+  for k in select jsonb_object_keys(payload) loop
+    begin
+      perform foreverlink_private.validate_personalization(oid,payload-k,2,true);
+    exception when sqlstate 'P0001' then continue;
+    end;
+    raise exception 'Missing required field accepted: %', k;
+  end loop;
+  for bad in select * from (values
+    ('{"photos":[]}'::jsonb),('{"photos":["assets/memory-0.webp","b","c"]}'::jsonb),
+    (jsonb_build_object('photos',ids[1:2])),(jsonb_build_object('photos',ids[1:4])),
+    (jsonb_build_object('photos',array[ids[1],ids[1],ids[2]])),
+    (jsonb_build_object('photos',array[ids[1],ids[2],ids[4]])),
+    (jsonb_build_object('photos',array[ids[1],ids[2],ids[5]])),
+    ('{"captions":["a","b"," "]}'::jsonb),('{"notes":[1,2,3]}'::jsonb),
+    ('{"times":["00:05","01:11","24:00","12:00","15:00"]}'::jsonb),
+    ('{"promises":["too few"]}'::jsonb),('{"messages":["a","b","c","d","e","f"]}'::jsonb),
+    (jsonb_build_object('message',repeat('x',3001))), (jsonb_build_object('sender',repeat('x',33))),
+    (jsonb_build_object('final_message',repeat('x',161))), ('{"extra":"not allowed"}'::jsonb)
+  ) as invalid(patch) loop
+    begin
+      perform foreverlink_private.validate_personalization(oid,payload||bad,2,true);
+    exception when sqlstate 'P0001' then continue;
+    end;
+    raise exception 'Invalid evening content accepted: %', bad;
+  end loop;
+  perform public.fl_production('personalizations.update',owner_id,jsonb_build_object('order_id',oid,'schema_version',2,'data',payload));
+  perform public.fl_production('personalizations.lock',owner_id,jsonb_build_object('order_id',oid));
+  perform public.fl_gift('gifts.prepare',owner_id,jsonb_build_object('order_id',oid));
+  if not exists(select from foreverlink_private.artifacts where order_id=oid and released_at is null
+    and private_payload#>>'{photos,0,id}'=ids[3]::text and private_payload#>>'{captions,0}'='C'
+    and private_payload#>>'{notes,0}'='Third' and jsonb_array_length(media_manifest)=3) then
+    raise exception 'Prepared content did not retain its private photo order';
+  end if;
+  -- An otherwise eligible, fully prepared snapshot whose entire hosting
+  -- period has already elapsed. Existing order deadlines stay immutable.
+  update foreverlink_private.template_releases
+    set enabled=true, verified_at=now(), release_identity='evening-test-release'
+    where template_key='our-evening' and template_version=2 and not enabled;
+  insert into foreverlink_private.payments(order_id,payer_id,purpose,amount_minor,currency,status,provider_mode,provider_payment_id,paid_at)
+    values (oid,owner_id,'purchase',10000,'INR','captured','live','evening-test-fixture',issued);
+  update foreverlink_private.artifacts a set released_at=issued, generated_at=issued,
+    template_release_identity=r.release_identity
+    from foreverlink_private.template_releases r where a.order_id=oid
+      and r.template_key='our-evening' and r.template_version=2;
+  update foreverlink_private.orders set status='READY',fulfilment_status='released',paid_at=issued,ready_at=issued,
+    released_at=issued,expires_at=issued+interval '6 months',retention_until=issued+interval '6 months'+interval '7 days'
+    where id=oid;
+  select jsonb_build_object('_share_hash',share_token_hash,'_client_hash',repeat('e',64),
+    '_template_key','our-evening','_template_version',2) into inspect_args
+    from foreverlink_private.artifacts where order_id=oid;
+  result:=public.fl_gift('recipient.inspect',null,inspect_args);
+  if result->>'denied' is distinct from 'true' then raise exception 'Expired link accepted'; end if;
+end $$;
+rollback;

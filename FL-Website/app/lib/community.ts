@@ -2,6 +2,7 @@ import type { BackendProduct } from './backend';
 
 /** Public projection only: no profile contacts, Auth IDs or private order/custom details. */
 export type PublicReview = {
+  avatar_id?: number;
   id: string; product_id: string | null; product_title: string; attribution: string;
   rating: number; body: string; created_at: string; is_featured: boolean;
   verified_purchase?: boolean; helpful_count?: number; viewer_has_voted?: boolean;

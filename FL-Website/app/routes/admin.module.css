@@ -1,6 +1,0 @@
-.gate { position: relative; z-index: 1; width: min(560px, calc(100% - 40px)); min-height: 65vh; margin: 0 auto; padding: 48px 0 80px; color: #241a1d; }
-.back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 18px; color: #7b2c40; font-size: 13px; }
-.accessPanel { padding: clamp(24px, 5vw, 38px); border: 1px solid #e4dcd6; border-radius: 14px; background: #fdfbf7; }
-.accessPanel h1 { margin: 0 0 16px; font: 400 38px/1.1 'Times New Roman', var(--serif); letter-spacing: -.03em; }
-.muted { color: #796b70; font-size: 14px; line-height: 1.7; }
-.retry { min-height: 44px; padding: 11px 24px; border: 0; border-radius: 999px; background: #652a3b; color: #fffaf6; font-size: 13px; }

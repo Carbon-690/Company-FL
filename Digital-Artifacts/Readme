@@ -4,4 +4,4 @@ This folder consist all the digital gifts currently exist on the website ...
 Dump folder : act as a trash folder when i move the useless things ..
 Dynamic-Hydrated-Artifacts Folder : This folder consists the digital gifts .. 
 Gift-conversion_rulebook.md File : This file is for AI . What i used to do that first i create a simple html , css and js gift site .. Then i use this instruction rule book to convert the local names , music , images fields so that they can extract the real users data and hydrate the gift with it . 
-Storehouse folder : consist the digital gift related assests ..
+The Warehouse folder contains reusable digital gift assets.

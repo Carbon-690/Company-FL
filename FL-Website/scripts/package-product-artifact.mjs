@@ -1,3 +1,4 @@
+import { previewAssets } from './gift-link-preview.mjs';
 import { readdir, readFile, mkdir, writeFile, lstat, open, rm } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -8,6 +9,14 @@ import { spawn } from 'node:child_process';
 // Explicit public entrypoints prevent docs, configuration secrets and source
 // metadata from silently entering a recipient deployment.
 const products = {
+  'our-evening': { folder: 'Our evening', entrypoints: [
+    'index.html', 'favicon.ico', 'access.css', 'recipient-entry.js', 'gift-loader.js', 'runtime-config.js',
+    'scene.html', 'style.css', 'sample.js', 'lake.js', 'script.js',
+    'assets/portrait.webp', 'assets/together.jpeg', 'assets/embrace.webp', 'assets/goodnight.webp',
+    'assets/memory-0.webp', 'assets/memory-1.webp', 'assets/memory-2.webp', 'assets/Pichola.mp3',
+    'assets/fonts/cormorant.woff2', 'assets/fonts/cormorant-italic.woff2', 'assets/fonts/dm-sans.woff2',
+    'assets/fonts/cormorant-garamond-OFL.txt', 'assets/fonts/dm-sans-OFL.txt',
+  ] },
   'promises-i-made': { folder: 'Promises I made', style: 'styles.css', assets: 'asset' },
   'night-sky-love': { folder: 'NightSkyLove Template', entrypoints: [
     'index.html', 'style.css', 'constellation.css', 'cosmic-gesture.css', 'envelope.css',
@@ -95,13 +104,25 @@ with zipfile.ZipFile(target,'x',compression=zipfile.ZIP_DEFLATED,compresslevel=9
   });
 }
 
-export async function packageProductArtifact({ templateKey, sourceRoot = defaultSources, output, zip = false }) {
-  if (!Object.hasOwn(products, templateKey)) throw new Error(`Unknown template: ${templateKey}`);
-  const product = products[templateKey];
+export async function readProductFiles(templateKey, sourceRoot = defaultSources) {
+  const product = templateKey === 'hold-me-close'
+    ? { folder: 'Hold Me close', assets: 'assets', entrypoints: ['index.html', 'style.css', 'runtime-config.js', 'gift-loader.js', 'editMe.js', 'script.js'] }
+    : Object.hasOwn(products, templateKey) && products[templateKey];
+  if (!product) throw new Error(`Unknown template: ${templateKey}`);
   const source = resolve(sourceRoot, product.folder);
   const sourceInfo = await lstat(source);
   if (sourceInfo.isSymbolicLink()) throw new Error('Symbolic link is not a template source directory');
   if (!sourceInfo.isDirectory()) throw new Error('Expected template source directory');
+  const files = new Map();
+  const entrypoints = product.entrypoints ?? ['index.html', product.style, 'config.js', 'script.js', 'gift-loader.js', 'runtime-config.js', ...(product.vendor ? [product.vendor] : [])];
+  for (const file of [...entrypoints, '_headers']) files.set(file, await regularFile(join(source, file)));
+  if (product.assets) await collectAssets(source, product.assets, files);
+  return { source, files };
+}
+
+export async function packageProductArtifact({ templateKey, sourceRoot = defaultSources, output, zip = false }) {
+  if (!Object.hasOwn(products, templateKey)) throw new Error(`Unknown template: ${templateKey}`);
+  const { source, files } = await readProductFiles(templateKey, sourceRoot);
   const date = new Date().toISOString().slice(0, 10).replaceAll('-', '');
   output = resolve(output || join(artifactsDirectory, 'releases', `${templateKey}-v2-${date}`));
   const withinSource = relative(source, output);
@@ -112,30 +133,44 @@ export async function packageProductArtifact({ templateKey, sourceRoot = default
   await newPath(manifestPath);
   if (zipPath) await newPath(zipPath);
 
-  const files = new Map();
-  const entrypoints = product.entrypoints ?? ['index.html', product.style, 'config.js', 'script.js', 'gift-loader.js', 'runtime-config.js', ...(product.vendor ? [product.vendor] : [])];
-  for (const file of [...entrypoints, '_headers']) files.set(file, await regularFile(join(source, file)));
-  if (product.assets) await collectAssets(source, product.assets, files);
   const sourceHashes = sortedObject([...files].map(([path, bytes]) => [path, hash(bytes)]));
   const deployFiles = new Map(files);
   for (const [path, bytes] of files) if (path !== '_headers') deployFiles.set(`v2/${path}`, bytes);
+  // This immutable, unpersonalised QR blank is used only by the delivery worker.
+  // It is never bundled into the storefront editor or loaded by the recipient.
+  if (templateKey === 'our-evening') {
+    const name = 'delivery/qr-e06c7c44098e8600.bin';
+    const blank = await regularFile(join(source, name));
+    if (hash(blank) !== 'e06c7c44098e86000b6df6698d5232f6d67c1071cceae9a9799ac1c0e3383042') throw new Error('Unexpected Our evening QR artwork.');
+    deployFiles.set(name, blank);
+  }
   const deploymentHashes = sortedObject([...deployFiles].map(([path, bytes]) => [path, hash(bytes)]));
   const sourceIdentity = hash(JSON.stringify(sourceHashes));
   const identity = hash(JSON.stringify(deploymentHashes));
-  const manifest = { template_key: templateKey, template_version: 2, release_identity: identity, source_release_identity: sourceIdentity, files: deploymentHashes };
+  // Keep preview files separate from the immutable renderer identity, but
+  // always ship them in the actual deployment directory and ZIP.
+  const preview = await previewAssets(templateKey, files.get('_headers'), [deployFiles.get('index.html'), deployFiles.get('v2/index.html')]);
+  const previewHashes = {};
+  for (const [path, bytes] of Object.entries(preview)) {
+    if (deployFiles.has(path)) throw new Error('Duplicate preview file: ' + path);
+    deployFiles.set(path, bytes);
+    previewHashes[path] = hash(bytes);
+  }
+  const uploadHashes = { ...deploymentHashes, ...previewHashes };
+  const manifest = { preview_files: previewHashes, template_key: templateKey, template_version: 2, release_identity: identity, source_release_identity: sourceIdentity, files: deploymentHashes };
 
   await mkdir(dirname(output), { recursive: true });
   await mkdir(output);
   let manifestWritten = false;
   try {
-    for (const path of Object.keys(deploymentHashes)) {
+    for (const path of Object.keys(uploadHashes)) {
       await mkdir(dirname(join(output, path)), { recursive: true });
       await writeFile(join(output, path), deployFiles.get(path), { flag: 'wx', mode: 0o644 });
-      if (hash(await readFile(join(output, path))) !== deploymentHashes[path]) throw new Error(`Packaged file failed verification: ${path}`);
+      if (hash(await readFile(join(output, path))) !== uploadHashes[path]) throw new Error(`Packaged file failed verification: ${path}`);
     }
     await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { flag: 'wx', mode: 0o644 });
     manifestWritten = true;
-    if (zipPath) await writeZip(output, zipPath, Object.keys(deploymentHashes));
+    if (zipPath) await writeZip(output, zipPath, Object.keys(uploadHashes));
   } catch (error) {
     // Only this call's newly created outputs are removed; existing work was
     // rejected above and is never overwritten or cleared.
@@ -144,7 +179,7 @@ export async function packageProductArtifact({ templateKey, sourceRoot = default
     if (zipPath) await rm(zipPath, { force: true });
     throw error;
   }
-  return { template_key: templateKey, template_version: 2, source, output, files: Object.keys(deploymentHashes).length, release_identity: identity, source_release_identity: sourceIdentity, manifest: manifestPath, ...(zipPath ? { zip: zipPath } : {}) };
+  return { template_key: templateKey, template_version: 2, source, output, files: Object.keys(uploadHashes).length, release_identity: identity, source_release_identity: sourceIdentity, manifest: manifestPath, ...(zipPath ? { zip: zipPath } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

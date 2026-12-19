@@ -1,14 +1,15 @@
 import type { Payload } from './validation.ts';
 import { giftTokenFromHash } from './gift-token.ts';
-import { renderAccountEmail, renderGiftEmail, renderManualWhatsAppEmail, renderWhatsAppTaskEmail } from './email/templates.ts';
-import { renderWhatsAppDraft, whatsAppDisplayText, whatsAppQrCaption } from './whatsapp-message.ts';
+import { publicGiftLink } from './recipient-links.ts';
+import { renderAccountEmail, renderGiftEmail, renderManualWhatsAppEmail, renderWhatsAppTaskEmail, renderWhatsAppAlert } from './email/templates.ts';
+import { renderWhatsAppDraft, whatsAppIntroduction, whatsAppDisplayText, whatsAppQrCaption } from './whatsapp-message.ts';
 type Env=Record<string,string|undefined>;
-type ManualWhatsAppVersion='manual-whatsapp-v1'|'manual-whatsapp-v2';
+type ManualWhatsAppVersion='manual-whatsapp-v1'|'manual-whatsapp-v2'|'manual-whatsapp-v3';
 export type MessageTemplate={version:'gift-link-v1'|ManualWhatsAppVersion|'account-v1';whatsapp_name?:string;whatsapp_language?:string};
 const manualInbox='mail-admin@foreverlink.online';
 
 export function isManualWhatsAppVersion(version:unknown):version is ManualWhatsAppVersion {
-  return version==='manual-whatsapp-v1'||version==='manual-whatsapp-v2';
+  return version==='manual-whatsapp-v1'||version==='manual-whatsapp-v2'||version==='manual-whatsapp-v3';
 }
 
 /** Credentials alone never opt a channel into real outbound dispatch. */
@@ -39,8 +40,7 @@ function giftLink(value:unknown) {
   if(typeof value!=='string'||/[\s\\]/.test(value)||value.includes('?'))throw invalid();
   let url:URL;try{url=new URL(value);}catch{throw invalid();}
   if(url.protocol!=='https:'||url.username||url.password||url.search||!giftTokenFromHash(url.hash)||url.href!==value)throw invalid();
-  // Return the server's exact, version-bound URL; never rebuild its path/token.
-  return value;
+  return publicGiftLink(value);
 }
 const display=(value:unknown)=>typeof value==='string'?value:'';
 
@@ -55,29 +55,46 @@ function whatsAppGiftTitle(value:unknown):string {
   return title;
 }
 
-function whatsAppTaskUrl(siteUrl:string|undefined,jobId:unknown):string {
+function whatsAppTaskUrl(siteUrl:string|undefined,jobId:unknown,section='operations'):string {
   if(typeof jobId!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(jobId))throw new NotificationError('The manual WhatsApp request is unavailable.');
   let site:URL;
   try {site=new URL(siteUrl??'');}
   catch {throw new NotificationError('The public Admin URL is not configured.');}
   if(site.protocol!=='https:'||site.username||site.password)throw new NotificationError('The public Admin URL must use HTTPS.');
-  return new URL(`/admin?deliveryJob=${jobId}#operations`,site).href;
+  return new URL(`/admin?deliveryJob=${jobId}#${section}`,site).href;
 }
 
-export function manualWhatsAppTaskResponse(task:Payload,open:boolean) {
+export function manualWhatsAppTaskResponse(task:Payload,open:boolean,message?:string) {
   const title=whatsAppGiftTitle(task.gift_title);
   const purchaserFirstName=whatsAppDisplayText(task.purchaser_first_name);
   const destination=whatsAppDestination(task.whatsapp_destination);
   const hasQrCard=task.has_qr_card===true;
   if(open) {
     if(task.status!=='ready')throw new NotificationError('This WhatsApp request is no longer ready to send.');
-    return {draft_url:renderWhatsAppDraft({title,purchaserFirstName,destination,hasQrCard,giftUrl:giftLink(task.gift_url)})};
+    return {draft_url:renderWhatsAppDraft({title,purchaserFirstName,destination,hasQrCard,message,giftUrl:giftLink(task.gift_url)})};
   }
   return {
     order_reference:task.order_reference,gift_title:title,purchaser_first_name:purchaserFirstName||null,
     whatsapp_destination:destination,delivery_revision:task.delivery_revision,status:task.status,manual_sent_at:task.manual_sent_at,
+    ...(task.status==='ready'?{message:whatsAppIntroduction(purchaserFirstName,title),link_sent_at:task.link_sent_at??null}:{}),
     ...(hasQrCard?{qr_caption:whatsAppQrCaption}:{}),
+    ...(hasQrCard&&task.can_download_qr===true&&task.status==='ready'?{can_download_qr:true}:{}),
   };
+}
+
+async function giftQrAttachment(card:unknown,link:string,fetcher:typeof fetch) {
+  if(card!=='cosmic'&&card!=='vinyl'&&card!=='valentine'&&card!=='evening')throw new NotificationError('The prepared gift QR template is unavailable.');
+  try {
+    const {renderGiftQr}=await import('./gift-qr/render.ts');
+    return await renderGiftQr(card,link,fetcher);
+  } catch {
+    throw new NotificationError('The gift QR card could not be prepared.');
+  }
+}
+
+export function manualWhatsAppQr(task:Payload,fetcher:typeof fetch) {
+  if(task.status!=='ready'||!['cosmic','vinyl','valentine','evening'].includes(String(task.qr_template)))throw new NotificationError('This QR card is no longer available.');
+  return giftQrAttachment(task.qr_template,giftLink(task.gift_url),fetcher);
 }
 
 /** Sends only an explicitly prepared notification. No network call occurs until
@@ -92,7 +109,9 @@ export async function sendNotification(env:Env,fetcher:typeof fetch,prepared:any
   if(manual&&(d.channel!=='email'||d.destination!==manualInbox))throw new NotificationError('The manual WhatsApp delivery destination is unavailable.');
   if(!gift&&binding!==undefined&&binding!==null&&binding.version!=='account-v1')throw new NotificationError('The prepared account message template is unavailable.');
   let link:string;
-  if(gift)link=giftLink(d.gift_url);
+  const alert=manual&&binding.version==='manual-whatsapp-v3';
+  if(alert)link='';
+  else if(gift)link=giftLink(d.gift_url);
   else {
     let site:URL;try{site=new URL(env.FL_PUBLIC_SITE_URL??'');}catch{throw new NotificationError('The public account URL is not configured.');}
     if(site.protocol!=='https:'||site.username||site.password)throw new NotificationError('The public account URL must use HTTPS.');
@@ -103,14 +122,23 @@ export async function sendNotification(env:Env,fetcher:typeof fetch,prepared:any
   if(d.channel==='email') {
     if(!env.RESEND_API_KEY||!env.FL_EMAIL_FROM)throw new NotificationError('Email delivery credentials are not configured.');
     url='https://api.resend.com/emails';headers={authorization:`Bearer ${env.RESEND_API_KEY}`,'content-type':'application/json','idempotency-key':String(prepared.idempotency_key)};
-    const card=gift?binding.qr_template:undefined;
-    const whatsapp=manual?whatsAppDestination(d.whatsapp_destination):'';
+    const card=gift&&!alert?binding.qr_template:undefined;
+    const whatsapp=manual&&!alert?whatsAppDestination(d.whatsapp_destination):'';
     const giftDetails={
       url:link,reference,recipient:display(d.recipient_name),sender:display(d.sender_name),
       title:display(d.gift_title),hasQrCard:card!==undefined,
     };
     let message;
-    if(manual) {
+    if(alert) {
+      if(!Number.isFinite(Date.parse(d.ready_at))||((d.day_number!=null||d.order_day!=null)
+        &&(!Number.isSafeInteger(d.day_number)||d.day_number<1||!/^\d{4}-\d{2}-\d{2}$/.test(d.order_day)||!Number.isFinite(Date.parse(d.order_day))))) {
+        throw new NotificationError('The order date or daily number is unavailable.');
+      }
+      message=renderWhatsAppAlert({
+        reference,title:whatsAppGiftTitle(d.gift_title),readyAt:d.ready_at,orderDay:d.order_day,dayNumber:d.day_number,
+        taskUrl:whatsAppTaskUrl(env.FL_PUBLIC_SITE_URL,d.job_id,'whatsapp'),
+      });
+    } else if(manual) {
       const deliveryRevision=String(d.delivery_revision??'—');
       message=binding.version==='manual-whatsapp-v2'
         ? renderWhatsAppTaskEmail({
@@ -120,20 +148,12 @@ export async function sendNotification(env:Env,fetcher:typeof fetch,prepared:any
         })
         : renderManualWhatsAppEmail({...giftDetails,whatsapp,deliveryRevision});
     } else {
-      message=gift?renderGiftEmail(giftDetails):renderAccountEmail({payment,url:link,reference});
+      message=gift?renderGiftEmail({...giftDetails,qrTemplate:card}):renderAccountEmail({payment,url:link,reference});
     }
     // The Resend sender domain must have click tracking disabled; links carry
     // bearer credentials and must not pass through a tracking redirect.
     body={from:env.FL_EMAIL_FROM,to:[d.destination],...message};
-    if(card!==undefined) {
-      if(card!=='cosmic'&&card!=='vinyl'&&card!=='valentine')throw new NotificationError('The prepared gift QR template is unavailable.');
-      try {
-        const {renderGiftQr}=await import('./gift-qr/render.ts');
-        body.attachments=[await renderGiftQr(card,link)];
-      } catch {
-        throw new NotificationError('The gift QR card could not be prepared.');
-      }
-    }
+    if(card!==undefined)body.attachments=[await giftQrAttachment(card,link,fetcher)];
   } else {
     const version=env.WHATSAPP_GRAPH_VERSION,phone=env.WHATSAPP_PHONE_NUMBER_ID;
     // Gift retries use the durable binding, even after configured defaults change.

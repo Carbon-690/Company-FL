@@ -1,0 +1,27 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self'; font-src 'self'; img-src 'self' data: https://wbmymigalgpaictdhxhq.supabase.co/functions/v1/foreverlink-api/gift/media/; media-src 'self'; connect-src https://wbmymigalgpaictdhxhq.supabase.co/functions/v1/foreverlink-api/gift/; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  X-Robots-Tag: noindex, nofollow
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+/
+  Cache-Control: no-store, no-transform
+/index.html
+  Cache-Control: no-store, no-transform
+/v2/
+  Cache-Control: no-store, no-transform
+/v2/index.html
+  Cache-Control: no-store, no-transform
+/runtime-config.js
+  Cache-Control: no-cache, must-revalidate
+/v2/runtime-config.js
+  Cache-Control: no-cache, must-revalidate
+/scene
+  Cache-Control: no-store, no-transform
+/scene.html
+  Cache-Control: no-store, no-transform
+/v2/scene
+  Cache-Control: no-store, no-transform
+/v2/scene.html
+  Cache-Control: no-store, no-transform

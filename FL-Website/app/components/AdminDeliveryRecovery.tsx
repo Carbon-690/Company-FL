@@ -4,8 +4,9 @@ import { Link } from 'react-router';
 import { backendRequest } from '../lib/backend';
 import styles from './AdminPanels.module.css';
 
-export function AdminDeliveryRecovery({ job, ambiguous, disabled, insideTask = false, onSaved }: {
+export function AdminDeliveryRecovery({ job, ambiguous, disabled, insideTask = false, markLabel = 'Mark as sent', onConfirming, onSaved }: {
   job: { id: string; order_id?: string; channel?: string; delivery_mode?: string; can_mark_sent?: boolean; manual_sent_at?: string | null; whatsapp_task?: boolean };
+  markLabel?: string; onConfirming?: (busy: boolean) => void;
   ambiguous: boolean; disabled: boolean; insideTask?: boolean; onSaved: (notice: string) => Promise<void>;
 }) {
   const [mode, setMode] = useState<'consent' | 'reconcile' | null>(null);
@@ -14,12 +15,12 @@ export function AdminDeliveryRecovery({ job, ambiguous, disabled, insideTask = f
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   async function markSent() {
     if (busy || disabled || !job.can_mark_sent) return;
-    setBusy(true); setError('');
+    setBusy(true); onConfirming?.(true); setError('');
     try {
       await backendRequest('admin.delivery.mark_sent', { job_id: job.id });
       await onSaved('WhatsApp marked as sent manually. Recipient delivery has not been independently confirmed.');
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'The manual send could not be recorded.'); }
-    finally { setBusy(false); }
+    finally { setBusy(false); onConfirming?.(false); }
   }
   async function save(event: FormEvent) {
     event.preventDefault(); if (busy || disabled || !mode) return;
@@ -40,8 +41,8 @@ export function AdminDeliveryRecovery({ job, ambiguous, disabled, insideTask = f
     <div className={styles.recordActions}>
       {job.delivery_mode === 'manual_whatsapp' && job.can_mark_sent && (
         job.whatsapp_task && !insideTask
-          ? <Link className={styles.secondary} to={`/admin?deliveryJob=${job.id}#operations`}>Review delivery</Link>
-          : <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => void markSent()}>{busy ? <LoadingIndicator>Saving…</LoadingIndicator> : 'Mark as sent'}</button>
+          ? <Link className={styles.secondary} to={`/admin?deliveryJob=${job.id}#whatsapp`}>Review delivery</Link>
+          : <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => void markSent()}>{busy ? <LoadingIndicator>Saving…</LoadingIndicator> : markLabel}</button>
       )}
       {job.order_id && job.channel === 'whatsapp' && job.delivery_mode !== 'manual_whatsapp' && <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => { setMode('consent'); setEvidence(''); setError(''); }}>Record WhatsApp opt-in</button>}
       {ambiguous && <button type="button" className={styles.secondary} disabled={disabled || busy} onClick={() => { setMode('reconcile'); setEvidence(''); setError(''); }}>Reconcile provider outcome</button>}

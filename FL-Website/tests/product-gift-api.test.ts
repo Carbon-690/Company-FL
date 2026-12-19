@@ -70,3 +70,23 @@ test('NightSkyLove accepts no dates and rejects invalid or oversized payloads', 
   assert.equal((await setup('night-sky-love', { ...draft, ...patch }).open()).status, 502);
  }
 });
+
+test('Our evening projects only complete text and three distinct private photos in the chosen order', async () => {
+ const ordered = [photos[2], photos[0], photos[1]];
+ const draft = {
+  recipient: 'Lee', sender: 'Sam', message: 'A letter', final_message: 'See you soon',
+  times: ['00:00', '10:00', '12:00', '15:45', '23:59'], messages: ['a','b','c','d','e'],
+  promises: ['x','y','z'], captions: ['C','A','B'], notes: ['Third','First','Second'], photos: ordered,
+ };
+ const result = await setup('our-evening', draft).open();
+ assert.equal(result.status, 200);
+ const { data } = await result.json();
+ assert.deepEqual({ ...data.payload, photos: data.payload.photos.map(({ id }:{ id:string }) => ({ id })) }, draft);
+ for (const file of data.payload.photos) assert.ok(file.url.endsWith(`/gift/media/${file.id}?session=${data.session}`));
+ for (const patch of [
+  { photos: [] }, { photos: photos.slice(0,2) }, { photos }, { photos: [photos[0],photos[1],photos[0]] },
+  { photos: [null,photos[1],photos[0]] }, { captions: [' ','a','b'] }, { promises: ['a','b'] },
+  { notes: ['a','b','c'.repeat(241)] }, { messages: ['a','b','c','d','e'.repeat(101)] },
+  { times: ['00:00','01:00','24:00','03:00','04:00'] }, { message: 'a'.repeat(3001) }, { final_message: ' ' },
+ ]) assert.equal((await setup('our-evening', { ...draft, ...patch }).open()).status, 502);
+});

@@ -1,70 +1,69 @@
-.customOrder {
+.customOrder { container-type: inline-size; display: grid; align-items: center; }
+.postcard {
+  --quiet-stamp-width: clamp(56px, 13cqw, 92px);
   position: relative;
   isolation: isolate;
-  padding: clamp(26px, 3vw, 44px) 24px;
-  background: var(--aura-dark-wine);
-  color: #f8f4ed;
-  text-align: center;
+  padding: clamp(28px, 6cqw, 58px) 8%;
+  background: #fffaf0;
+  border: 1px solid #e1d3be;
+  box-shadow: 0 3px 6px #3e25180d, 2px 12px 32px -12px #5231202b;
 }
-
-.customOrder::before {
+.postcard::before {
   content: '';
   position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-  opacity: .24;
-  background:
-    repeating-linear-gradient(-45deg, transparent 0 3.5px, #d88c93 3.5px 5.6px),
-    repeating-linear-gradient(45deg, transparent 0 3.5px, #d88c93 3.5px 5.6px);
-  -webkit-mask-image: radial-gradient(ellipse at center, transparent 40%, rgb(0 0 0 / .6) 100%);
-  mask-image: radial-gradient(ellipse at center, transparent 40%, rgb(0 0 0 / .6) 100%);
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: repeating-linear-gradient(145deg,
+    #cf6266 0 11px, #fff9f1 11px 16px, #749984 16px 27px, #fff9f1 27px 32px,
+    #e4a456 32px 43px, #fff9f1 43px 48px, #a47a93 48px 59px, #fff9f1 59px 64px);
 }
-
-.customOrder h2 {
+.postcard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('/assets/story/mesh-grain.svg');
+  mix-blend-mode: multiply;
+  opacity: .07;
+}
+.postcard > div { float: right; margin-left: 12px; }
+.postcard h2 {
   margin: 0;
-  font: 400 clamp(32px, 4vw, 54px)/1.08 'Times New Roman', var(--serif);
+  max-width: 75%;
+  font: 400 clamp(1.6rem, 7cqw, 3.125rem)/1.05 var(--hero-heading-font);
   letter-spacing: -.035em;
   text-wrap: balance;
 }
-
-.customOrder em { color: #ed4b60; }
-
-.customOrder p {
-  max-width: 43ch;
-  margin: 10px auto 0;
-  color: #cbb5b5;
-  font-size: clamp(16px, 1.4vw, 18px);
-  line-height: 1.55;
-  text-wrap: balance;
+.postcard em {
+  display: inline-block;
+  font: 500 1.38em/.97 'Forever Link Hand', cursive;
+  letter-spacing: -.04em;
+  transform: rotate(-4deg);
+  color: #a12e53;
 }
-
-.customOrder strong { color: #f8f4ed; font-weight: 600; }
-
-.customOrder p::after {
-  content: '';
-  display: block;
-  width: 40px;
-  height: 1px;
-  margin: 14px auto;
-  background: #e95067;
-}
-
-.customOrderLink {
+.postcard p { max-width: 36ch; margin: 18px 0 22px; color: var(--store-muted); line-height: 1.55; text-wrap: pretty; }
+.postcard strong { color: var(--cover-ink); white-space: nowrap; font-weight: 600; }
+.postcard a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
+  padding: 14px 20px;
   min-height: 48px;
-  padding: 12px 24px;
-  border-radius: 999px;
-  background: #f6f3ee;
-  color: #3e131b;
-  font-size: 14px;
+  background: var(--cover-rose);
+  color: white;
+  border: 1px solid #77203f;
+  border-radius: 2px;
+  box-shadow: 2px 3px #e9a88f;
   font-weight: 600;
-  transition: background-color .2s ease;
+  text-align: center;
 }
-
-.customOrderLink:hover { background: #fff; }
-.customOrderLink:focus-visible { outline-color: #f4919d; }
-.customOrderLink svg { width: 19px; height: 19px; flex: none; }
+.postcard a:hover { background: #762440; }
+.postcard a svg { flex: none; transition: transform .2s; }
+@media (prefers-reduced-motion: no-preference) {
+  .postcard a:hover svg { transform: translateX(4px); }
+}
+@container (max-width: 420px) {
+  .postcard { font-size: .92rem; }
+  .postcard a { padding-inline: 14px; gap: 8px; }
+}

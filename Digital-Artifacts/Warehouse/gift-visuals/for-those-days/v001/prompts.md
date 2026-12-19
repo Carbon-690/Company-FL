@@ -1,0 +1,53 @@
+# For Those Days · Built-in ImageGen prompts
+
+The phone references are captures of the bundled fictional sample. Each entry is a separate generation. Only the final ticket is included in the six masters.
+
+## Product
+
+Gallery cover, coast.webp and letterpress.webp  
+Generation `exec-950834ef-339b-4203-955b-d277388a66c8.png`
+
+> Illustration-story. Create a square, full bleed, high resolution 1536x1536 illustration for a digital gift cover. Repaint the opening moment of reference 1 as one finely crafted vintage Japanese shin-hanga woodcut, no typography at all. Reference 2 is the precise palette, seaside setting, light and pigment grain. Reference 3 is the painting on the front letter. Compose for recognition at 96 pixels. A very prominent small bundle of FIVE separate wide ivory, pale blue and warm pale peach washi envelopes with clearly staggered paper corners is lying on a sunlit maple writing desk by the sea. It fills 78% of the width and most of the lower two thirds, lifted in perspective toward us, angled a few degrees counterclockwise. A single vivid vermilion braided round cord wraps horizontally around them and forms a beautiful simple two-loop bow with two curving loose ends across the middle of the top letter. Strong, readable red. No vertical cord. Large exquisite pale pink lotus with carmine tips and bud on a blue ink wash leaf printed on the LEFT of the top envelope, a tiny scalloped pictorial Mount Fuji postage stamp in the upper right with ONLY three wavy cancellation lines. Leave the rest of the paper unlettered. Cast shadow connects the bundle to wood. A cropped indigo vase of white daisies at extreme left, sliver of billowing translucent ivory curtain at right. Across the top third a band of blue sea with one tiny sail and peach sunrise lighting the snow on distant Fuji. Luminous blues, warm peach and honey, soft dappled shadows, tactile washi flecks, delicate woodblock contours and bokashi shading throughout, quiet and full of care. No text, numbers, marks of writing or watermarks anywhere, no wax seal, no people or hands, no other props, no frame, no photorealism or CGI.
+
+## Ticket study
+
+Product master, sealed pond letter and five-letter selection  
+Generation `exec-7f9462b2-8eed-4971-b00c-00e4a67e8318.png`
+
+> Illustration-story. One full bleed WIDE panoramic store illustration, aspect ratio 1.85:1 landscape. Image 1 is style reference only, same warm pigment texture, shadows on the sunlit maple desk and vermilion accent. Image 2 shows the actual shape of one individual closed envelope with an illustrated triangular flap and a little vermilion lotus wax seal. Image 3 represents the five picture themes. Ignore all UI and writing. Create a NEW overhead composition. After the cord comes off, a shallow fan of exactly FIVE separate horizontal ivory washi envelopes rests on the desk, wax-seal sides up. Arrange in an elegant wide, gently arcing overlapping spread from left to right, strongly graphic and readable. Middle with a dusty blue lotus pond painting on the triangle is completely visible in front and its warm red wax seal has a small pale lotus line emblem. The other four letters peek out from behind at graduated angles in pairs to either side. Each visible upper flap is illustrated edge to edge like the reference, from left to right a blue seaside window, turquoise waves with reeds, indigo lotus leaves, a peach-lit Fuji, a blush lotus. Leave airy margins around the whole fan. A single loose, untied red round cord snakes in an S on the wood below and out to the lower right edge. Cropped white daisies and indigo foliage at top left, a little dappled shadow in the sunlight. Exquisite vintage Japanese woodblock print with fine carved lines, softly mottled colour, tactile grain. No text or symbols of writing anywhere, no frame, no user interface, no landscape outside the desk, no people, no hands, no tied bows, no postage stamps, no logos, no watermarks.
+
+## Ticket final
+
+Ticket study, with a wider view of the desk  
+Generation `exec-cb48f49d-396f-4962-a0e0-bee0c830863d.png`
+
+> Precise-object-edit. Preserve this exact illustration, style, colour, composition, five illustrated envelopes, seals, vase and cord. Pull back the camera a little to give the envelope fan breathing space on the wooden desk. The outermost envelope tips must be at least 7% in from both left and right edges with open wood around them. Reduce the entire fan as one unit to about 85% of its current size, still centered. Keep all five distinct illustrated flaps and red lotus wax seals intact in the same left to right sequence. Same full-bleed wide landscape 1.85:1 artwork, with the same indigo vase and flowers partly cropped at upper left. Loose vermilion cord across bottom, same sunlit maple and dappled shadows. No lettering or watermarks, no new objects, no border or mat.
+
+## Favicon
+
+Ticket study and sealed Fuji letter. Transparent background enabled.  
+Generation `exec-52da2b01-a601-4ff4-8c13-d64c7f253262.png`
+
+> Logo-brand. Extract and reinterpret just the small round vermilion wax seal with a lotus emblem from the middle of reference 1 and from reference 2, as a single bold tiny favicon on a truly transparent background. Square 1254x1254. Isolated, straight-on, centered warm scarlet red sealing wax disk, near-circular handmade rolled rim with subtle dark burgundy outer edge and a slim highlight on the upper left. Fill 95% of the canvas. On the face of the disk is ONE large, solid warm ivory stylized open lotus, a tall pointed center petal flanked by two rising side petals and two low spreading petals, separated by clear red channels. Five simple solid ivory shapes, thick bold contrast, readable at 16 pixels. No fine lines. Retain the Japanese woodblock character through restrained ink shading. The flower fills 72 percent of the disk. No stem, no writing, no letters, no borders outside the seal, no background, no envelope or paper, no string, no cast shadow, no glow, no watermark. Preserve true alpha outside the round silhouette.
+
+## QR stationery
+
+letterpress.webp and product master  
+Generation `exec-5adfe44c-e8df-429a-8295-503e9e6fb5d3.png`
+
+> Illustration-story. Design a square 1536x1536 keepsake sheet of illustrated Japanese stationery, perfectly straight-on flat scan. The entire square image IS the warm light ivory washi paper, no outside surface. Image 1 is the letterpress lotus decoration to adapt, image 2 is the reference for the postage stamp, cord and printmaking technique only. Leave a completely BLANK uninterrupted pale ivory square in the exact centre extending from 22% to 78% on both axes. Do not outline it. Keep all motifs strictly within the outermost 20 percent margins. At far left one slender elegantly arcing lotus stem with a pale blush and carmine tipped flower at 11% across and 43% down, a bud, and beautifully veined inky Prussian blue lotus leaves growing out of the bottom left corner. A pale leaf creeps in from the lower right corner. At top right entirely within the upper 18% a small scalloped postage stamp illustrated with a landscape of peach-lit blue Mount Fuji under a dark bough with a few flowing wavy postmark lines continuing left. Along the bottom margin a vivid vermilion round braided cord runs horizontally across the full width, knotted into an elegant, loose, two-loop bow just right of centre at 89% down. Keep the entire bow and tails inside the bottom fifth, no vertical string. Fine bokashi gradations, printed pigments, delicate fibres. Quiet, asymmetric, restrained. NO letters, no numbers, no characters, no handwriting, no text, no frame lines, no QR or codes of any kind, no grid, no wax, no background scene, no folds, no watermarks.
+
+## Email
+
+Ticket study and sealed Fuji letter  
+Generation `exec-d7d683ed-7ff1-4e70-be6a-b318150de244.png`
+
+> Illustration-story. One square 1254px email thumbnail, full bleed. An intimate straight-on macro detail of the back of the SINGLE Mount Fuji envelope in reference 1. Reference 2 is for the actual illustrated flap with Mount Fuji behind dark branches. No interface. Crop in until the envelope's ivory paper fills the entire canvas with no edges or table in sight. The top triangular flap pointing down toward center is an exquisite miniature woodblock painting of pink-lit snow-capped Fuji against a powder blue and apricot sky with dark indigo branches entering the top left. Make the summit clearly visible in the upper third. Below, overlapping pale cream triangular washi paper folds meet at a generous round vermilion wax seal, exactly centered horizontally, 61% down, spanning about 36% of the image width. This seal is the focal point, a rich warm red with a pale golden ivory line icon of a lotus flower as in the reference, made bolder for recognition at 80px. Delicate paper texture, dimensional cast shadow, warm sunlight, crisp simple edges, same palette and vintage printmaking style as reference 1. Show only one seal, one closed envelope, no stamp, no string, no other props. No lettering, symbols of writing, text, watermark, UI, border or people.
+
+## Social
+
+Product master, coast.webp and sealed pond letter  
+Generation `exec-1c5227a7-dc33-4152-8025-772507fc203f.png`
+
+> Illustration-story, wide full-bleed cinematic landscape panorama 1.91:1. Ref 1 is for the quality of the woodblock print and light only. Ref 2 gives the real setting. Ref 3 gives the ink painting theme. Reimagine the moment a small illustrated print slips out of ONE OPEN envelope in the middle of a sunlit writing desk by a seaside window. A low intimate view across the desk, the ocean horizon in the upper third, a tiny white sail near centre, wind tugging a softly lit translucent curtain from the right, an indigo vase of white daisies cropped on the left. The important subject fits fully inside the central square crop, large and tactile. A single creamy open landscape washi envelope, seen from the folded pocket side, points a little diagonally to the right, with its flap lifted behind. A wide rectangular art print with a narrow ivory margin emerges halfway from INSIDE that envelope, clearly showing a poetic indigo ink-wash of large sculptural blue lotus leaves and a single pale lotus bud. The print covers most of the raised flap. The lower ivory triangular folds overlap the print, implying the letter within. No writing on any paper. Honey light filtering through foliage casts long lavender blue shadows over the table. Luminous, fresh, wistful, a hush before reading. Delicate carved edges, fine pigmented washi grain and subtle bokashi. No bow, no string, no wax seal, no postage stamp, no writing or artist marks, no watermark, no hands, no people, no text, no borders, no UI.
+

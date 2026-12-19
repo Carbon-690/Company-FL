@@ -1,27 +1,39 @@
 import { expect, test } from '@playwright/test';
 import { setupBackendBoundary } from './helpers/backend-fixtures';
+import { featured, openReviews } from './helpers/featured-reviews';
 
-test('gift gallery works without saving while guest message preview requires sign-in before checkout', async ({ page }) => {
+test('guest personalization stays editable and requires sign-in when guest checkout is disabled', async ({ page }) => {
   const { commands } = await setupBackendBoundary(page);
+  await page.route('**/functions/v1/foreverlink-api', route => {
+    const request = route.request();
+    if (request.method() !== 'POST' || request.postDataJSON().action !== 'catalog.list') return route.fallback();
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { data: {
+      products: [{ id: 'xxx2', slug: 'melody-secret', title: 'Melody Secret', kind: 'paid', price_minor: 6900,
+        currency: 'INR', published: true, template_key: 'melody-secret', template_version: 2, hosting_months: 6 }],
+      capabilities: { payments_enabled: true, payments_mode: 'live', guest_checkout_enabled: false, delivery_channels: { email: true, whatsapp: true } },
+    } } });
+  });
   await page.goto('/gifts/melody-secret');
-  await expect.poll(() => commands.some(call => call.action === 'catalog.list')).toBe(true);
-  await expect(page.getByRole('region', { name: 'Melody Secret photos', exact: true })).toBeVisible();
-  await expect(page.getByRole('tablist', { name: 'Gift preview views' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Melody Secret preview', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save Melody Secret', exact: true })).toHaveCount(0);
-  const trigger = page.getByRole('link', { name: 'Personalize this gift', exact: true });
-  await trigger.click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Their name').fill('Alex');
-  await dialog.getByLabel('Your message', { exact: true }).fill('A memory to keep.');
-  await dialog.getByRole('button', { name: 'Preview my words' }).click();
-  await expect(dialog.getByRole('article', { name: 'Your message preview' })).toContainText('Dear Alex');
-  await expect(dialog.getByText('Sign in to save your checkout. Guest ordering will open later.', { exact: true })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Continue with Google', exact: true })).toBeVisible();
-  expect(commands.filter(call => call.action === 'checkout.create')).toHaveLength(0);
-  await dialog.getByRole('button', { name: 'Keep editing' }).click();
-  await expect(dialog.getByLabel('Their name')).toHaveValue('Alex');
-  await dialog.getByRole('button', { name: 'Close personalization' }).click();
-  await expect(trigger).toBeFocused();
+  await page.getByRole('link', { name: 'Personalize this gift', exact: true }).click();
+  await page.getByLabel('Their name', { exact: true }).fill('Alex');
+  await page.getByLabel('Proposal message', { exact: true }).fill('A memory to keep.');
+  await page.getByRole('button', { name: 'Continue to delivery' }).click();
+  await page.getByRole('checkbox', { name: /^Email/ }).check();
+  await page.getByLabel('Your delivery email', { exact: true }).fill('buyer@example.com');
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in to continue' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue with Google', exact: true })).toBeVisible();
+  expect(commands.filter(call => /^(orders.draft|checkout.create|payments[.])/.test(call.action))).toHaveLength(0);
+  await page.goBack();
+  await expect(page.getByLabel('Your delivery email', { exact: true })).toHaveValue('buyer@example.com');
+  await expect(page.getByRole('heading', { name: 'Sign in to continue' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByLabel('Their name', { exact: true })).toHaveValue('Alex');
+  await expect(page.getByLabel('Proposal message', { exact: true })).toHaveValue('A memory to keep.');
 });
 
 test('support search and review preserve the draft until explicit authenticated submission', async ({ page }) => {
@@ -50,17 +62,20 @@ test('support search and review preserve the draft until explicit authenticated 
   await expect(dialog).toBeHidden();
 });
 
-test('reviews retain working keyboard and arrow controls in native mode', async ({ page }) => {
+test('portrait reviews retain keyboard and arrow controls with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  const reviews = page.locator('[data-reviews]');
-  const viewport = reviews.getByRole('group', { name: 'Review cards; use left and right arrow keys' });
-  await expect(viewport).toHaveCSS('overflow-x', 'auto');
-  await viewport.focus();
-  await expect(viewport).toBeFocused();
-  const scrollLeft = () => viewport.evaluate(element => element.scrollLeft);
+  const reviews = await openReviews(page);
+  const postcard = reviews.locator('[data-postcard]');
+  const quote = postcard.getByRole('blockquote');
+  await postcard.focus();
+  await expect(postcard).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect.poll(scrollLeft).toBeGreaterThan(0);
-  await reviews.getByRole('button', { name: 'Previous review', exact: true }).click();
-  await expect.poll(scrollLeft).toBe(0);
+  await expect(quote).toContainText(featured[1].body);
+  await expect(postcard).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(quote).toContainText(featured[0].body);
+  await reviews.getByRole('button', { name: 'Next review' }).click();
+  await expect(quote).toContainText(featured[1].body);
+  expect(await postcard.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
 });

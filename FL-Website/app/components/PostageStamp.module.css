@@ -1,0 +1,80 @@
+.stamp, .portrait {
+  display: flex;
+  position: relative;
+  justify-content: flex-end;
+  align-self: flex-end;
+  transform: rotate(7deg);
+  width: clamp(98px, 8.2vw, 124px);
+  aspect-ratio: .875;
+  filter: drop-shadow(1px 2px 1px #5b2a2023);
+  margin: 0 1% 0 0;
+  pointer-events: none;
+}
+
+.perforations {
+  --cut: 2.85px;
+  width: 100%;
+  padding: 9%;
+  background: #e89f93;
+  mask:
+    radial-gradient(circle at 0% 50%, transparent var(--cut), black calc(var(--cut) + .3px)) 0 0 / 100% 10% repeat-y,
+    radial-gradient(circle at 100% 50%, transparent var(--cut), black calc(var(--cut) + .3px)) 0 0 / 100% 10% repeat-y,
+    radial-gradient(circle at 50% 0%, transparent var(--cut), black calc(var(--cut) + .3px)) 0 0 / 11.11% 100% repeat-x,
+    radial-gradient(circle at 50% 100%, transparent var(--cut), black calc(var(--cut) + .3px)) 0 0 / 11.11% 100% repeat-x;
+  mask-composite: intersect;
+}
+
+.print {
+  position: relative;
+  height: 100%;
+  background: #fff5e3;
+  box-shadow: 0 0 0 1px #fff6ea;
+}
+
+/* Use the drawing's outer whitespace to fill the stamp at phone sizes. */
+.print svg {
+  position: absolute;
+  width: 116%;
+  left: -8%;
+  top: 48%;
+  transform: translateY(-50%);
+}
+
+.postmark {
+  width: 111%;
+  height: auto;
+  position: absolute;
+  right: 59%;
+  bottom: 5%;
+  color: #774945;
+  opacity: .75;
+  rotate: -19deg;
+}
+
+@media (max-width: 739px) {
+  .stamp {
+    position: absolute;
+    width: clamp(55px, 16.2vw, 87px);
+    top: 19px;
+    right: 6%;
+    margin: 0;
+  }
+  .stamp .postmark { width: 91%; bottom: 4%; }
+  .stamp .perforations { --cut: 1.85px; padding: 10%; }
+}
+
+.portrait {
+  width: var(--quiet-stamp-width);
+  margin: 0 -1% 0 0;
+  align-self: center;
+}
+.portrait .perforations { --cut: calc(var(--quiet-stamp-width) * .031); }
+.portrait .print {
+  background: #fff5e3 url('/images/forever-link-couple.jpeg') 55% 38% / 224% auto no-repeat;
+  background-blend-mode: multiply;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portrait { animation: stamp .38s cubic-bezier(.22, .8, .22, 1) .18s backwards; }
+}
+@keyframes stamp { from { opacity: 0; transform: rotate(17deg) scale(1.13); } }

@@ -15,7 +15,7 @@ type Message = {
 
 type Preview = Message & { id: string; name: string; group: 'Customer' | 'Operations' | 'Auth'; whatsappDraft?: string };
 
-const giftLink = `https://gift.example.invalid/v2/#gift=${'a'.repeat(64)}`;
+const giftLink = `https://gift.example.invalid/#gift=${'a'.repeat(64)}`;
 const sampleCode = '582417';
 const fileAssets = new Map<string, string>();
 

@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { loadEnv } from 'vite';
+import { getWhatsAppSupportUrl } from '../app/config/support';
 
 const heading = 'A little clarity, before you begin.';
 
@@ -6,8 +8,10 @@ test('FAQ follows Final Invitation and precedes Footer, with the first answer op
   await page.goto('/');
   const faq = page.getByRole('region', { name: heading });
   await expect(faq).toBeVisible();
-  expect(await faq.evaluate(el => el.previousElementSibling?.id)).toBe('final-invitation');
-  expect(await faq.evaluate(el => el.parentElement?.nextElementSibling?.tagName)).toBe('FOOTER');
+  const ending = page.locator('main > [data-invitation-boundary]:last-child');
+  expect(await ending.locator('section').evaluateAll(sections => sections.map(section => section.id)))
+    .toEqual(['final-invitation', 'custom-invitation', 'faq-help']);
+  await expect(page.locator('main + footer')).toHaveCount(1);
   const questions = faq.getByRole('button', { expanded: true });
   await expect(questions).toHaveCount(1);
   await expect(questions).toHaveText('Do I need an account to create a gift?');
@@ -17,6 +21,7 @@ test('FAQ follows Final Invitation and precedes Footer, with the first answer op
 
 test('FAQ allows one answer at a time and closing the selected answer', async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-cinematic-ready', 'true');
   const faq = page.getByRole('region', { name: heading });
   const questions = faq.locator('button[aria-controls]');
   for (let index = 0; index < 5; index++) {
@@ -54,9 +59,18 @@ test('FAQ supports Enter, Space, Tab and visible keyboard focus with reduced mot
   expect(await second.locator('[aria-hidden]').evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0s');
 });
 
-test('unconfigured WhatsApp support is disabled without prototype feedback or a destination', async ({ page }) => {
+test('WhatsApp support uses the configured destination or stays disabled when unavailable', async ({ page }) => {
   await page.goto('/');
   const faq = page.getByRole('region', { name: heading });
+  const number = loadEnv('development', process.cwd(), 'VITE_WHATSAPP_BUSINESS_NUMBER').VITE_WHATSAPP_BUSINESS_NUMBER;
+  const url = getWhatsAppSupportUrl(number);
+  if (url) {
+    const link = faq.getByRole('link', { name: 'Chat on WhatsApp' });
+    await expect(link).toHaveAttribute('href', url);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    return;
+  }
   const support = faq.getByRole('button', { name: 'Chat on WhatsApp' });
   await expect(support).toBeDisabled();
   await expect(support).not.toHaveAttribute('href');

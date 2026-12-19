@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { BackendProduct } from '../app/lib/backend';
+import evening from '../app/data/our-evening.json' with { type: 'json' };
+import demos from '../app/data/store-demos.json' with { type: 'json' };
 import { tinyPng } from './helpers/photo-fixtures';
 
 const host = 'https://wbmymigalgpaictdhxhq.supabase.co';
@@ -15,7 +17,7 @@ const imageUrl = (id: string) => `${host}/storage/v1/object/public/catalog-media
 const file = (wide = false) => ({ name: 'new-memories.png', mimeType: 'image/png', buffer: wide ? tinyPng(255, 60, 80, 1200, 800) : tinyPng() });
 
 /** Mock external Auth, Edge API and Storage only; exercise the real React UI. */
-async function boundary(page: Page, { loseFirstUploadResponse = false, hideBeforeDeleteFailure = false, failFirstThumbnail = false } = {}) {
+async function boundary(page: Page, { loseFirstUploadResponse = false, hideBeforeDeleteFailure = false, failFirstThumbnail = false, email = true, whatsapp = true } = {}) {
   const product = (id: string, title: string, slug: string, images: Image[]): Product => ({ id, title, slug, cover_image: images[0] || null, image_url: images[0]?.url || '', image_alt: images[0]?.alt || '', demo_url: `https://${slug}.foreverlink.online/`, personalization_description: 'Your memories, photos and a personal letter.', kind: 'paid', price_minor: 6900, currency: 'INR', published: true, template_key: slug, template_version: 2, hosting_months: 6, categories: ['Love'], tagline: `A thoughtful ${title} gift.`, feature_badges: [{ label: 'Photos', icon: 'Photos' }] });
   const state: Boundary = {
     calls: [], uploads: [], pendingDeletions: [], cleaned: [], pageErrors: [], unsupported: [],
@@ -77,7 +79,7 @@ async function boundary(page: Page, { loseFirstUploadResponse = false, hideBefor
     }
     if (action === 'reviews.list') return data({ reviews: [] });
     if (action === 'admin.status') return data({ is_admin: true });
-    if (action === 'catalog.list') return data({ products: state.products.filter(item => item.published), capabilities: { payments_enabled: false, guest_checkout_enabled: false, free_claims_enabled: false, artifacts_enabled: false } });
+    if (action === 'catalog.list') return data({ products: state.products.filter(item => item.published), capabilities: { payments_enabled: false, guest_checkout_enabled: false, free_claims_enabled: true, artifacts_enabled: true, delivery_channels: { email, whatsapp } } });
     if (action === 'admin.overview') return data({ products: state.products, orders: [], tickets: [], support_requests: [], jobs: [], payments: [], settings: { busy_period: false } });
     const current = state.products.find(item => item.id === payload.product_id);
     if (!current) return unsupported(`${action}: unknown product`);
@@ -186,7 +188,9 @@ test('admin replaces one cover and edits its description without losing unsaved 
   const card = page.getByRole('link', { name: 'View Our Valentine draft', exact: true });
   await expect.poll(() => card.locator('img').evaluate((image: HTMLImageElement) => image.currentSrc)).toBe(imageUrl('uploaded-1-thumb'));
   await card.click();
-  await expect(page.getByRole('tabpanel').locator('img')).toHaveAttribute('src', imageUrl('uploaded-1'));
+  const cover = page.getByRole('region', { name: 'Our Valentine draft preview' }).getByRole('img', { name: 'Our new Valentine cover' });
+  await expect(cover).toHaveAttribute('srcset', `${imageUrl('uploaded-1-thumb')} 480w, ${imageUrl('uploaded-1')} 960w`);
+  await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.currentSrc)).toBe(imageUrl('uploaded-1'));
 });
 
 test('invalid uploads and failed removal preserve the current cover', async ({ page }) => {
@@ -247,7 +251,7 @@ test('stored-file cleanup can be resumed after refresh', async ({ page }) => {
   expect(state.cleaned).toEqual(['valentine-cover']);
 });
 
-test('storefront keeps one cover and detail has icon-only preview tabs', async ({ page, isMobile }) => {
+test('storefront keeps one cover and a buyer can check the gift details without losing the artwork', async ({ page, isMobile }) => {
   const state = await boundary(page);
   state.products[0].head_description = 'This page introduction should no longer appear.';
   state.products[0].sub_description = 'Your full gift description, with all the details that help you make it personal.';
@@ -266,45 +270,156 @@ test('storefront keeps one cover and detail has icon-only preview tabs', async (
   await expect(page).toHaveURL('/gifts/valentine-edition');
   await expect(page.getByText(state.products[0].head_description, { exact: true })).toHaveCount(0);
   await expect(page.getByText(state.products[0].sub_description, { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Valentine Edition', exact: true }).getByRole('button', { name: 'Read more' })).toHaveCount(0);
   const preview = page.getByRole('region', { name: 'Valentine Edition preview', exact: true });
-  const panel = preview.getByRole('tabpanel');
-  await expect(panel.locator('img')).toHaveCount(1);
-  await expect(panel.locator('img')).toHaveAttribute('src', imageUrl('valentine-cover'));
-  const tabs = preview.getByRole('tablist', { name: 'Gift previews' });
-  await expect(tabs.getByRole('tab')).toHaveCount(4);
-  await expect(tabs).toHaveText('');
-  await expect(tabs.getByRole('tab', { name: 'Artwork', exact: true })).toHaveAttribute('aria-selected', 'true');
-  const coverBounds = await panel.boundingBox();
-  await tabs.getByRole('tab', { name: 'The experience', exact: true }).click();
-  await expect(panel.getByRole('link', { name: /Open live preview/ })).toHaveAttribute('href', 'https://valentine-edition.foreverlink.online/');
-  expect((await panel.boundingBox())?.height).toBe(coverBounds?.height);
-  await preview.screenshot({ path: `/tmp/product-preview-experience-${isMobile ? 'mobile' : 'desktop'}.png` });
-  await tabs.getByRole('tab', { name: 'Your message', exact: true }).click();
-  await expect(panel).toContainText('Your memories, photos and a personal letter.');
-  expect((await panel.boundingBox())?.height).toBe(coverBounds?.height);
-  await preview.screenshot({ path: `/tmp/product-preview-message-${isMobile ? 'mobile' : 'desktop'}.png` });
-  const processTab = tabs.getByRole('tab', { name: 'Gifting process', exact: true });
-  await tabs.getByRole('tab', { name: 'Your message', exact: true }).press('End');
-  await expect(processTab).toBeFocused();
-  await expect(processTab).toHaveAttribute('aria-selected', 'true');
-  await expect(panel.getByRole('heading', { name: 'A simple gifting process' })).toBeVisible();
-  await expect(panel.getByRole('listitem')).toHaveCount(4);
-  await expect(panel).toContainText('6 months of');
-  await expect(panel).toContainText('Choose a');
-  await expect(panel).toContainText('delivery contact');
-  await expect(panel).toContainText('Follow delivery in your account.');
-  expect((await panel.boundingBox())?.height).toBe(coverBounds?.height);
-  expect(await panel.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
-  await preview.screenshot({ path: `/tmp/product-preview-process-${isMobile ? 'mobile' : 'desktop'}.png` });
-  await processTab.press('ArrowRight');
-  await expect(tabs.getByRole('tab', { name: 'Artwork', exact: true })).toBeFocused();
-  await expect(panel.locator('img')).toHaveAttribute('src', imageUrl('valentine-cover'));
+  const cover = preview.getByRole('img', { name: 'Valentine cover' });
+  await expect(cover).toHaveAttribute('src', imageUrl('valentine-cover'));
+  const summary = page.getByRole('region', { name: 'Valentine Edition', exact: true });
+  const personalize = summary.getByRole('link', { name: 'Personalize this gift', exact: true });
+  await expect(personalize).toHaveAttribute('href', '/personalise/valentine-edition');
+  const demo = summary.getByRole('link', { name: /Open live preview/ });
+  await expect(demo).toHaveAttribute('href', 'https://valentine-edition.foreverlink.online/');
+  await expect(demo).not.toHaveAttribute('target', '_blank');
+  await expect(demo).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(summary).toContainText('₹69');
+  await expect(summary).toContainText('Gift link and QR code via WhatsApp or email');
+  await expect(summary).toContainText('Usually ready within 15 minutes of confirmed payment');
+  const personal = summary.getByText('Your memories, photos and a personal letter.', { exact: true });
+  await expect(personal).toBeHidden();
+  const details = summary.getByText('What you can add', { exact: true });
+  await details.press('Enter');
+  await expect(personal).toBeVisible();
+  await expect(personal).toHaveCount(1);
+  await details.press('Tab');
+  const delivery = summary.getByText('How delivery works', { exact: true });
+  await expect(delivery).toBeFocused();
+  await delivery.press('Space');
+  await expect(summary.locator('ol li')).toHaveCount(4);
+  await expect(summary.locator('ol')).toContainText('6 months');
+  await expect(cover).toBeVisible();
+  await expect(demo).toBeVisible();
+  await expect(personalize).toBeVisible();
+  await expect(page.getByText(/A small link\.|A little glimpse of their next favourite feeling/)).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Product thumbnails' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await page.screenshot({ path: `/tmp/product-cover-detail-${isMobile ? 'mobile' : 'desktop'}.png`, fullPage: true });
 });
 
-test('a product reload waits for the saved cover instead of showing static artwork', async ({ page }) => {
+test('product live preview opens in place and returns to the same gift on Close or Back', async ({ page, context, isMobile }) => {
+  const state = await boundary(page);
+  state.products[1].demo_url = 'https://melody-secret.foreverlink.online/v2/';
+  const path = '/gifts/melody-secret?source=store';
+  await page.goto(path);
+  const preview = page.getByRole('link', { name: 'Open live preview', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Melody Secret preview' });
+  await expect(page.getByRole('img', { name: 'Melody cover' })).toBeVisible();
+  await expect(page.locator('iframe[title="Melody Secret"]')).toHaveCount(0);
+  await expect(preview).toHaveAttribute('href', 'https://melody-secret.foreverlink.online/');
+  await preview.scrollIntoViewIfNeeded();
+  const scroll = await page.evaluate(() => scrollY);
+  if (isMobile) await preview.tap();
+  else await preview.click();
+  await expect(dialog.frameLocator('iframe').getByText('Tap to Open')).toBeVisible();
+  expect(context.pages()).toHaveLength(1);
+  await dialog.getByRole('button', { name: 'Close preview' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(path);
+  await expect(preview).toBeFocused();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(scroll);
+
+  await preview.press('Enter');
+  await expect(dialog).toBeVisible();
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(path);
+  await expect(preview).toBeFocused();
+  expect(context.pages()).toHaveLength(1);
+});
+
+test('the description uses a 100-character limit even without sentence breaks', async ({ page }) => {
+  const state = await boundary(page);
+  const gift = state.products[1];
+  const excerpt = 'A song for you '.repeat(6).trimEnd();
+  gift.sub_description = excerpt + ' accompanied by a handwritten note and your favourite photos';
+  await page.goto('/gifts/melody-secret');
+  const summary = page.getByRole('region', { name: gift.title, exact: true });
+  const description = summary.locator('p').first();
+  const more = description.getByRole('button', { name: 'Read more' });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(description).toHaveText(excerpt + ' Read more', { useInnerText: true });
+  await more.click();
+  await expect(description).toHaveText(gift.sub_description + ' Read less', { useInnerText: true });
+  const less = description.getByRole('button', { name: 'Read less' });
+  await expect(less).toHaveAttribute('aria-expanded', 'true');
+  await less.click();
+  await expect(description).toHaveText(excerpt + ' Read more', { useInnerText: true });
+
+  gift.sub_description = '1234567890'.repeat(10);
+  await page.reload();
+  await expect(summary.getByText(gift.sub_description, { exact: true })).toBeVisible();
+  await expect(more).toHaveCount(0);
+});
+
+test('small phones show the price and both actions before a long description', async ({ page }) => {
+  const state = await boundary(page, { email: false });
+  const gift = state.products[1];
+  const first = 'Some things are easier to say with a song.';
+  const rest = 'They open a music player and read your proposal while the music plays. Then the scene changes and your final confession appears.';
+  gift.sub_description = first + ' ' + rest;
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/gifts/melody-secret');
+  const summary = page.getByRole('region', { name: gift.title, exact: true });
+  await expect(summary.getByText('Gift link and QR code via WhatsApp', { exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(summary.getByText('₹69', { exact: true })).toBeInViewport({ ratio: 1 });
+  const primary = summary.getByRole('link', { name: 'Personalize this gift' });
+  const preview = summary.getByRole('link', { name: /Open live preview/ });
+  await expect(primary).toBeInViewport({ ratio: 1 });
+  await expect(preview).toBeInViewport({ ratio: 1 });
+  await primary.press('Tab');
+  await expect(preview).toBeFocused();
+  await preview.press('Tab');
+  const more = summary.getByRole('button', { name: 'Read more' });
+  await expect(more).toBeFocused();
+  const tail = summary.locator('#description-tail');
+  await expect(tail).toBeHidden();
+  await more.press('Enter');
+  await expect(tail).toBeVisible();
+  await expect(tail.locator('..')).toHaveText(gift.sub_description + ' Read less', { useInnerText: true });
+  await summary.getByRole('button', { name: 'Read less' }).click();
+  await expect(tail).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('free gifts use only the available channel and omit missing preview options', async ({ page }) => {
+  const state = await boundary(page, { whatsapp: false });
+  Object.assign(state.products[2], {
+    kind: 'free', price_minor: 0, demo_url: '', personalization_description: '',
+  });
+  await page.goto('/gifts/hold-me-close');
+  const summary = page.getByRole('region', { name: 'Hold Me Close', exact: true });
+  await expect(summary.getByText('Free', { exact: true })).toBeVisible();
+  await expect(summary).toContainText('24 hours of hosting included');
+  await expect(summary).toContainText('Sign in to confirm');
+  await expect(summary).toContainText('Gift link via email');
+  await expect(summary).not.toContainText(/QR code|WhatsApp|15 minutes/);
+  await expect(summary.getByRole('link', { name: /Open live preview/ })).toHaveCount(0);
+  await expect(summary.getByText('Live preview coming soon')).toBeVisible();
+  await expect(summary.getByText('What you can add')).toHaveCount(0);
+  await expect(summary.getByRole('link', { name: 'Personalize this gift' })).toHaveAttribute('href', '/personalise/hold-me-close');
+  await expect(page.getByText('Artwork coming soon', { exact: true })).toBeVisible();
+});
+
+test('an unavailable delivery service does not promise a delivery time or channel', async ({ page }) => {
+  await boundary(page, { email: false, whatsapp: false });
+  await page.goto('/gifts/melody-secret');
+  const summary = page.getByRole('region', { name: 'Melody Secret', exact: true });
+  await expect(summary).toContainText('Gift delivery is temporarily unavailable.');
+  await expect(summary).not.toContainText(/15 minutes|How delivery works|via WhatsApp|via email/);
+  await expect(page.getByText('Gift delivery is currently unavailable.', { exact: true })).toBeVisible();
+});
+
+test('a product reload keeps the server cover until the updated catalogue is ready', async ({ page }) => {
   await boundary(page);
   let releaseCatalog!: () => void;
   const catalogGate = new Promise<void>(resolve => { releaseCatalog = resolve; });
@@ -316,19 +431,21 @@ test('a product reload waits for the saved cover instead of showing static artwo
     if (route.request().method() === 'POST' && route.request().postDataJSON().action === 'catalog.list') await catalogGate;
     await route.fallback();
   });
-  await page.goto('/gifts/melody-secret');
+  const response = await page.goto('/gifts/melody-secret');
   const preview = page.getByRole('region', { name: 'Melody Secret preview', exact: true });
   try {
-    await expect(preview).toHaveCount(0);
-    await expect(page.locator('.wireframe-loading-detail')).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: 'Loading gift…' })).toBeVisible();
+    const initialSrc = await page.evaluate(html => new DOMParser().parseFromString(html, 'text/html')
+      .querySelector('section[aria-label="Melody Secret preview"] img')?.getAttribute('src'), await response!.text());
+    expect(initialSrc).toBeTruthy();
+    await expect(preview.locator('img')).toHaveAttribute('src', initialSrc!);
+    await expect(page.getByRole('link', { name: 'Personalize this gift' })).toBeVisible();
   } finally {
     releaseCatalog();
   }
-  await expect(preview.getByRole('tabpanel').locator('img')).toHaveAttribute('src', imageUrl('melody-cover'));
-  await expect(preview.getByRole('tab', { name: 'Artwork', exact: true }).locator('img')).toHaveAttribute('src', imageUrl('melody-cover'));
+  await expect(preview.locator('img')).toHaveAttribute('src', imageUrl('melody-cover'));
+  await expect(preview.locator('img')).toHaveCount(1);
   await page.reload();
-  await expect(preview.getByRole('tabpanel').locator('img')).toHaveAttribute('src', imageUrl('melody-cover'));
+  await expect(preview.locator('img')).toHaveAttribute('src', imageUrl('melody-cover'));
   expect(oldCoverRequests).toEqual([]);
 });
 
@@ -342,4 +459,50 @@ test('an unfinished upload can be discarded after the editor reloads', async ({ 
   await page.getByRole('button', { name: 'Discard unfinished upload: new-memories.webp', exact: true }).click();
   await expect(page.getByLabel('Replace cover image', { exact: true })).toBeEnabled();
   await expect(page.getByRole('article', { name: 'Valentine Edition', exact: true }).locator('img')).toHaveAttribute('src', imageUrl('valentine-cover'));
+});
+
+test('Our evening shows the required photos, plays the public sample and honours an edited cover', async ({ page, isMobile }) => {
+  const state = await boundary(page);
+  const cover = { id: '1873a7b7-d84d-4258-94f5-9256332e2768', url: '/assets/store/our-evening.webp', alt: 'A hug' };
+  const gift: Product = {
+    ...evening, id: 'evening', template_key: 'our-evening', template_version: 2, kind: 'paid',
+    currency: 'INR', published: true, catalog_label: 'New', demo_url: demos['our-evening'],
+    image_url: cover.url, image_alt: cover.alt, cover_image: cover,
+  };
+  state.products.push(gift);
+  await page.goto('/gifts');
+  const card = page.locator('[data-gift="evening"]');
+  await expect(card).toContainText('₹69');
+  await page.locator('#store-search').fill('long-distance');
+  await expect(page.locator('[data-gift]')).toHaveCount(1);
+  await expect(card.locator('img')).toHaveAttribute('src', '/assets/store/tickets/our-evening.webp');
+  await expect(card.getByRole('link', { name: 'Personalize Our evening' })).toHaveAccessibleDescription(/3 photos of your own/);
+  await card.getByRole('button', { name: 'Preview Our evening' }).click();
+  const frame = page.frameLocator('iframe[title="Our evening"]');
+  await expect(frame.locator('#demo-label')).toBeVisible();
+  await expect(frame.locator('#intro')).toContainText('Aditi');
+  await frame.locator('#intro .main').click();
+  await expect(frame.locator('#texts')).toBeVisible();
+  if (!isMobile) await page.getByRole('button', { name: 'Phone', exact: true }).click();
+  await expect(frame.locator('#texts')).toBeVisible();
+  await page.getByRole('button', { name: 'Close preview' }).click();
+  await expect(page.locator('#store-search')).toHaveValue('long-distance');
+  await card.getByRole('link', { name: 'View Our evening' }).click();
+  await expect(page).toHaveURL('/gifts/our-evening');
+  await expect(page.getByAltText('A hug')).toHaveAttribute('src', cover.url);
+  for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
+    await expect(page.locator(selector)).toHaveAttribute('content', 'https://foreverlink.online/assets/store/social/our-evening.png');
+  }
+  const start = page.getByRole('link', { name: 'Personalize this gift' });
+  await expect(start).toHaveAttribute('href', '/personalise/our-evening');
+  await expect(start).toHaveAccessibleDescription(/3 photos of your own/);
+  await expect(page.getByText('6 months of hosting included')).toBeVisible();
+  if (!isMobile) await page.setViewportSize({ width: 820, height: 1024 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  gift.tagline = 'Edited in Admin';
+  gift.image_url = '/assets/store/gift-1.webp';
+  gift.cover_image = { id: 'replacement', url: gift.image_url, alt: 'Updated cover' };
+  await page.goto('/gifts');
+  await expect(card.locator('img')).toHaveAttribute('src', gift.image_url);
+  await expect(card).toContainText('Edited in Admin');
 });

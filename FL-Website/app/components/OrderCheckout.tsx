@@ -8,7 +8,7 @@ import { LocalGiftCheckout, localGiftCheckoutEnabled } from './LocalGiftCheckout
 import { CouponControls, CouponPrice, couponCheckoutBlocksPayment, couponSubmitLabel, useCouponCheckout } from './CouponCheckout';
 import styles from '../styles/backend.module.css';
 
-const supported = ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition', 'night-sky-love'];
+const supported = ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition', 'night-sky-love', 'our-evening'];
 export const isCheckoutTemplate = (key?: string) => supported.includes(key || '');
 export function OrderCheckout({ order, locked, payment: savedPayment, delivery, onChanged, handOffSurface }: {
   order: OrderSummary; locked: boolean; payment?: PaymentSummary | null;
@@ -76,14 +76,17 @@ export function OrderCheckout({ order, locked, payment: savedPayment, delivery, 
     return <LocalGiftCheckout key={order.id} order={order} delivery={delivery} onChanged={onChanged} />;
   }
   return <section className={styles.form} aria-label="Review and payment">
-    <h4>Review and payment</h4>
-    <p><strong>{order.product_title}</strong> · {order.reference}</p>
-    {coupon.quote ? <CouponPrice coupon={coupon.quote} /> : <p>Amount: <strong>{formatMoney(order.amount_minor, order.currency)}</strong></p>}
-    <p className={styles.muted}>{order.hosting_value && order.hosting_unit ? `${order.hosting_value} ${order.hosting_unit}` : 'Your gift’s hosting period'} of hosting starts when your gift is released.</p>
-    {contacts?.email && <p className={styles.muted}>Delivery email: {contacts.email}</p>}
-    {contacts?.whatsapp && <p className={styles.muted}>Delivery WhatsApp: {contacts.whatsapp}</p>}
-    <p className={styles.muted}>Your reviewed personalization is locked for this order.</p>
-    {!couponConfirmed && coupon.quote?.amount_minor !== 0 && (testMode ? <p className={styles.notice}><strong>Test mode</strong> · No real money is charged. A test payment does not release your gift or start hosting.</p> : <p className={styles.notice}><strong>Live payment</strong> · {captured ? 'Paid through Razorpay.' : 'You will be charged the amount shown through Razorpay. Gift preparation begins after payment is confirmed.'}</p>)}
+    {/* A saved test receipt already has a summary in the dashboard. */}
+    {!(captured && testMode && savedPayment?.status === 'captured' && !couponConfirmed) && <>
+      <h4>Review and payment</h4>
+      <p><strong>{order.product_title}</strong> · {order.reference}</p>
+      {coupon.quote ? <CouponPrice coupon={coupon.quote} /> : <p>Amount: <strong>{formatMoney(order.amount_minor, order.currency)}</strong></p>}
+      <p className={styles.muted}>{order.hosting_value && order.hosting_unit ? `${order.hosting_value} ${order.hosting_unit} of hosting` : 'Hosting'} starts when your gift is released.</p>
+      {contacts?.email && <p className={styles.muted}>Delivery email: {contacts.email}</p>}
+      {contacts?.whatsapp && <p className={styles.muted}>Delivery WhatsApp: {contacts.whatsapp}</p>}
+      <p className={styles.muted}>Your reviewed personalization is locked for this order.</p>
+      {!couponConfirmed && coupon.quote?.amount_minor !== 0 && (testMode ? <p className={styles.notice}><strong>Test mode</strong> · No real money is charged. A test payment does not release your gift or start hosting.</p> : <p className={styles.notice}><strong>Live payment</strong> · {captured ? 'Paid through Razorpay.' : 'You will be charged the amount shown through Razorpay. Gift preparation begins after payment is confirmed.'}</p>)}
+    </>}
     {couponConfirmed ? <p className={styles.success} role="status"><strong>Gift confirmed for ₹0.</strong> Your coupon covered the full price. Hosting starts when your gift is released.</p> : captured ? testMode ? <p className={styles.success} role="status"><strong>Test payment confirmed.</strong> No real money was charged. Your gift has not been released and hosting has not started.</p> : <p className={styles.success} role="status"><strong>Payment confirmed.</strong> Your gift is being prepared. Hosting starts when your gift is released. Gift release and email delivery have separate statuses in your account.</p> : <>
       <CouponControls checkout={coupon} enabled={couponEnabled} orderId={order.id} disabled={Boolean(busy)} />
       {setupPending && <p className={styles.notice} role="status">Checking payment setup. Refresh its status before continuing checkout.</p>}

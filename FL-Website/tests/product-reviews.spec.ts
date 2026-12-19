@@ -16,7 +16,7 @@ async function setup(page: Page, { signedIn = false, loseResponse = false, total
   const reviews = legacy ? JSON.parse(readFileSync(new URL('../data/legacy-reviews.json', import.meta.url), 'utf8')).reviews.filter((review: { productId: string }) => review.productId === 'xxx2').map((review: { id: string; productId: string; user: string; rating: number; text: string; date: string; isFeatured: boolean; helpfulVotes: number }) => {
     historicalCounts.set(review.id, review.helpfulVotes);
     return { id: review.id, product_id: review.productId, product_title: 'Melody Secret', attribution: review.user, rating: review.rating, body: review.text, created_at: `${review.date}T00:00:00Z`, is_featured: review.isFeatured, verified_purchase: true };
-  }) : Array.from({ length: total }, (_, i) => ({ id: `f4000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, product_id: 'xxx2', product_title: 'Melody Secret', attribution: `Test reader ${i + 1}`, rating: i % 2 ? 3 : 5, body: `Private automated test review ${i + 1}. The personal message made this gift feel thoughtful.`, created_at: date, is_featured: false, verified_purchase: i !== 1 }));
+  }) : Array.from({ length: total }, (_, i) => ({ id: `f4000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, product_id: 'xxx2', product_title: 'Melody Secret', avatar_id: 23 + i % 8, attribution: `Test reader ${i + 1}`, rating: i % 2 ? 3 : 5, body: `Private automated test review ${i + 1}. The personal message made this gift feel thoughtful.`, created_at: date, is_featured: false, verified_purchase: i !== 1 }));
   if (legacy) total = reviews.length;
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error' && !loseResponse) consoleErrors.push(message.text()); });
@@ -60,9 +60,14 @@ const entry = (page: Page) => section(page).getByRole('article', { name: 'Review
 test('public readers see real rating data, conditional badges, and a keyboard accessible drawer', async ({ page, isMobile }) => {
   const state = await setup(page);
   await page.goto('/gifts/melody-secret');
-  await expect(page).toHaveTitle('Melody Secret — Forever Link');
+  await expect(page).toHaveTitle('Melody Secret Personalized Digital Gift | Forever Link');
+  const rating = page.getByRole('link', { name: /4\.0 out of 5 6 reviews/ });
+  await expect(rating).toHaveAttribute('href', '#reviews');
+  await rating.click();
+  await expect(section(page).getByRole('heading', { name: 'Reviews' })).toBeInViewport();
   await expect(section(page)).toContainText('Based on 6 customer reviews');
   await expect(section(page).getByRole('article')).toHaveCount(4);
+  await expect(entry(page).locator('[data-avatar="23"]')).toBeVisible();
   await expect(entry(page)).toContainText('Verified purchaser');
   await expect(section(page).getByRole('article', { name: 'Review by Test reader 2', exact: true })).not.toContainText('Verified purchaser');
   await entry(page).getByRole('button', { name: 'Helpful (14)', exact: true }).click();
@@ -72,6 +77,7 @@ test('public readers see real rating data, conditional badges, and a keyboard ac
   await readMore.click();
   const drawer = page.getByRole('dialog', { name: /Community stories/ });
   await expect(drawer.getByRole('article')).toHaveCount(6);
+  await expect(drawer.getByRole('article').first().locator('[data-avatar="23"]')).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Close reviews' })).toBeFocused();
   expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
   await page.keyboard.press('Shift+Tab');
@@ -158,6 +164,7 @@ test('a product without reviews has no invented rating or Helpful counts', async
   const state = await setup(page, { total: 0 });
   await page.goto('/gifts/melody-secret');
   await expect(section(page)).toContainText('No reviews yet.');
+  await expect(page.locator('a[href="#reviews"]')).toHaveCount(0);
   await expect(section(page).getByRole('img')).toHaveCount(0);
   await expect(section(page).getByRole('button')).toHaveCount(0);
   expect(state.errors).toEqual([]); expect(state.consoleErrors).toEqual([]); expect(state.unsupported).toEqual([]);

@@ -3,6 +3,8 @@ import {chmod, lstat, mkdir, open, readFile, rename, rm} from 'node:fs/promises'
 import {join, resolve} from 'node:path';
 import {giftTokenFromHash} from '../supabase/functions/foreverlink-api/gift-token.ts';
 
+import {eveningArtworkUrl} from '../supabase/functions/foreverlink-api/gift-qr/evening-artwork.ts';
+
 const queues = new Map();
 const reply = (status,error) => Response.json({error},{status});
 const fingerprint = value => createHash('sha256').update(canonical(value)).digest('hex');
@@ -74,13 +76,21 @@ export async function createLocalTransport({stateDir,supabaseUrl,mailpitUrl,fetc
     let body;
     try {
       const raw=await request.text();
-      if(Buffer.byteLength(raw)>1048576)return reply(413,'Local message is too large.');
+      if(Buffer.byteLength(raw)>(channel==='email'?5:1)*1048576)return reply(413,'Local message is too large.');
       body=JSON.parse(raw);
       if(!body||typeof body!=='object'||Array.isArray(body))throw new Error();
       if(channel==='email') {
         if(!Array.isArray(body.to)||body.to.length!==1||typeof body.subject!=='string'||
           (typeof body.text!=='string'&&typeof body.html!=='string')||
-          Object.keys(body).some(k=>!['from','to','subject','text','html'].includes(k)))throw new Error();
+          Object.keys(body).some(k=>!['from','to','subject','text','html','attachments'].includes(k)))throw new Error();
+        if(body.attachments!==undefined) {
+          const [card]=body.attachments;
+          if(!Array.isArray(body.attachments)||body.attachments.length!==1||!card||
+            Object.keys(card).some(k=>!['filename','content'].includes(k))||
+            typeof card.filename!=='string'||!/^[a-z0-9-]+\.png$/.test(card.filename)||
+            typeof card.content!=='string'||!card.content.startsWith('iVBORw0KGgo')||
+            Buffer.from(card.content,'base64').toString('base64')!==card.content)throw new Error();
+        } else if(Buffer.byteLength(raw)>1048576)return reply(413,'Local message is too large.');
         address(body.from);body.to.forEach(address);
       } else if(body.messaging_product!=='whatsapp'||body.type!=='template'||!/^\d+$/.test(body.to)||
         !body.template?.name||!Array.isArray(body.template.components))throw new Error();
@@ -97,7 +107,10 @@ export async function createLocalTransport({stateDir,supabaseUrl,mailpitUrl,fetc
       } else {
         const text=channel==='email'?(body.text??''):body.template.components
           .flatMap(c=>c.parameters??[]).filter(p=>p.type==='text').map(p=>p.text).join('\n');
-        message={id:randomUUID(),channel,idempotency_key:key,binding,body,
+        // Mailpit holds the attachment. Keep the full fingerprint for retries,
+        // without copying megabytes of private image data into every state read.
+        const stored=body.attachments?{...body,attachments:body.attachments.map(({filename})=>({filename}))}:body;
+        message={id:randomUUID(),channel,idempotency_key:key,binding,body:stored,
           provider_reference:null,destination:channel==='email'?body.to[0]:body.to,
           to:channel==='email'?body.to:[body.to],text,html:channel==='email'?(body.html??null):null,
           gift_url:text.match(/https:\/\/[^\s<>"']+#gift=[^\s<>"']+/g)
@@ -120,7 +133,13 @@ export async function createLocalTransport({stateDir,supabaseUrl,mailpitUrl,fetc
           // A new request deliberately drops the Resend Authorization header.
           response=await fetcher(`${mailpit}/api/v1/send`,{method:'POST',redirect:'error',
             signal:request.signal,headers:{'content-type':'application/json'},body:JSON.stringify({
-              From:address(body.from),To:body.to.map(address),Subject:body.subject,Text:body.text??'',HTML:body.html??'',
+              From:address(body.from),To:body.to.map(address),Subject:body.subject,Text:(body.text??'').replaceAll('https://foreverlink.online/view-gift#', 'http://127.0.0.1:5175/view-gift#'),
+              // Mailpit can display unpublished covers without contacting the public site.
+              // Keep the source notification, gift capability and send fingerprint unchanged.
+              HTML:(body.html??'').replaceAll('https://foreverlink.online/view-gift#', 'http://127.0.0.1:5175/view-gift#')
+                .replaceAll('src="https://foreverlink.online/assets/store/email-covers/',
+                'src="http://127.0.0.1:5175/assets/store/email-covers/'),
+              Attachments:body.attachments?.map(card=>({Filename:card.filename,Content:card.content,ContentType:'image/png'})),
               Headers:{'X-Forever-Link-Local-Id':message.id},Tags:['Forever Link local'],
             })});
         } catch {message.status='uncertain';await save(state);return reply(503,'Local inbox acceptance is uncertain; reconciliation is required.');}
@@ -143,6 +162,10 @@ export async function createLocalTransport({stateDir,supabaseUrl,mailpitUrl,fetc
   async function localFetch(input,init) {
     const request=new Request(input,init),url=new URL(request.url);
     if(url.username||url.password||url.hash)throw new Error('Local transport egress denied.');
+    if(request.method==='GET'&&url.href===eveningArtworkUrl) {
+      const blank=new URL('../../Digital-Artifacts/Dynamic-Hydrated-Artifacts/Our evening/delivery/qr-e06c7c44098e8600.bin',import.meta.url);
+      return new Response(await readFile(blank));
+    }
     if(url.href==='https://api.resend.com/emails')return provider(request,'email',url);
     if(url.origin==='https://graph.facebook.com'&&/^\/v\d+\.\d+\/\d+\/messages$/.test(url.pathname)&&!url.search) {
       return provider(request,'whatsapp',url);

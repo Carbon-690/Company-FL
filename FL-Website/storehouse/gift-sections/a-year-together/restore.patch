@@ -1,0 +1,311 @@
+--- a/Artifacts creation/A Year Together/README.md	
++++ b/Artifacts creation/A Year Together/README.md	
+@@ -5,16 +5,14 @@
+ ## Make a gift
+ 
+ 1. Open **Personalise.html**. Enter the names, year and days together. Pick a colour theme.
+-2. Edit the stories, numbers, promises and letter. Photo 1 gets its own chapter. The extra photo is a secret tucked into the letter. The editor centre-crops your images to squares.
+-3. Choose your photos or use the illustrations. Check the sample numbers and stories. The “five more minutes” joke appears in the promises, letter, last photo caption and sample reply. For the “Our song” record player, you can upload an MP3 you have permission to share. Set the track name, artist or dedication and play count.
++2. Edit the stories, numbers, awards, promises and letter. Photo 1 gets its own chapter. The extra photo is a secret tucked into the letter. The first photo matching a calendar month appears in that month too. The editor centre-crops your images to squares.
++3. Choose your photos or use the illustrations. Check the sample numbers and stories. The “five more minutes” joke appears in the awards, promises, letter, last photo caption and sample reply. For the “Our song” record player, you can upload an MP3 you have permission to share. Set the track name, artist or dedication and play count.
+ 4. Use **Save draft** to store the editable story on your device. Use **Open draft** in this editor to resume it. Drafts and exported gifts contain the personal text and media in readable form. Keep them private.
+ 5. Use **Preview gift** to play it through. **Download gift** creates one HTML file with all required assets, with no editor or account needed. Give that file to the recipient through a channel that supports HTML attachments, or host it as a static web page with access set for your intended recipient. Some built-in file viewers disable JavaScript. Open the saved file in a full browser.
+ 
+ The editor processes uploads locally. There are no analytics or backend calls in the gift. The **Write a reply** button uses the device share sheet when available and otherwise offers copying. It sends nothing automatically. The card is a 1080 × 1620 PNG. Open a camera print and choose **Add to our card** to change its first photo.
+ 
+ ## Files
+-
+-The original Awards and Month by Month chapters are in the [digital-gift Warehouse](../../Digital-Artifacts/Warehouse/gift-sections/a-year-together/README.md).
+ 
+ - **config.js** contains the fictional sample story from Arnav to Aditi. The six original sample images are generated depictions of adult characters. They were made for this story.
+ - **index.html**, **style.css**, **audio.js** and **gift.js** run from a static server. Use the portable HTML for local playback and image downloads.
+--- a/Artifacts creation/A Year Together/config.js	
++++ b/Artifacts creation/A Year Together/config.js	
+@@ -26,6 +26,26 @@
+   "artist": "I think of you every time I hear this.",
+   "audio": "",
+   "plays": 48,
++  "awards": [
++    ["Longest goodbyes", "to", "Just when it’s time to go, you ask, “Five more minutes?” I always say yes."],
++    ["First to laugh", "from", "I start laughing halfway through my own jokes. Sometimes you have to finish them for me."],
++    ["Best hugger", "to", "You always know when I need a longer hug."],
++    ["Biggest softie", "from", "I sat down to pick a few photos and ended up making you a whole gift."]
++  ],
++  "months": [
++    ["Our first plan", "You asked what I wanted to do this year. The first thing I thought of was spending more time with you.", "calendar"],
++    ["You remembered", "I mentioned something I was nervous about. The next day, your first message was “How did it go?”", "gem"],
++    ["My new wallpaper", "I put this photo on my phone. For days, I kept turning the screen on just to look at us.", "camera"],
++    ["Our song", "I heard our song and sent it to you like you’d never heard it before.", "record"],
++    ["A rough day", "You could tell from my “hello” that something was wrong. You stayed on the phone until I felt better.", "hug"],
++    ["Make a wish", "You closed your eyes and took so long to make a wish that I started wondering if you had a whole list.", "cake"],
++    ["Plan B", "We ended up spending the whole afternoon together. That was the only part of the plan I really cared about.", "star"],
++    ["Making up", "Halfway through a silly argument, we both sent “I’m sorry” at the same time.", "chat"],
++    ["Our inside joke", "I still smile when I think about how hard we tried to keep a straight face that day.", "lilac"],
++    ["You found my hand", "There were so many people around us. Then you reached for my hand and gave it a little squeeze.", "glint"],
++    ["One more thing", "We’d already said goodnight three times. Then you said, “Wait, I forgot to tell you something.”", "phone"],
++    ["Making this gift", "I thought I’d be done in an hour. Then I started reading our old messages.", "mock"]
++  ],
+   "promises": [
+     "I’ll make time for us, even on busy days.",
+     "I’ll listen before I try to fix things.",
+--- a/Artifacts creation/A Year Together/editor.js	
++++ b/Artifacts creation/A Year Together/editor.js	
+@@ -42,10 +42,12 @@
+    select('theme','Gift colours',[0,1,2,3,4],themes)+field('intro','First message',180,3)+
+    field('dayNote','Message about your days together',145,3)+'<small>Type {rest} where you want the number of days apart to appear.</small>',true)+
+    group('phone','Six numbers from your year',data.stats.map((_,i)=>set('Number '+(i+1),pair(field(`stats.${i}.0`,'Number',8),charm(`stats.${i}.3`))+field(`stats.${i}.1`,'What you counted',30)+field(`stats.${i}.2`,'Story',210,2))).join(''))+
+-   group('camera','Memories & photos','<p class="desc">Your first memory gets its own page. We crop each photo to a square around the centre.</p>'+
++   group('camera','Memories & photos','<p class="desc">Your first memory gets its own page. We crop each photo to a square around the centre. If you add several memories for one month, the calendar shows the first photo for that month.</p>'+
+    data.memories.map((_,i)=>set(i===0?'Your favourite memory':'Memory '+(i+1),photoBox(i)+field(`memories.${i}.0`,'Title',29)+select(`memories.${i}.1`,'Month',months)+field(`memories.${i}.2`,'What happened?',i===0?150:210,3))).join(''))+
+    group('record','Your song',field('track','Song title',36)+field('artist','Artist’s name or a short message',55)+number('plays','How many times did you listen together?',0,999999)+
+    '<p class="desc">To change the record player’s song, add an MP3 you have permission to share. It will be included in the gift.</p><div class="media"><label class="upload">Add MP3<input type="file" id="mp3" accept=".mp3,audio/mpeg"></label><button type="button" class="subtle" id="clearSong">Use default song</button></div><small id="songInfo"></small>')+
++   group('trophy','Our awards',data.awards.map((_,i)=>set('Award '+(i+1),field(`awards.${i}.0`,'Title',36)+select(`awards.${i}.1`,'Winner',['to','from'],[data.to,data.from])+field(`awards.${i}.2`,'Reason',140,2))).join(''))+
++   group('calendar','Month by month',data.months.map((_,i)=>set(months[i],field(`months.${i}.0`,'Title',32)+charm(`months.${i}.2`)+field(`months.${i}.1`,'Moment',210,2))).join(''))+
+    group('heart','Four promises',data.promises.map((_,i)=>field('promises.'+i,'Promise '+(i+1),88,2)).join(''))+
+    group('gem','Letter and card',field('letter','Your letter',2400,10)+'<small>Write just the message. We’ll add the greeting, closing and your name.</small>'+field('closing','How you end the letter',30)+set('A surprise at the end',photoBox(5)+field('postscript','Words under the photo',29))+
+    field('reply','Sample reply',280,3)+'<small>They can change this reply before sending it in their chat app.</small>');
+@@ -54,6 +56,7 @@
+  function update(){
+   $('#recipient').textContent=data.to; $('#sender').textContent='With love from '+data.from; $('#overline').textContent='Our '+data.year;
+   $('[data-path="days"]').max=dateDays();
++  for(const select of form.querySelectorAll('select[data-path^="awards."]')){select.options[0].textContent=data.to;select.options[1].textContent=data.from}
+   $('#songInfo').textContent=data.audio?'Your song is in the gift. Add its title and artist above.':'Selected song — '+data.track;
+   for(let i=0;i<6;i++)$('#img'+i+' img').src=art[data.photos[i]]||data.photos[i]||art.star;
+   $('#img5 img').hidden=!data.photos[5];
+@@ -132,12 +135,10 @@
+    const file=e.target.files[0]; if(!file)return;
+    try{
+     const value=JSON.parse(await file.text());
+-    // Accept drafts saved before chapters were removed.
++    // Earlier drafts include fields for the removed chapter.
+     delete value.aura;
+     delete value.auraNote;
+     delete value.traits;
+-    delete value.awards;
+-    delete value.months;
+     if(!fits(value,sample)||!value.photos.every((s,i)=>(!s&&i===5)||/^[1-6]$/.test(s)||(charms.includes(s)&&art[s])||/^data:image[/]jpeg;base64,[a-z0-9+/=]+$/i.test(s))||(value.audio&&!/^data:audio[/]mpeg;base64,[a-z0-9+/=]+$/i.test(value.audio)))throw Error('invalid');
+     if(changed&&!confirm('Open this draft? You’ll lose your unsaved changes.'))return;
+     data=value;changed=false;fill();alertUser('Draft loaded.');
+--- a/Artifacts creation/A Year Together/gift.js	
++++ b/Artifacts creation/A Year Together/gift.js	
+@@ -36,12 +36,12 @@
+ const kicker=text=>`<div class="kicker"><i></i>${icon('star')}<span>${text}</span>${icon('star')}<i></i></div>`;
+ const heading=(lower,title)=>`${kicker(lower)}<h1>${title}</h1>`;
+ const main=$('#story'),foot=$('#foot'),sheet=$('#sheet'),notice=$('#notice'),music=sound.music;
+-const chapter=['Open gift','A note for you','Days together','Our year in numbers','Five memories','My favourite','Our song','Pinky promises','My letter','Our card'];
++const chapter=['Open gift','A note for you','Days together','Our year in numbers','Five memories','My favourite','Our song','Our awards','Month by month','Pinky promises','My letter','Our card'];
+ const lastChapter=chapter.length-1,letterChapter=lastChapter-1;
+ const themes=['Rose','Lavender','Peach','Mint','Starlight'];
+ let page=0,version=0,theme=S.theme||0,frame=0,noticeTimer,locked=false,swipeStart;
+ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+-let film=0,pick=-1,vows=new Set(),opened=false,reverse=false,post=false;
++let film=0,pick=-1,award=0,answers=[],readMonths=new Set(),vows=new Set(),opened=false,reverse=false,post=false;
+ const usedChapterActions=new Set();
+ const later=(f,ms)=>{let v=version;return setTimeout(()=>{if(version===v)f()},reduced()?Math.min(60,ms):ms)};
+ const cue=(...a)=>sound.cue(...a);
+@@ -91,7 +91,7 @@
+  $('#next').disabled=false;
+ }
+ function nav(){
+- const labels=['','Days together','Our numbers','Our memories','My favourite','Our song','Our promises','My letter','Our card'];
++ const labels=['','Days together','Our numbers','Our memories','My favourite','Our song','Our awards','All 12 months','Our promises','My letter','Our card'];
+  foot.hidden=!page;
+  if(!page){foot.innerHTML='';return}
+  foot.innerHTML=`<button id="prev">Back</button>
+@@ -105,7 +105,7 @@
+ }
+ function replay(){
+  usedChapterActions.clear();
+- film=0;pick=-1;vows.clear();opened=reverse=post=false;
++ film=award=0;pick=-1;answers=[]; readMonths.clear();vows.clear();opened=reverse=post=false;
+  music.currentTime=0;go(0);
+ }
+ function go(p,first=false){
+@@ -117,7 +117,7 @@
+  document.body.classList.toggle('reading',p===letterChapter&&opened);
+  nav();main.innerHTML=`<section class="scene p${p} ${prev>p?'returning':''}"></section>`;
+  const pane=$('.scene',main);
+- [cover,intro,days,numbers,memories,favourite,song,promises,letter,finale][page](pane);
++ [cover,intro,days,numbers,memories,favourite,song,awards,months,promises,letter,finale][page](pane);
+  document.title=`${giftTitle} · ${S.to} · ${chapter[page]}`;
+  main.setAttribute('aria-label',page?`Chapter ${page} of ${lastChapter}. ${chapter[page]}`:`A gift for ${S.to}`);
+  if(!first)main.focus({preventScroll:true});
+@@ -325,6 +325,46 @@
+  };
+  paint();update();
+ }
++function awards(p){
++ p.innerHTML=`${heading('Our '+year+' awards','And the winner <em>is…</em>')}
++ <div class="prizeStage" aria-hidden="true">
++ ${im('trophy','cup')}
++ ${im('glint','prizeSpark leftSpark')}${im('glint','prizeSpark rightSpark')}
++ ${im('gem','prizeSpark prizeHeart')}</div>
++ <div class="nomination"></div>`;
++ const awardBox=$('.nomination',p),stage=$('.prizeStage',p);let turn=0;
++ function draw(){
++  const [title,key,note]=S.awards[award],won=!!answers[award],winner=key==='to'?to:from;
++  stage.classList.toggle('awarded',won);
++  awardBox.innerHTML=`<h2>${safe(title)}</h2>
++  ${won?`<p class="script">${winner} wins! ${icon('heart','filled')}</p><p class="aside">${safe(note)}</p><button class="soft" id="another">${icon(award<3?'glimmer':'repeat')}${award<3?'Next award':'Play again'}</button>`:
++  `<p class="aside">Who wins this one?</p><div class="twins"><button class="soft vote">${to}</button><button class="soft vote">${from}</button></div>`}`;
++  $$('.vote').forEach((b,i)=>b.onclick=()=>{
++   answers[award]=i?'from':'to';const thisTurn=++turn;
++   cue('open');draw();
++   $('.nomination .aside').textContent=(answers[award]===key?'We agree! ':'I picked the other one! ')+note;
++   if(S.awards.every((_,index)=>answers[index]))unlockNext();
++   later(()=>{if(turn===thisTurn){confetti(stage);cue('win')}},483);
++  });
++  if(won)$('#another').onclick=()=>{turn++;award=(award+1)%4;if(!award)answers=[];cue('page');draw()};
++ }
++ draw();
++}
++const names='January February March April May June July August September October November December'.split(' ');
++function months(p){
++ p.innerHTML=`${heading('Month by month','Our year <em>together</em>')}
++ <div class="months">${S.months.map((m,i)=>`<button data-m="${i}" class="tile ${readMonths.has(i)?'read':''}">${charm(m[2])}<span>${names[i].slice(0,3)}</span>${icon('heart','filled')}</button>`).join('')}</div>
++ <p class="hint">${icon('tap')}Tap a month to see what we did.</p>`;
++ function read(i){
++  unlockNext();
++  readMonths.add(i);$('[data-m="'+i+'"]').classList.add('read');cue('pop',i);
++  const [ttl,txt,n]=S.months[i],mem=S.memories.findIndex(a=>a[1]===names[i]);
++  openSheet(`${kicker(names[i]+' '+year)}${safe(ttl)}`,`${mem<0?charm(n):print(mem,'snap')}<p class="verse">${safe(txt)}</p>
++  <button class="soft" id="nextMonth">${i===11?'See all months':names[i+1]}${icon('glimmer')}</button>`,'month');
++  $('#nextMonth').onclick=()=>i===11?sheet.close():read(i+1);
++ }
++ $$('[data-m]').forEach((b,i)=>b.onclick=()=>read(i));
++}
+ function promises(p){
+  p.innerHTML=`${heading('For '+(year+1),'Pinky <em>promises</em>')}
+  <button id="pinky" aria-label="Add a heart to a promise">${im('left')}${im('right')}${im('gem','sealGem')}</button>
+--- a/Artifacts creation/A Year Together/style.css	
++++ b/Artifacts creation/A Year Together/style.css	
+@@ -192,7 +192,7 @@
+ .greeting .underline{bottom:-.11em}
+ /* First moments */
+ .yearArt{width:min(102%,46svh,458px);aspect-ratio:1.16;display:block;position:relative;margin-bottom:1.5svh;isolation:isolate}
+-.yearArt::before,.calendar::before,#envelope::before{content:"";position:absolute;background:radial-gradient(closest-side,var(--orbit),transparent);inset:-14%;z-index:-1;opacity:.56}
++.yearArt::before,.calendar::before,.prizeStage::before,#envelope::before{content:"";position:absolute;background:radial-gradient(closest-side,var(--orbit),transparent);inset:-14%;z-index:-1;opacity:.56}
+ .yearArt img,.flash,.buddy{position:absolute;filter:drop-shadow(0 10px 10px #ba435f24)}
+ .buddy{width:43%}
+ .yearArt .b1{left:7%;top:1%;rotate:-13deg;animation:hi .86s both}
+@@ -219,7 +219,7 @@
+ .yearHearts i.lit{background:var(--btn2);opacity:.97;animation:hi .5s both}
+ .percent{font-weight:800;color:var(--dark);font-size:clamp(1.12rem,3svh,1.6rem);margin:3svh 0 8px}
+ /* Clay keepsakes */
+-.stats{width:min(100%,65svh,612px);display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,1.6svh,19px);margin:clamp(20px,4svh,45px) auto 3.35svh}
++.stats,.months{width:min(100%,65svh,612px);display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,1.6svh,19px);margin:clamp(20px,4svh,45px) auto 3.35svh}
+ .tile{position:relative;flex-flow:column;gap:3px;padding:clamp(10px,1.6svh,21px) 6px;min-width:0;border-radius:clamp(21px,3.45svh,36px);border:1.7px solid #fff;color:#5a3346;box-shadow:0 9px 22px -5px #8b45621c,inset 0 -4px 7px #ffffff42;animation:spring .59s var(--delay,0s) both}
+ @keyframes spring{0%{transform:scale(.84);opacity:0}68%{transform:scale(1.04)}100%{transform:scale(1);opacity:1}}
+ .tile:nth-child(6n+1),.tile0{background:linear-gradient(143deg,#ffe1ea,#fff4f7)}
+@@ -294,6 +294,30 @@
+ .p6 .script{font-size:clamp(1.4rem,3.75svh,2.1rem);margin-top:.5svh}
+ .p6 h1{font-size:clamp(2.25rem,6.12svh,3.9rem)}
+ 
++/* Awards */
++.prizeStage{position:relative;isolation:isolate;width:min(80vw,37svh,374px);aspect-ratio:1;filter:drop-shadow(0 9px 11px #b23f6924);margin:1svh auto 0}
++.prizeStage img{position:absolute;transition:transform .54s cubic-bezier(.21,.84,.21,1.24),opacity .28s}
++.prizeStage .cup{width:88%;left:6%;bottom:6%;transform:rotate(-7deg);transform-origin:50% 77%}
++.prizeStage.awarded .cup{transform:translateY(-4%) rotate(0) scale(1.12)}
++.prizeSpark{width:12%;opacity:0;transform:translateY(55%) scale(.35)}
++.prizeStage .leftSpark{left:7%;top:25%;rotate:-12deg}
++.prizeStage .rightSpark{right:7%;top:16%;width:10%;rotate:12deg}
++.prizeStage .prizeHeart{left:44%;top:8%;rotate:-12deg}
++.prizeStage.awarded .prizeSpark{opacity:1;transform:translateY(0) scale(1);transition-delay:.13s}
++.prizeStage.awarded .rightSpark{transition-delay:.21s}
++.nomination{display:flex;flex-flow:column;align-items:center;gap:1.03svh;min-height:clamp(167px,24svh,245px)}
++.nomination h2{font-size:clamp(1.55rem,min(8vw,4.5svh),2.7rem)}
++.nomination .script{display:inline-flex;align-items:center;gap:.28em;animation:hi .66s both}
++.nomination .script svg{width:.73em;color:var(--accent)}
++.nomination .soft{margin-top:.89svh;max-width:45vw;overflow-wrap:anywhere}
++.twins{display:flex;gap:12px}
++.twins button{min-width:110px}
++.months{grid-template-columns:repeat(4,1fr);gap:clamp(10px,1.84svh,20px)}
++.months .tile .charm{width:min(70%,10svh)}
++.months .tile{gap:.56svh}
++.months .tile span{font-weight:800;font-size:1rem}
++.months .tile svg{position:absolute;right:9%;top:11%;width:14%;height:auto;color:var(--btn2);opacity:0}
++.months .read svg{opacity:1;animation:spring .5s both}
+ /* Linked fingers */
+ #pinky{position:relative;width:min(65vw,28svh,296px);aspect-ratio:1;margin:1svh auto;filter:drop-shadow(0 8px 7px #913a5421)}
+ #pinky img{width:100%;position:absolute;inset:0;transition:transform .68s cubic-bezier(.27,1,.4,1.2)}
+@@ -395,6 +419,10 @@
+  #next.pill{font-size:.957rem;min-height:44px;padding:10px 15px;gap:7px;min-width:110px}
+  #prev{padding:10px 17px;min-height:44px;font-size:.97rem}
+  .bars{gap:3px}.bars i{width:4px;height:5px}.bars .here{width:13px}
++ .p7 .nomination{min-height:clamp(180px,26svh,251px)}
++ .months{grid-template-columns:repeat(3,1fr);width:min(100%,45svh);gap:1.25svh;margin:2.8svh auto}
++ .months .tile{padding:1svh 4px;gap:.5svh;border-radius:21px}
++ .months .tile .charm{width:min(66%,8.25svh)}
+  .endActions{flex-direction:column;gap:12px}
+  .endActions button{min-width:214px!important}
+  .summary{width:min(82vw,39.5svh)}
+@@ -414,7 +442,7 @@
+  #next.pill{min-width:99px;padding:10px 11px}
+  .yearHearts{gap:1px}
+  .pill.small{font-size:.975rem}
+- .p1 h1,.p6 h1{font-size:2rem}
++ .p1 h1,.p6 h1,.p7 h1{font-size:2rem}
+ }
+ @media(max-height:720px){
+  header{padding-top:12px}
+@@ -436,14 +464,18 @@
+  .stats .tile{padding:1svh 4px}
+  .stats .tile .charm{width:7.65svh}
+  .polaroid span{font-size:1.14rem}
++ .p7 .nomination{min-height:162px}
++ .prizeStage{width:min(60vw,31svh)}
+  .summary{width:min(82vw,37svh)}
+- .p7 .hint{font-size:.92rem}
++ .months .tile .charm{width:7.6svh}
++ .months .tile{gap:1px}
++ .p9 .hint{font-size:.92rem}
+  footer{padding-bottom:18px}
+ }
+ @media(max-height:540px) and (orientation:landscape){
+  .cover .p0{--size:195px}
+  .greeting h1{font-size:2.56rem}
+- :is(.p2,.p4,.p6,.p7,.p9){min-height:490px}
++ :is(.p2,.p7,.p9,.p4,.p6,.p11){min-height:490px}
+  .instant{height:315px}.summary{width:245px}
+  .postcard{width:260px}
+  .stats{width:min(100%,530px)}
+@@ -549,24 +581,24 @@
+  .p5 .postcard{width:min(78vw,39svh)}
+  .p5 .rear .script{font-size:1.1rem;line-height:1.09}
+  .p5 .rear img{width:14%}
+- .p7 .vows{margin-bottom:10px}
+- .p7 .vows button{padding:6px 10px;font-size:.94rem}
+- .p7 .vows span{width:27px;height:27px}
++ .p9 .vows{margin-bottom:10px}
++ .p9 .vows button{padding:6px 10px;font-size:.94rem}
++ .p9 .vows span{width:27px;height:27px}
+  .stats .tile b{font-size:1.32rem}
+  .p6 .recordPlayer{width:min(31svh,85vw)}
+  .percent{margin:10px 0 8px}
+  .stats .tile .charm{width:6.9svh}
+- .p9 .summary{width:min(82vw,35svh)}
++ .p11 .summary{width:min(82vw,35svh)}
+  .endActions{gap:8px}
+  .endActions button{min-height:42px;padding-block:9px}
+  .polaroid small{font-size:.75rem}
+- .stats{margin:11px 0}
++ .stats,.months{margin:11px 0}
+  .p4 .polaroid span{font-size:.98rem}
+ }
+ @media(max-height:599px) and (orientation:portrait){
+  header{padding-top:9px}
+  .round{width:37px;height:37px}
+- .p7 .vows button{font-size:.88rem;min-height:43px}
++ .p9 .vows button{font-size:.88rem;min-height:43px}
+  #pinky{width:22svh}
+  .vows button{gap:7px}
+  .polaroid{top:1%}
+@@ -589,7 +621,7 @@
+  .p4 .printControls{margin-top:14px}
+  .p4 .polaroid{top:0}
+  .p4 .polaroid span{font-size:1.05rem}
+- .p7 #pinky{width:180px}
++ .p9 #pinky{width:180px}
+  .p6 .recordPlayer{width:220px}
+ }
+ 

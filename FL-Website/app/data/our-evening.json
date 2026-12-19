@@ -1,0 +1,33 @@
+{
+  "title": "Our evening",
+  "slug": "our-evening",
+  "price_minor": 6900,
+  "hosting_months": 6,
+  "tagline": "For the evenings you wish you were together.",
+  "sub_description": "Some evenings, you just wish they were sitting next to you.\n\nTell them the little things you miss, revisit three of your favourite memories, share a hug and leave them a handwritten letter. End the evening together, looking at the same sky.",
+  "personalization_description": "Add both your names and five messages. Upload three photos of your own, each with a caption and a hidden note on the back. Write a letter, three promises and a closing message. You can also protect the gift with a four-digit PIN.",
+  "catalog_label": "New",
+  "categories": [
+    "love",
+    "anniversary"
+  ],
+  "search_keywords": "long distance long-distance relationship missing you miss you romantic evening couple partner boyfriend girlfriend husband wife reunion memories photos album hug love letter promises moon same sky",
+  "feature_badges": [
+    {
+      "label": "Interactive hug",
+      "icon": "Interactive"
+    },
+    {
+      "label": "Personal photo album",
+      "icon": "Photos"
+    },
+    {
+      "label": "Personal letter",
+      "icon": "Letter"
+    },
+    {
+      "label": "Background music",
+      "icon": "Music"
+    }
+  ]
+}

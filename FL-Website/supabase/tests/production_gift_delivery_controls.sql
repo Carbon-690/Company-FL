@@ -3,9 +3,20 @@ begin;
 create function pg_temp.assert_control(ok boolean,label text) returns void language plpgsql as $$ begin if ok is distinct from true then raise exception 'Assertion failed: %',label; end if; end $$;
 -- Keep existing work out of this isolated claim test, then roll it all back.
 update foreverlink_private.jobs set available_at=now()+interval '1 day',lease_until=now()+interval '1 day' where status in ('pending','running');
+insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,is_anonymous,created_at,updated_at)
+values('f4960000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','rollout-admission@example.invalid',now(),'{"provider":"email"}','{}',false,now(),now());
+-- Gift-ready claims require an existing order whose delivery window is open.
+with due_order as (
+ insert into foreverlink_private.orders(product_id,product_title,template_key,template_version,kind,purchaser_id,current_owner_id,
+  request_subject,request_key,amount_minor,currency,status,hosting_hours,fulfilment_status,ready_at,released_at,expires_at,retention_until)
+ values('xxx3','Delivery fixture','hold-me-close',2,'free','f4960000-0000-4000-8000-000000000001','f4960000-0000-4000-8000-000000000001',
+  'rollout-claim','rollout-claim',0,'INR','READY',24,'released',now(),now(),now()+interval '1 day',now()+interval '1 day')
+ returning id
+)
+insert into foreverlink_private.jobs(order_id,kind,dedupe_key,payload,available_at)
+ select id,'notification.gift_ready','rollout-control-'||channel,jsonb_build_object('channel',channel),now()-interval '1 hour'
+ from due_order cross join (values ('email'),('whatsapp')) channels(channel);
 insert into foreverlink_private.jobs(kind,dedupe_key,payload,available_at) values
- ('notification.gift_ready','rollout-control-email','{"channel":"email"}',now()-interval '1 hour'),
- ('notification.gift_ready','rollout-control-whatsapp','{"channel":"whatsapp"}',now()-interval '1 hour'),
  ('notification.custom_release','rollout-control-legacy-whatsapp','{"channel":"whatsapp"}',now()-interval '1 hour'),
  ('content.delete','rollout-control-cleanup','{}',now());
 do $$
@@ -28,8 +39,6 @@ begin
  perform pg_temp.assert_control(not has_function_privilege('anon','public.fl_production(text,uuid,jsonb)','EXECUTE') and not has_function_privilege('authenticated','public.fl_production(text,uuid,jsonb)','EXECUTE'),'no browser worker grants');
  perform pg_temp.assert_control(not has_function_privilege('service_role','public.fl_production_before_delivery_controls(text,uuid,jsonb)','EXECUTE'),'service cannot bypass channel gate');
 end $$;
-insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,is_anonymous,created_at,updated_at)
-values('f4960000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','rollout-admission@example.invalid',now(),'{"provider":"email"}','{}',false,now(),now());
 update foreverlink_private.products set kind='free',price_minor=0,published=true where id='xxx3';
 update foreverlink_private.settings set registered_free_enabled=false;
 do $$

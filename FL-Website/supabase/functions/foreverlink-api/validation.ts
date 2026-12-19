@@ -14,7 +14,9 @@ export const fields:Record<string,string[]>={
   'delivery.update':['order_id','delivery','request_key'],'delivery.resend':['order_id','channel','request_key'],
   'admin.delivery.consent':['order_id','evidence'],
   'admin.delivery.mark_sent':['job_id'],
-  'admin.delivery.whatsapp_task':['job_id','intent'],
+  'admin.delivery.whatsapp_queue':['summary'],
+  'admin.delivery.link_sent':['job_id'],
+  'admin.delivery.whatsapp_task':['job_id','intent','message'],
   'admin.delivery.reconcile':['job_id','outcome','provider_reference','accepted_at','evidence'],
   'catalog.list':[], 'orders.list':[], 'orders.get':['order_id'], 'orders.draft':['product_id','request_key','personalization','delivery'], 'orders.cancel':['order_id'],
   'checkout.create':['product_id','request_key','personalization','delivery'], 'checkout.status':['order_id'],
@@ -123,8 +125,14 @@ export function normalize(action:string,input:Payload):Payload {
       } else if(p.provider_reference!==undefined||p.accepted_at!==undefined)fail(400,'INVALID_REQUEST','An unsent outcome cannot include acceptance facts.');
     }
   }
-  if(action==='admin.delivery.mark_sent'&&!p.job_id)fail(400,'INVALID_REQUEST','Choose a manual WhatsApp request.');
-  if(action==='admin.delivery.whatsapp_task'&&(!p.job_id||(p.intent!=='review'&&p.intent!=='open')))fail(400,'INVALID_REQUEST','Choose a WhatsApp request and an action.');
+  if(action==='admin.delivery.whatsapp_queue'&&p.summary!==undefined&&typeof p.summary!=='boolean')fail(400,'INVALID_REQUEST','Choose a valid queue view.');
+  if(action==='admin.delivery.whatsapp_task'&&p.message!==undefined) {
+    if(p.intent!=='open'||typeof p.message!=='string'||!p.message.trim()||p.message.length>600||/https?:\/\/|#gift=|[\u0000-\u0009\u000b-\u001f\u202a-\u202e\u2066-\u2069]/i.test(p.message))
+      fail(400,'INVALID_REQUEST','Use up to 600 characters without links. The gift link is included automatically.');
+    p.message=String(p.message).trim();
+  }
+  if(['admin.delivery.mark_sent','admin.delivery.link_sent'].includes(action)&&!p.job_id)fail(400,'INVALID_REQUEST','Choose a manual WhatsApp request.');
+  if(action==='admin.delivery.whatsapp_task'&&(!p.job_id||(p.intent!=='review'&&p.intent!=='open'&&p.intent!=='qr')))fail(400,'INVALID_REQUEST','Choose a WhatsApp request and an action.');
   if(action==='custom.create') {
     if(p.accepted!==true) fail(400,'INVALID_REQUEST','Accept the custom request terms first.'); p.terms_version=text(p.terms_version,'Terms version',80); p.brief=text(p.brief,'Request brief',5000);
   }

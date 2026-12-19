@@ -1,3 +1,4 @@
+-- Exercise the retained legacy free WhatsApp contract through its pre-queue entry point.
 -- Isolated, synthetic, rollback-only delivery contract. No provider network I/O.
 begin;
 create function pg_temp.assert_ok(ok boolean,label text) returns void language plpgsql as $$ begin if ok is distinct from true then raise exception 'Assertion failed: %',label; end if; end $$;
@@ -15,7 +16,7 @@ declare buyer uuid:='f4950000-0000-4000-8000-000000000001'; stranger uuid:='f495
 begin
  update foreverlink_private.settings set registered_free_enabled=true where singleton;
  update foreverlink_private.template_releases set enabled=true,verified_at=now() where template_key='hold-me-close' and template_version=2;
- r:=public.fl_production('orders.draft',buyer,'{"product_id":"xxx3","request_key":"delivery-contract-draft","delivery":{"email":"recipient@example.invalid","whatsapp":"+919876543210"}}');
+ r:=public.fl_production_before_whatsapp_queue('orders.draft',buyer,'{"product_id":"xxx3","request_key":"delivery-contract-draft","delivery":{"email":"recipient@example.invalid","whatsapp":"+919876543210"}}');
  oid:=(r->'order'->>'id')::uuid;
  for i in 1..3 loop
   ids:=array_append(ids,gen_random_uuid());
@@ -23,7 +24,7 @@ begin
   values(ids[i],oid,'orders/'||oid||'/'||ids[i],'synthetic.jpg','image/jpeg',32,'ready',now());
  end loop;
  perform public.fl_production('personalizations.update',buyer,jsonb_build_object('order_id',oid,'schema_version',2,'data',jsonb_build_object('recipient','Recipient','sender','Sender','message','Synthetic private gift','final_message','Together','photos',to_jsonb(ids),'music',null)));
- perform public.fl_production('personalizations.lock',buyer,jsonb_build_object('order_id',oid));
+ perform public.fl_production_before_whatsapp_queue('personalizations.lock',buyer,jsonb_build_object('order_id',oid));
  r:=public.fl_gift('gifts.prepare',buyer,jsonb_build_object('order_id',oid));
  perform pg_temp.assert_ok((r->>'released')::boolean and (r->>'viewable')::boolean,'release is viewable before any provider acceptance');
  r:=public.fl_gift('gifts.link',buyer,jsonb_build_object('order_id',oid)); link:=r->>'url';
@@ -58,21 +59,26 @@ begin
  perform public.fl_production('admin.delivery.reconcile',admin_id,jsonb_build_object('job_id',jid,'outcome','accepted','provider_reference','synthetic-delivery-accepted','accepted_at',clock_timestamp(),'evidence','Verified provider accepted this logical send.'));
  r:=public.fl_production('orders.get',buyer,jsonb_build_object('order_id',oid));
  perform pg_temp.assert_ok(r->'order'->>'delivered_at' is null and exists(select 1 from jsonb_array_elements(r->'order'->'delivery_status') c where c->>'channel'='email' and c->>'status'='accepted'),'acceptance is separate from delivery');
- r:=public.fl_production('delivery.update',buyer,jsonb_build_object('order_id',oid,'delivery',jsonb_build_object('email','corrected@example.invalid','whatsapp','+919876543211'),'request_key','explicit-contact-correction')); revision:=(r->'order'->>'delivery_revision')::integer;
+ r:=public.fl_production_before_whatsapp_queue('delivery.update',buyer,jsonb_build_object('order_id',oid,'delivery',jsonb_build_object('email','corrected@example.invalid','whatsapp','+919876543211'),'request_key','explicit-contact-correction')); revision:=(r->'order'->>'delivery_revision')::integer;
  perform pg_temp.assert_ok(revision=2 and (select original_delivery->>'email'='recipient@example.invalid' from foreverlink_private.orders where id=oid),'explicit correction preserves original contact');
  perform pg_temp.assert_ok((select delivery_binding->>'destination'='recipient@example.invalid' from foreverlink_private.jobs where id=jid),'accepted message destination cannot drift');
- r:=public.fl_production('delivery.update',buyer,jsonb_build_object('order_id',oid,'delivery',jsonb_build_object('email','corrected@example.invalid','whatsapp','+919876543211'),'request_key','explicit-contact-correction'));
+ r:=public.fl_production_before_whatsapp_queue('delivery.update',buyer,jsonb_build_object('order_id',oid,'delivery',jsonb_build_object('email','corrected@example.invalid','whatsapp','+919876543211'),'request_key','explicit-contact-correction'));
  perform pg_temp.assert_ok((r->'order'->>'delivery_revision')::integer=2,'contact correction replay is idempotent');
  perform pg_temp.expect_domain(format('select public.fl_production(''admin.jobs.retry'',%L,%L::jsonb)',admin_id,jsonb_build_object('job_id',wa_jid)::text),'superseded unsent contact cannot be revived by administrator retry');
  perform pg_temp.assert_ok((select expires_at=old_expiry from foreverlink_private.orders where id=oid) and (select token_secret_id=token_id from foreverlink_private.artifacts where order_id=oid),'correction preserves hosting and stable token');
  r:=public.fl_production('orders.get',buyer,jsonb_build_object('order_id',oid));
  perform pg_temp.assert_ok(exists(select 1 from jsonb_array_elements(r->'order'->'delivery_status') c where c->>'channel'='whatsapp' and c->>'status'='queued'),'new WhatsApp number queues a fresh manual request');
  perform pg_temp.assert_ok(r::text not like '%'||raw_token||'%' and r::text not like '%recipient@example.invalid%','order status has masked destinations without gift token or old recipient contact');
+ perform pg_temp.assert_ok(exists(select 1 from jsonb_array_elements(r->'order'->'delivery_status') c where c->>'destination_masked'='c***@example.invalid' and not c?'destination'),'customer channel status stays masked');
+ r:=public.fl_production('admin.overview',admin_id,'{}');
+ perform pg_temp.assert_ok(exists(select 1 from jsonb_array_elements(r->'orders') o where o->>'id'=oid::text and o->'delivery'->>'email'='corrected@example.invalid' and o->'delivery'->>'whatsapp'='+919876543211'),'admin order shows current contacts');
  select id into resend_jid from foreverlink_private.jobs where order_id=oid and kind='notification.gift_ready' and payload->>'channel'='email' and (delivery_binding->>'revision')::integer=2;
  update foreverlink_private.jobs set status='running',lease_token=lease,lease_until=clock_timestamp()+interval '5 minutes',attempts=1 where id=resend_jid;
  perform public.fl_production('jobs.prepare',null,jsonb_build_object('job_id',resend_jid,'lease_token',lease,'_message_template',jsonb_build_object('version','gift-link-v1')));
  perform public.fl_production('jobs.dispatch',null,jsonb_build_object('job_id',resend_jid,'lease_token',lease));
  perform public.fl_production('jobs.finish',null,jsonb_build_object('job_id',resend_jid,'lease_token',lease,'success',true,'provider_reference','synthetic-corrected-accepted','accepted_at',clock_timestamp()));
+ -- The correction above counts as a resend. Simulate the end of its cooldown.
+ update foreverlink_private.delivery_requests set created_at=now()-interval '11 minutes' where order_id=oid and request_key='explicit-contact-correction';
  r:=public.fl_production('delivery.resend',buyer,jsonb_build_object('order_id',oid,'channel','email','request_key','explicit-safe-resend'));
  perform pg_temp.assert_ok((r->>'queued')::boolean,'owner can explicitly resend accepted channel');
  perform public.fl_production('delivery.resend',buyer,jsonb_build_object('order_id',oid,'channel','email','request_key','explicit-safe-resend'));
@@ -93,7 +99,9 @@ begin
  insert into foreverlink_private.jobs(kind,order_id,dedupe_key,payload,status,lease_token,lease_until,attempts) values('notification.payment_confirmed',oid,'synthetic-financial:'||oid,'{"channel":"email"}','running',lease,clock_timestamp()+interval '5 minutes',1) returning id into payment_jid;
  r:=public.fl_production('jobs.prepare',null,jsonb_build_object('job_id',payment_jid,'lease_token',lease));
  perform pg_temp.assert_ok(r->'delivery'->>'destination'='delivery-buyer@example.invalid' and not (r->'delivery'?'gift_url'),'financial notice targets purchaser, omits gift capability');
+ perform pg_temp.expect_domain(format('select public.fl_operations(''admin.operations'',%L,''{}'')',buyer),'buyer cannot read admin delivery attempts');
  r:=public.fl_operations('admin.operations',admin_id,'{}');
+ perform pg_temp.assert_ok(exists(select 1 from jsonb_array_elements(r->'delivery_attempts') x where x->>'job_id'=jid::text and x->>'destination'='recipient@example.invalid'),'admin attempt keeps original destination after correction');
  perform pg_temp.assert_ok(exists(select 1 from jsonb_array_elements(r->'jobs') x where x->>'id'=jid::text and x->>'channel'='email' and x->>'destination_masked'='r***@example.invalid') and exists(select 1 from jsonb_array_elements(r->'delivery_attempts') x where x->>'job_id'=jid::text),'admin operational projection includes masked send context');
  insert into foreverlink_private.orders(product_id,product_title,template_key,template_version,kind,purchaser_id,current_owner_id,request_subject,request_key,amount_minor,currency,status,hosting_months,payment_mode,fulfilment_status)
  values('xxx3','Test isolated gift','hold-me-close',2,'paid',buyer,buyer,'delivery-test-only','delivery-test-only',19900,'INR','PAYMENT_PENDING',6,'test','submitted') returning id into test_oid;
@@ -115,6 +123,8 @@ begin
   and not exists(select 1 from foreverlink_private.delivery_attempts where order_id=oid and destination_snapshot is not null)
   and not exists(select 1 from foreverlink_private.delivery_reconciliations x join foreverlink_private.jobs y on y.id=x.job_id where y.order_id=oid and x.evidence<>'Removed after gift content cleanup.'),'irreversible cleanup removes contact and consent evidence PII from new history');
  perform pg_temp.assert_ok((select provider_reference='synthetic-delivery-accepted' from foreverlink_private.delivery_attempts where job_id=jid and accepted_at is not null),'cleanup retains non-contact provider acceptance audit');
+ r:=public.fl_operations('admin.operations',admin_id,'{}');
+ perform pg_temp.assert_ok(not exists(select 1 from jsonb_array_elements(r->'delivery_attempts') x where x->>'order_id'=oid::text and x->>'destination' is not null),'cleanup removes admin attempt contacts');
 end $$;
 select 'gift link delivery rollback checks passed' as result;
 rollback;

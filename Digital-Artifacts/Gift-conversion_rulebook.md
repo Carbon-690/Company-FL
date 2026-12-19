@@ -24,7 +24,7 @@ Use the existing recipient loader and private API pattern. Wire the approved fie
 
 ### Route the gift by URL fragment
 
-Use the same versioned gift entrypoint and renderer for the demo and the personalised gift. Select the data source before rendering.
+Serve the demo and personalised gift from the same renderer at the public root and the registered versioned entrypoint. Select the data source before rendering.
 
 | URL fragment | What opens |
 | --- | --- |
@@ -38,9 +38,11 @@ The current Hold Me Close loader treats a bare `#` as the demo. Include that cas
 
 Confirm the gift’s Pages project, custom domain and versioned entrypoint. Package the hydrated version using the [Hold Me Close packager](../FL-Website/scripts/package-hold-artifact.mjs) or the [product packager](../FL-Website/scripts/package-product-artifact.mjs) where supported. Review the public package for template assets and headers, and keep credentials, customer data and private gift links out of it.
 
+**A WhatsApp preview is mandatory for every launch.** Follow the [preview checks](../FL-Website/docs/operations/gift-delivery.md#required-whatsapp-preview-check-for-every-gift-launch). Run the local Pages check first and keep the generated Worker, routes and public artwork in the upload. After deployment, run `node scripts/verify-gift-preview.mjs TEMPLATE_KEY` from FL-Website. Both recipient paths and the approved image must pass before Store publication. Record the WhatsApp draft check separately. A Store product image alone does not verify the recipient link.
+
 Upload the reviewed package to that gift’s Pages project, then verify the intended entrypoint on its custom domain. Record the deployed URL and deployment ID. Coordinate any required storefront, API or template registry release as part of the same rollout so buyers can only select fields the live gift can render.
 
-Set the product’s storefront demo URL (`demo_url`) to the versioned entrypoint without a fragment, such as `https://hold-me-close.foreverlink.online/v2/`.
+Use the verified public root without a fragment for the storefront demo URL (`demo_url`), such as `https://hold-me-close.foreverlink.online/`. Keep the internal version and registered path. Confirm that the root and `/v2/` serve the same release before enabling clean links. Follow the [delivery rollout](../FL-Website/docs/operations/gift-delivery.md#releasing-clean-links) to preserve existing customer links and cards.
 
 ## 5. Verify the personalisation form against the approved list
 

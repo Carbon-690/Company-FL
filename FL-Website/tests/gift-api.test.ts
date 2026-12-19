@@ -149,3 +149,32 @@ test('supported queued generation invokes the private preparation boundary befor
   assert.equal(x.calls.find(c=>c.action==='gifts.prepare_internal')?.payload.order_id,uid);
   assert.equal(x.calls.find(c=>c.action==='jobs.finish')?.payload.success,true);
 });
+
+test('gifts.link keeps the bound version and exact token while returning a clean recipient address', async () => {
+  const hosts = {
+    'our-evening': 'our-evening.foreverlink.online',
+    'night-sky-love': 'constellation-love.pages.dev',
+    'melody-secret': 'melody-secret.foreverlink.online',
+    'valentine-edition': 'valentine-edition.foreverlink.online',
+    'warm-of-kiss': 'warm-of-kiss.foreverlink.online',
+    'hold-me-close': 'hold-me-close.foreverlink.online',
+    'promises-i-made': 'promises-i-made.foreverlink.online',
+  };
+  for (const [template_key, host] of Object.entries(hosts)) {
+    for (const giftToken of ['A7bC2d', token]) {
+      const release = { template_key, template_version: 2, preview: false };
+      const url = 'https://' + host + '/v2/#gift=' + giftToken;
+      const x = setup({ 'gifts.link': { ...release, url } });
+      const request = (signedIn: boolean) => x.handler(new Request(api, {
+        method: 'POST', headers: signedIn ? { authorization: 'Bearer buyer' } : {},
+        body: JSON.stringify({ action: 'gifts.link', payload: { order_id: uid } }),
+      }));
+      assert.equal((await request(false)).status, 401);
+      assert.equal(x.calls.length, 0);
+      const response = await request(true);
+      assert.equal(response.status, 200);
+      assert.deepEqual((await response.json()).data, { ...release, url: 'https://' + host + '/#gift=' + giftToken });
+      assert.deepEqual(x.calls, [{ action: 'gifts.link', payload: { order_id: uid } }]);
+    }
+  }
+});

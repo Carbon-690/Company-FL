@@ -1,6 +1,8 @@
 import { LoadingSkeleton, LoadingIndicator } from './LoadingSkeleton';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { backendRequest } from '../lib/backend';
+import { Avatar } from './Avatar';
+import type { PublicReview as Review } from '../lib/community';
 import styles from './AdminPanels.module.css';
 
 type Member = { user_id: string; email: string; username: string | null; created_at?: string };
@@ -117,7 +119,6 @@ export function AdminMembers() {
   </div>;
 }
 
-type Review = { id: string; product_title: string; attribution: string; rating: number; body: string; created_at: string; is_featured: boolean };
 
 export function AdminReviews() {
   const [reviews, setReviews] = useState<Review[] | null>(null);
@@ -180,7 +181,7 @@ export function AdminReviews() {
       {reviews && (reviews.length ? <ul className={styles.recordList}>{reviews.map(review => <li key={review.id} className={styles.reviewRecord}>
         <div className={styles.reviewContent}>
           <div className={styles.recordHeading}><h2>{review.product_title || 'Custom order'}</h2><span className={styles.badge} data-tone={review.is_featured ? 'featured' : 'neutral'}>{review.is_featured ? 'Featured on homepage' : 'Not featured'}</span></div>
-          <div className={styles.reviewMeta}><span className={styles.reviewAttribution}>{review.attribution}</span><span className={styles.rating}><span aria-hidden="true">★</span> {review.rating}<span className={styles.ratingTotal}> / 5</span></span><time dateTime={review.created_at}>{dateLabel(review.created_at)}</time></div>
+          <div className={styles.reviewMeta}><span className={styles.reviewAttribution}><Avatar id={review.avatar_id} size={30} /> {review.attribution}</span><span className={styles.rating}><span aria-hidden="true">★</span> {review.rating}<span className={styles.ratingTotal}> / 5</span></span><time dateTime={review.created_at}>{dateLabel(review.created_at)}</time></div>
           <p className={styles.reviewBody}>{review.body}</p>
           <button type="button" className={review.is_featured ? styles.secondary : styles.button} disabled={loading || Boolean(pending)} onClick={() => void feature(review)}>{pending === review.id ? <LoadingIndicator>Saving selection…</LoadingIndicator> : review.is_featured ? 'Unfeature from homepage' : 'Feature on homepage'}</button>
         </div>

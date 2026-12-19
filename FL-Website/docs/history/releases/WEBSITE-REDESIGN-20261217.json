@@ -1,0 +1,78 @@
+{
+  "status": "deployed_verified",
+  "website_url": "https://foreverlink.online",
+  "pages_project": "foreverlink",
+  "environment": "production",
+  "deployment_id": "ade0d49a-758b-4dd8-9f28-cd028129e694",
+  "deployment_url": "https://ade0d49a.forever-dot-link.pages.dev",
+  "deployed_at": "2026-12-17T17:33:42.953805Z",
+  "previous_deployment_id": "0cbb5be8-0f43-46e6-8f6a-5dd351d24f52",
+  "recovery": "Roll the foreverlink Pages project back to the previous deployment if needed. The additional avatar field is backward compatible. Preserve stored avatar choices.",
+  "source": {
+    "branch": "main",
+    "base_commit": "81481efc6741381a1b6bfad445cf88de41bca209",
+    "working_tree_changes_included": true,
+    "committed_for_release": false,
+    "pushed": false,
+    "package": "foreverlink-20261217.zip",
+    "manifest": "foreverlink-20261217.manifest.json",
+    "release_identity": "2bf9396311c1ab777cc78b47133919a0d04ab127f133820fe92201b667091889",
+    "zip_sha256": "ce649e9b28381f81f8e4a222a22d17a37b42c69b235623b23f5b0ca55b233772",
+    "archived_files_verified": 372,
+    "public_files": 370,
+    "pages_configuration_files": ["_headers", "_redirects"]
+  },
+  "changes": [
+    "Published the redesigned website and six in-store samples for the existing catalogue.",
+    "Improved preview button contrast and kept the checkout total clear of the fixed payment action on short phones.",
+    "Restored the editable guest step on browser Back and corrected the actions shown for locked unpaid orders.",
+    "Enabled account illustrations and the corresponding public review pictures."
+  ],
+  "database": {
+    "project": "wbmymigalgpaictdhxhq",
+    "migration": "profile_avatars",
+    "source_file": "supabase/migrations/20261217122758_profile_avatars.sql",
+    "source_sha256": "3bbe8df77d721e232f8f17a2782bc761a48e2fa245fe72ffd20942b548308395",
+    "hosted_version": "20261217173305",
+    "version_note": "The hosted migration received a timestamp at application. The isolated gift stack already uses the original source timestamp. Both represent the same change. Exclude this migration from any replay.",
+    "verified_at_release": "All 10 existing profiles had a valid avatar. Owner update permissions and anonymous restrictions were checked. The digest of the 20 public review records excluding avatar_id was unchanged.",
+    "unrelated_migrations_left_unapplied": ["20261115060143_dashboard_order_delivery_flow", "20261115110455_delivery_resend_limits"],
+    "api_version_unchanged": 53,
+    "recipient_renderers_redeployed": false,
+    "payment_and_delivery_settings_changed": false
+  },
+  "local_checks": {
+    "frontend_typecheck": "passed",
+    "backend_typecheck": "passed",
+    "backend_tests_passed": 160,
+    "product_review_sql": "Passed in a rolled-back transaction on the isolated local database.",
+    "initial_browser_run": {"passed": 703, "skipped": 48, "failed": 41},
+    "follow_up": "Affected cases passed in targeted reruns after fixes, timing adjustments and updates to outdated expectations. The entire suite was not repeated in one uninterrupted run.",
+    "focused_browser_checks_passed": 144,
+    "repeated_checkout_checks_passed": 12,
+    "final_package_seo_tests_passed": 21,
+    "final_package_browser_tests_passed": 14
+  },
+  "live_checks": {
+    "canonical_deployment_confirmed": true,
+    "deployment_host_checks_passed": 47,
+    "public_domain_checks_passed": 47,
+    "public_pages": 14,
+    "private_routes_noindex_and_no_store": 4,
+    "preview_routes_noindex_and_same_origin_framing": 6,
+    "unknown_product_status": 404,
+    "seo_suite_with_production_url_passed": 21,
+    "public_files_matching_sha256": 367,
+    "public_files_matching_after_email_protection_normalization": 3,
+    "policy_contact_links": "Verified the decoded support email and mailto target on all three policy pages on both viewports.",
+    "catalogue": "All six products, prices and configured checkout and delivery capabilities matched the build snapshot. Public Auth settings reported email and Google enabled.",
+    "review_api": "Eight featured and 20 product review entries returned valid avatar numbers without profile, order or email fields.",
+    "browsers": ["Chromium desktop 1370x880", "Chromium emulated Pixel 7 412x839"],
+    "journey": "Home to Gift Store, all six previews opened and closed, Melody Secret product to personalisation and back. Hold Me Close playback advanced after interaction, continued through desktop resizing and preserved search after dismissal.",
+    "observations": [
+      "One initial mobile Valentine Edition check exceeded the 12-second test wait. Both subsequent live checks passed on each viewport. The timed mobile rerun opened it in 1.83 seconds.",
+      "Preview content security policy blocked the injected Cloudflare analytics script. The samples worked with the existing restrictions. The browser probes suppressed analytics submissions."
+    ],
+    "limits": "No physical phone, real login, order, payment, provider delivery or customer message was exercised."
+  }
+}

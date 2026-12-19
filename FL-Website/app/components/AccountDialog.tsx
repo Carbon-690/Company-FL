@@ -1,22 +1,22 @@
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { backendRequest } from '../lib/backend';
-import { ArrowIcon, CloseIcon, GiftIcon, UserIcon } from './icons';
+import { CloseIcon } from './icons';
+import { LetterJar, SpaceLabel } from './AccountPaper';
+import { TopicIcon } from './HelpArtwork';
+import { InkArrow } from './StorefrontArtwork';
 import { SignInForm } from './SignInForm';
+import { Avatar } from './Avatar';
 import styles from './AccountDialog.module.css';
 
-type Destination = 'dashboard' | 'settings';
 const destinations = [
-  { id: 'dashboard', title: 'My dashboard', detail: 'Your gifts and custom creations, together.' },
-  { id: 'settings', title: 'Account settings', detail: 'A little space for your personal details.' },
+  { id: 'dashboard', to: '/account#orders', topic: 'orders', title: 'My dashboard', detail: 'Orders, drafts and custom requests', signIn: 'Sign in to access your dashboard.' },
+  { id: 'settings', to: '/account#account-settings', topic: 'account', title: 'Account settings', detail: 'Your profile and contact details', signIn: 'Sign in to access your account and personal details.' },
 ] as const;
-const signInCopy: Record<Destination, string> = {
-  dashboard: 'Sign in to access your dashboard.',
-  settings: 'Sign in to access your account and personal details.',
-};
+type Destination = typeof destinations[number];
 
 export function AccountDialog({ onClose, triggerRef, initialView = 'account', couponSignIn = false }: {
   onClose: () => void;
@@ -24,6 +24,7 @@ export function AccountDialog({ onClose, triggerRef, initialView = 'account', co
   initialView?: 'account' | 'signin';
   couponSignIn?: boolean;
 }) {
+  const navigate = useNavigate();
   const { user, profile, loading } = useAuth();
   const providerName = user?.user_metadata?.full_name ?? user?.user_metadata?.name;
   const displayName = profile?.display_name?.trim() || (typeof providerName === 'string' ? providerName.trim() : '') || '';
@@ -32,7 +33,7 @@ export function AccountDialog({ onClose, triggerRef, initialView = 'account', co
   const heading = useRef<HTMLHeadingElement>(null);
   const [view, setView] = useState<'account' | 'signin'>(couponSignIn ? 'signin' : initialView);
   const previousView = useRef(`${view}:${user?.id ?? ''}`);
-  const [destination, setDestination] = useState<Destination>('dashboard');
+  const [destination, setDestination] = useState<Destination>();
   const [adminUserId, setAdminUserId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -67,12 +68,19 @@ export function AccountDialog({ onClose, triggerRef, initialView = 'account', co
     heading.current?.focus();
   }, [view, user?.id]);
 
-  function openSignIn(next: Destination) {
+  // Only a chosen shortcut should take an email sign-in away from this page.
+  useEffect(() => {
+    if (!user || view !== 'signin' || !destination) return;
+    onClose();
+    navigate(destination.to);
+  }, [user, view, destination, onClose, navigate]);
+
+  function openSignIn(next?: Destination) {
     setDestination(next);
     setView('signin');
   }
 
-  return createPortal(<dialog ref={dialog} id="customer-account" className={styles.dialog} aria-label={couponSignIn ? 'Sign in to redeem' : 'Your account'}
+  return createPortal(<dialog ref={dialog} id="customer-account" data-paper-page className={styles.dialog} aria-label={couponSignIn ? 'Sign in to redeem' : 'Your account'}
     onKeyDown={event => {
       if (event.key !== 'Tab') return;
       const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href]');
@@ -88,48 +96,40 @@ export function AccountDialog({ onClose, triggerRef, initialView = 'account', co
       if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
     }}>
     <div className={styles.top}>
-      {!couponSignIn && !user && view === 'signin' ? <button type="button" className={styles.back} onClick={() => setView('account')}><ArrowIcon /> Your account</button> : <span className={styles.eyebrow}>YOUR SPACE</span>}
+      {!couponSignIn && !user && view === 'signin'
+        ? <button type="button" className={styles.back} onClick={() => setView('account')}><InkArrow /> Your account</button>
+        : <SpaceLabel />}
       <button ref={closeButton} type="button" className={styles.close} aria-label={couponSignIn ? 'Close sign-in' : 'Close account'} onClick={onClose}><CloseIcon /></button>
     </div>
-    {loading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : user ? <>
-      <div className={styles.signedInGreeting}>
-        <span className={styles.avatar} aria-hidden="true"><UserIcon /></span>
-        <h2 ref={heading} tabIndex={-1}><span className={styles.greetingHi}>Hi</span>{' '}{displayName ? <span className={styles.greetingName}>{displayName}</span> : 'there'}</h2>
+    {loading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : user || view === 'account' ? <>
+      <div className={styles.intro}>
+        <h2 ref={heading} tabIndex={-1}>{user ? <>Hi <em>{displayName || 'there'}</em></> : <>Your moments,<br /><em>all together.</em></>}</h2>
+        {user && profile ? <Avatar id={profile.avatar_id} size={72} /> : <LetterJar />}
       </div>
+      {!user && <>
+        <p className={styles.description}>Find your gifts and pick up where you left off.</p>
+        <button type="button" className={styles.primary} onClick={() => openSignIn()}>Sign in <InkArrow /></button>
+      </>}
       <nav className={styles.destinations} aria-label="Customer account">
-        <Link to="/account#orders" onClick={onClose}>
-          <span className={styles.destinationIcon}><GiftIcon /></span>
-          <span><strong>My orders</strong><small>Your gifts and custom creations, together.</small></span><ArrowIcon />
-        </Link>
-        <Link to="/account#account-settings" onClick={onClose}>
-          <span className={styles.destinationIcon}><UserIcon /></span>
-          <span><strong>Account settings</strong><small>A little space for your personal details.</small></span><ArrowIcon />
-        </Link>
-        {adminUserId === user.id && <Link to="/admin" onClick={onClose}>
-          <span className={styles.destinationIcon}><UserIcon /></span>
-          <span><strong>Admin workspace</strong><small>Manage your Forever Link workspace.</small></span><ArrowIcon />
+        {destinations.map(item => {
+          const label = <>
+            <TopicIcon topic={item.topic} />
+            <span><strong>{user && item.id === 'dashboard' ? 'My orders' : item.title}</strong><small>{item.detail}</small></span>
+            <InkArrow />
+          </>;
+          return user ? <Link key={item.id} to={item.to} onClick={onClose}>{label}</Link>
+            : <button type="button" key={item.id} onClick={() => openSignIn(item)}>{label}</button>;
+        })}
+        {user && adminUserId === user.id && <Link to="/admin" onClick={onClose}>
+          <TopicIcon topic="technical" />
+          <span><strong>Admin workspace</strong><small>Catalogue, orders and support</small></span><InkArrow />
         </Link>}
       </nav>
-      <p className={styles.footnote}>Your gifts. Your details. Your own little corner.</p>
-    </> : view === 'account' ? <>
-      <span className={styles.avatar} aria-hidden="true"><UserIcon /></span>
-      <h2 ref={heading} tabIndex={-1}>Your moments,<br /><em>all together.</em></h2>
-      <p className={styles.description}>A home for your gifts, orders, and the little things that make them yours.</p>
-      <button type="button" className={styles.primary} onClick={() => openSignIn('dashboard')}>Sign in <ArrowIcon /></button>
-      <nav className={styles.destinations} aria-label="Customer account">
-        {destinations.map(item => <button type="button" key={item.id} onClick={() => openSignIn(item.id)}>
-          <span className={styles.destinationIcon}>{item.id === 'settings' ? <UserIcon /> : <GiftIcon />}</span>
-          <span><strong>{item.title}</strong><small>{item.detail}</small></span><ArrowIcon />
-        </button>)}
-      </nav>
-      <p className={styles.footnote}>Your gifts. Your details. Your own little corner.</p>
+      {user && <p className={styles.footnote}>Your gifts. Your details. Your own little corner.</p>}
     </> : <>
-      {!couponSignIn && <span className={styles.avatar} aria-hidden="true"><UserIcon /></span>}
       <h2 ref={heading} tabIndex={-1}>A little closer.<br /><em>{couponSignIn ? 'Welcome.' : 'Welcome back.'}</em></h2>
-      <p className={styles.description}>{couponSignIn
-        ? 'Sign in or create your Forever Link account with Google or a one-time email code.'
-        : signInCopy[destination]}</p>
-      <SignInForm />
+      <p className={styles.description}>{couponSignIn ? 'Sign in to redeem your coupon. Your gift draft is saved.' : (destination ?? destinations[0]).signIn}</p>
+      <SignInForm destination={destination?.to} />
     </>}
   </dialog>, document.body);
 }

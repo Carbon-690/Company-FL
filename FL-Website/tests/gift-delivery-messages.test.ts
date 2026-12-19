@@ -80,25 +80,51 @@ test('manual WhatsApp channel uses only enabled email configuration and needs no
 
 test('gift email hands the purchaser the exact gift link to share on their own time',async()=>{
   let fenced=false;
+  let sent:any;
   const accepted=await sendNotification({...config,FL_PUBLIC_SITE_URL:undefined},async(input,init)=>{
     assert.equal(fenced,true);assert.equal(input,'https://api.resend.com/emails');
     assert.equal(new Headers(init?.headers).get('idempotency-key'),'fl-job-gift-fixture');
-    const sent=JSON.parse(String(init?.body));
-    assert.deepEqual(sent.to,['buyer@example.invalid']);
-    assert.ok(sent.text.includes(giftURL));assert.ok(sent.html.includes(`href="${giftURL}"`));
-    assert.match(sent.html,/class="email-brand"/);assert.match(sent.html,/<table role="presentation"/);
-    assert.match(sent.html,/\/assets\/store\/email-covers\/hold-me-close\.jpg/);
-    assert.ok(!sent.html.replace(/<[^>]*>/g,'').includes(giftURL));
-    for(const body of [sent.html,sent.text]) {
-      assert.match(body,/the gift you made for Alex/);
-      assert.match(body,/Gift sender: Sam/);
-      assert.match(body,/Share it when the moment feels right/);
-      assert.doesNotMatch(body,/Hello Alex|sent something just for you|\/account/);
-    }
-    assert.match(sent.html,/Open gift/);
+    sent=JSON.parse(String(init?.body));
     return Response.json({id:'gift-email-accepted'});
   },{...gift(),delivery:{...gift().delivery,gift_title:'Hold Me Close',recipient_name:'Alex',sender_name:'Sam'}},async()=>{fenced=true;});
+  assert.deepEqual(sent.to,['buyer@example.invalid']);
+  assert.equal(sent.subject,'Your digital gift is ready — Order #100001');
+  assert.match(sent.html,/View your gift and copy its private link\./);
+  assert.match(sent.html,/>Order #100001<\/p>\s*<h1/);
+  assert.equal(sent.html.match(/<a\b[^>]*\bhref=/g)?.length,2);
+  assert.match(sent.html,/>Contact support<\/a>/);
+  assert.ok(sent.text.includes(giftURL));assert.ok(sent.html.includes(`href="https://foreverlink.online/view-gift#link=${encodeURIComponent(giftURL)}"`));
+  assert.match(sent.html,/class="email-brand"/);assert.match(sent.html,/<table role="presentation"/);
+  assert.match(sent.html,/\/assets\/store\/email-covers\/hold-me-close\.jpg/);
+  assert.ok(!sent.html.replace(/<[^>]*>/g,'').includes(giftURL));
+  for(const body of [sent.html,sent.text]) {
+    assert.match(body,/Order #100001/);
+    assert.match(body,/Recipient: Alex/);
+    assert.match(body,/Sender: Sam/);
+    assert.match(body,/To share your gift/);
+    assert.doesNotMatch(body,/Hello Alex|ready to share|QR card|\/account/);
+  }
+  assert.match(sent.html,/>View your gift<\/a>/);
+  assert.match(sent.html,/Copy gift link/);
+  assert.doesNotMatch(sent.html,/Open your gift|&amp;qr=/);
+  assert.ok(sent.text.includes('https://foreverlink.online/view-gift#link='+encodeURIComponent(giftURL)));
   assert.equal(accepted.provider_reference,'gift-email-accepted');assert.ok(Number.isFinite(Date.parse(accepted.accepted_at)));
+});
+
+test('gift email omits missing details and keeps the order subject on one line',async()=>{
+  for(const [reference,suffix] of [['',''],['100001\r\nA',' — Order #100001 A']]) {
+    const prepared=gift();
+    prepared.delivery.order_reference=reference;
+    let sent:any;
+    await sendNotification(config,async(_input,init)=>{
+      sent=JSON.parse(String(init?.body));
+      return Response.json({id:'gift-accepted'});
+    },prepared,async()=>{});
+    assert.equal(sent.subject,`Your digital gift is ready${suffix}`);
+    assert.doesNotMatch(sent.html+sent.text,/Recipient:|Sender:|undefined|QR card/);
+    if(!reference)assert.doesNotMatch(sent.html+sent.text,/Order #/);
+    assert.ok(sent.html.includes(`href="https://foreverlink.online/view-gift#link=${encodeURIComponent(giftURL)}"`));
+  }
 });
 
 test('gift WhatsApp places the exact stable gift link after the support reference',async()=>{
@@ -232,5 +258,64 @@ test('payment and legacy custom notices retain account links and their approved 
       assert.deepEqual(sent.template.components[0].parameters,[{type:'text',text:'100002'},{type:'text',text:'https://shop.example/account'}]);
       return Response.json({messages:[{id:'account-whatsapp-accepted'}]});
     },{...prepared,delivery:{...prepared.delivery,channel:'whatsapp',destination:'+919876543210'}},async()=>{});
+  }
+});
+
+test('numbered WhatsApp alerts keep customer and gift access data out of both email formats',async()=>{
+  const job='22222222-2222-4222-8222-222222222222';
+  for(const [number,ordinal] of [[1,'1st'],[2,'2nd'],[3,'3rd'],[4,'4th'],[7,'7th'],[11,'11th'],[12,'12th'],[13,'13th'],[21,'21st'],[102,'102nd'],[113,'113th']] as const) {
+    const source=manualGift();
+    const prepared={...source,delivery:{...source.delivery,job_id:job,day_number:number,order_day:'2026-12-19',
+      ready_at:'2026-12-19T18:35:00Z',message_template:{version:'manual-whatsapp-v3',qr_template:'vinyl',purchaser_first_name:'PrivateName'}}};
+    let dispatched=false;
+    await sendNotification(config,async(url,init)=>{
+      assert.equal(url,'https://api.resend.com/emails');
+      assert.ok(dispatched);
+      const alert=JSON.parse(String(init?.body));
+      assert.equal(alert.subject,`${ordinal} order of the day · 19 Dec 2026 · WhatsApp delivery · #100001`);
+      for(const part of [alert.html,alert.text]) {
+        assert.ok(part.includes(ordinal + ' order of the day'));
+        assert.match(part,/19 Dec 2026/);
+        assert.match(part,/20 Dec.*12:05/i);
+        assert.ok(part.includes('/admin?deliveryJob='+job+'#whatsapp'));
+        assert.doesNotMatch(part,/#gift=|wa\.me|919876543210|PrivateName|Alex|Sam|Delivery checklist|QR card|paid order|free order/i);
+      }
+      assert.equal(alert.attachments,undefined);
+      return Response.json({id:'fixture-alert'});
+    },prepared,async()=>{dispatched=true;});
+  }
+});
+
+test('email, WhatsApp draft and provider use the same clean address and keep other releases intact', async () => {
+  const root = 'https://our-evening.foreverlink.online/';
+  const fragment = '#gift=A7bC2d';
+  for (const [base, expected] of [
+    [root + 'v2/', root], [root, root],
+    [root + 'v3/', root + 'v3/'], [root + 'other/v2/', root + 'other/v2/'],
+    ['https://localhost/templates/our-evening/v2/', 'https://localhost/templates/our-evening/'],
+    ['https://other.example/v2/', 'https://other.example/v2/'],
+  ]) {
+    const gift_url = base + fragment;
+    const link = expected + fragment;
+    const { draft_url } = manualWhatsAppTaskResponse({
+      gift_url, gift_title: 'Our evening', whatsapp_destination: '+919876543210', status: 'ready',
+    }, true);
+    assert.ok(draft_url && new URL(draft_url).searchParams.get('text')?.split('\n').includes(link));
+    for (const channel of ['email', 'whatsapp']) {
+      const prepared = gift(channel);
+      prepared.delivery.gift_url = gift_url;
+      let sent: any;
+      await sendNotification(config, async (_input, init) => {
+        sent = JSON.parse(String(init?.body));
+        return Response.json({ id: 'mail', messages: [{ id: 'chat' }] });
+      }, prepared, async () => {});
+      if (channel === 'email') {
+        assert.ok(sent.text.split('\n').includes(link));
+        assert.ok(sent.html.includes('/view-gift#link=' + encodeURIComponent(link)));
+      } else {
+        assert.equal(sent.template.components[0].parameters[1].text, link);
+      }
+      assert.equal(prepared.delivery.gift_url, gift_url);
+    }
   }
 });

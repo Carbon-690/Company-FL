@@ -78,6 +78,13 @@ function validDraft(value: unknown): value is Draft {
   if (!object(value) || !['paid', 'free'].includes(String(value.kind))) return false;
   const gift = gifts.find(gift => gift.key === value.giftKey);
   if (!gift) return false;
+  if (gift.key === 'our-evening' && (
+    !strings(value.messages, 5) || !strings(value.captions, 3) || !strings(value.notes, 3) ||
+    !strings(value.photos, 3) || !strings(value.promises, 3) ||
+    (value.sampleFields !== undefined && !strings(value.sampleFields, 23)) ||
+    (value.sampleOrder !== undefined && (!Array.isArray(value.sampleOrder) || value.sampleOrder.length !== 3 ||
+      new Set(value.sampleOrder).size !== 3 || value.sampleOrder.some(index => ![0, 1, 2].includes(index))))
+  )) return false;
   if (gift.key === 'night-sky-love' && (typeof value.story !== 'string' || !strings(value.specialDates, nightSkyLimits.dates))) return false;
   if (gift.key === 'valentine-edition' && (
     (value.valentineNotes !== undefined && !strings(value.valentineNotes, valentineMilestones.length)) ||
@@ -128,8 +135,25 @@ export async function loadJourneySession(slug: string): Promise<JourneySession |
   return validSession(value) ? restoreJourneySession(value) : null;
 }
 
+export const archivedOrderKey = (orderId: string) => `order:${orderId}`;
+
 export async function saveJourneySession(slug: string, session: JourneySession): Promise<void> {
-  await useDraftStore('readwrite', store => store.put({ ...session, draft: { ...session.draft, pin: '' } }, slug));
+  const value = { ...session, draft: { ...session.draft, pin: '' } };
+  if (session.order && (session.step === 'success' || session.step === 'tracking') && !slug.includes(':')) {
+    // A confirmation can keep polling in another tab after a new gift is started.
+    // Check ownership of the draft slot and write in the same transaction.
+    const archive = archivedOrderKey(session.order.id);
+    await useDraftStore('readwrite', store => {
+      const request = store.get(slug);
+      request.addEventListener('success', () => {
+        const current = request.result;
+        store.put(value, current && current.requestKey !== session.requestKey ? archive : slug);
+      });
+      return request;
+    });
+    return;
+  }
+  await useDraftStore('readwrite', store => store.put(value, slug));
 }
 
 export async function deleteJourneySession(slug: string): Promise<void> {
@@ -165,7 +189,7 @@ export async function listJourneyDrafts(userId: string): Promise<SavedJourneyDra
         if (!entry) return;
         const value: unknown = entry.value;
         if (typeof entry.key === 'string' && validSession(value) && (!value.ownerUserId || value.ownerUserId === userId)
-          && !value.order?.paid_at && !value.order?.released_at && value.payment?.status !== 'captured'
+          && !value.order?.paid_at && !value.order?.coupon_confirmed_at && !value.order?.released_at && value.payment?.status !== 'captured'
           && !/cancel|refund|delet/i.test(`${value.order?.status || ''} ${value.order?.fulfilment_status || ''}`)) {
           drafts.push({ key: entry.key, slug: entry.key.split(':')[0], session: restoreJourneySession(value) });
         }

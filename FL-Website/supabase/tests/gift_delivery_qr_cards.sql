@@ -16,6 +16,16 @@ begin
  raise exception 'Expected delivery preparation rejection: %', label;
 end $$;
 
+create function pg_temp.reject_qr_action(action text, actor uuid, payload jsonb, label text)
+returns void language plpgsql as $$
+begin
+ begin
+  perform public.fl_production(action,actor,payload);
+ exception when sqlstate 'P0001' then return;
+ end;
+ raise exception 'Expected task rejection: %',label;
+end $$;
+
 insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,is_anonymous,created_at,updated_at)
 values
  ('f4970000-0000-4000-8000-000000000001','00000000-0000-0000-0000-000000000000',
@@ -29,17 +39,23 @@ update public.profiles set display_name='José Martínez' where id='f4970000-000
 insert into foreverlink_private.products(id,slug,title,template_key,template_version,kind,price_minor,currency,hosting_months,published)
 values
  ('gift_constellation_love','constellation-love','Constellation Love','night-sky-love',2,'paid',12900,'INR',6,false),
+ ('qr-other-evening','another-evening','Our evening','our-evening',2,'paid',6900,'INR',6,false),
  ('qr-fixture-unrelated','qr-fixture-unrelated','Unrelated gift','melody-secret',2,'paid',4200,'INR',6,false)
 on conflict (id) do nothing;
+
+insert into foreverlink_private.products(id,slug,title,template_key,template_version,kind,price_minor,currency,hosting_months,published)
+values ('qr-canonical-evening','our-evening','Our evening','our-evening',2,'paid',6900,'INR',6,false)
+on conflict (slug) do nothing;
 
 update foreverlink_private.template_releases
 set enabled=true, verified_at=now(),
  release_identity=case when release_identity='pending-publication' then 'qr-contract-local-fixture' else release_identity end
-where template_key in ('night-sky-love','melody-secret','valentine-edition') and template_version=2 and not enabled;
+where template_key in ('night-sky-love','melody-secret','valentine-edition','our-evening') and template_version=2 and not enabled;
 update foreverlink_private.settings set short_gift_tokens_enabled=true where singleton;
 
 do $$
 declare
+ evening_id text := (select id from foreverlink_private.products where slug='our-evening');
  buyer constant uuid:='f4970000-0000-4000-8000-000000000001';
  operator constant uuid:='f4970000-0000-4000-8000-000000000002';
  target record;
@@ -63,6 +79,10 @@ begin
   'buyer cannot call the internal preparation RPC');
 
  for target in select * from (values
+  ('evening_email',evening_id,'our-evening','paid','captured','email',true,'evening'),
+  ('evening_manual',evening_id,'our-evening','paid','captured','whatsapp',true,'evening'),
+  ('evening_other','qr-other-evening','our-evening','paid','captured','email',true,null),
+  ('evening_legacy',evening_id,'our-evening','paid','captured','email',false,null),
   ('cosmic','gift_constellation_love','night-sky-love','paid','captured','whatsapp',true,'cosmic'),
   ('vinyl','xxx2','melody-secret','paid','captured','email',true,'vinyl'),
   ('valentine','xxx1','valentine-edition','paid','captured','email',true,'valentine'),
@@ -97,7 +117,7 @@ begin
    values(buyer,current_date,oid,3);
   end if;
 
-  token:=case when target.label in ('cosmic','vinyl') then foreverlink_private.issue_gift_share_token()
+  token:=case when target.label in ('cosmic','vinyl','evening_email') then foreverlink_private.issue_gift_share_token()
     else encode(extensions.gen_random_bytes(32),'hex') end;
   link:=release.base_url||'#gift='||token;
   insert into foreverlink_private.artifacts(order_id,template_key,template_version,delivery_mode,template_release_identity,
@@ -110,7 +130,7 @@ begin
   insert into foreverlink_private.jobs(kind,order_id,dedupe_key,payload,status,attempts,lease_token,lease_until)
   values('notification.gift_ready',oid,'qr-delivery-contract:'||oid,jsonb_build_object('channel',target.channel),
    'running',1,lease,clock_timestamp()+interval '5 minutes') returning id into jid;
-  message_version:=case when target.label in ('cosmic','free_manual') then 'manual-whatsapp-v2'
+  message_version:=case when target.label in ('cosmic','evening_manual') then 'manual-whatsapp-v3' when target.label='free_manual' then 'manual-whatsapp-v2'
    when target.channel='whatsapp' then 'manual-whatsapp-v1' else 'gift-link-v1' end;
   payload:=jsonb_build_object('job_id',jid,'lease_token',lease,'_message_template',jsonb_build_object('version',message_version));
   if target.aware_worker then payload:=payload||'{"_gift_qr_v1":true}'; end if;
@@ -125,6 +145,21 @@ begin
   end if;
 
   prepared:=public.fl_production('jobs.prepare',null,payload);
+  if message_version='manual-whatsapp-v3' then
+   perform pg_temp.assert_qr(not ((prepared->'delivery') ?| array['gift_url','whatsapp_destination','recipient_name','sender_name'])
+    and prepared#>'{delivery,message_template}'='{"version":"manual-whatsapp-v3"}'::jsonb
+    and prepared#>>'{delivery,destination}'='mail-admin@foreverlink.online'
+    and prepared#>>'{delivery,job_id}'=jid::text and (prepared#>>'{delivery,day_number}')::integer>0
+    and prepared#>>'{delivery,order_day}'=(payment_time at time zone 'Asia/Kolkata')::date::text,
+    'notification carries only an Admin task and daily number');
+   perform pg_temp.assert_qr((select j.delivery_binding#>>'{message_template,qr_template}'=target.expected_card
+     and position(token in j.payload::text||j.delivery_binding::text)=0 from foreverlink_private.jobs j where j.id=jid),
+     'card bound without storing a private link');
+   perform pg_temp.reject_qr_action('admin.delivery.whatsapp_queue',buyer,'{}','buyer cannot list tasks');
+   details:=public.fl_production('admin.delivery.whatsapp_queue',operator,'{}');
+   perform pg_temp.assert_qr((details->'pending') @> jsonb_build_array(jsonb_build_object('id',jid))
+     and position(token in details::text)=0,'task already waiting before dispatch');
+  else
   perform pg_temp.assert_qr(prepared#>>'{delivery,gift_url}'=link,target.label||' uses the exact release URL with its Vault capability');
   perform pg_temp.assert_qr(prepared#>>'{delivery,message_template,qr_template}' is not distinct from target.expected_card,
    target.label||' attaches only the card authorized by the order');
@@ -141,14 +176,31 @@ begin
    and position(token in j.payload::text||j.delivery_binding::text)=0 from foreverlink_private.jobs j where j.id=jid),
    target.label||' persists the template choice without storing the private URL in the queue');
 
+  end if;
   if target.label='cosmic' then
-   perform pg_temp.assert_qr(prepared#>>'{delivery,message_template,purchaser_first_name}'='José'
+   perform pg_temp.assert_qr((select delivery_binding#>>'{message_template,purchaser_first_name}' from foreverlink_private.jobs where id=jid)='José'
     and prepared#>>'{delivery,job_id}'=jid::text,'preparation binds the purchaser greeting to the job');
    update public.profiles set display_name='Changed Name' where id=buyer;
   end if;
 
-  if target.label in ('cosmic','vinyl','legacy_binding') then
+  if target.label in ('cosmic','vinyl','legacy_binding','evening_email','evening_manual','evening_legacy') then
    perform public.fl_production('jobs.finish',null,payload||'{"success":false,"error":"Synthetic failure before dispatch"}');
+   if message_version='manual-whatsapp-v3' then
+    task:=jsonb_build_object('job_id',jid,'intent','review');
+    details:=public.fl_production('admin.delivery.whatsapp_task',operator,task);
+    perform pg_temp.assert_qr(details->>'status'='ready','failed operator mail never blocks a ready gift');
+    perform pg_temp.reject_qr_action('delivery.resend',buyer,jsonb_build_object('order_id',oid,'channel','whatsapp','request_key','duplicate-test'),'pending manual send blocks resend');
+    perform pg_temp.reject_qr_action('delivery.update',buyer,jsonb_build_object('order_id',oid,'delivery',contacts,'request_key','duplicate-test-2'),'same-contact update blocked while pending');
+    begin
+     perform public.fl_production('admin.delivery.mark_sent',operator,task-'intent');
+     details:=public.fl_production('admin.delivery.whatsapp_queue',operator,'{}');
+     perform pg_temp.assert_qr((details->'sent') @> jsonb_build_array(jsonb_build_object('id',jid))
+       and not (details->'pending') @> jsonb_build_array(jsonb_build_object('id',jid)),'manual send works after mail failure');
+     perform pg_temp.reject_qr_action('admin.delivery.whatsapp_task',operator,jsonb_set(task,'{intent}','"open"'),'completed task cannot reopen');
+     raise sqlstate 'ZX002';
+    exception when sqlstate 'ZX002' then null;
+    end;
+   end if;
    lease:=gen_random_uuid();
    update foreverlink_private.jobs set status='running',attempts=2,lease_token=lease,lease_until=clock_timestamp()+interval '5 minutes'
     where id=jid;
@@ -164,46 +216,59 @@ begin
     target.label||' retries preserve the original card choice, recipient, exact link, and idempotency key');
   end if;
 
-  if target.label in ('cosmic','free_manual') then
+  if target.label in ('cosmic','free_manual','evening_manual') then
    task:=jsonb_build_object('job_id',jid,'intent','review');
    perform pg_temp.assert_qr(not has_function_privilege('authenticated','public.fl_production(text,uuid,jsonb)','EXECUTE'),
     'browser roles cannot invoke the task directly');
-   begin
-    perform public.fl_production('admin.delivery.whatsapp_task',buyer,task);
-    raise exception 'A buyer was able to review the manual task';
-   exception when sqlstate 'P0001' then null;
-   end;
+   perform pg_temp.reject_qr_action('admin.delivery.whatsapp_task',buyer,task,'buyer cannot review a task');
+
    details:=public.fl_production('admin.delivery.whatsapp_task',operator,task);
-   perform pg_temp.assert_qr(details->>'status'='pending' and not (details?'gift_url'),'task waits for the operator email');
+   perform pg_temp.assert_qr(details->>'status'=case when message_version='manual-whatsapp-v3' then 'ready' else 'pending' end and not (details?'gift_url'),'new tasks are independent of alert acceptance');
    perform public.fl_production('jobs.dispatch',null,payload);
    perform public.fl_production('jobs.finish',null,payload||jsonb_build_object('success',true,
     'provider_reference','qr-task-'||jid,'accepted_at',clock_timestamp()));
 
    details:=public.fl_production('admin.delivery.whatsapp_task',operator,task);
    perform pg_temp.assert_qr(details->>'status'='ready' and not (details?'gift_url')
-    and (details->>'has_qr_card')::boolean=(target.label='cosmic'),'review reports the bound card and withholds the link');
+    and (details->>'has_qr_card')::boolean=(target.expected_card is not null),'review reports the bound card and withholds the link');
+   if target.expected_card is not null then
+    perform pg_temp.assert_qr((details->>'can_download_qr')::boolean,'only ready tasks offer the download');
+    details:=public.fl_production('admin.delivery.whatsapp_task',operator,jsonb_set(task,'{intent}','"qr"'));
+    perform pg_temp.assert_qr(details->>'gift_url'=link and details->>'qr_template'=target.expected_card,'the QR uses the bound link');
+    perform pg_temp.reject_qr_action('admin.delivery.whatsapp_task',buyer,jsonb_set(task,'{intent}','"qr"'),
+     'buyer cannot use the operator download');
+    -- Roll back only the simulated completion, then test supersession on the same ready request.
+    begin
+     perform public.fl_production('admin.delivery.link_sent',operator,task-'intent');
+     perform pg_temp.reject_qr_action('admin.delivery.whatsapp_task',operator,jsonb_set(task,'{intent}','"open"'),'cannot duplicate link after partial send');
+     details:=public.fl_production('admin.delivery.whatsapp_task',operator,task);
+     perform pg_temp.assert_qr(details->>'link_sent_at' is not null and details->>'status'='ready','QR-only resume');
+     perform public.fl_production('admin.delivery.mark_sent',operator,task-'intent');
+     perform pg_temp.reject_qr_action('admin.delivery.whatsapp_task',operator,jsonb_set(task,'{intent}','"qr"'),
+      'operator cannot download a completed task');
+     raise sqlstate 'ZX001';
+    exception when sqlstate 'ZX001' then null;
+    end;
+   else
+    perform pg_temp.reject_qr_action('admin.delivery.whatsapp_task',operator,jsonb_set(task,'{intent}','"qr"'),
+     'the Our evening download cannot be used for another gift');
+   end if;
    task:=jsonb_set(task,'{intent}','"open"');
    details:=public.fl_production('admin.delivery.whatsapp_task',operator,task);
    perform pg_temp.assert_qr(details->>'gift_url'=link
     and (select j.manual_sent_at is null from foreverlink_private.jobs j where j.id=jid),'opening keeps the exact link without marking sent');
 
-   if target.label='cosmic' then
+   if target.label in ('cosmic','evening_manual') then
     insert into foreverlink_private.jobs(kind,order_id,dedupe_key,payload,created_at)
     values('notification.gift_ready',oid,'superseded-test:'||oid,'{"channel":"whatsapp"}',clock_timestamp());
-    begin
-     perform public.fl_production('admin.delivery.whatsapp_task',operator,task);
-     raise exception 'A superseded job returned a draft';
-    exception when sqlstate 'P0001' then null;
-    end;
-    begin
-     perform public.fl_production('admin.delivery.mark_sent',operator,task-'intent');
-     raise exception 'A superseded job was marked sent';
-    exception when sqlstate 'P0001' then null;
-    end;
+    perform pg_temp.reject_qr_action('admin.delivery.whatsapp_task',operator,task,'superseded draft');
+    perform pg_temp.reject_qr_action('admin.delivery.whatsapp_task',operator,jsonb_set(task,'{intent}','"qr"'),
+     'superseded QR download');
+    perform pg_temp.reject_qr_action('admin.delivery.mark_sent',operator,task-'intent','superseded completion');
     update foreverlink_private.orders set content_cleanup_started_at=clock_timestamp() where id=oid;
     perform pg_temp.assert_qr((select not (j.delivery_binding?'destination')
      and not (j.delivery_binding->'message_template'?'purchaser_first_name')
-     and j.delivery_binding#>>'{message_template,version}'='manual-whatsapp-v2'
+     and j.delivery_binding#>>'{message_template,version}'='manual-whatsapp-v3'
      from foreverlink_private.jobs j where j.id=jid),'cleanup removes contact data but retains the message version');
    else
     details:=public.fl_production('admin.delivery.mark_sent',operator,task-'intent');
@@ -212,7 +277,7 @@ begin
     perform pg_temp.assert_qr((details->>'duplicate')::boolean,'duplicate completion is idempotent');
     details:=public.fl_production('admin.delivery.whatsapp_task',operator,jsonb_set(task,'{intent}','"review"'));
     perform pg_temp.assert_qr(details->>'status'='sent','review reports the operator-confirmed status');
-    perform public.fl_production('delivery.update',buyer,jsonb_build_object(
+    perform public.fl_production_before_whatsapp_queue('delivery.update',buyer,jsonb_build_object(
      'order_id',oid,'request_key','qr-fixture-contact-correction','delivery',jsonb_build_object('whatsapp','+12025550123')
     ));
     begin

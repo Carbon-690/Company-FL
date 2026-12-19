@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 export async function scrollToStoryChapter(page: Page, index: number) {
   const start = page.locator('[data-story-start]');
   if (!await start.isVisible()) {
-    await page.locator(`[data-story-scene][data-index="${index}"] h2`).scrollIntoViewIfNeeded();
+    await page.locator('[data-story-actions] button[aria-pressed]').nth(index).click();
     return;
   }
   await start.evaluate((element, chapter) => scrollTo({

@@ -1,75 +1,76 @@
 import { expect, test } from '@playwright/test';
 
-test('Step 1 preserves readable hero content and controls across responsive sizes', async ({ page }) => {
-  for (const [width, height] of [[320, 568], [390, 844], [496, 950], [768, 1024], [1024, 768], [1440, 1000]]) {
+const couple = '/images/forever-link-couple.jpeg';
+
+test('the headline fits two lines and both hero actions are reachable at standard sizes', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [390, 844], [496, 950], [667, 375], [844, 390], [768, 1024], [1024, 768], [1440, 1000]]) {
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
     const hero = page.getByRole('region', { name: /make a moment last forever/i });
-    const features = hero.getByRole('list', { name: 'The Forever Link experience' });
-    await expect(features.getByRole('listitem')).toHaveCount(4);
-    const layout = await hero.evaluate(element => {
-      const heading = element.querySelector('h1')!;
-      const bounds = element.getBoundingClientRect();
-      const lines = [...heading.children].map(line => {
-        const range = document.createRange();
-        range.selectNodeContents(line);
-        return { text: line.textContent, rects: [...range.getClientRects()].map(rect => ({ left: rect.left, right: rect.right })) };
-      });
-      const cards = [...element.querySelectorAll('li')].map(card => card.getBoundingClientRect());
-      return {
-        lines,
-        overflow: document.documentElement.scrollWidth > innerWidth,
-        controlsFit: [...element.querySelectorAll('a')].every(link => link.getBoundingClientRect().bottom <= bounds.bottom + 1),
-        featuresOverlap: cards.some((a, i) => cards.some((b, j) => j > i && a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1)),
-      };
-    });
-    expect(layout.overflow, `no horizontal overflow at ${width}px`).toBe(false);
-    expect(layout.controlsFit, `all hero links remain reachable at ${width}px`).toBe(true);
-    expect(layout.featuresOverlap, `feature text does not overlap at ${width}px`).toBe(false);
-    expect(layout.lines.map(line => line.text)).toEqual(['Make a', 'moment last', 'forever.']);
-    for (const line of layout.lines) {
-      expect(line.rects, `a deliberate heading line stays intact at ${width}px`).toHaveLength(1);
-      expect(line.rects[0].left).toBeGreaterThanOrEqual(0);
-      expect(line.rects[0].right).toBeLessThanOrEqual(width + 1);
+    const heading = hero.getByRole('heading', { level: 1 });
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    await expect(heading.locator(':scope > span')).toHaveText(['Make a moment', 'last forever.']);
+    const lines = await heading.evaluate(el => Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)));
+    expect(lines, `headline at ${width}px`).toBe(2);
+    await expect(hero.getByRole('link')).toHaveCount(2);
+    for (const [name, href] of [['Create a gift', '/gifts'], ['How it works', '/#discover']]) {
+      const link = hero.getByRole('link', { name, exact: true });
+      await expect(link).toHaveAttribute('href', href);
+      await expect(link).toBeInViewport({ ratio: 1 });
+      await link.click({ trial: true });
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `no horizontal overflow at ${width}px`).toBeLessThanOrEqual(width);
+    await expect(hero.locator('[data-hero-art] img')).toHaveAttribute('src', couple);
   }
 });
 
-test('Step 1 loads local heading and interface fonts without changing the illustration', async ({ page }) => {
+test('the hero loads its local fonts and preloads only the original couple illustration', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
   const fonts = await page.evaluate(() => ({
-    serif: document.fonts.check('500 56px "Forever Link Editorial"'),
-    italic: document.fonts.check('italic 500 56px "Forever Link Editorial"'),
+    serif: document.fonts.check('400 56px "Forever Link Sunset"'),
+    hand: document.fonts.check('500 56px "Forever Link Hand"'),
     sans: document.fonts.check('400 15px "Forever Link Interface"'),
     loaded: performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname),
   }));
-  expect(fonts.serif && fonts.italic && fonts.sans).toBe(true);
+  expect(fonts.serif && fonts.hand && fonts.sans).toBe(true);
   expect(fonts.loaded).toEqual(expect.arrayContaining([
-    '/assets/fonts/cormorant-garamond/medium-latin.woff2',
-    '/assets/fonts/cormorant-garamond/medium-italic-latin.woff2',
+    '/assets/fonts/dm-serif-display/regular.woff2',
+    '/assets/fonts/caveat/medium-latin.woff2',
     '/assets/fonts/dm-sans/variable-latin.woff2',
   ]));
+  await expect(page.locator(`link[rel="preload"][as="image"][href="${couple}"]`)).toHaveCount(1);
+  expect(fonts.loaded.filter(path => path === couple || path.startsWith('/images/hero-'))).toEqual([couple]);
   const illustration = page.locator('[data-hero-art] img');
-  expect(await illustration.evaluate(image => (image as HTMLImageElement).currentSrc)).toContain('/images/hero-mobile-reference-v3.webp');
-  expect(await illustration.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  expect(await illustration.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([736, 981]);
 });
 
-test('Step 1 keeps enlarged text readable in the existing static fallback', async ({ page }) => {
+test('enlarged hero copy reflows without clipping or losing the actions', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
   await page.addStyleTag({ content: 'html { font-size: 150%; }' });
-  await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    window.dispatchEvent(new Event('resize'));
+  });
   await expect(page.locator('[data-cinematic-experience]')).toHaveAttribute('data-motion', 'static');
-  expect(await page.locator('[data-hero-features]').evaluate(element => {
+  const copy = page.locator('[data-hero-copy]');
+  expect(await copy.evaluate(element => {
     const bounds = element.getBoundingClientRect();
-    return [...element.querySelectorAll('strong, [class*="featureDetail"]')].every(text => {
-      const range = document.createRange();
-      range.selectNodeContents(text);
-      return [...range.getClientRects()].every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1);
-    });
+    const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    while (text.nextNode()) {
+      if (!text.currentNode.textContent?.trim()) continue;
+      range.selectNodeContents(text.currentNode);
+      for (const rect of range.getClientRects()) {
+        if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1) return false;
+      }
+    }
+    return true;
   })).toBe(true);
+  await copy.getByRole('link', { name: 'Create a gift', exact: true }).click({ trial: true });
+  await copy.getByRole('link', { name: 'How it works', exact: true }).click({ trial: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });

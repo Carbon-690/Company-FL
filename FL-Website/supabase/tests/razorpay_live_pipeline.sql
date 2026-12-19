@@ -73,6 +73,9 @@ begin
  perform pg_temp.expect_domain(format('select public.fl_payment(''payment.event'',null,%L::jsonb)',(evidence||'{"provider_event_id":"webhook:live-conflict-capture","provider_payment_id":"pay_conflictcapture"}'::jsonb)::text),'distinct second capture requires reconciliation');
  perform pg_temp.assert_ok((select status='captured' and provider_payment_id='pay_livefixture' and paid_at=captured_at from foreverlink_private.payments where id=pay) and (select paid_at=captured_at from foreverlink_private.orders where id=oid),'late facts preserve canonical capture and first paid timestamp');
  perform pg_temp.assert_ok((select count(*)=1 from foreverlink_private.jobs where order_id=oid and kind='notification.payment_confirmed'),'capture replay and late failure create no duplicate confirmation');
+ perform pg_temp.assert_ok((select count(*)=1 from foreverlink_private.paid_order_numbers where order_id=oid and order_day=(captured_at at time zone 'Asia/Kolkata')::date),'email-only capture counted once after replay');
+ -- Advance only this synthetic order beyond the preparation window.
+ update foreverlink_private.orders set paid_at=paid_at-interval '6 minutes' where id=oid;
  r:=public.fl_gift('gifts.prepare_internal',null,jsonb_build_object('order_id',oid));
  perform pg_temp.assert_ok((r->>'released')::boolean and (r->>'viewable')::boolean and (select token_secret_id=token_id from foreverlink_private.artifacts where order_id=oid),'existing worker can release live gift with its stable prepared capability');
  perform pg_temp.assert_ok((select count(*)=1 from foreverlink_private.jobs where order_id=oid and kind='notification.gift_ready' and status='pending' and delivery_binding->>'destination'='live-payment-recipient@example.invalid'),'live release queues recipient gift email separately');
@@ -86,6 +89,7 @@ begin
  perform public.fl_payment('payment.attach',buyer,test_binding||jsonb_build_object('payment_id',test_pay,'claim_token',claim,'provider_order_id','order_testisolation'));
  test_evidence:=test_binding||jsonb_build_object('provider_event_id','webhook:test-isolation-captured','provider_order_id','order_testisolation','provider_payment_id','pay_testisolation','amount_minor',6900,'currency','INR','status','captured');
  perform public.fl_payment('payment.event',null,test_evidence);
+ perform pg_temp.assert_ok(not exists(select 1 from foreverlink_private.paid_order_numbers where order_id=test_oid),'test capture never receives a daily order number');
  perform pg_temp.expect_domain(format('select public.fl_payment(''payment.begin'',%L,%L::jsonb)',buyer,(live||jsonb_build_object('order_id',test_oid))::text),'historical test order requires fresh live order');
  perform pg_temp.expect_domain(format('select public.fl_payment(''payment.event'',null,%L::jsonb)',(test_evidence||live)::text),'test capture cannot pass through live webhook binding');
  perform pg_temp.expect_domain(format('update foreverlink_private.orders set payment_mode=''live'' where id=%L',test_oid),'test order mode cannot be promoted directly');

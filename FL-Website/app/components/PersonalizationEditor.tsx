@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { LoadingIndicator, LoadingSkeleton } from './LoadingSkeleton';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { backendRequest, type PersonalizationData as PersonalData, type PersonalizationRecord as RecordData, type PrivateUpload as Upload } from '../lib/backend';
@@ -7,6 +8,7 @@ import { giftPinLength, giftPinPattern, holdLetterCharacterLimit, isGiftPin, lim
 import { SpecialDatesFields } from './SpecialDatesFields';
 import { OptionalValentineFields } from './OptionalValentineFields';
 import { holdFormCopy, holdFormSections } from './personalisation/hold-form-copy';
+import { SavedPersonalisation } from './SavedPersonalisation';
 import styles from './PersonalizationEditor.module.css';
 
 const failureMessage = (failure: unknown) => failure instanceof Error ? failure.message : 'Your personalization could not be saved. Please try again.';
@@ -23,7 +25,7 @@ function FilePicker({ label, caption, accept, disabled, onFile }: { label: strin
   return <label className={styles.uploadButton} data-disabled={disabled || undefined}><span>{caption}</span><input aria-label={label} type="file" accept={accept} disabled={disabled} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) onFile(file); }} /></label>;
 }
 
-export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderId: string; onChanged?: () => void; onLocked?: () => void }) {
+export function PersonalizationEditor({ orderId, onChanged, onLocked, summaryWhenLocked }: { orderId: string; summaryWhenLocked?: boolean; onChanged?: () => void; onLocked?: () => void }) {
   const id = useId();
   const [record, setRecord] = useState<RecordData | null>(null);
   const [data, setData] = useState<PersonalData>({});
@@ -165,6 +167,12 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked }: { orderI
     finally { setPending(''); }
   }
   if (pending === 'load') return <LoadingSkeleton variant="form" label="Loading your private personalization…" />;
+  if (record && template === 'our-evening') return locked ? <SavedPersonalisation record={record} />
+    : <Link className={styles.button} to={`/personalise/our-evening?order=${encodeURIComponent(orderId)}#personalisation`}>Continue personalising Our evening</Link>;
+  if (record && template && locked && summaryWhenLocked) return <>
+    {notice && <p role="status" className={styles.notice}>{notice}</p>}
+    <SavedPersonalisation record={record} />
+  </>;
   const fieldDisabled = locked || Boolean(pending);
   const recipientLabel = nightSky ? 'Recipient’s name' : 'Their name';
   const recipientField = <label>{recipientLabel}

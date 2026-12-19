@@ -1,7 +1,10 @@
 import type { PersonalizationData, PersonalizationRecord, PrivateUpload } from './backend';
 
-const templates = ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition', 'night-sky-love'] as const;
+const templates = ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition', 'night-sky-love', 'our-evening'] as const;
 export type PersonalizationTemplate = typeof templates[number];
+export function isPersonalizationTemplate(key?: string): key is PersonalizationTemplate {
+  return templates.some(template => template === key);
+}
 export const holdLetterCharacterLimit = 3000;
 export const nightSkyLimits = { story: 4000, photos: 8, dates: 12 };
 export const valentineLimits = { note: 240, bucketItem: 2000, extraItems: 2 };
@@ -22,11 +25,12 @@ export function isGiftPin(value: string) {
 }
 
 export function personalizationTemplate(record: PersonalizationRecord | null): PersonalizationTemplate | null {
-  return record?.template_version === 2 && record.personalization.schema_version === 2 && templates.some(key => key === record.template_key)
-    ? record.template_key as PersonalizationTemplate : null;
+  return record?.template_version === 2 && record.personalization.schema_version === 2 && isPersonalizationTemplate(record.template_key)
+    ? record.template_key : null;
 }
 
 export function personalizationPhotoCount(template: PersonalizationTemplate | null) {
+  if (template === 'our-evening') return 3;
   if (template === 'night-sky-love') return nightSkyLimits.photos;
   return template === 'hold-me-close' ? 3 : template && template !== 'melody-secret' ? 5 : 0;
 }
@@ -35,6 +39,16 @@ export function calendarDate(value: string | undefined) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export function eveningTextComplete(data: PersonalizationData) {
+  const text = (value: string | undefined, limit: number) => typeof value === 'string' && !!value.trim() && Array.from(value).length <= limit;
+  const list = (values: string[] | undefined, count: number, limit: number) =>
+    values?.length === count && values.every(value => text(value, limit));
+  return text(data.recipient, 32) && text(data.sender, 32) && text(data.message, 3000) && text(data.final_message, 160)
+    && list(data.messages, 5, 100) && list(data.times, 5, 5)
+    && data.times!.every(time => /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time))
+    && list(data.captions, 3, 32) && list(data.notes, 3, 240) && list(data.promises, 3, 140);
 }
 
 export function personalizationReadyToLock(template: PersonalizationTemplate | null, data: PersonalizationData, photos: string[], music: string[], uploads: PrivateUpload[]) {
@@ -47,6 +61,7 @@ export function personalizationReadyToLock(template: PersonalizationTemplate | n
   if ((nightSky ? selectedPhotos.length < 1 || selectedPhotos.length > count : selectedPhotos.length !== count) ||
       new Set(selectedPhotos).size !== selectedPhotos.length ||
       selectedPhotos.some(id => !id || !uploads.some(file => file.id === id && file.status === 'ready' && photoContentTypes.includes(file.content_type)))) return false;
+  if (template === 'our-evening') return eveningTextComplete(data) && !music.some(Boolean);
   if (nightSky) {
     return required(data.recipient, 120) && Boolean(data.story?.trim()) && Array.from(data.story || '').length <= nightSkyLimits.story
       && (data.dates || []).length <= nightSkyLimits.dates && (data.dates || []).filter(Boolean).every(calendarDate);

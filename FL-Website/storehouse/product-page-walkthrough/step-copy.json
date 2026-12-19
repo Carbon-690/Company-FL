@@ -1,0 +1,110 @@
+[
+  {
+    "slug": "melody-secret",
+    "title": "Melody Secret",
+    "steps": [
+      {
+        "title": "Choose your song",
+        "description": "Set the mood with a track that means something to you."
+      },
+      {
+        "title": "Add your words",
+        "description": "Turn the feeling into a message that’s entirely yours."
+      },
+      {
+        "title": "Let the moment unfold",
+        "description": "Music gives way to a cinematic confession."
+      }
+    ]
+  },
+  {
+    "slug": "valentine-edition",
+    "title": "Valentine Edition",
+    "steps": [
+      {
+        "title": "Revisit your story",
+        "description": "Bring together the milestones that make your connection yours."
+      },
+      {
+        "title": "Make room for memories",
+        "description": "Let your photos and a personal letter do the talking."
+      },
+      {
+        "title": "Leave a little surprise",
+        "description": "A playful reveal makes the final moment feel even sweeter."
+      }
+    ]
+  },
+  {
+    "slug": "warm-of-kiss",
+    "title": "Warm of Kiss",
+    "steps": [
+      {
+        "title": "Start with a little play",
+        "description": "A tap-to-charge kiss meter builds up to the surprise."
+      },
+      {
+        "title": "Open the memories",
+        "description": "A digital envelope reveals a deck of shared photos."
+      },
+      {
+        "title": "Say it your way",
+        "description": "Finish the moment with your own heartfelt message."
+      }
+    ]
+  },
+  {
+    "slug": "hold-me-close",
+    "title": "Hold Me Close",
+    "steps": [
+      {
+        "title": "Send a little warmth",
+        "description": "An animated bear hug sets the sweetest kind of mood."
+      },
+      {
+        "title": "Put it into words",
+        "description": "A personal greeting and private letter carry your feeling."
+      },
+      {
+        "title": "Stay in the moment",
+        "description": "A swipeable photo gallery brings your memories closer."
+      }
+    ]
+  },
+  {
+    "slug": "promises-i-made",
+    "title": "Promises I made",
+    "steps": [
+      {
+        "title": "Catch a little joy",
+        "description": "A teasing mini-game makes them smile before the reveal."
+      },
+      {
+        "title": "Make your promises",
+        "description": "Pair your words with the photos and jokes only you share."
+      },
+      {
+        "title": "Let each one unfold",
+        "description": "An interactive deck reveals your promises, one card at a time."
+      }
+    ]
+  },
+  {
+    "slug": "constellation-love",
+    "title": "Constellation Love",
+    "steps": [
+      {
+        "title": "Write your story",
+        "description": "Add their name and tell the story you share."
+      },
+      {
+        "title": "Choose your memories",
+        "description": "Add one to eight photos and any special dates you want them to see."
+      },
+      {
+        "title": "Share their night sky",
+        "description": "Send the link so they can open the letter and follow the stars."
+      }
+    ]
+  }
+]

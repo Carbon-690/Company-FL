@@ -13,7 +13,7 @@ const apiPath = '/functions/v1/foreverlink-api';
 const localOrigins = new Set(['http://127.0.0.1:55400', 'http://localhost:55400', 'https://localhost']);
 const websiteOrigins = new Set([...localOrigins, 'http://127.0.0.1:5175', 'http://localhost:5175']);
 const env = {
-  FL_EMAIL_DELIVERY_ENABLED: 'true', FL_WHATSAPP_MANUAL_DELIVERY_ENABLED: 'true',
+  FL_EMAIL_DELIVERY_ENABLED: 'true', FL_WHATSAPP_MANUAL_DELIVERY_ENABLED: 'true', FL_WHATSAPP_TEMPLATE_V2_ENABLED: 'true',
   SUPABASE_URL: settings.API_URL, SUPABASE_SERVICE_ROLE_KEY: settings.SERVICE_ROLE_KEY, SUPABASE_ANON_KEY: settings.ANON_KEY,
   FL_WORKER_SECRET: settings.workerSecret, FL_PUBLIC_SITE_URL: 'https://localhost', FL_ALLOWED_ORIGINS: [...websiteOrigins].join(','),
   RESEND_API_KEY: 'LOCAL-ONLY-NOT-A-PROVIDER-KEY', FL_EMAIL_FROM: 'Forever Link <gifts@foreverlink.local>', RESEND_WEBHOOK_SECRET: settings.resendSecret,
@@ -70,6 +70,11 @@ async function runWorker() {
 const timer = setInterval(() => { if (!paused) runWorker().catch(() => { lastWorker = { at: new Date().toISOString(), error: 'The local worker needs attention.' }; }); }, 4000);
 
 const templates = {
+  'our-evening': { folder: 'Our evening', files: [
+    'index.html', 'favicon.ico', 'access.css', 'recipient-entry.js', 'gift-loader.js', 'runtime-config.js',
+    'scene.html', 'style.css', 'sample.js', 'lake.js', 'script.js',
+    'assets/fonts/cormorant-garamond-OFL.txt', 'assets/fonts/dm-sans-OFL.txt',
+  ], assets: ['assets/'] },
   'hold-me-close': { folder: 'Hold Me close', files: ['index.html', 'style.css', 'script.js', 'editMe.js', 'gift-loader.js', 'runtime-config.js'], assets: ['assets/'] },
   'promises-i-made': { folder: 'Promises I made', files: ['index.html', 'styles.css', 'script.js', 'config.js', 'gift-loader.js', 'runtime-config.js'], assets: ['asset/'] },
   'night-sky-love': { folder: 'NightSkyLove Template', files: [
@@ -89,9 +94,9 @@ const templates = {
   'melody-secret': { folder: 'Melody Secret', files: ['index.html', 'style.css', 'script.js', 'config.js', 'gift-loader.js', 'runtime-config.js'], assets: ['asset/'] },
   'valentine-edition': { folder: 'Valentine Edition', files: ['index.html', 'style.css', 'script.js', 'config.js', 'gift-loader.js', 'runtime-config.js', 'confetti.browser.min.js'], assets: ['asset/'] },
 };
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.woff2': 'font/woff2' };
+const types = { '.ico': 'image/x-icon', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.woff2': 'font/woff2' };
 async function templateResponse(path) {
-  const match = /^\/templates\/([a-z-]+)\/v2\/(.*)$/.exec(path);
+  const match = /^\/templates\/([a-z-]+)\/(?:v2\/)?(.*)$/.exec(path);
   const template = match && templates[match[1]];
   if (!template) return new Response('Template not found', { status: 404 });
   const name = decodeURIComponent(match[2] || 'index.html');
@@ -166,7 +171,11 @@ const server = createServer(async (incoming, outgoing) => {
       if (origin) headers.set('access-control-allow-origin', origin);
       response = new Response(response.body, { status: response.status, headers });
     } else if (path.startsWith('/templates/')) response = await templateResponse(path);
-    else if (path === '/account') response = Response.redirect('http://127.0.0.1:5175/account', 302);
+    else if (path === '/account' || path === '/admin') {
+      const destination = new URL(path, 'http://127.0.0.1:5175');
+      destination.search = new URL(request.url).search;
+      response = Response.redirect(destination, 302);
+    }
     else if (path === '/' || path === '/workbench.js' || path === '/workbench.css') {
       const file = path === '/' ? 'workbench.html' : path.slice(1);
       response = new Response(await readFile(resolve(directory, file)), { headers: { 'content-type': types[extname(file)] } });

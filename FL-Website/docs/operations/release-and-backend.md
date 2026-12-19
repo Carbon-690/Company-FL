@@ -13,7 +13,7 @@ Run website commands from `FL-Website/`. See the [beta checkpoint](beta-status.m
 
 1. Confirm the intended Supabase project, Cloudflare Pages project, and gift registries. Compare hosted migration history with [versioned migrations](../../supabase/migrations/). Record source version and a recovery point before applying an applicable migration.
 2. Deploy the complete [Edge Function directory](../../supabase/functions/foreverlink-api/) with its existing internal authentication setup. Keep compatible API, database, and client changes in their required order.
-3. Publish the checked public Pages package. Gift renderers use their own release manifests and template registry entries. Preserve older versions required by existing orders and links.
+3. Publish the checked public Pages package. Gift renderers use their own release manifests and template registry entries. Preserve older versions required by existing orders and links. Every gift launch requires the [WhatsApp preview check](gift-delivery.md#required-whatsapp-preview-check-for-every-gift-launch) before publication.
 4. Verify the affected public route, Auth callback, catalogue, API capability and migration state. Use synthetic results for local verification. Record provider events and real outcomes only from the corresponding scoped acceptance check.
 5. Add dated evidence for each deployed surface. Handle provider activation through [checkout and payments](checkout-and-payments.md) and [gift delivery](gift-delivery.md).
 

@@ -5,10 +5,13 @@ import { backendRequest } from '../lib/backend';
 import type { PublicReview } from '../lib/community';
 import { ArrowIcon, CloseIcon } from './icons';
 import { LoadingIndicator, LoadingSkeleton } from './LoadingSkeleton';
+import { Avatar } from './Avatar';
 import styles from './ProductReviews.module.css';
 
 const reviewDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 type ReviewRecords = { reviews: PublicReview[]; total: number; average: number | null };
+export type ReviewSummary = Pick<ReviewRecords, 'total' | 'average'>;
+type ReviewProps = { productId: string; onSummary?: (summary: ReviewSummary | null) => void };
 type VoteState = { pending?: boolean; error?: string };
 type ReviewActions = { votes: Record<string, VoteState>; canVote: boolean; authLoading: boolean; onHelpful: (review: PublicReview) => Promise<void> };
 
@@ -34,8 +37,11 @@ function ReviewEntry({ review, full = false, votes, canVote, authLoading, onHelp
   return <article className={styles.review} data-full={full} aria-label={`Review by ${review.attribution}`}>
     <div className={styles.reviewTop}><Stars rating={review.rating} /><time dateTime={review.created_at}>{reviewDate.format(new Date(review.created_at))}</time></div>
     <div className={styles.attribution}>
-      <span className={styles.name}>{review.attribution}</span>
-      {review.verified_purchase === true ? <span className={styles.verified} title="Purchase confirmed for this gift"><CheckIcon />Verified purchaser</span> : null}
+      <Avatar id={review.avatar_id} />
+      <div className={styles.author}>
+        <span className={styles.name}>{review.attribution}</span>
+        {review.verified_purchase === true ? <span className={styles.verified} title="Purchase confirmed for this gift"><CheckIcon />Verified purchaser</span> : null}
+      </div>
     </div>
     <blockquote><p>“{review.body}”</p></blockquote>
     <button type="button" className={styles.helpful} aria-pressed={voted} aria-busy={vote?.pending || false} aria-label={`${voted ? 'Thanks for your feedback' : 'Helpful'} (${count})`} disabled={voted || vote?.pending || authLoading} onClick={() => void onHelpful(review)}>
@@ -107,13 +113,13 @@ function ReviewsPanel({ reviews, total, average, trigger, onClose, actions, load
   </dialog>;
 }
 
-export function ProductReviews({ productId }: { productId: string }) {
+export function ProductReviews({ productId, onSummary }: ReviewProps) {
   const { user, loading } = useAuth();
   // A different account must never inherit another viewer's vote or pending state.
-  return <ReviewsForViewer key={`${productId}:${user?.id ?? 'public'}`} productId={productId} canVote={Boolean(user)} authLoading={loading} />;
+  return <ReviewsForViewer key={`${productId}:${user?.id ?? 'public'}`} productId={productId} onSummary={onSummary} canVote={Boolean(user)} authLoading={loading} />;
 }
 
-function ReviewsForViewer({ productId, canVote, authLoading }: { productId: string; canVote: boolean; authLoading: boolean }) {
+function ReviewsForViewer({ productId, onSummary, canVote, authLoading }: ReviewProps & { canVote: boolean; authLoading: boolean }) {
   const [open, setOpen] = useState(false);
   const [records, setRecords] = useState<ReviewRecords>({ reviews: [], total: 0, average: null });
   const [votes, setVotes] = useState<Record<string, VoteState>>({});
@@ -135,6 +141,12 @@ function ReviewsForViewer({ productId, canVote, authLoading }: { productId: stri
     }).catch(failure => { if (current) { setError(failure instanceof Error ? failure.message : 'Reviews are temporarily unavailable.'); setLoading(false); } });
     return () => { current = false; active.current = false; };
   }, [productId, retry]);
+
+  // The heading and review list use the same response, including after a retry or pagination.
+  const { average, total } = records;
+  useEffect(() => {
+    onSummary?.(!loading && !error && total > 0 && average != null ? { average, total } : null);
+  }, [onSummary, loading, error, average, total]);
 
   async function helpful(review: PublicReview) {
     if (review.viewer_has_voted || pendingVotes.current.has(review.id)) return;

@@ -7,7 +7,7 @@ const user = { id: '97b21306-6955-419e-93d5-779970e3810a', email: 'admin@example
 const candidate = { user_id: '4daa7549-c2f5-4cef-8892-d348a10899b1', email: 'maya@example.com', username: 'maya_gifts', created_at: now };
 const sections = [
   ['Overview', 'overview'], ['Gift Catalogue', 'catalogue'], ['Coupons', 'coupons'], ['Store Orders', 'orders'],
-  ['Custom Orders', 'custom-orders'], ['Reviews', 'reviews'], ['Customers & Support', 'support'],
+  ['WhatsApp Delivery', 'whatsapp'], ['Custom Orders', 'custom-orders'], ['Reviews', 'reviews'], ['Customers & Support', 'support'],
   ['Operations', 'operations'], ['Admin Access', 'access'],
 ] as const;
 type Command = { action: string; payload: Record<string, unknown> };
@@ -30,7 +30,13 @@ async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreat
   const couponAttention = showCouponAttention ? [{ code: 'LATE10', order_reference: 'FL-O-AWAITING202', provider_payment_id: 'pay_late_example', detected_at: now }] : [];
   const order = (overrides: Partial<OrderSummary>): OrderSummary => ({ id: 'order-released', reference: 'FL-O-RELEASED101', product_id: products[0].id, product_title: products[0].title, kind: 'paid', status: 'RELEASED', fulfilment_status: 'released', amount_minor: 6900, currency: 'INR', created_at: now, paid_at: now, ready_at: now, released_at: now, delivered_at: null, expires_at: '2027-05-07T10:00:00Z', hosting_active: true, content_deleted_at: null, template_key: 'valentine-edition', template_version: 2, hosting_value: 6, hosting_unit: 'months', ...overrides });
   const orders = [
-    order({}),
+    order({
+      delivery: { email: 'arjun.delivery.for.anniversary@example.com', whatsapp: '+919876543210' },
+      delivery_status: [
+        { channel: 'email', status: 'delivered', destination_masked: 'a***@example.com', delivered_at: now },
+        { channel: 'whatsapp', status: 'queued', destination_masked: '***3210' },
+      ],
+    }),
     order({ id: 'order-awaiting', reference: 'FL-O-AWAITING202', product_id: products[1].id, product_title: products[1].title, status: 'AWAITING_PAYMENT', fulfilment_status: 'draft', amount_minor: 9900, paid_at: null, ready_at: null, released_at: null, expires_at: null, hosting_active: false }),
     order({ id: 'order-expired', reference: 'FL-O-EXPIRED303', status: 'EXPIRED', fulfilment_status: 'expired', delivered_at: now, expires_at: '2026-11-08T10:00:00Z', hosting_active: false, content_deleted_at: '2026-11-09T10:00:00Z' }),
   ];
@@ -50,7 +56,7 @@ async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreat
   ];
   const settings = { busy_period: false };
   const deliveries = [
-    { id: 'delivery-email', order_id: orders[0].id, channel: 'email', purpose: 'gift_release', status: 'accepted', accepted_at: now, delivered_at: null, failed_at: null, created_at: now },
+    { id: 'delivery-email', order_id: orders[0].id, channel: 'email', destination: 'previous@example.com', destination_masked: 'p***@example.com', purpose: 'gift_release', status: 'accepted', accepted_at: now, delivered_at: null, failed_at: null, created_at: now },
     { id: 'delivery-whatsapp', order_id: orders[2].id, channel: 'whatsapp', purpose: 'gift_release', status: 'delivered', accepted_at: now, delivered_at: now, failed_at: null, created_at: now },
   ];
   const members = [{ user_id: user.id, email: user.email, username: 'fl_admin', created_at: now }];
@@ -75,6 +81,10 @@ async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreat
     };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (url.pathname === '/auth/v1/user') return json(user);
+    // A direct visit can request the prerendered cover before the fixture catalogue replaces it.
+    if (request.method() === 'GET' && url.pathname.startsWith('/storage/v1/object/public/foreverlink-catalog/products/')) {
+      return route.fulfill({ headers, path: 'public/assets/store/gift-1.webp', contentType: 'image/webp' });
+    }
     if (url.pathname === '/rest/v1/profiles') return json({ id: user.id, username: 'fl_admin', display_name: 'Admin', whatsapp_number: null });
     if (url.pathname !== '/functions/v1/foreverlink-api') return unsupported(`${request.method()} ${url.pathname}`);
     const command = request.postDataJSON() as Command;
@@ -129,6 +139,7 @@ async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreat
       item.status = payload.status;
       return data({ request: item });
     }
+    if (action === 'admin.delivery.whatsapp_queue') return data({ pending: [], sent: [], sent_today: 0, paid_today: 1, pending_count: 0, server_now: now });
     if (action === 'admin.operations') return data({ jobs, delivery_attempts: deliveries, counters: { active_hosting: 12, failed_jobs: jobs.filter(job => job.status === 'failed').length, pending_deliveries: 2 }, settings });
     if (action === 'admin.jobs.retry') {
       const job = jobs.find(job => job.id === payload.job_id);
@@ -168,6 +179,7 @@ async function sectionRecordsReady(page: Page, hash: typeof sections[number][1])
     'custom-orders': page.getByRole('button', { name: 'View request FL-C-ANNIVERSARY101', exact: true }),
     reviews: page.getByText(/Ananya/),
     support: page.getByRole('button', { name: 'View request FL-S-DELIVERY101', exact: true }),
+    whatsapp: page.getByText('No deliveries waiting'),
     operations: page.getByRole('button', { name: 'Save admission setting', exact: true }),
     access: page.getByRole('heading', { name: 'fl_admin', exact: true }),
   };
@@ -261,6 +273,26 @@ test('coupon records recover from a load error and show late captures that need 
   await expect(attention).toContainText('FL-O-AWAITING202');
   await attention.getByRole('button', { name: 'View order FL-O-AWAITING202', exact: true }).click();
   await expect(page.getByRole('article', { name: 'FL-O-AWAITING202', exact: true })).toBeVisible();
+});
+
+test('the overview links directly to failed jobs and open requests, with every section reachable at 320px', async ({ page }) => {
+  await boundary(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/admin');
+  const attention = page.getByRole('region', { name: 'Needs attention' });
+  await attention.getByRole('link', { name: '1 failed job' }).click();
+  await sectionRecordsReady(page, 'operations');
+  await page.goBack();
+  await attention.getByRole('link', { name: '2 open support requests' }).click();
+  await sectionRecordsReady(page, 'support');
+  const toggle = page.getByRole('button', { name: 'All sections' });
+  await toggle.click();
+  await expect(nav(page).getByRole('link')).toHaveCount(sections.length);
+  await section(page, 'Admin Access');
+  await sectionRecordsReady(page, 'access');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(nav(page).getByRole('link', { name: 'Admin Access' })).toBeInViewport({ ratio: 1 });
+  await noDocumentOverflow(page);
 });
 
 test('sections have durable URLs, browser history and a contained mobile navigation strip', async ({ page }, info) => {
@@ -357,7 +389,10 @@ test('admin adds a draft gift, edits it, and publishes it to the storefront', as
   await expect(page.getByRole('button', { name: 'Edit gift Our Anniversary', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Refresh records', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit gift Our Anniversary', exact: true })).toBeVisible();
-  await page.goto('/gifts/our-anniversary');
+  // Use client navigation so the storefront sees the product just published in this browser fixture.
+  await page.getByRole('link', { name: 'View storefront', exact: true }).click();
+  await page.getByRole('link', { name: 'View Our Anniversary', exact: true }).click();
+  await expect(page).toHaveURL('/gifts/our-anniversary');
   await expect(page.getByRole('heading', { name: 'Our Anniversary', level: 1, exact: true })).toBeVisible();
 });
 
@@ -431,14 +466,15 @@ test('catalogue labels can be saved, reopened and removed from the storefront', 
   await expect(label).toHaveValue('Trending');
   await noDocumentOverflow(page);
   await screenshot(page, 'gift-label', info);
-  await page.goto('/gifts');
+  await page.getByRole('link', { name: 'View storefront', exact: true }).click();
   await expect(page.locator('[data-product-label="Trending"]')).toBeVisible();
   await page.goto('/admin#catalogue');
   await openGift();
   await expect(label).toHaveValue('Trending');
   await label.selectOption('');
   await save();
-  await page.goto('/gifts');
+  await page.getByRole('link', { name: 'View storefront', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'View Valentine Edition', exact: true })).toBeVisible();
   await expect(page.locator('[data-product-label]')).toHaveCount(0);
   expect(state.calls.filter(call => call.action === 'admin.catalog.update').map(call => call.payload.catalog_label)).toEqual(['Trending', null]);
 });
@@ -451,6 +487,11 @@ test('record lists open the selected lifecycle and support status updates preser
   await expect(page.getByRole('definition').filter({ hasText: 'Captured' })).toBeVisible();
   await expect(page.getByText('Delivery', { exact: true })).toBeVisible();
   await expect(page.getByRole('definition').filter({ hasText: 'Not confirmed' })).toBeVisible();
+  const delivery = page.getByRole('region', { name: 'Gift delivery' });
+  await expect(delivery.getByRole('listitem').filter({ hasText: 'Email' })).toContainText('arjun.delivery.for.anniversary@example.com');
+  await expect(delivery.getByRole('listitem').filter({ hasText: 'WhatsApp' })).toContainText('+919876543210');
+  await expect(delivery).not.toContainText('***');
+  expect(await delivery.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   await expect(page.getByText(/Hosting.*active/i)).toBeVisible();
   await expect(page.getByText(/Hosting deadline:.*\d{2}:\d{2}:\d{2}/)).toBeVisible();
   await screenshot(page, 'order-detail', info);
@@ -488,6 +529,7 @@ test('verified member lookup waits for an explicit appointment confirmation', as
 test('operations and review controls preserve retry, admission and feature command payloads', async ({ page }, info) => {
   const state = await boundary(page);
   await page.goto('/admin#operations');
+  await expect(page.getByText('Destination previous@example.com', { exact: true })).toBeVisible();
   const job = page.getByRole('listitem').filter({ hasText: 'job-delivery-failed' });
   await job.getByRole('button', { name: 'Retry job', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('queued for a safe retry');
@@ -511,4 +553,27 @@ test('operations and review controls preserve retry, admission and feature comma
   ]);
   await noDocumentOverflow(page);
   await screenshot(page, 'reviews-updated', info);
+});
+
+test('Our evening defaults create an editable draft and preserve custom choices', async ({ page }) => {
+  const state = await boundary(page);
+  await page.goto('/admin#catalogue');
+  await page.getByRole('button', { name: 'Add gift', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Add gift' });
+  await form.getByLabel('URL slug').fill('evening-draft');
+  await form.getByLabel('Personalization template').selectOption('our-evening');
+  await expect(form.getByLabel('Gift title')).toHaveValue('Our evening');
+  await expect(form.getByLabel(/Price \(INR/)).toHaveValue('69');
+  await form.getByRole('button', { name: 'Create draft gift' }).click();
+  const editor = page.getByRole('article', { name: 'Our evening', exact: true });
+  await expect(editor.getByLabel('Published')).not.toBeChecked();
+  expect(state.calls.find(call => call.action === 'admin.catalog.create')?.payload).toMatchObject({
+    price_minor: 6900, hosting_months: 6, catalog_label: 'New', categories: ['love', 'anniversary'],
+    template_key: 'our-evening', template_version: 2, slug: 'evening-draft',
+  });
+  await editor.getByLabel(/Store position/).fill('8');
+  await editor.getByRole('button', { name: 'Save product' }).click();
+  await expect(editor.getByRole('status')).toContainText(/saved/i);
+  expect(state.calls.find(call => call.action === 'admin.catalog.update')?.payload).toMatchObject({ position: 8, published: false });
+  await noDocumentOverflow(page);
 });

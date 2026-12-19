@@ -24,7 +24,7 @@ async function fixture(key = 'melody-secret') {
   const assets = join(source, definition[3]);
   await mkdir(assets, { recursive: true });
   const files: Record<string, string> = {
-    'index.html': '<!doctype html><title>A public template</title>',
+    'index.html': '<!doctype html><head><title>A public template</title></head>',
     [definition[2]]: 'body { color: pink; }',
     'config.js': 'export const templateOnly = true;',
     'script.js': 'export const initialize = () => {};',
@@ -87,11 +87,12 @@ test('link preview packaging keeps the verified renderer and its identity intact
   const original = await packageProductArtifact({ templateKey: 'melody-secret', sourceRoot: f.sourceRoot, output: f.output });
   const preview = join(f.root, 'preview');
   const script = new URL('../scripts/package-gift-link-preview.mjs', import.meta.url);
-  const args = [script.pathname, f.output, preview, 'https://melody-secret.foreverlink.online/v2/'];
+  const args = [script.pathname, f.output, preview, 'https://melody-secret.foreverlink.online/'];
   await execute(process.execPath, args);
   const manifest = JSON.parse(await readFile(`${preview}.preview-manifest.json`, 'utf8'));
   const routes = JSON.parse(await readFile(join(preview, '_routes.json'), 'utf8'));
   assert.equal(manifest.renderer_release_identity, original.release_identity);
+  assert.equal(manifest.canonical_url, 'https://melody-secret.foreverlink.online/');
   assert.deepEqual(routes.include, ['/', '/index.html', '/v2', '/v2/', '/v2/index.html']);
   for (const [name, digest] of Object.entries(manifest.renderer_files)) {
     assert.equal(hash(await readFile(join(preview, name))), digest, name);
@@ -142,5 +143,88 @@ test('optional ZIP is reproducible and contains exactly the checked deployment m
   assert.deepEqual(await readFile(first.zip), await readFile(second.zip));
   const inspected = await execute('python3', ['-c', 'import zipfile,sys,json,hashlib; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps({i.filename:hashlib.sha256(z.read(i)).hexdigest() for i in z.infolist()}))', first.zip]);
   const manifest = JSON.parse(await readFile(first.manifest, 'utf8'));
-  assert.deepEqual(JSON.parse(inspected.stdout), manifest.files);
+  assert.deepEqual(JSON.parse(inspected.stdout), { ...manifest.files, ...manifest.preview_files });
+});
+
+test('Our evening ships its static recipient scene separately from the website editor', async () => {
+  const { readProductFiles, packageProductArtifact } = await load();
+  const { files } = await readProductFiles('our-evening');
+  for (const path of ['index.html', 'favicon.ico', 'recipient-entry.js', 'scene.html', 'sample.js', 'gift-loader.js', 'assets/Pichola.mp3']) assert.ok(files.has(path));
+  assert.equal([...files.keys()].some(path => /editor|personalise|portable|\.md$/i.test(path)), false);
+  assert.match(files.get('index.html').toString(), /rel="icon" href="favicon.ico"/);
+  const { eveningEditorFiles, storeDemoFiles } = await import(new URL('../scripts/store-demos.mjs', import.meta.url).href);
+  const demo = new Map<string, string>();
+  for await (const [path, data] of storeDemoFiles()) {
+    if (path.startsWith('our-evening/')) demo.set(path.slice('our-evening/'.length), data.toString());
+  }
+  assert.match(demo.get('index.html')!, /id="demo-label"/);
+  assert.doesNotMatch(demo.get('index.html')!, /pin-form|access-screen|recipient-entry|iframe/);
+  assert.ok(demo.get('lake.js')!.includes(files.get('sample.js').toString()));
+  assert.equal([...demo.keys()].some(path => /runtime-config|recipient-entry|editor/.test(path)), false);
+  const editor = new Map<string, string>();
+  for await (const [path, data] of eveningEditorFiles()) editor.set(path, data.toString());
+  assert.equal(editor.get('our-evening/scene.html'), files.get('scene.html').toString());
+  assert.match(editor.get('our-evening/index.html')!, /Continue to delivery/);
+  assert.equal([...editor.keys()].some(path => /runtime-config|gift-loader|recipient-entry/.test(path)), false);
+  const root = await mkdtemp(join(tmpdir(), 'our-evening-release-'));
+  try {
+    const { eveningArtworkUrl } = await import('../supabase/functions/foreverlink-api/gift-qr/evening-artwork.ts');
+    const blank = new URL(eveningArtworkUrl).pathname.slice(1);
+    const release = await packageProductArtifact({ templateKey: 'our-evening', output: join(root, 'public') });
+    const manifest = JSON.parse(await readFile(release.manifest, 'utf8'));
+    const digest = hash(await readFile(join(release.output, blank)));
+    assert.equal(manifest.files[blank], digest);
+    assert.equal(blank, 'delivery/qr-' + digest.slice(0, 16) + '.bin');
+    assert.equal(manifest.files['v2/' + blank], undefined);
+    assert.ok(!demo.has(blank) && !editor.has('our-evening/' + blank));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a gift cannot ship with a missing head, conflicting social tags or unreviewed artwork', async t => {
+  const { checkArtwork, checkHead, previewSpec } = await import(new URL('../scripts/gift-link-preview.mjs', import.meta.url).href);
+  const { art, properties } = previewSpec('our-evening');
+  assert.throws(() => previewSpec('unregistered'), /Register a public gift root/);
+  assert.throws(() => checkArtwork(Buffer.from('not an image'), art), /unapproved/);
+  assert.throws(() => checkHead('<head><title>Our evening</title></head>', properties), /og:image/);
+  const f = await fixture();
+  t.after(() => rm(f.root, { recursive: true, force: true }));
+  const { packageProductArtifact } = await load();
+  for (const html of ['<title>No head</title>', '<head><meta property="og:image" content="stale"></head>',
+    '<head><meta name="twitter:image" content="/gift/media/private"></head>']) {
+    await writeFile(join(f.source, 'index.html'), html);
+    await assert.rejects(packageProductArtifact({ templateKey: 'melody-secret', sourceRoot: f.sourceRoot, output: f.output, zip: true }),
+      /HTML head|og:image|Unreviewed social metadata/);
+    assert.deepEqual(await readdir(f.root), ['sources']);
+  }
+});
+
+test('every gift packager ships the preview on both paths without changing renderer hashes', async t => {
+  const { packageProductArtifact } = await load();
+  const { default: demos } = await import('../app/data/store-demos.json', { with: { type: 'json' } });
+  const root = await mkdtemp(join(tmpdir(), 'gift-launch-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const [key, url] of Object.entries(demos)) {
+    const output = join(root, key);
+    if (key === 'hold-me-close') {
+      await execute(process.execPath, [new URL('../scripts/package-hold-artifact.mjs', import.meta.url).pathname,
+        new URL('../../Digital-Artifacts/Dynamic-Hydrated-Artifacts/Hold Me close/', import.meta.url).pathname.replaceAll('%20', ' '), output]);
+    } else {
+      await packageProductArtifact({ templateKey: key, output });
+    }
+    const manifest = JSON.parse(await readFile(output + '.manifest.json', 'utf8'));
+    assert.equal(hash(JSON.stringify(manifest.files)), manifest.release_identity);
+    for (const [file, digest] of Object.entries(manifest.preview_files)) {
+      assert.equal(hash(await readFile(join(output, file))), digest);
+    }
+    const routes = JSON.parse(await readFile(join(output, '_routes.json'), 'utf8'));
+    for (const path of ['/', '/v2/']) assert.ok(routes.include.includes(path));
+    const worker = await readFile(join(output, '_worker.js'), 'utf8');
+    const image = key === 'our-evening' ? url + 'delivery/whatsapp-v1.jpg' : 'https://foreverlink.online/assets/gift-delivery/whatsapp-preview-v1.png';
+    assert.ok(worker.includes(image));
+    assert.ok(worker.includes('og:image') && worker.includes(url));
+    assert.doesNotMatch(worker, /#gift=|session=/);
+    if (key === 'our-evening') assert.equal(manifest.preview_files['delivery/whatsapp-v1.jpg'], hash(await readFile(join(output, 'delivery/whatsapp-v1.jpg'))));
+  }
 });

@@ -3,16 +3,21 @@
 :global(html:has([data-cinematic-experience][data-motion='cinematic'])) { scroll-behavior: auto; overflow-anchor: none; }
 :global(html:has([data-cinematic-experience][data-motion='static'])) { scroll-behavior: auto; }
 .experience {
+  --cover-ink: #2d2520;
+  --cover-rose: #8f3454;
+  --cover-gutter: max(7.5vw, (100vw - 1344px) / 2);
+  --cover-header: 64px;
   --cinematic-hero-height: 100svh;
   --cinematic-intro-extra: 95svh;
-  --cinematic-story-travel: 500svh;
+  --cinematic-story-travel: 400svh;
   position: relative;
 }
 .introTrack { position: relative; isolation: isolate; z-index: 2; }
 .introStage { position: relative; }
-.headerSpace { height: 64px; }
-@media (max-width: 600px) { .headerSpace { display: none; } }
-@media (max-height: 570px) and (min-width: 601px) { .headerSpace { height: 52px; } }
+.experience[data-motion='static'] :global(#discover) { scroll-margin-top: var(--cover-header); }
+@media (max-width: 1100px) { .experience { --cover-gutter: 5.5vw; } }
+@media (max-width: 600px) { .experience { --cover-header: 60px; } }
+@media (orientation: landscape) and (max-height: 520px) { .experience { --cover-header: 52px; } }
 .heroLayer { position: relative; z-index: 2; background: var(--paper); transform-origin: 50% 45%; pointer-events: auto; }
 /* Native stops follow the existing pinned timeline; they add no visual layout. */
 .snapStops { display: none; position: absolute; inset: 0; pointer-events: none; }
@@ -33,4 +38,105 @@
   .experience .introTrack { height: auto; }
   .experience .introStage { position: relative; top: 0; height: auto; overflow: visible; }
   .experience .heroLayer { position: relative; opacity: 1 !important; }
+}
+
+/* The portrait's lower edge leaves at the native scroll speed. The exit
+   starts only once the bottom of a tall hero reaches the viewport. */
+.paperEdge { display: none; }
+@media (prefers-reduced-motion: no-preference) and ((max-width: 767px) or (pointer: coarse) or (hover: none)) {
+  :global(html:has([data-cinematic-experience][data-motion='static'][data-from-hero])) { scroll-behavior: smooth; }
+  .experience[data-motion='static'] {
+    --header-paper: var(--cover-paper);
+    timeline-scope: --cover-exit;
+  }
+  .introTrack {
+    view-timeline: --cover-exit block;
+    view-timeline-inset: var(--cover-header) 0;
+  }
+  .experience[data-motion='static'][data-cinematic-ready] .paperEdge {
+    display: block;
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    translate: -50% 48%;
+    width: clamp(122px, 43vw, 192px);
+    overflow: visible;
+    z-index: 3;
+    pointer-events: none;
+    color: #ad405b;
+  }
+  .paperEdge path { stroke-dasharray: 1; opacity: 0; animation-name: trace; }
+  .heroLayer [data-hero-art]::after {
+    content: '';
+    position: absolute;
+    inset: auto -5% 0;
+    height: min(23svh, 190px);
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(transparent, var(--cover-paper) 88%);
+    animation-name: soften;
+  }
+  .heroLayer [data-hero-art]:has(details[open])::after,
+  .heroLayer:has(details[open]) + .paperEdge { visibility: hidden; }
+  .heroLayer [data-hero-art] > img { animation-name: recede; transform-origin: 50% 27%; }
+  .experience :global(#chapter-feeling[data-entering]) > header { animation-name: revealHeading; }
+  .experience :global(#chapter-feeling[data-entering]) figure { animation-name: enterDrawing; --offset: max(-4vw, -18px); }
+  .experience :global(#chapter-feeling) figure:last-child { --offset: min(4vw, 18px); }
+  @media (max-width: 600px) and (min-height: 560px) and (orientation: portrait) {
+    /* Stagger only when the second drawing sits below the first. */
+    .experience :global(#chapter-feeling[data-entering]) figure:last-child { animation-name: enterBelow; }
+  }
+
+  .experience[data-motion='static'][data-cinematic-ready] [data-hero-art]::after,
+  .experience[data-motion='static'][data-cinematic-ready] :is(
+    .paperEdge path, [data-hero-art] > img, :global(#chapter-feeling) > header, :global(#chapter-feeling) figure
+  ) {
+    animation-timing-function: linear;
+    animation-fill-mode: backwards;
+    animation-timeline: --cover-exit;
+    animation-range: exit 0% exit 100%;
+  }
+  /* Phones without view timelines sample the same keyframes using the
+     existing story scroll handler. No timed animation runs on its own. */
+  @supports not ((timeline-scope: --cover-exit) and (animation-timeline: --cover-exit) and (animation-range: exit 0% exit 100%)) {
+    .experience[data-motion='static'][data-cinematic-ready] { --manual-exit: 1; }
+    .experience[data-motion='static'][data-cinematic-ready] [data-hero-art]::after,
+    .experience[data-motion='static'][data-cinematic-ready] :is(
+      .paperEdge path, [data-hero-art] > img, :global(#chapter-feeling) > header, :global(#chapter-feeling) figure
+    ) {
+      animation-timeline: auto;
+      animation-duration: 1s;
+      animation-play-state: paused;
+      animation-delay: var(--exit-delay, 0s);
+    }
+  }
+}
+@keyframes soften {
+  0%, 100% { opacity: 0; }
+  12%, 78% { opacity: 1; }
+}
+@keyframes trace {
+  0%, 6% { stroke-dashoffset: 1; opacity: 0; }
+  47%, 100% { stroke-dashoffset: 0; }
+  10%, 66% { opacity: 1; }
+  93%, 100% { opacity: 0; }
+}
+@keyframes recede {
+  0%, 8% { transform: none; }
+  76%, 100% { transform: translateY(8svh) scale(1.08); }
+  0%, 31% { opacity: 1; }
+  52% { opacity: .75; }
+  84%, 100% { opacity: 0; }
+}
+@keyframes revealHeading {
+  0%, 8% { opacity: 0; }
+  32%, 100% { opacity: 1; }
+}
+@keyframes enterDrawing {
+  0%, 28% { opacity: 0; transform: translate(var(--offset), 14px); }
+  57%, 100% { opacity: 1; transform: none; }
+}
+@keyframes enterBelow {
+  0%, 42% { opacity: 0; transform: translate(var(--offset), 14px); }
+  72%, 100% { opacity: 1; transform: none; }
 }

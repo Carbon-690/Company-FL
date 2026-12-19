@@ -141,7 +141,7 @@ for (const product of products) {
     await page.screenshot({ path: `/tmp/${product.key}-entry-${test.info().project.name}.png`, fullPage: false });
     if (product.key === 'promises-i-made') {
       await expect(page.locator('#dynamic-name')).toHaveText('Fixture recipient');
-      for (let count = 0; count < 15; count++) await page.locator('#tap-target').click({ force: true });
+      for (let count = 0; count < 10; count++) await page.locator('#tap-target').click({ force: true });
       await expect(page.locator('#final-screen')).toBeVisible();
       // The floating envelope is never stationary for Playwright's actionability check.
       await page.locator('#the-envelope').click({ force: true });
@@ -164,7 +164,7 @@ for (const product of products) {
       await expect(page.locator('#gallery-grid p')).toHaveText(promises!);
       await page.screenshot({ path: `/tmp/promises-gallery-${test.info().project.name}.png`, fullPage: true });
       await page.getByRole('button', { name: 'Replay Experience' }).click();
-      await expect(page.locator('#tap-counter')).toHaveText('0 / 15');
+      await expect(page.locator('#tap-counter')).toHaveText('0 / 10');
       await expect(page.locator('#tap-target')).toBeVisible();
     } else {
       const cards = await openWarmDeck(page);

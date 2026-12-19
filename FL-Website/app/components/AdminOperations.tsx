@@ -6,7 +6,7 @@ import { AdminDeliveryRecovery } from './AdminDeliveryRecovery';
 import styles from './AdminPanels.module.css';
 
 type Job = { id: string; kind: string; status: string; attempts: number; order_id?: string; channel?: string; available_at?: string; last_error?: string | null; delivery_mode?: string; can_mark_sent?: boolean; manual_sent_at?: string | null; order_reference?: string; whatsapp_task?: boolean };
-type Delivery = { id: string; job_id?: string; order_id: string; channel: string; purpose: string; status: string; provider_reference?: string | null; destination_masked?: string; accepted_at: string | null; delivered_at?: string | null; failed_at?: string | null; created_at: string; delivery_mode?: string };
+type Delivery = { id: string; job_id?: string; order_id: string; channel: string; purpose: string; status: string; provider_reference?: string | null; destination?: string | null; destination_masked?: string | null; accepted_at: string | null; delivered_at?: string | null; failed_at?: string | null; created_at: string; delivery_mode?: string };
 type Operations = { jobs: Job[]; delivery_attempts: Delivery[]; counters: Record<string, number>; settings: Record<string, unknown> };
 
 const counterDescriptions: Record<string, { label: string; detail: string }> = {
@@ -149,7 +149,7 @@ export function AdminOperations() {
           {attempt.delivery_mode === 'manual_whatsapp' && <p className={styles.footnote}>These events describe the internal request email. WhatsApp sending is recorded separately above.</p>}
           <p className={styles.meta}>Created <time dateTime={attempt.created_at}>{dateTime(attempt.created_at)}</time></p>
           <p className={styles.reference}>Order {attempt.order_id}</p>
-          {attempt.destination_masked && <p className={styles.meta}>Destination {attempt.destination_masked}</p>}
+          {(attempt.destination || attempt.destination_masked) && <p className={styles.meta}>Destination {attempt.destination || attempt.destination_masked}</p>}
           {attempt.provider_reference && <p className={styles.reference}>Provider reference {attempt.provider_reference}</p>}
           <dl className={styles.deliveryEvents}>
             <div><dt>Provider acceptance</dt><dd>{attempt.accepted_at ? <><span className={styles.eventRecorded}>Accepted</span><time dateTime={attempt.accepted_at}>{dateTime(attempt.accepted_at)}</time></> : <span className={styles.muted}>Not recorded</span>}</dd></div>

@@ -1,0 +1,84 @@
+diff --git a/FL-Website/app/components/GiftDetail.tsx b/FL-Website/app/components/GiftDetail.tsx
+--- a/FL-Website/app/components/GiftDetail.tsx
++++ b/FL-Website/app/components/GiftDetail.tsx
+@@ -44,6 +44,7 @@
+   const coverPlaceholder = error ? 'Cover temporarily unavailable' : 'Artwork coming soon';
+   const detail = {
+     introduction: productDescription(product), personal: product.personalization_description || '',
++    steps: (product.detail_steps || []).map(step => [step.title, step.description]),
+   };
+   const sectionRef = useRef<HTMLElement>(null);
+   const [selectedPreview, setSelectedPreview] = useState('artwork');
+@@ -146,6 +147,10 @@
+           <p className={styles.previewNote}>{artifactsEnabled ? 'Preview the experience, then share the gift link when it arrives.' : 'Try the experience before you make it yours.'}</p>
+         </section>
+       </div>
++      <section className={styles.story} aria-labelledby="gift-story-title">
++        <div><h2 id="gift-story-title">A small link.<br /><em>A big feeling.</em></h2><p>Made from the things only you could say.</p></div>
++        <ol className={styles.steps}>{detail.steps.map(([title, description], index) => <li key={title}><span className={styles.stepNumber}>0{index + 1}</span><GiftFeatureIcon icon={features[index]?.icon || 'Reveal'} /><div><h3>{title}</h3><p>{description}</p></div></li>)}</ol>
++      </section>
+       <ProductReviews productId={gift.id} />
+       <section className={styles.faq} aria-labelledby="gift-faq-title">
+         <h2 id="gift-faq-title">Before you <br />make it <em>yours.</em></h2>
+diff --git a/FL-Website/app/components/GiftDetail.module.css b/FL-Website/app/components/GiftDetail.module.css
+--- a/FL-Website/app/components/GiftDetail.module.css
++++ b/FL-Website/app/components/GiftDetail.module.css
+@@ -78,9 +78,19 @@
+ .previewButton > svg { width: 18px; height: 18px; }
+ .previewButton > svg:first-child { padding: 4px; border: 1px solid currentColor; border-radius: 50%; width: 24px; height: 24px; }
+ .previewNote { margin: 12px 0 0; text-align: center; color: var(--gift-muted); font-size: 11px; line-height: 1.5; }
+-.faq { display: grid; grid-template-columns: .85fr 1.2fr; gap: clamp(36px, 7vw, 100px); border-top: 1px solid var(--gift-rule); padding: 60px 0; }
+-.faq h2 { margin: 0; font: 400 clamp(38px, 4.2vw, 60px)/1.04 'Times New Roman', var(--serif); letter-spacing: -.045em; }
+-.faq em { color: #8a2842; font-weight: 400; }
++.story, .faq { display: grid; grid-template-columns: .85fr 1.2fr; gap: clamp(36px, 7vw, 100px); border-top: 1px solid var(--gift-rule); padding: 60px 0; }
++.story h2, .faq h2 { margin: 0; font: 400 clamp(38px, 4.2vw, 60px)/1.04 'Times New Roman', var(--serif); letter-spacing: -.045em; }
++.story em, .faq em { color: #8a2842; font-weight: 400; }
++.story > div > p { margin: 20px 0 0; max-width: 24ch; font: 400 21px/1.35 'Times New Roman', var(--serif); color: #7b5651; }
++.steps { list-style: none; padding: 0; margin: 0; }
++.steps li { display: flex; align-items: flex-start; gap: 22px; padding: 22px 0; border-bottom: 1px solid var(--gift-rule); }
++.steps li:first-child { padding-top: 0; }
++.steps li:last-child { border-bottom: 0; padding-bottom: 0; }
++.stepNumber { color: #a83b51; font: italic 32px/1 'Times New Roman', var(--serif); }
++.steps li > svg { width: 29px; height: 29px; flex: none; color: #8a2842; margin-top: 2px; }
++.steps li > div { padding-left: 22px; border-left: 1px solid var(--gift-rule); }
++.steps h3 { margin: 0 0 6px; font: 400 25px/1.1 'Times New Roman', var(--serif); letter-spacing: -.025em; }
++.steps p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--gift-muted); }
+ .faq { padding-block: 48px 62px; }
+ .faq h2 { font-size: clamp(36px, 3.5vw, 50px); }
+ .questions details { border-bottom: 1px solid var(--gift-rule); }
+@@ -128,7 +138,9 @@
+   .features li { gap: 6px; font-size: 10px; }
+   .features li + li { padding-left: 8px; }
+   .features svg { width: 18px; height: 18px; }
+-  .faq { gap: 40px; }
++  .story, .faq { gap: 40px; }
++  .steps li { gap: 15px; }
++  .steps li > div { padding-left: 15px; }
+ }
+ @media (max-width: 760px) {
+   .inner { padding-inline: 24px; }
+@@ -148,7 +160,15 @@
+   .facts { margin-block: 20px 25px; }
+   .facts li { font-size: 12px; }
+   .primary, .previewButton { min-height: 54px; font-size: 22px; }
+-  .faq { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 38px 0; }
++  .story, .faq { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 38px 0; }
++  .story h2 { font-size: 45px; }
++  .story > div > p { font-size: 19px; max-width: none; margin-top: 15px; }
++  .steps li { gap: 15px; padding-block: 22px; }
++  .steps li > svg { width: 24px; height: 24px; }
++  .steps li > div { padding-left: 15px; }
++  .stepNumber { font-size: 29px; }
++  .steps h3 { font-size: 24px; }
++  .steps p { font-size: 12px; }
+   .faq h2 { font-size: 40px; }
+   .faq h2 br { display: none; }
+   .questions summary { font-size: 22px; }
+@@ -165,6 +185,7 @@
+ @media (max-width: 360px) {
+   .inner { padding-inline: 18px; }
+   .features li { flex-direction: column; font-size: 10px; }
++  .steps li > svg { display: none; }
+ }
+ @media (prefers-reduced-motion: reduce) { .page *, .dialog * { transition: none; } }
+ @media (max-width: 767px), (hover: none), (pointer: coarse) {

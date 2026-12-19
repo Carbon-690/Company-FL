@@ -1,180 +1,222 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
-import { giftFromProduct } from '../data/gifts';
-import { ArrowIcon, PhotoIcon, PlayIcon } from './icons';
-import { GiftFeatureIcon } from './GiftFeatureIcon';
-import type { BackendProduct } from '../lib/backend';
-import { productDescription } from '../lib/seo';
+import { Link, useLinkClickHandler, useLocation } from 'react-router';
+import { storeTicket } from '../data/store-tickets';
+import type { BackendProduct, Catalog } from '../lib/backend';
 import { coverSources } from '../lib/cover-sources';
-import { ProductReviews } from './ProductReviews';
+import { productDescription } from '../lib/seo';
+import { GiftFeatureIcon } from './GiftFeatureIcon';
 import { ProductLabel } from './ProductLabel';
-import { useStorefrontMesh } from './useStorefrontMesh';
-import mesh from './Storefront.module.css';
+import { ProductReviews, type ReviewSummary } from './ProductReviews';
+import { StorePreview } from './StorePreview';
+import { InkArrow, OccasionIcon } from './StorefrontArtwork';
+import { PlayIcon, PhotoIcon } from './icons';
+import { PostageStamp } from './PostageStamp';
 import styles from './GiftDetail.module.css';
 
-const detailIconPaths = {
-  Letter: 'M3 6h18v14H3zM3 7l9 7 9-7',
-  Calendar: 'M7 3v4m10-4v4M3 10h18M3 5h18v16H3z',
-  Clock: 'M12 8v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
-  External: 'M14 3h7v7m0-7L10 14M10 3H3v18h18v-7',
+const detailPaths = {
+  calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM3 10h18M7 3v4m10-4v4M7 14h3m4 0h2m-9 3h3',
+  time: 'M12 6v6l4 2M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0Z',
+  link: 'M10 7 13 4a5 5 0 1 1 7 7l-3 3M7 10l-3 3a5 5 0 0 0 7 7l3-3M8.5 15.5l7-7',
+  arrow: 'm6 9 6 6 6-6',
 };
 
-function DetailIcon({ kind }: { kind: keyof typeof detailIconPaths }) {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={detailIconPaths[kind]} /></svg>;
-}
-
-function DeliveryIcon({ route = false }: { route?: boolean }) {
-  return <svg viewBox={route ? '0 0 80 64' : '0 0 80 44'} fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {route && <>
-      <path d="M21 12c0 7-8 15-8 15S5 19 5 12a8 8 0 1 1 16 0Z" fill="#a84258" />
-      <circle cx="13" cy="12" r="2.5" fill="#fff8ed" stroke="none" />
-      <path d="M28 16c34-2 41 13 12 18S8 49 30 49" stroke="#a84258" strokeDasharray="2 4" />
-    </>}
-    <g transform={route ? 'translate(31 34) scale(.62)' : undefined}>
-      <path d="M5 15h15M1 23h15M7 31h9M26 6h28a3 3 0 0 1 3 3v27H26a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3ZM57 16h10l10 11v9H57M61 19v9h15" fill="#fff8ed" />
-      <path d="M40 16c-5-7-10 0-5 5l5 6 5-6c5-5 0-12-5-5Z" stroke="#ad4b54" />
-      <circle cx="34" cy="36" r="5" fill="#fff8ed" /><circle cx="66" cy="36" r="5" fill="#fff8ed" />
-    </g>
+function DetailIcon({ name }: { name: keyof typeof detailPaths }) {
+  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={detailPaths[name]} />
   </svg>;
 }
 
-export function GiftDetail({ product, error, artifactsEnabled }: { product: BackendProduct; error: string; artifactsEnabled: boolean }) {
-  const gift = giftFromProduct(product);
-  const artwork = coverSources(product.image_url, product.cover_image, '(max-width: 360px) calc(100vw - 54px), (max-width: 760px) calc(100vw - 66px), min(42vw, 560px)');
-  const coverPlaceholder = error ? 'Cover temporarily unavailable' : 'Artwork coming soon';
-  const detail = {
-    introduction: productDescription(product), personal: product.personalization_description || '',
-    steps: (product.detail_steps || []).map(step => [step.title, step.description]),
-  };
-  const sectionRef = useRef<HTMLElement>(null);
-  const [selectedPreview, setSelectedPreview] = useState('artwork');
-  const [artworkReady, setArtworkReady] = useState(false);
-  const artworkRef = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    if (artworkRef.current?.complete) setArtworkReady(true);
-  }, []);
-  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
-  const paid = product.kind === 'paid';
-  const titleParts = gift.title.split(' ');
-  const lastWord = titleParts.pop();
-  const descriptionCharacters = Array.from(detail.introduction);
-  const hasLongDescription = descriptionCharacters.length > 80;
-  const features = (gift.featureBadges || gift.features.map(label => ({ label, icon: label }))).slice(0, 4);
-  const hostingMonths = product.hosting_months ?? 6;
-  const monthUnit = hostingMonths === 1 ? 'month' : 'months';
-  const hostingDuration = paid ? `${hostingMonths} ${monthUnit}` : '24 hours';
-  useStorefrontMesh(sectionRef);
+function PreviewLink({ gift }: { gift: ReturnType<typeof storeTicket> }) {
+  const { search, hash, state } = useLocation();
+  // Keep the demo URL usable before hydration. The dialog closes by going Back.
+  const openPreview = useLinkClickHandler({ search, hash: '#gift-preview' }, {
+    state: { storePreview: gift.id }, preventScrollReset: true, replace: false,
+  });
+  if (!/^https:\/\//i.test(gift.preview)) return <span className={styles.noPreview}>Live preview coming soon</span>;
+  return <>
+    <a href={gift.directPreview} className={styles.demo} rel="noreferrer" aria-haspopup="dialog" onClick={openPreview}>
+      <span className={styles.play}><PlayIcon /></span>
+      <span>Open live preview</span>
+    </a>
+    {hash === '#gift-preview' && state?.storePreview === gift.id && <StorePreview gift={gift} />}
+  </>;
+}
 
-  return <article ref={sectionRef} className={styles.page} data-aura-section="hero">
-    <div className={`${mesh.mesh} ${styles.mesh}`} data-storefront-mesh aria-hidden="true">
-      <div className={`${mesh.meshOrb} ${mesh.meshGold}`} /><div className={`${mesh.meshOrb} ${mesh.meshRose}`} /><div className={`${mesh.meshOrb} ${mesh.meshPeach}`} /><div className={`${mesh.meshOrb} ${mesh.meshGlow}`} />
+function deliveryFor(product: BackendProduct, capabilities: Catalog['capabilities']) {
+  const paid = product.kind === 'paid';
+  const months = product.hosting_months ?? 6;
+  const unit = months === 1 ? 'month' : 'months';
+  const duration = paid ? `${months} ${unit}` : '24 hours';
+  const period = paid ? `${months} calendar ${unit}` : duration;
+  const { email, whatsapp } = capabilities.delivery_channels ?? {};
+  const channel = [whatsapp && 'WhatsApp', email && 'email'].filter(Boolean).join(' or ');
+  const contact = whatsapp && email ? 'Choose WhatsApp or email for delivery'
+    : whatsapp ? 'Enter your WhatsApp number' : 'Enter your email address';
+  const enabled = capabilities.artifacts_enabled === true && Boolean(channel);
+  const ready = paid ? 'Usually ready within 15 minutes of confirmed payment' : 'Sign in to confirm. A daily free-gift limit applies.';
+  return { paid, duration, period, channel, contact, enabled, ready };
+}
+
+type Delivery = ReturnType<typeof deliveryFor>;
+
+function DeliverySteps({ info }: { info: Delivery }) {
+  const items = [
+    'Personalize your gift',
+    info.contact,
+    info.paid ? 'Get your link and QR code after payment' : 'Get your link after confirmation',
+    'Share your link. It stays active for ' + info.duration + '.',
+  ];
+  return <ol className={styles.deliverySteps}>
+    {items.map(item => <li key={item}><span aria-hidden="true" />{item}</li>)}
+  </ol>;
+}
+
+const descriptionLimit = 100;
+
+function Description({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const characters = Array.from(text);
+  if (characters.length <= descriptionLimit) return <p className={styles.description}>{text}</p>;
+
+  // Leave room for the ellipsis and keep whole words when possible.
+  const prefix = characters.slice(0, descriptionLimit - 1).join('');
+  const opener = /\s/.test(characters[descriptionLimit - 1])
+    ? prefix.trimEnd()
+    : prefix.replace(/\s+\S*$/, '') || prefix;
+  return <p className={styles.description}>
+    <span className={expanded ? undefined : styles.short}>{opener}</span><span id="description-tail" className={expanded ? undefined : styles.rest}>{text.slice(opener.length)}</span>{' '}
+    <button type="button" aria-expanded={expanded} aria-controls="description-tail" onClick={() => setExpanded(!expanded)}>
+      {expanded ? 'Read less' : 'Read more'}
+    </button>
+  </p>;
+}
+
+function InfoRows({ product, info }: { product: BackendProduct; info: Delivery }) {
+  const personal = product.personalization_description?.trim();
+  if (!personal && !info.enabled) return null;
+  return <div className={styles.rows}>
+    {personal && <details>
+      <summary><OccasionIcon name="custom" />What you can add<DetailIcon name="arrow" /></summary>
+      <p>{personal}</p>
+    </details>}
+    {info.enabled && <details>
+      <summary><OccasionIcon name="sorry" />How delivery works<DetailIcon name="arrow" /></summary>
+      <DeliverySteps info={info} />
+    </details>}
+  </div>;
+}
+
+function Questions({ info }: { info: Delivery }) {
+  return <section className={styles.faq} aria-labelledby="gift-faq-title">
+    <h2 id="gift-faq-title">Before you<br /> make it <em>yours.</em></h2>
+    <div className={styles.questions}>
+      <details open>
+        <summary>How will I receive my gift?<span aria-hidden="true" /></summary>
+        <p>{info.enabled ? <>
+          {info.paid ? 'We’ll send your gift link and QR code' : 'We’ll send your gift link'} by {info.channel} using the contact you choose at checkout.
+          {' '}You can then share the gift link with your recipient whenever you’re ready.
+        </> : 'Gift delivery is currently unavailable.'}</p>
+      </details>
+      <details>
+        <summary>How long does the gift stay available?<span aria-hidden="true" /></summary>
+        <p>Your gift stays available for {info.period} from the time we release it.</p>
+      </details>
+      <details>
+        <summary>Can I edit my gift after ordering?<span aria-hidden="true" /></summary>
+        <p>You can edit your gift while it’s a draft. Your personalization is finalized when you {info.paid ? 'submit your order for payment' : 'confirm your free gift'}.</p>
+      </details>
     </div>
+  </section>;
+}
+
+type GiftDetailProps = {
+  product: BackendProduct;
+  error: string;
+  capabilities: Catalog['capabilities'];
+};
+
+export function GiftDetail({ product, error, capabilities }: GiftDetailProps) {
+  const gift = storeTicket(product);
+  const info = deliveryFor(product, capabilities);
+  const features = gift.featureBadges?.slice(0, 4) ?? [];
+  const words = gift.title.trim().split(/\s+/);
+  const last = words.pop();
+  const [reviews, setReviews] = useState<ReviewSummary | null>(null);
+  const artwork = coverSources(gift.image, gift.cover, '(max-width: 600px) 89vw, (max-width: 760px) 504px, min(41vw, 538px)');
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [cover, setCover] = useState<{ src: string; failed: boolean }>();
+  const ready = !artwork || cover?.src === artwork.src;
+  const failed = artwork && ready && cover?.failed;
+
+  // A prerendered cover can finish loading before React attaches the image handlers.
+  const src = artwork?.src;
+  useEffect(() => {
+    const image = imageRef.current;
+    if (image?.complete && src) setCover({ src, failed: image.naturalWidth === 0 });
+  }, [src]);
+
+  return <article className={styles.page} data-paper-page>
     <div className={styles.inner}>
-      <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link to="/gifts">Gift Store</Link><span aria-hidden="true">/</span><span aria-current="page">{gift.title}</span></nav>
+      <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+        <Link to="/gifts"><InkArrow />Gift Store</Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{gift.title}</span>
+      </nav>
       <div className={styles.hero}>
-        <section className={styles.cover} aria-label={`${gift.title} preview`}>
-          <div className={styles.artFrame}>
-            <div className={styles.coverPanel} id={`${gift.id}-preview-panel`} role="tabpanel" aria-labelledby={`${gift.id}-preview-${selectedPreview}`} tabIndex={0}>
-              {selectedPreview === 'artwork' ? (artwork ? <img ref={artworkRef} className={styles.artwork} {...artwork} alt={gift.imageAlt || gift.title} width="736" height="736" fetchPriority="high" onLoad={() => setArtworkReady(true)} onError={() => setArtworkReady(true)} /> : <div className={mesh.artPlaceholder}><PhotoIcon /><span>{coverPlaceholder}</span></div>) : selectedPreview === 'experience' ? <div className={styles.experiencePreview}>
-                <span className={styles.experienceIcon}><PlayIcon /></span>
-                <h2>A little world<br /><em>made for them.</em></h2>
-                <p>{artifactsEnabled ? 'Preview the experience, then share the gift link when it arrives.' : 'Try the experience before you make it yours.'}</p>
-                {gift.preview ? <a href={gift.preview} target="_blank" rel="noreferrer">Open live preview <DetailIcon kind="External" /><span className="sr-only"> (opens in a new tab)</span></a> : <p>Live preview coming soon.</p>}
-              </div> : selectedPreview === 'message' ? <div className={styles.messagePreview}>
-                <DetailIcon kind="Letter" />
-                <h2>Made from the things<br /><em>only you could say.</em></h2>
-                <p>{detail.personal}</p>
-                <small>Add your own words when you personalize this gift.</small>
-              </div> : <div className={styles.processPreview}>
-                <header className={styles.processHeading}>
-                  <DeliveryIcon />
-                  <h2>A simple <em>gifting process</em></h2>
-                  <p>Ready in just a few easy steps.</p>
-                </header>
-                <ol className={styles.processSteps}>
-                  <li><span className={`${styles.processIllustration} ${styles.processPersonalize}`} aria-hidden="true" /><span>Personalize<br />your gift</span></li>
-                  <li><span className={`${styles.processIllustration} ${styles.processHosting}`} aria-hidden="true" /><span>{hostingDuration} of<br />hosting included</span></li>
-                  <li><span className={`${styles.processIllustration} ${styles.processContact}`} aria-hidden="true" /><span>Choose a<br />delivery contact</span></li>
-                  <li><span className={`${styles.processIllustration} ${styles.processReceive}`} aria-hidden="true" /><span>{paid ? <>Receive your gift<br />link and QR code</> : <>Receive your<br />gift link</>}</span></li>
-                </ol>
-                <p className={styles.processNote}>
-                  {paid
-                    ? 'After the successful purchase, the digital gift link and QR code will be delivered via WhatsApp or email.'
-                    : 'The digital gift link will be delivered via WhatsApp or email.'}
-                </p>
-              </div>}
-            </div>
-            {selectedPreview === 'artwork' && <ProductLabel label={gift.catalogLabel} />}
+        <section aria-label={gift.title + ' preview'} className={styles.cover}>
+          <div className={styles.art}>
+            {artwork && !failed ? (
+              <img {...artwork} ref={imageRef} alt={product.image_alt || gift.cover?.alt || gift.title}
+                width="960" height="960" fetchPriority="high"
+                onLoad={() => setCover({ src: artwork.src, failed: false })}
+                onError={() => setCover({ src: artwork.src, failed: true })} />
+            ) : (
+              <span className={styles.empty}><PhotoIcon />{failed || error ? 'Cover temporarily unavailable' : 'Artwork coming soon'}</span>
+            )}
+            {!(gift.catalogLabel === 'Free' && gift.price === 'Free') && <ProductLabel label={gift.catalogLabel} />}
           </div>
-          <div className={styles.previewTabs} role="tablist" aria-label="Gift previews" onKeyDown={event => {
-            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-            event.preventDefault();
-            const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-            const index = tabs.findIndex(tab => tab.id === `${gift.id}-preview-${selectedPreview}`);
-            const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-            tabs[next]?.focus();
-            tabs[next]?.click();
-          }}>
-            <button id={`${gift.id}-preview-artwork`} type="button" role="tab" aria-label="Artwork" aria-selected={selectedPreview === 'artwork'} aria-controls={`${gift.id}-preview-panel`} tabIndex={selectedPreview === 'artwork' ? 0 : -1} onClick={() => setSelectedPreview('artwork')}>
-              <span className={styles.artworkThumbnail}>{artwork ? <img src={artwork.src} alt="" width="44" height="54" loading="lazy" /> : <PhotoIcon />}</span>
-            </button>
-            <button id={`${gift.id}-preview-experience`} type="button" role="tab" aria-label="The experience" aria-selected={selectedPreview === 'experience'} aria-controls={`${gift.id}-preview-panel`} tabIndex={selectedPreview === 'experience' ? 0 : -1} onClick={() => setSelectedPreview('experience')}>
-              <span className={styles.playThumbnail}><PlayIcon /></span>
-            </button>
-            <button id={`${gift.id}-preview-message`} type="button" role="tab" aria-label="Your message" aria-selected={selectedPreview === 'message'} aria-controls={`${gift.id}-preview-panel`} tabIndex={selectedPreview === 'message' ? 0 : -1} onClick={() => setSelectedPreview('message')}>
-              <span className={styles.messageThumbnail}><DetailIcon kind="Letter" /></span>
-            </button>
-            <button id={`${gift.id}-preview-process`} type="button" role="tab" aria-label="Gifting process" aria-selected={selectedPreview === 'process'} aria-controls={`${gift.id}-preview-panel`} tabIndex={selectedPreview === 'process' ? 0 : -1} onClick={() => setSelectedPreview('process')}>
-              <span className={styles.processThumbnail}><DeliveryIcon route /></span>
-            </button>
-          </div>
-          <p className={styles.coverCaption}>A little glimpse of their next favourite feeling.</p>
         </section>
         <section className={styles.summary} aria-labelledby="gift-title">
-          <h1 id="gift-title">{titleParts.join(' ')} <em>{lastWord}</em></h1>
-          <p className={styles.introduction}>
-            <span className={!descriptionExpanded && hasLongDescription ? styles.descriptionCollapsed : undefined}>{detail.introduction}</span>
-            {hasLongDescription && <> <button type="button" className={styles.readMore} aria-expanded={descriptionExpanded} onClick={() => setDescriptionExpanded(expanded => !expanded)}>{descriptionExpanded ? 'Read less' : 'Read more'}</button></>}
-          </p>
-          <ul className={styles.features} aria-label="Gift features">{features.map(feature => <li key={feature.label}><GiftFeatureIcon icon={feature.icon} /><span>{feature.label}</span></li>)}</ul>
-          {detail.personal.trim() && <p className={styles.introduction}>{detail.personal}</p>}
-          <div className={styles.price}><span>{gift.price}</span><small>{paid ? 'One-time gift price' : 'A little gift, on us'}</small></div>
+          <div className={styles.identity}>
+            <h1 id="gift-title">{words.length > 0 && words.join(' ') + ' '}<em>{last}</em></h1>
+            {reviews && reviews.average != null && <a className={styles.rating} href="#reviews">
+              <span aria-hidden="true">★</span>
+              <strong>{reviews.average.toFixed(1)}<span className="sr-only"> out of 5</span></strong>
+              <span>{reviews.total} {reviews.total === 1 ? 'review' : 'reviews'}</span>
+            </a>}
+          </div>
+          <div className={styles.price}>
+            <strong>{gift.price}</strong>
+            {info.paid && <span>One-time payment</span>}
+          </div>
+          <div className={styles.actions}>
+            {error ? <button type="button" className={styles.primary} disabled>Personalize this gift <InkArrow /></button>
+              : <Link className={styles.primary} aria-describedby={gift.photoRequirement ? 'gift-requirement' : undefined} to={`/personalise/${product.slug}`} prefetch={ready ? 'viewport' : 'intent'}>Personalize this gift <InkArrow /></Link>}
+            <PreviewLink gift={gift} />
+            {gift.photoRequirement && <p className={styles.requirement} id="gift-requirement"><PhotoIcon />{gift.photoRequirement}</p>}
+          </div>
+          {error && <p className={styles.error} role="status">We couldn’t refresh this gift. Reload the page to try again.</p>}
+          <Description text={productDescription(product)} />
+          {features.length > 0 && <ul className={styles.features} data-evening={gift.photoRequirement ? true : undefined} aria-label="Gift features">
+            {features.map(feature => <li key={feature.label}><GiftFeatureIcon icon={feature.icon} />{feature.label}</li>)}
+          </ul>}
           <ul className={styles.facts}>
-            <li><DetailIcon kind="Calendar" />{hostingDuration} of hosting included</li>
-            <li><DetailIcon kind="Clock" />{artifactsEnabled ? (paid ? 'Usually ready within 15 minutes of confirmed payment' : 'Subject to the daily free-gift allowance') : 'Gift creation is not available yet'}</li>
+            <li><DetailIcon name="calendar" />{info.duration} of hosting included</li>
+            <li><DetailIcon name="time" />{info.enabled ? info.ready : 'Gift delivery is temporarily unavailable.'}</li>
+            {info.enabled && <li><DetailIcon name="link" />{info.paid ? 'Gift link and QR code' : 'Gift link'} via {info.channel}</li>}
           </ul>
-          {error ? <button type="button" className={styles.primary} disabled>Personalize this gift <ArrowIcon /></button>
-            : <Link className={styles.primary} to={`/personalise/${product.slug}`} prefetch={!artwork || artworkReady ? 'viewport' : 'intent'}>Personalize this gift <ArrowIcon /></Link>}
-          <a className={styles.previewButton} href={gift.preview} target="_blank" rel="noreferrer"><PlayIcon /> Open live preview <DetailIcon kind="External" /><span className="sr-only"> (opens in a new tab)</span></a>
-          <p className={styles.previewNote}>{artifactsEnabled ? 'Preview the experience, then share the gift link when it arrives.' : 'Try the experience before you make it yours.'}</p>
+          <InfoRows product={product} info={info} />
         </section>
       </div>
-      <section className={styles.story} aria-labelledby="gift-story-title">
-        <div><h2 id="gift-story-title">A small link.<br /><em>A big feeling.</em></h2><p>Made from the things only you could say.</p></div>
-        <ol className={styles.steps}>{detail.steps.map(([title, description], index) => <li key={title}><span className={styles.stepNumber}>0{index + 1}</span><GiftFeatureIcon icon={features[index]?.icon || 'Reveal'} /><div><h3>{title}</h3><p>{description}</p></div></li>)}</ol>
-      </section>
-      <ProductReviews productId={gift.id} />
-      <section className={styles.faq} aria-labelledby="gift-faq-title">
-        <h2 id="gift-faq-title">Before you <br />make it <em>yours.</em></h2>
-        <div className={styles.questions}>
-          <details open>
-            <summary>How will I receive my gift?<span aria-hidden="true" /></summary>
-            <p>{artifactsEnabled ? <>
-              {paid && 'Paid gifts are usually ready within 15 minutes of confirmed payment. '}
-              We send the gift link to the delivery contact you choose at checkout. You can share it with your recipient once it arrives.
-            </> : 'Gift delivery is currently unavailable.'}</p>
-          </details>
-          <details>
-            <summary>How long does the gift stay available?<span aria-hidden="true" /></summary>
-            <p>Your gift stays available for {paid ? `${hostingMonths} calendar ${monthUnit}` : '24 hours'} from the time we release it.</p>
-          </details>
-          <details>
-            <summary>Can I edit my gift after ordering?<span aria-hidden="true" /></summary>
-            <p>You can edit your gift while it’s a draft. Your personalization is finalized when you {paid ? 'submit your order for payment' : 'confirm your free gift'}.</p>
-          </details>
-        </div>
-      </section>
+      <div id="reviews" tabIndex={-1}>
+        <ProductReviews productId={gift.id} onSummary={setReviews} />
+      </div>
+      <Questions info={info} />
+      <aside className={styles.custom}>
+        <PostageStamp portrait />
+        <p>Some feelings deserve their own <em>little world.</em></p>
+        <Link to="/custom">Explore custom gifts <InkArrow /></Link>
+      </aside>
     </div>
-    <aside className={styles.customInvitation}><p>Some feelings deserve<br className={styles.mobileBreak} /> their own little world.</p><Link to="/custom">Explore custom gifts <ArrowIcon /></Link></aside>
   </article>;
 }

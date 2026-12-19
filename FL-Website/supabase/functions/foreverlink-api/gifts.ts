@@ -34,7 +34,7 @@ async function verifyPin(pin:string,encoded:string) {
   let difference=0;for(let i=0;i<actual.length;i++)difference|=actual.charCodeAt(i)^match![2].charCodeAt(i);
   if(difference!==0)fail(401,'PIN_INVALID','That PIN does not match. Please try again.');
 }
-export const productTemplateKeys = ['hold-me-close','promises-i-made','warm-of-kiss','melody-secret','valentine-edition','night-sky-love'] as const;
+export const productTemplateKeys = ['hold-me-close','promises-i-made','warm-of-kiss','melody-secret','valentine-edition','night-sky-love','our-evening'] as const;
 export const supportedGiftTemplate = (key:unknown,version:unknown) => version===2&&productTemplateKeys.includes(key as typeof productTemplateKeys[number]);
 const calendarDate=(value:unknown)=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T00:00:00Z`))&&new Date(`${value}T00:00:00Z`).toISOString().slice(0,10)===value;
 function projection(result:any,session:string,api:URL) {
@@ -48,6 +48,20 @@ function projection(result:any,session:string,api:URL) {
   const photos=()=>{if(!Array.isArray(p.photos)||(key!=='hold-me-close'&&p.photos.length!==5)||new Set(p.photos.map((x:any)=>x?.id)).size!==p.photos.length)return bad();return p.photos.map(media);};
   let payload:Record<string,unknown>;
   if(key==='warm-of-kiss')payload={photos:photos()};
+  else if(key==='our-evening') {
+    const list=(name:string,count:number,limit:number)=>{
+      const values=p[name];
+      if(!Array.isArray(values)||values.length!==count||values.some(value=>typeof value!=='string'||!value.trim()||[...value].length>limit))return bad();
+      return values;
+    };
+    const times=list('times',5,5);
+    if(times.some((time:string)=>!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time))||
+       !Array.isArray(p.photos)||p.photos.length!==3||p.photos.some((photo:any)=>!photo?.id)||
+       new Set(p.photos.map((photo:any)=>photo.id)).size!==3)return bad();
+    payload={recipient:text('recipient',32),sender:text('sender',32),messages:list('messages',5,100),times,
+      photos:p.photos.map(media),captions:list('captions',3,32),notes:list('notes',3,240),
+      message:text('message',3000),promises:list('promises',3,140),final_message:text('final_message',160)};
+  }
   else if(key==='night-sky-love') {
     if(!Array.isArray(p.photos)||p.photos.length<1||p.photos.length>8||p.photos.some((photo:unknown)=>!photo)||
        new Set(p.photos.map((photo:any)=>photo.id)).size!==p.photos.length)return bad();

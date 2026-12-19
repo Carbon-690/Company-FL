@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { signInReturn } from '../app/auth/sign-in-return';
 
 // The real app and Supabase SDK run here. Only the external provider boundary is
 // intercepted; hosted PostgreSQL/RLS is verified separately with profiles.sql.
@@ -225,7 +226,7 @@ test('Google sign-in uses PKCE and a local callback while callback errors keep p
   await interceptSupabase(page);
   await page.goto('/gifts');
   await page.getByRole('navigation', { name: 'Footer navigation' }).getByRole('link', { name: 'My Account', exact: true }).click();
-  await expect(page).toHaveURL('http://127.0.0.1:5173/account');
+  await expect(page).toHaveURL('/account#account-settings');
   const authorize = page.waitForRequest(request => request.url().startsWith(`${backend}/auth/v1/authorize`));
   await page.getByRole('button', { name: 'Continue with Google', exact: true }).click();
   const url = new URL((await authorize).url());
@@ -253,7 +254,7 @@ test('Google sign-in from a custom request returns directly to its illustrated j
   await dialog.getByRole('button', { name: 'Continue with Google', exact: true }).click();
   await authorize;
   await page.goto('/auth/callback?code=custom-journey-test-code');
-  await expect(page).toHaveURL('http://127.0.0.1:5173/custom#request');
+  await expect(page).toHaveURL('/custom#request');
   await expect(dialog.getByRole('heading', { name: 'Your idea, brought to life.', exact: true })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Continue with Google', exact: true })).toHaveCount(0);
 });
@@ -266,4 +267,94 @@ test('blocked session storage does not prevent Google sign-in from starting', as
   const authorize = page.waitForRequest(request => request.url().startsWith(`${backend}/auth/v1/authorize`));
   await page.getByRole('dialog', { name: 'Start a custom order', exact: true }).getByRole('button', { name: 'Continue with Google', exact: true }).click();
   expect(new URL((await authorize).url()).searchParams.get('provider')).toBe('google');
+});
+
+test('Your space remembers Account settings through an expired email code and retry', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
+  const state = await interceptSupabase(page);
+  state.profile.username = 'maya';
+  await page.goto('/help');
+  await page.getByRole('button', { name: 'Your account — sign in' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Your account' });
+  await dialog.getByRole('button', { name: /Account settings/ }).click();
+  await dialog.getByRole('button', { name: 'Continue with email' }).click();
+  await dialog.getByLabel('Your email address').fill(email);
+  await dialog.getByRole('button', { name: 'Send sign-in code' }).click();
+  const code = dialog.getByLabel('Your email code');
+  await code.fill('000000');
+  await code.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('invalid or has expired');
+  await expect(code).toBeFocused();
+  await expect(page.getByLabel('Your username')).toHaveCount(0);
+  await code.fill('123456');
+  await code.press('Enter');
+  await expect(page).toHaveURL('/account#account-settings');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel('Your username')).toHaveValue('maya');
+  await page.getByLabel('Your name', { exact: false }).fill('Maya');
+  await page.getByRole('button', { name: 'Save details' }).click();
+  await expect(page.getByRole('status')).toContainText('Your details have been saved.');
+  expect(state.sentEmails).toEqual([email]);
+});
+
+test('Google sign-in follows the chosen shortcut and keeps the signed-out order list private', async ({ page }) => {
+  await interceptSupabase(page);
+  await page.goto('/help');
+  await page.getByRole('button', { name: 'Your account — sign in' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Your account' });
+  await dialog.getByRole('button', { name: /My dashboard/ }).click();
+  await expect(page.getByRole('navigation', { name: 'Account sections' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Continue with Google' }).click();
+  await page.waitForURL(url => url.pathname === '/auth/v1/authorize');
+  await page.goto('/auth/callback?code=dashboard-test');
+  await expect(page).toHaveURL('/account#orders');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('My orders');
+});
+
+test('workspace sign-in only keeps known local destinations and valid job identifiers', () => {
+  const job = '97b21306-6955-419e-93d5-779970e3810a';
+  expect(signInReturn('/account?email=private#reviews')).toBe('/account#reviews');
+  expect(signInReturn('/admin?deliveryJob=unknown#operations')).toBe('/admin#operations');
+  expect(signInReturn(`/admin?extra=ignored&deliveryJob=${job}#operations`)).toBe(`/admin?deliveryJob=${job}#operations`);
+  expect(signInReturn(`/admin?deliveryJob=${job}&ignored=1#whatsapp`)).toBe(`/admin?deliveryJob=${job}#whatsapp`);
+  expect(signInReturn('/admin?deliveryJob=bad#whatsapp')).toBe('/admin#whatsapp');
+  expect(signInReturn('/account#unknown')).toBeNull();
+  expect(signInReturn('/admin#other')).toBeNull();
+  expect(signInReturn('//example.com/admin#orders')).toBeNull();
+  expect(signInReturn('https://example.com/account#payments')).toBeNull();
+});
+
+test('a direct admin link returns through Google to the access check with no extra parameters', async ({ page }) => {
+  await interceptSupabase(page);
+  await page.goto('/admin?unrelated=ignored#support');
+  await page.getByRole('button', { name: 'Continue with Google' }).click();
+  await page.waitForURL(url => url.pathname === '/auth/v1/authorize');
+  await page.goto('/auth/callback?code=admin-test');
+  await expect(page).toHaveURL('/admin#support');
+  await expect(page.getByText('Your account does not have administration access.')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Administration sections' })).toHaveCount(0);
+});
+
+test('All sections reveals the account links and restores the selected link after rotation', async ({ page }) => {
+  await interceptSupabase(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await signIn(page);
+  const nav = page.getByRole('navigation', { name: 'Account sections' });
+  const toggle = page.getByRole('button', { name: 'All sections' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  for (const link of await nav.getByRole('link').all()) await expect(link).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await nav.getByRole('link', { name: 'My orders' }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('heading', { name: 'My orders', level: 1 })).toBeFocused();
+  await toggle.click();
+  const settings = nav.getByRole('link', { name: 'Account settings' });
+  await settings.click();
+  await expect(settings).toHaveAttribute('aria-current', 'page');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(settings).toBeInViewport({ ratio: 1 });
 });

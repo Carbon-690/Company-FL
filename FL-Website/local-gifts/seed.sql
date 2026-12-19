@@ -80,4 +80,63 @@ insert into foreverlink_private.products(id,title,slug,template_key,template_ver
 values('local-night-sky-love','NightSkyLove','night-sky-love','night-sky-love',2,'free',0,'INR',null,true,99,
        'Follow the stars through your story and memories.','https://localhost/templates/night-sky-love/v2/')
 on conflict(id) do nothing;
+
+-- Our evening is only enabled on this isolated recipient host.
+update foreverlink_private.template_releases
+set origin='https://localhost',base_url='https://localhost/templates/our-evening/v2/',
+    release_identity='local-dev-our-evening-v2',verified_at=clock_timestamp(),enabled=true
+where template_key='our-evening' and template_version=2 and not enabled and release_identity='pending-publication';
+
+do $$
+begin
+ if not exists(select 1 from foreverlink_private.template_releases where template_key='our-evening' and template_version=2
+   and origin='https://localhost' and base_url='https://localhost/templates/our-evening/v2/' and release_identity='local-dev-our-evening-v2'
+   and schema_version=2 and adapter_version=1 and verified_at is not null) then
+  raise exception 'Local Our evening template registry drift detected.';
+ end if;
+end $$;
+
+-- Use the same defaults as Add gift. Upgrade only the original checkout
+-- fixture, so restarting the stack never republishes or resets an edited gift.
+with preset as (select :'evening'::jsonb as d), listing as (
+ insert into foreverlink_private.products as current_product
+  (id,title,slug,template_key,template_version,kind,price_minor,currency,hosting_months,published,position,
+   tagline,sub_description,personalization_description,demo_url,catalog_label,feature_badges,categories,search_keywords,image_url,image_alt)
+ select 'local-our-evening',d->>'title',d->>'slug','our-evening',2,'paid',(d->>'price_minor')::integer,'INR',
+   (d->>'hosting_months')::integer,true,100,d->>'tagline',d->>'sub_description',d->>'personalization_description',d->>'demo_url',
+   d->>'catalog_label',d->'feature_badges',array(select jsonb_array_elements_text(d->'categories')),d->>'search_keywords',
+   '/assets/store/our-evening.webp','A couple sharing a hug in the evening light'
+ from preset
+ on conflict(id) do update set
+  price_minor=excluded.price_minor,tagline=excluded.tagline,sub_description=excluded.sub_description,
+  personalization_description=excluded.personalization_description,demo_url=excluded.demo_url,catalog_label=excluded.catalog_label,
+  feature_badges=excluded.feature_badges,categories=excluded.categories,search_keywords=excluded.search_keywords,
+  image_url=excluded.image_url,image_alt=excluded.image_alt,updated_at=now()
+ where current_product.slug='our-evening' and current_product.template_key='our-evening'
+   and current_product.removed_at is null and current_product.price_minor=10000
+   and current_product.tagline='A letter, five little things and three memories.'
+   and current_product.demo_url='https://localhost/templates/our-evening/v2/'
+   and coalesce(current_product.image_url,'')='' and coalesce(current_product.sub_description,'')=''
+   and current_product.categories='{}' and current_product.catalog_label is null
+   and not exists(select 1 from foreverlink_private.admin_activity where target_id='local-our-evening')
+ returning id,image_url,image_alt
+)
+insert into foreverlink_private.catalog_media(id,product_id,status,url,legacy_url,alt,filename,ready_at)
+ select '1873a7b7-d84d-4258-94f5-9256332e2768',id,'ready',image_url,image_url,image_alt,'our-evening.webp',now()
+ from listing;
+
+-- The first Store fixture used the inline preview as its canonical URL.
+-- Point only that untouched fixture to the verified v2 address. Store previews
+-- continue to use the local bundle and Admin edits take precedence.
+update foreverlink_private.products set demo_url=(:'evening'::jsonb)->>'demo_url'
+where id='local-our-evening' and template_key='our-evening' and template_version=2
+  and slug='our-evening' and removed_at is null
+  and demo_url='https://foreverlink.online/gift-previews/our-evening/'
+  and not exists(select 1 from foreverlink_private.admin_activity where target_id='local-our-evening');
+-- Refresh only the previous default description on the isolated listing.
+update foreverlink_private.products
+set personalization_description=(:'evening'::jsonb)->>'personalization_description',updated_at=now()
+where id='local-our-evening' and slug='our-evening' and removed_at is null
+  and personalization_description=replace((:'evening'::jsonb)->>'personalization_description','five messages.','five messages with their times.')
+  and not exists(select 1 from foreverlink_private.admin_activity where target_id='local-our-evening');
 commit;

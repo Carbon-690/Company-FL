@@ -1,0 +1,163 @@
+.desk {
+  --hand: 'Forever Link Hand', cursive;
+  --rose: var(--cover-rose);
+  --muted: #6f6055;
+  --green: #1c684d;
+  color: var(--cover-ink);
+  font: 400 1rem/1.4 var(--hero-interface-font);
+  --height: clamp(300px, 100svh - var(--cover-header) - 24px, 780px);
+  --phone-width: min(100vw - 32px, clamp(336px, var(--height) * .538, 395px));
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding-block: clamp(20px, 3.4svh, 32px) 10px;
+  scroll-margin-top: var(--cover-header);
+}
+:global(body):has(.desk dialog[open]) { overflow: hidden; }
+:where(.desk) button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+:where(.desk) button:disabled { cursor: default; opacity: .32; }
+:where(.desk) button:focus-visible, :where(.desk) [tabindex]:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
+:where(.desk) button:active:enabled { scale: .97; }
+.desk ::selection { background: #f6d3d8; color: var(--cover-ink); }
+.invitation, .hearts { display: none; }
+@container custom-handset (min-width: 53rem) {
+  .desk {
+    --phone-ratio: calc(390 / 766);
+    --space: 100svh - var(--cover-header);
+    --height: max(400px, var(--space) - 16px);
+    --phone-width: calc(var(--height) * var(--phone-ratio));
+  }
+  .desk .choices { width: clamp(280px, var(--phone-width) - 58px, 332px); }
+  .desk .choices::backdrop { background: #25171156; }
+}
+@container custom-hero (min-width: 53rem) {
+  .desk {
+    --height: min(clamp(515px, var(--space) - 108px, 766px), 35vw / var(--phone-ratio));
+    grid-area: 1 / 3;
+    min-height: clamp(485px, var(--space) - 76px, 850px);
+    padding: clamp(12px, 2.5svh, 32px) 0 0;
+  }
+  .hearts {
+    display: block;
+    position: absolute;
+    top: 6.5%;
+    right: -22%;
+    width: 17%;
+    color: #bd4760;
+    transform: rotate(6deg);
+    stroke-width: 2.7;
+    pointer-events: none;
+  }
+  .invitation {
+    position: absolute;
+    right: calc(50% + var(--phone-width) / 2 + clamp(20px, 3vw, 58px));
+    bottom: max(6%, (100% - var(--height)) / 2 + 42px);
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    color: var(--rose);
+    font: 500 clamp(1.65rem, 2.25vw, 2.15rem)/1.06 var(--hand);
+    white-space: nowrap;
+    transform: rotate(-5deg);
+  }
+  .invitation svg {
+    width: clamp(80px, 9vw, 128px);
+    transform: rotate(10deg) translateY(16px);
+    stroke-width: 2.4;
+  }
+  @media (hover: hover) {
+    .invitation:hover { color: var(--wine); }
+    .invitation:hover svg { translate: 4px 1px; }
+  }
+  @media (max-width: 1010px) {
+    .hearts { left: -20%; top: 2%; transform: rotate(-12deg); }
+  }
+  @media (max-height: 740px) {
+    .invitation { bottom: 3%; }
+  }
+}
+.choices h2 {
+  font: 400 1.5rem/1.1 var(--hero-heading-font);
+  letter-spacing: -.04em;
+  text-align: center;
+  margin: 0;
+}
+
+.choices {
+  top: var(--cover-header);
+  padding: 0;
+  width: calc(var(--phone-width) - 58px);
+  max-height: calc(var(--height) - 52px);
+  border: none;
+  border-radius: 20px;
+  background: #fffcf7;
+  color: var(--cover-ink);
+  box-shadow: 0 12px 30px #23171033;
+  overflow-wrap: anywhere;
+}
+.choices::backdrop { background: transparent; }
+.choices > div { padding: 8px 6.5% 14px; }
+.choices header, .occasions button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  width: 100%;
+}
+.choices header { flex-wrap: wrap; }
+.choices header button { min-height: 44px; margin-left: auto; color: var(--rose); font-weight: 660; }
+.occasions { margin: 6px 0 10px; border-block: 1px solid #978f8330; }
+.occasions button { text-align: left; font-weight: 490; }
+.occasions button + button { border-top: 1px solid #978f8320; }
+.occasions button[aria-pressed="true"] { color: var(--rose); font-weight: 670; }
+.occasions svg { flex: none; width: 1.3em; }
+.language { display: flex; align-items: center; justify-content: center; gap: .3em; font-size: 1rem; flex-wrap: wrap; max-width: 100%; }
+.language button { position: relative; font-weight: 570; padding: 0 .8em; min-height: max(44px, 2.6em); }
+.language svg { display: none; position: absolute; width: 102%; left: -1%; top: 53%; transform: translateY(-50%); }
+.language button[aria-pressed="true"] { color: var(--rose); font-weight: 670; }
+.language button[aria-pressed="true"] svg { display: block; }
+.language path { stroke-dasharray: 245; animation: circle .36s ease-out; }
+@keyframes circle { from { stroke-dashoffset: 245; } }
+
+@media (hover: hover) {
+  .choices button:hover { color: var(--wine); text-decoration: underline; }
+}
+@media (max-width: 760px) {
+  .desk {
+    --height: clamp(300px, 100svh - var(--cover-header) - 20px, 780px);
+    padding-block: 17px 0;
+    --phone-width: min(100vw - 28px, 395px);
+  }
+  :where([data-custom-studio]) .desk {
+    /* Reserve room for the introduction and order row. Keep the opening photo on short screens. */
+    --height: clamp(476px, 100svh - 241px - var(--studio-title) * 1.1, 624px);
+    --phone-width: min(100vw - 32px, clamp(288px, var(--height) * .54, 332px));
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and ((max-width: 860px) or (pointer: coarse)) {
+  .desk { --height: max(258px, 100svh - var(--cover-header) - 10px); --phone-width: min(100vw - 28px, 395px); }
+  @media (max-width: 760px), (pointer: coarse) {
+    :where([data-custom-studio]) .desk { --phone-width: min(100vw - 32px, 340px); }
+  }
+}
+@media (max-height: 410px) {
+  .choices { max-height: calc(var(--height) - 32px); }
+  .choices > div { padding-block: 2px; }
+  .occasions { margin-block: 2px; }
+  .choices header, .occasions button { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Keep message measurements final on the first frame after rotation. */
+  .desk *, .desk *::before, .desk *::after { transition: none !important; }
+}

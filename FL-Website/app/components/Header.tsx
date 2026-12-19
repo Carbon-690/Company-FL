@@ -1,30 +1,22 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
+import { policyFor } from '../legal/policies';
 import { UserIcon } from './icons';
 import { useAuth } from '../auth/AuthProvider';
-import { useDesktopMotion } from './desktop-motion';
+import { PostcardMenu } from './PostcardMenu';
 import styles from './Header.module.css';
 
 const AccountDialog = lazy(() => import('./AccountDialog').then(module => ({ default: module.AccountDialog })));
 
-const links = [
-  { to: '/gifts', label: 'Gift Store' },
-  { to: '/custom', label: 'Custom Order' },
-  { to: '/#discover', label: 'How it works' },
-  { to: '/about', label: 'About Us' },
-  { to: '/help', label: 'Help & Support' },
-];
-
-export function Header({ cinematic = false, signedIn: previewSignedIn = false }: { cinematic?: boolean; signedIn?: boolean }) {
+export function Header({ cinematic = false }: { cinematic?: boolean }) {
   const { user } = useAuth();
-  const signedIn = Boolean(user) || previewSignedIn;
+  const signedIn = Boolean(user);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuExiting, setMenuExiting] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountOrigin, setAccountOrigin] = useState<'header' | 'menu'>('header');
-  const [navFits, setNavFits] = useState(false);
-  const [heroOverlay, setHeroOverlay] = useState(cinematic);
-  const desktopMotion = useDesktopMotion();
+  // On the homepage CSS can show the links before fonts and measuring are ready.
+  const [navFits, setNavFits] = useState<boolean | undefined>(cinematic ? undefined : false);
   const innerRef = useRef<HTMLDivElement>(null);
   const logoRef = useRef<HTMLAnchorElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -35,38 +27,11 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
   const waitlistsRef = useRef<HTMLDetailsElement>(null);
   const location = useLocation();
   const storefront = location.pathname === '/gifts' || location.pathname === '/storefront-playground';
-  const sticky = storefront || location.pathname === '/about' || location.pathname === '/custom' || ['/privacy-policy.html', '/terms-and-conditions.html', '/refund-policy.html'].includes(location.pathname);
+  const paperPage = location.pathname.startsWith('/gifts/') || Boolean(policyFor(location.pathname)) || ['/custom', '/about', '/help', '/account', '/admin', '/auth/callback'].includes(location.pathname);
+  const sticky = storefront || paperPage;
   const previousPath = useRef(location.pathname);
   const menuMounted = menuOpen || menuExiting;
-
-  useEffect(() => {
-    if (!cinematic || !desktopMotion) return;
-    let frame = 0;
-    let threshold = 0;
-    const experience = menuContainerRef.current?.closest<HTMLElement>('[data-cinematic-experience]');
-    const update = () => {
-      frame = 0;
-      setHeroOverlay(window.scrollY < threshold);
-    };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
-    const measure = () => {
-      const heroHeight = experience ? parseFloat(getComputedStyle(experience).getPropertyValue('--cinematic-hero-height')) || window.innerHeight : window.innerHeight;
-      threshold = Math.max(0, heroHeight - window.innerHeight) + window.innerHeight * .45;
-      schedule();
-    };
-    // Cinematic measurements update this inline property after fonts/resize.
-    const geometry = new MutationObserver(measure);
-    if (experience) geometry.observe(experience, { attributes: true, attributeFilter: ['style'] });
-    measure();
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', measure);
-    return () => {
-      geometry.disconnect();
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', measure);
-    };
-  }, [cinematic, desktopMotion]);
+  const accountInCard = menuMounted && navFits === true;
 
   useEffect(() => {
     if (!storefront || !menuContainerRef.current) return;
@@ -100,27 +65,49 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
     document.addEventListener('pointerdown', closeWaitlists);
     return () => document.removeEventListener('pointerdown', closeWaitlists);
   }, []);
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false);
+    setMenuExiting(true);
+    menuTriggerRef.current?.focus({ preventScroll: true });
+  }, []);
   useEffect(() => {
-    if (!menuMounted) return;
+    const root = menuContainerRef.current;
+    if (!menuMounted || !root) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setMenuOpen(false);
-        setMenuExiting(true);
-        menuTriggerRef.current?.focus();
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMenu();
+      if (event.key !== 'Tab') return;
+      const controls = [...root.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), summary')]
+        .filter(element => !element.closest('[inert]') && element.getClientRects().length > 0);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      const outside = !root.contains(document.activeElement);
+      if (event.shiftKey && (outside || document.activeElement === first)) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && (outside || document.activeElement === last)) {
+        event.preventDefault();
+        first?.focus({ preventScroll: true });
       }
-    }
-    window.addEventListener('keydown', handleKey);
-    return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', handleKey); };
-  }, [menuMounted]);
-  useEffect(() => { if (menuOpen) menuTriggerRef.current?.focus({ preventScroll: true }); }, [menuOpen]);
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [menuMounted, closeMenu]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    if (waitlistsRef.current) waitlistsRef.current.open = false;
+    menuTriggerRef.current?.focus({ preventScroll: true });
+  }, [menuOpen, navFits]);
   useEffect(() => {
     if (!menuExiting) return;
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : desktopMotion ? 650 : 180;
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200;
     const timer = window.setTimeout(() => setMenuExiting(false), duration);
     return () => window.clearTimeout(timer);
-  }, [menuExiting, desktopMotion]);
+  }, [menuExiting]);
   useEffect(() => {
     const inner = innerRef.current, logo = logoRef.current, nav = navRef.current, actions = actionsRef.current;
     if (!inner || !logo || !nav || !actions) return;
@@ -138,27 +125,33 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
     document.fonts.ready.then(measure);
     return () => { active = false; observer.disconnect(); };
   }, []);
-  const closeMenu = () => { setMenuOpen(false); setMenuExiting(true); menuTriggerRef.current?.focus(); };
+  const openAccount = (origin: 'header' | 'menu') => {
+    setMenuOpen(false);
+    setMenuExiting(false);
+    setAccountOrigin(origin);
+    setAccountOpen(true);
+  };
 
-  return <div ref={menuContainerRef} data-forever-header className={[sticky ? styles.stickyRoot : '', menuMounted ? `${styles.menuRootActive} ${cinematic ? styles.menuRootFixed : ''}` : ''].filter(Boolean).join(' ') || undefined} role={menuMounted ? 'dialog' : undefined} aria-modal={menuMounted ? true : undefined} aria-label={menuMounted ? 'Site menu' : undefined}
-    onKeyDown={event => {
-      if (!menuMounted || event.key !== 'Tab') return;
-      const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)')].filter(element => !element.closest('[inert]') && element.getClientRects().length > 0);
-      const first = controls[0];
-      const last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus({ preventScroll: true }); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus({ preventScroll: true }); }
-    }}>
-    <header role={cinematic ? 'banner' : undefined} data-hero-overlay={cinematic ? heroOverlay && !menuMounted : undefined} className={`${styles.header} ${styles.sharedHeader} ${location.pathname === '/' ? styles.homeHeader : ''} ${cinematic ? styles.cinematicHeader : ''} ${menuMounted ? styles.menuHeaderActive : ''}`}>
+  return <div ref={menuContainerRef} data-forever-header data-gift-store={storefront || undefined} data-paper-page={paperPage || undefined}
+    className={[sticky ? styles.stickyRoot : '', menuMounted ? styles.menuRootActive : '', menuMounted && cinematic ? styles.menuRootFixed : ''].filter(Boolean).join(' ') || undefined}
+    role={menuMounted ? 'dialog' : undefined} aria-modal={menuMounted || undefined} aria-label={menuMounted ? 'Site menu' : undefined}>
+    <header role={cinematic ? 'banner' : undefined} className={`${styles.header} ${styles.sharedHeader} ${location.pathname === '/' || storefront || paperPage ? styles.homeHeader : ''} ${cinematic ? styles.cinematicHeader : ''} ${menuMounted ? styles.menuHeaderActive : ''}`}>
       <div ref={innerRef} className={styles.inner}>
         <Link ref={logoRef} className={styles.logo} to="/" aria-label="Forever Link home" onClick={menuOpen ? closeMenu : undefined}>Forever&nbsp; Link<span>.</span></Link>
-        <nav ref={navRef} className={styles.desktopNav} data-fit={navFits} aria-label="Main navigation" aria-hidden={!navFits} inert={!navFits}
+        <nav ref={navRef} className={styles.desktopNav} data-fit={navFits} aria-label="Main navigation" aria-hidden={navFits === false} inert={navFits === false}
           onClick={event => { if (menuOpen && event.target instanceof Element && event.target.closest('a')) closeMenu(); }}>
           <NavLink to="/" end className={({ isActive }) => isActive ? styles.active : ''}>Home</NavLink>
           <NavLink to="/gifts" className={({ isActive }) => isActive || storefront ? styles.active : ''}>Gift Store</NavLink>
           <NavLink to="/custom" className={({ isActive }) => isActive ? styles.active : ''}>Custom Orders</NavLink>
-          <details ref={waitlistsRef} className={styles.waitlists} onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); event.stopPropagation(); } }}>
-            <summary>Waitlists<img src="/assets/icons/phosphor/caret-down-light.svg" alt="" width="18" height="18" /></summary>
+          <details ref={waitlistsRef} className={styles.waitlists} onKeyDown={event => {
+            if (event.key !== 'Escape' || !event.currentTarget.open) return;
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector('summary')?.focus();
+            event.stopPropagation();
+          }}>
+            <summary onClick={() => { setMenuOpen(false); setMenuExiting(false); }}>
+              Waitlists<img src="/assets/icons/phosphor/caret-down-light.svg" alt="" width="18" height="18" />
+            </summary>
             <div className={styles.waitlistMenu}>
               <div>Creator Waitlist <span>Coming soon</span></div>
               <div>Developer Waitlist <span>Coming soon</span></div>
@@ -167,36 +160,29 @@ export function Header({ cinematic = false, signedIn: previewSignedIn = false }:
           <NavLink to="/about" className={({ isActive }) => isActive ? styles.active : ''}>About Us</NavLink>
         </nav>
         <div ref={actionsRef} className={styles.actions}>
-          <button ref={accountTriggerRef} type="button" className={`${styles.accountButton} ${!signedIn ? styles.signInButton : ''}`} aria-label={signedIn ? 'Your account' : 'Your account — sign in'} aria-haspopup="dialog" aria-expanded={accountOpen && accountOrigin === 'header'} aria-controls={accountOpen && accountOrigin === 'header' ? 'customer-account' : undefined} onClick={() => { setMenuOpen(false); setMenuExiting(false); setAccountOrigin('header'); setAccountOpen(true); }}><UserIcon />{!signedIn && <span>Sign in</span>}</button>
-          <button ref={menuTriggerRef} type="button" className={`${styles.iconButton} ${styles.menuTrigger} ${styles.burger} ${menuOpen ? styles.burgerActive : ''}`} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls={menuMounted ? 'site-menu' : undefined} onClick={() => { if (menuOpen) closeMenu(); else { setMenuExiting(false); setMenuOpen(true); } }}><span className={styles.burgerLine} /><span className={styles.burgerLine} /></button>
+          <button ref={accountTriggerRef} type="button" className={`${styles.accountButton} ${!signedIn ? styles.signInButton : ''}`}
+            inert={accountInCard} aria-label={signedIn ? 'Your account' : menuOpen ? 'Sign in' : 'Your account — sign in'}
+            aria-haspopup="dialog" aria-expanded={accountOpen && accountOrigin === 'header'}
+            aria-controls={accountOpen && accountOrigin === 'header' ? 'customer-account' : undefined}
+            onClick={() => openAccount(menuOpen && !signedIn ? 'menu' : 'header')}>
+            <UserIcon />{!signedIn && <span>Sign in</span>}
+          </button>
+          <button ref={menuTriggerRef} type="button"
+            className={[styles.iconButton, styles.menuTrigger, styles.burger, menuOpen && styles.burgerActive].filter(Boolean).join(' ')}
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-haspopup="dialog" aria-expanded={menuOpen}
+            aria-controls={menuMounted ? 'site-menu' : undefined}
+            onClick={() => {
+              if (menuOpen) return closeMenu();
+              setMenuExiting(false);
+              setMenuOpen(true);
+            }}>
+            <span className={styles.burgerLine} /><span className={styles.burgerLine} />
+          </button>
         </div>
       </div>
     </header>
-    <div className={styles.menuLayer} data-open={menuOpen} aria-hidden={!menuOpen} inert={!menuOpen}>
-      <aside id="site-menu" className={styles.drawer} aria-hidden={!menuOpen} inert={!menuOpen}
-        onTransitionEnd={event => { if (event.target === event.currentTarget && event.propertyName === 'transform' && !menuOpen) setMenuExiting(false); }}>
-        <nav className={styles.drawerNav} aria-label="Menu navigation">
-          {!navFits && <div className={styles.menuGroup}>
-            <Link to="/" onClick={closeMenu}>Home</Link>
-            {links.slice(0, 2).map(({ to, label }) => <Link to={to} key={label} onClick={closeMenu}>{label}<i aria-hidden="true" className={`${styles.menuIcon} ${to === '/gifts' ? styles.giftIcon : styles.wandIcon}`} /></Link>)}
-          </div>}
-          <div className={styles.menuGroup}>
-            {signedIn ? <>
-              <Link to="/account" onClick={closeMenu}>My Dashboard</Link>
-              {!navFits && <Link to="/account" onClick={closeMenu}>Manage Account</Link>}
-            </> : <button type="button" onClick={() => { setMenuOpen(false); setMenuExiting(false); setAccountOrigin('menu'); setAccountOpen(true); }}>Sign in</button>}
-            {navFits && <>
-              <span className={styles.unavailable}>FL Ecosystem<small>Coming soon</small><i aria-hidden="true" className={`${styles.menuIcon} ${styles.leafIcon}`} /></span>
-              <Link to="/help" onClick={closeMenu}>Help &amp; Support<i aria-hidden="true" className={`${styles.menuIcon} ${styles.supportIcon}`} /></Link>
-            </>}
-          </div>
-          {!navFits && <div className={styles.menuGroup}>
-            <span className={styles.unavailable}>FL Ecosystem<small>Coming soon</small><i aria-hidden="true" className={`${styles.menuIcon} ${styles.leafIcon}`} /></span>
-            {links.slice(2).map(({ to, label }) => <Link to={to} key={label} onClick={closeMenu}>{label}{to === '/help' && <i aria-hidden="true" className={`${styles.menuIcon} ${styles.supportIcon}`} />}</Link>)}
-          </div>}
-        </nav>
-      </aside>
-    </div>
+    {menuMounted && <PostcardMenu open={menuOpen} wide={navFits === true} signedIn={signedIn}
+      onClose={closeMenu} onSignIn={() => openAccount('menu')} />}
     {accountOpen && <Suspense fallback={<p className={styles.accountPending} role="status">Opening account…</p>}>
       <AccountDialog onClose={() => setAccountOpen(false)} triggerRef={accountOrigin === 'header' ? accountTriggerRef : menuTriggerRef} initialView={accountOrigin === 'header' ? 'account' : 'signin'} />
     </Suspense>}

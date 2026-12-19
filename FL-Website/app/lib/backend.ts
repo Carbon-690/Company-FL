@@ -9,6 +9,7 @@ export type BackendProduct = {
   search_keywords?: string; categories?: string[]; detail_steps?: { title: string; description: string }[];
   hosting_months?: number; template_version?: number;
   catalog_label?: ProductLabel | null;
+  position?: number; // Admin only
   cover_image?: ProductImage | null;
 };
 export type DeliveryStatus = {
@@ -47,6 +48,7 @@ export type OrderSummary = {
 export type PersonalizationData = {
   recipient?: string; sender?: string; message?: string; final_message?: string;
   photos?: string[]; videos?: string[]; music?: string | string[] | null; document?: string | null;
+  messages?: string[]; times?: string[]; captions?: string[]; notes?: string[];
   promises?: string[]; instagram?: string; use_existing_songs?: boolean;
   story?: string; dates?: string[];
   first_meeting?: string; first_date?: string; proposal_date?: string; promise?: string; bucket_list?: string;
