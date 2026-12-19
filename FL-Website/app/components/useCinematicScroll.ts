@@ -90,6 +90,12 @@ export function useCinematicScroll(experience: RefObject<HTMLDivElement | null>)
 
     function drawReviewArrival(progress: number) {
       if (!continuation) return;
+      // Keep the last scene clear until the plane enters, then fade the
+      // story into the paper as the review heading comes into view.
+      const fade = smooth((progress - .1) / .66);
+      const opacity = fade ? String(1 - fade) : '';
+      if (stage.style.opacity !== opacity) stage.style.opacity = opacity;
+      if (track.inert !== (fade >= .92)) track.inert = fade >= .92;
       // Release the layers as soon as the plane has left. The title and
       // postcard then render at rest, including on a direct link to #reviews.
       if (progress < 0 || progress >= .88) {
@@ -205,7 +211,7 @@ export function useCinematicScroll(experience: RefObject<HTMLDivElement | null>)
 
     function measure() {
       if (disposed) return;
-      if (desktopMotion.matches || reduced.matches) drawReviewArrival(1);
+      if (desktopMotion.matches || reduced.matches) drawReviewArrival(-1);
       viewport = window.innerHeight;
       root!.dataset.cinematicReady = 'true';
       if (!desktopMotion.matches || viewport < 570 || parseFloat(getComputedStyle(document.documentElement).fontSize) > 23) {
@@ -325,7 +331,7 @@ export function useCinematicScroll(experience: RefObject<HTMLDivElement | null>)
         delete store.dataset.storeArrival;
         store.style.removeProperty('--store-delay');
       }
-      drawReviewArrival(1);
+      drawReviewArrival(-1);
       window.cancelAnimationFrame(frame);
       window.cancelAnimationFrame(initialAlignment);
       observer.disconnect();

@@ -2,7 +2,7 @@
 // are fetched from the backend; checkout always snapshots authoritative server values.
 import { formatMoney, type ProductImage } from '../lib/backend';
 import type { ProductPresentation } from '../lib/community';
-import demos from './store-demos.json';
+import demos from './store-demos.json' with { type: 'json' };
 import { productLabels, type ProductLabel } from './product-labels';
 export type Gift = {
   id: string; title: string; description: string; price: string; image: string;

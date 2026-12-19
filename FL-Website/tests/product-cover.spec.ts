@@ -476,7 +476,7 @@ test('Our evening shows the required photos, plays the public sample and honours
   await page.locator('#store-search').fill('long-distance');
   await expect(page.locator('[data-gift]')).toHaveCount(1);
   await expect(card.locator('img')).toHaveAttribute('src', '/assets/store/tickets/our-evening.webp');
-  await expect(card.getByRole('link', { name: 'Personalize Our evening' })).toHaveAccessibleDescription(/3 photos of your own/);
+  await expect(card).not.toContainText('3 photos of your own');
   await card.getByRole('button', { name: 'Preview Our evening' }).click();
   const frame = page.frameLocator('iframe[title="Our evening"]');
   await expect(frame.locator('#demo-label')).toBeVisible();
@@ -487,7 +487,7 @@ test('Our evening shows the required photos, plays the public sample and honours
   await expect(frame.locator('#texts')).toBeVisible();
   await page.getByRole('button', { name: 'Close preview' }).click();
   await expect(page.locator('#store-search')).toHaveValue('long-distance');
-  await card.getByRole('link', { name: 'View Our evening' }).click();
+  await card.getByRole('link', { name: 'Personalize Our evening' }).click();
   await expect(page).toHaveURL('/gifts/our-evening');
   await expect(page.getByAltText('A hug')).toHaveAttribute('src', cover.url);
   for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {

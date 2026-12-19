@@ -4,6 +4,7 @@ import { useCatalog } from '../lib/useCatalog';
 import { coverSources } from '../lib/cover-sources';
 import { storeTicket } from '../data/store-tickets';
 import { ArrowIcon, CloseIcon, PhotoIcon, SearchIcon } from './icons';
+import { GiftFeatureIcon } from './GiftFeatureIcon';
 import { StorePreview } from './StorePreview';
 import { GiftRibbon, InkArrow, OccasionIcon, StorePortrait, StoreTitle } from './StorefrontArtwork';
 import styles from './Storefront.module.css';
@@ -31,7 +32,7 @@ function GiftCard({ gift, primary, position }: { gift: ReturnType<typeof storeTi
   const artwork = illustration ?? coverSources(gift.image, gift.cover, cardImageSizes);
   const src = artwork?.src;
   const priceId = useId();
-  const requirementId = useId();
+  const features = gift.featureBadges?.slice(0, 4);
   const priceIsLabel = gift.catalogLabel === 'Free' && gift.price === 'Free';
   const details = `/gifts/${gift.slug}`;
   const preview = /^https:\/\//i.test(gift.preview);
@@ -63,7 +64,11 @@ function GiftCard({ gift, primary, position }: { gift: ReturnType<typeof storeTi
             <span className={styles.price} id={priceId} data-product-label={priceIsLabel ? 'Free' : undefined}>{gift.price}</span>
           </div>
           {gift.caption && <p className={styles.description}>{gift.caption}</p>}
-          {gift.photoRequirement && <p id={requirementId} className={styles.requirement}><PhotoIcon />{gift.photoRequirement}</p>}
+          {features && features.length > 0 && <div className={styles.features}>
+            {features.map(feature => <span key={feature.label} role="img" aria-label={feature.label}>
+              <GiftFeatureIcon icon={feature.icon} />
+            </span>)}
+          </div>}
         </div>
       </Link>
       <div className={styles.actions}>
@@ -78,7 +83,7 @@ function GiftCard({ gift, primary, position }: { gift: ReturnType<typeof storeTi
           <span>Preview</span>
         </button>}
         {gift.personalizable
-          ? <Link className={styles.personalize} to={`/personalise/${gift.slug}`} aria-label={`Personalize ${gift.title}`} aria-describedby={gift.photoRequirement ? `${priceId} ${requirementId}` : priceId}>Personalize <ArrowIcon /></Link>
+          ? <Link className={styles.personalize} to={details} aria-label={`Personalize ${gift.title}`} aria-describedby={priceId}>Personalize <ArrowIcon /></Link>
           : <Link className={styles.personalize} to={details} aria-label={`Details for ${gift.title}`}>Details <ArrowIcon /></Link>}
       </div>
     </div>

@@ -64,6 +64,7 @@ function Postcard({ reviews, selected, select }: {
   const multiple = reviews.length > 1;
   const card = useRef<HTMLElement>(null);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+  const dragged = useRef(false);
 
   function move(step: number, swiped = false) {
     if (!multiple) return;
@@ -94,7 +95,13 @@ function Postcard({ reviews, selected, select }: {
     <div className={styles.stack}>
       <article className={styles.card} ref={card} data-review-card data-postcard tabIndex={multiple ? 0 : undefined}
         aria-live="polite" aria-atomic="true"
+        onClick={event => {
+          if (dragged.current || (event.target as Element).closest('a, button')) return;
+          if (window.getSelection()?.isCollapsed === false) return;
+          move(1);
+        }}
         onPointerDown={event => {
+          dragged.current = false;
           if (event.isPrimary && event.pointerType !== 'mouse' && !(event.target as Element).closest('a, button')) {
             swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
           }
@@ -105,7 +112,10 @@ function Postcard({ reviews, selected, select }: {
           swipe.current = null;
           if (!start || start.id !== event.pointerId) return;
           const dx = event.clientX - start.x;
-          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(event.clientY - start.y) * 1.3) move(dx < 0 ? 1 : -1, true);
+          const dy = event.clientY - start.y;
+          // A browser may dispatch a click after a swipe.
+          dragged.current = Math.hypot(dx, dy) > 12;
+          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) move(dx < 0 ? 1 : -1, true);
         }}>
         <div className={styles.message}>
           <div className={styles.rating}><RatingStars rating={review.rating} /></div>

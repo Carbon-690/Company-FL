@@ -38,7 +38,7 @@ With a simulated purchase, the gift can open from three minutes after payment. T
 | `message` | The letter allows 3,000 characters. Blank lines separate paragraphs. |
 | `promises`, `final_message` | Three promises of up to 140 characters and one closing line of up to 160 characters. |
 
-All text is required. Each sample checkbox fills blanks only. The editor keeps sample provenance and photo positions in the device draft. The optional four-digit PIN travels separately to the existing server PIN handler. It is excluded from the browser draft and recipient payload.
+Advanced personalisation is optional. When moving to delivery, blank promises and the closing line use the same default text as the preview. Custom lines are preserved. All other text is required. Each sample checkbox fills blanks only. The editor keeps sample provenance and photo positions in the device draft. Secure your gift uses an on-screen keypad for the optional four-digit PIN. The PIN travels separately to the existing server PIN handler. It is excluded from the browser draft and recipient payload.
 
 ## Rendering and release
 

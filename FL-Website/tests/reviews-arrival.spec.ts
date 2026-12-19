@@ -44,6 +44,8 @@ for (const mode of ['native', 'manual']) {
     test.skip(!isMobile, 'Touch layout.');
     const section = await openReviews(page);
     const flight = section.locator('[data-review-flight]');
+    const stage = page.locator('[data-story-stage]');
+    const opacity = () => stage.evaluate(el => Number(getComputedStyle(el).opacity));
     const card = section.locator('[data-postcard]');
     const stack = card.locator('..');
     const planeLeft = () => flight.locator('g').evaluate(el => el.getBoundingClientRect().left);
@@ -65,25 +67,33 @@ for (const mode of ['native', 'manual']) {
     await scrollToArrival(.28);
     await expect(section).toHaveAttribute('data-arriving', mode);
     await expect(flight).toHaveCSS('opacity', '1');
+    const early = await opacity();
+    expect(early).toBeGreaterThan(.5);
+    expect(early).toBeLessThan(1);
     const left = await planeLeft();
     await scrollToArrival(.52);
     await expect.poll(planeLeft).toBeGreaterThan(left + 40);
+    expect(await opacity()).toBeLessThan(early);
+    expect(await opacity()).toBeGreaterThan(0);
     await expect(stack).not.toHaveCSS('transform', 'none');
     await expect(card).toHaveCSS('opacity', '1');
     await expect(section.getByRole('heading')).toBeInViewport();
     await scrollToArrival(.98);
     await expect(flight).toBeHidden();
+    await expect(stage).toHaveCSS('opacity', '0');
     await expect(stack).toHaveCSS('transform', 'none');
     await section.getByRole('button', { name: 'Next review' }).tap();
     await expect(card.getByRole('blockquote')).toContainText(featured[1].body);
 
     await scrollToArrival(.28);
     await expect.poll(planeLeft).toBeCloseTo(left, 0);
+    await expect.poll(opacity).toBeCloseTo(early, 2);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await scrollToArrival(.52);
     await expect(flight).toBeHidden();
     await expect(stack).toHaveCSS('transform', 'none');
     await expect(section).not.toHaveAttribute('data-arriving');
+    await expect(stage).toHaveCSS('opacity', '1');
   });
 }
 

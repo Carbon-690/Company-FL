@@ -464,6 +464,11 @@ a.link:hover svg { translate: 3px; }
   .detail > span:first-child { font-size: 1.1875rem; }
   .detail .link { font-size: .875rem; }
 }
+@media (max-width: 739px) and (orientation: portrait) {
+  .section { padding-top: clamp(104px, 15svh, 136px); }
+  .section[data-arriving] .flight { top: clamp(32px, 5svh, 46px); }
+  .label { margin-bottom: 26px; }
+}
 @media (orientation: landscape) and (max-height: 520px) {
   .section[data-arriving] .flight { top: 20px; width: min(44vw, 225px); }
   .section { padding-block: 76px 36px; scroll-margin-top: 0; }

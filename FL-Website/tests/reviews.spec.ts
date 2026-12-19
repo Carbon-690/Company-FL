@@ -181,6 +181,21 @@ test('long reviews can be opened in full and collapsed in either layout', async 
   await expect(quote).not.toContainText('last memory');
 });
 
+test('tapping the postcard advances once and wraps without intercepting Read more', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Uses touch input.');
+  const body = 'A favourite memory. '.repeat(14);
+  const section = await openReviews(page, () => [featured[0], { ...featured[1], body }]);
+  const card = section.locator('[data-postcard]');
+  const quote = card.getByRole('blockquote');
+  await quote.tap();
+  await card.getByRole('button', { name: 'Read more' }).tap();
+  await expect(quote).toHaveText(`“${body}”`);
+  await card.getByRole('button', { name: 'Show less' }).tap();
+  await expect(quote).toContainText('A favourite memory');
+  await card.tap({ position: { x: 20, y: 20 } });
+  await expect(quote).toContainText(featured[0].body);
+});
+
 test('a swipe changes the postcard while vertical gestures keep scrolling the page', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Uses touch input.');
   const section = await openReviews(page);

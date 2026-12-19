@@ -235,7 +235,7 @@ test('a shopper can compare free anniversary gifts and come back to the same sel
   await expect(store.getByRole('link', { name: 'Request custom order' })).toHaveAttribute('href', '/custom');
 });
 
-test('ticket cards keep preview and personalization separate from the product page', async ({ page, context }) => {
+test('ticket cards preview in place and open the product page before personalization', async ({ page, context }) => {
   await mockStoreCatalogue(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/gifts');
@@ -258,6 +258,8 @@ test('ticket cards keep preview and personalization separate from the product pa
   await expect(preview).toBeFocused();
   await expect(page).toHaveURL('/gifts');
   await personalize.click();
+  await expect(page).toHaveURL('/gifts/melody-secret');
+  await page.getByRole('link', { name: 'Personalize this gift' }).click();
   await expect(page).toHaveURL('/personalise/melody-secret');
   await expect(page.locator('#recipient')).toBeEditable();
 });
@@ -270,6 +272,10 @@ test('narrow tickets keep both actions accessible without overlapping', async ({
   const personalize = card.getByRole('link', { name: 'Personalize Valentine Edition' });
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    const icons = card.locator('[role="img"]');
+    await expect(icons).toHaveCount(4);
+    await expect(icons.first()).toHaveAttribute('aria-label', 'Love');
+    await expect(icons.first()).toBeVisible({ visible: width < 768 });
     await expect(preview.locator('svg')).toBeVisible();
     await expect(preview.getByText('Preview', { exact: true })).toBeVisible({ visible: width >= 768 });
     await expect(personalize).toBeVisible();
@@ -288,7 +294,7 @@ test('a missing demo and unavailable ticket art still leave a usable gift', asyn
   await expect(card.locator('img')).toHaveAttribute('src', '/assets/store/gift-2-ivory-v2.webp');
   await expect(card.getByRole('button', { name: /Preview/ })).toHaveCount(0);
   await expect(card.getByRole('link', { name: 'View Melody Secret', exact: true })).toHaveAttribute('href', '/gifts/melody-secret');
-  await expect(card.getByRole('link', { name: 'Personalize Melody Secret' })).toHaveAttribute('href', '/personalise/melody-secret');
+  await expect(card.getByRole('link', { name: 'Personalize Melody Secret' })).toHaveAttribute('href', '/gifts/melody-secret');
 });
 
 test('preview keeps playback, search and scroll position across resizing and dismissal', async ({ page, isMobile }) => {

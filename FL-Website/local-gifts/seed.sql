@@ -137,6 +137,9 @@ where id='local-our-evening' and template_key='our-evening' and template_version
 update foreverlink_private.products
 set personalization_description=(:'evening'::jsonb)->>'personalization_description',updated_at=now()
 where id='local-our-evening' and slug='our-evening' and removed_at is null
-  and personalization_description=replace((:'evening'::jsonb)->>'personalization_description','five messages.','five messages with their times.')
+  and personalization_description in (
+    'Add both your names and five messages. Upload three photos of your own, each with a caption and a hidden note on the back. Write a letter, three promises and a closing message. You can also protect the gift with a four-digit PIN.',
+    'Add both your names and five messages with their times. Upload three photos of your own, each with a caption and a hidden note on the back. Write a letter, three promises and a closing message. You can also protect the gift with a four-digit PIN.'
+  )
   and not exists(select 1 from foreverlink_private.admin_activity where target_id='local-our-evening');
 commit;

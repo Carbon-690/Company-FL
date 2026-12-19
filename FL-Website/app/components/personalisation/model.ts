@@ -53,7 +53,7 @@ export function validatePersonalisation(draft: Draft): Record<string, string> {
   const errors: Record<string, string> = {};
   const gift = gifts.find(item => item.key === draft.giftKey)!;
   if (draft.giftKey === 'our-evening') {
-    if (!eveningTextComplete(toPersonalizationData(draft))) errors.text = 'Complete your names, five messages, photo notes, letter and promises.';
+    if (!eveningTextComplete(toPersonalizationData(draft))) errors.text = 'Complete your names, five messages, photo captions and notes, and letter.';
     if (draft.photos.length !== 3 || new Set(draft.photos).size !== 3 ||
         draft.photos.some(id => !/^(?:local-)?[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)))
       errors.photos = 'Add all three of your own photos.';

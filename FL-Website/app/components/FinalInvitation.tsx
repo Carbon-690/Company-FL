@@ -26,18 +26,20 @@ export function FinalInvitation({ children }: { children?: ReactNode }) {
       <div className={styles.track}>
         <div className={styles.stack} data-invitation-stack>
           <section id="final-invitation" className={styles.intro} aria-labelledby="invitation-heading" data-invitation-intro data-aura-section="invitation">
-            <p className={styles.eyebrow} data-invitation-reveal>A lovely invitation</p>
-            <h2 id="invitation-heading" className={styles.heading}>
-              <span data-invitation-reveal>Someone is on your mind.</span>{' '}
-              <em data-invitation-reveal>Tell them.
-                <svg viewBox="0 0 270 24" aria-hidden="true">
-                  <path fill="#d88999" d="M2 17Q97 1 194 7l-9 1q52 0 83 6Q137 7 12 21l75-10Z" />
-                  <path fill="none" stroke="#bf636e" strokeWidth="1.5" d="M35 22Q133 5 258 16M13 16l38-5" />
-                </svg>
-              </em>
-            </h2>
-            <p className={styles.description} data-invitation-reveal>A little thought can become a moment they’ll remember.</p>
-            <Link className={styles.button} to="/gifts" data-invitation-action data-invitation-reveal><ButtonWash />Explore Gifts <InkArrow /></Link>
+            <div className={styles.message}>
+              <p className={styles.eyebrow} data-invitation-reveal>A lovely invitation</p>
+              <h2 id="invitation-heading" className={styles.heading}>
+                <span data-invitation-reveal><span>Someone is</span>{' '}<span>on your mind.</span></span>{' '}
+                <em data-invitation-reveal>Tell them.
+                  <svg viewBox="0 0 270 24" aria-hidden="true">
+                    <path fill="#d88999" d="M2 17Q97 1 194 7l-9 1q52 0 83 6Q137 7 12 21l75-10Z" />
+                    <path fill="none" stroke="#bf636e" strokeWidth="1.5" d="M35 22Q133 5 258 16M13 16l38-5" />
+                  </svg>
+                </em>
+              </h2>
+              <p className={styles.description} data-invitation-reveal>A little thought can become a moment they’ll remember.</p>
+              <Link className={styles.button} to="/gifts" data-invitation-action data-invitation-reveal><ButtonWash />Explore Gifts <InkArrow /></Link>
+            </div>
           </section>
           <section id="custom-invitation" className={styles.customArea} aria-labelledby="custom-invitation-heading" data-custom-invitation data-aura-section="custom-invitation">
             <div className={styles.customInvitation}>

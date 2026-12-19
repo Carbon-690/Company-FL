@@ -77,7 +77,7 @@
   letter-spacing: -.04em;
   transform: rotate(-4deg);
 }
-.heading span { display: block; }
+.heading > span { display: block; }
 .heading em { display: block; width: fit-content; margin: .1em auto 0; }
 .heading em svg { position: absolute; left: 2%; top: 108%; width: 100%; transform: rotate(2deg); }
 .description, .customInvitation p {
@@ -205,20 +205,86 @@
   }
 }
 @keyframes ink { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-/* Let the handwritten line follow the first line, then finish its existing stroke. */
+/* The invitation stays in flow. Its inner message recedes around the link,
+   leaving the paper and the scroll timeline at their original size. */
 @media (prefers-reduced-motion: no-preference) and ((max-width: 767px) or (pointer: coarse) or (hover: none)) {
-  @supports (view-timeline: --invitation block) and (animation-range: entry 0% entry 100%) {
-    .heading span, .heading em {
-      animation: invitation-in ease-out both;
+  .message { transform-origin: 50% calc(100% - 26px); }
+  .heading span span { display: inline-block; }
+  .heading em svg { animation: none; }
+  .intro .button { min-height: 50px; }
+  .intro:has(:focus-visible) .message,
+  .intro:has(:focus-visible) .message * { animation: none; }
+
+  @supports (view-timeline: --invitation block) and (animation-timeline: --invitation) and (animation-range: entry 0% entry 100%) {
+    .intro { view-timeline-inset: var(--invitation-header) 0; }
+    .message {
+      animation: close-chapter ease-in-out forwards;
       animation-timeline: --invitation;
-      animation-range: entry 12% entry 54%;
+      animation-range: exit 2% exit 91%;
     }
-    .heading em { animation-range: entry 32% entry 68%; }
+    .eyebrow, .heading span span, .heading em, .description, .intro .button {
+      animation: verse ease-in-out backwards;
+      animation-timeline: --invitation;
+      animation-range: entry 3% entry 33%;
+    }
+    .heading span span:first-child { animation-range: entry 16% entry 46%; }
+    .heading span span:last-child { animation-range: entry 29% entry 59%; }
+    .heading em { animation-range: entry 35% entry 68%; }
+    .description { animation-range: entry 46% entry 76%; }
+    .intro .button { animation-name: appear; animation-range: entry 59% entry 88%; }
+
+    .customArea { view-timeline: --invitation block; }
+    .customInvitation h3, .tools, .customInvitation .button svg:last-child {
+      animation: lift ease-out backwards;
+      animation-timeline: --invitation;
+      animation-range: entry 16% entry 78%;
+    }
+    .tools {
+      transform-origin: 78% 70%;
+      animation-name: set-down;
+      animation-range: entry 24% cover 38%;
+    }
+    .customInvitation .button svg:last-child {
+      animation-name: point;
+      animation-range: entry 74% cover 48%;
+    }
   }
+  /* Older touch browsers play the entrance once and sample the exit on scroll. */
+  .intro[data-entered] .eyebrow { animation: verse .5s ease-out; }
+  .intro[data-entered] .heading span span { animation: verse .5s .1s ease-out backwards; }
+  .intro[data-entered] .heading span span:last-child { animation-delay: .2s; }
+  .intro[data-entered] .heading em { animation: verse .5s .3s ease-out backwards; }
+  .intro[data-entered] .description { animation: verse .5s .4s ease-out backwards; }
+  .intro[data-entered] .button { animation: appear .5s .5s ease-out backwards; }
+  .intro[data-closing]:not(:focus-within) .message {
+    animation: none;
+    opacity: calc(1 - var(--chapter-exit));
+    transform: scale(calc(1 - .12 * var(--chapter-exit)));
+  }
+  [data-entered] .customInvitation h3 { animation: lift .5s ease-out; }
+  [data-entered] .tools { animation: set-down .65s ease-out; }
 }
-@keyframes invitation-in {
-  from { opacity: .3; scale: .94; }
-  to { opacity: 1; scale: none; }
+@keyframes verse {
+  from { opacity: .08; translate: 0 17px; }
+}
+@keyframes appear {
+  from { opacity: .08; }
+}
+@keyframes close-chapter {
+  to { opacity: 0; transform: scale(.88); }
+}
+@keyframes lift {
+  from { opacity: .52; transform: translateY(16px); }
+}
+@keyframes set-down {
+  from { opacity: .2; transform: translate(12%, -14%) rotate(16deg) scale(.86); }
+  72% { opacity: 1; transform: rotate(-3deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes point {
+  from { transform: translateX(-.45em); }
+  70% { transform: translateX(.22em); }
+  to { transform: none; }
 }
 /* Reveal the edges on touch without pinning or shrinking the text and tap targets. */
 @media (prefers-reduced-motion: no-preference) and (pointer: coarse) and (min-height: 32rem) {

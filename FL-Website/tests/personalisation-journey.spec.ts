@@ -252,6 +252,7 @@ test('buying the same gift from the store after a ₹0 confirmation starts a fre
   await expect(page.getByRole('heading', { name: 'Your gift is confirmed for ₹0.' })).toBeVisible();
   await page.getByRole('link', { name: 'Explore more gifts' }).click();
   await page.getByRole('link', { name: 'Personalize Melody Secret' }).click();
+  await page.getByRole('link', { name: 'Personalize this gift' }).click();
   await expect(page.getByLabel('Their name', { exact: true })).toHaveValue('');
   await expect(page.getByLabel('Proposal message', { exact: true })).toHaveValue('');
   await openDeliveryStep(page);
@@ -1170,15 +1171,185 @@ test('Our evening keeps the first photos in picker order and reports extras', as
     }
     return values;
   });
+  await expect(editor.locator('.photo-thumb img[src]')).toHaveCount(0);
+  await expect(editor.locator('.photo-add')).toHaveCount(3);
   await pick(editor.locator('#pick'), images);
   await expect(status).toHaveText('Added the first 3 photos. Skipped 2 extra photos.');
   expect(await colours()).toEqual([1, 2, 3]);
   await expect.poll(async () => (await savedDraft(page, 'our-evening'))?.fileSizes.length).toBe(3);
   await editor.locator('.photo-thumb').nth(1).click();
   await editor.locator('#restore-photo').click();
+  await expect(editor.locator('.photo-thumb img[src]')).toHaveCount(2);
+  await expect(editor.locator('.photo-thumb').nth(1).locator('img')).toBeHidden();
   await pick(editor.locator('.photo-add').nth(1), images.slice(3));
   await expect(status).toHaveText('Added the first photo. Skipped 1 extra photo.');
   expect(await colours()).toEqual([1, 4, 3]);
+});
+
+async function enterEveningPin(pad: Locator, digits: string) {
+  for (const name of digits) await pad.getByRole('button', { name, exact: true }).click();
+}
+
+test('Our evening uses an optional on-screen keypad without an editable PIN or preview pane', async ({ page, isMobile }) => {
+  await setup(page, { template: 'our-evening' });
+  const editor = page.frameLocator('iframe[title="Personalise Our evening"]');
+  await editor.locator('nav [data-go=secure]').click();
+  const pad = editor.getByRole('group', { name: 'Gift PIN (optional)' });
+  const dots = pad.locator('.pin-dots');
+  const filled = dots.locator('.filled');
+  const zero = pad.getByRole('button', { name: '0', exact: true });
+  const reveal = pad.getByRole('button', { name: 'Show PIN' });
+  await expect(editor.locator('aside.scene')).toBeHidden();
+  await expect(editor.locator('[data-page=secure] :is(input, textarea, [contenteditable])')).toHaveCount(0);
+  await expect(editor.locator('#next')).toBeInViewport();
+  await expect(editor.locator('#next')).toHaveText('Skip to delivery');
+  if (isMobile) await zero.tap();
+  else await zero.click();
+  await expect(filled).toHaveCount(1);
+  await expect(editor.locator('body')).not.toHaveClass(/keyboard/);
+  await zero.press('Enter');
+  await enterEveningPin(pad, '72');
+  await expect(filled).toHaveCount(4);
+  await expect(zero).toBeDisabled();
+  await expect(dots).toHaveText('');
+  await expect(editor.locator('#next')).toHaveText('Continue to delivery');
+  await reveal.click();
+  await expect(dots).toHaveText('0072');
+  await editor.locator('#preview').click();
+  await expect(editor.locator('#review')).toBeVisible();
+  await expect(dots).toHaveText('');
+  await editor.locator('#edit-again').click();
+  await pad.getByRole('button', { name: 'Delete last digit' }).click();
+  await expect(filled).toHaveCount(3);
+  await expect(editor.locator('#pin-hint')).toHaveText('Enter 1 more digit.');
+  await expect(editor.locator('#access-status')).toContainText('Tap Clear');
+  await expect(zero).toBeEnabled();
+  await zero.click();
+  await reveal.click();
+  await expect(dots).toHaveText('0070');
+  await reveal.click();
+  await expect(dots).toHaveText('');
+  await pad.getByRole('button', { name: 'Clear PIN' }).click();
+  await expect(filled).toHaveCount(0);
+  await expect(reveal).toBeHidden();
+  await expect(editor.locator('#next')).toHaveText('Skip to delivery');
+  await editor.locator('#previous').click();
+  await expect(editor.locator('aside.scene')).toBeVisible();
+  await expect(editor.locator('[name=letter]')).toBeVisible();
+});
+
+test('Our evening takes both delivery buttons to the first missing field', async ({ page }) => {
+  await setup(page, { template: 'our-evening' });
+  const editor = page.frameLocator('iframe[title="Personalise Our evening"]');
+  await editor.locator('main:not([inert])').waitFor();
+  const tab = (name: string) => editor.locator(`nav [data-go="${name}"]`).click();
+  const samples = () => editor.locator('.sample-option:visible input').check();
+  const error = editor.locator('#field-error');
+  const submit = async () => {
+    await tab('secure');
+    await editor.getByRole('button', { name: 'Skip to delivery' }).click();
+  };
+  const invalid = async (selector: string, text: string) => {
+    await expect(editor.locator('#review')).toBeHidden();
+    await expect(editor.locator(selector)).toBeFocused();
+    await expect(editor.locator(selector)).toHaveAttribute('aria-errormessage', 'field-error');
+    await expect(error).toContainText(text);
+    await expect(error).toBeInViewport();
+  };
+  await submit();
+  await invalid('[name=to]', 'their name');
+  await samples();
+  await expect(error).toHaveCount(0);
+  await tab('messages');
+  await samples();
+  await editor.locator('[name=message3]').fill('   ');
+  await editor.locator('#preview').click();
+  await editor.locator('#continue').click();
+  await invalid('[name=message3]', 'message 4');
+  await editor.locator('[name=message3]').fill('Our bike rides');
+  await expect(error).toHaveCount(0);
+  await submit();
+  await invalid('.picks > div:first-child .photo-add', 'slot 1');
+  await editor.locator('#photo-file').setInputFiles([0, 1, 2].map(i => ({
+    name: `photo-${i}.png`, mimeType: 'image/png', buffer: tinyPng(40 * i, 40, 200, 40, 40),
+  })));
+  await expect(editor.locator('#photo-count')).toContainText('3 of 3');
+  await submit();
+  await invalid('[name=title0]', 'caption for photo 1');
+  await samples();
+  await editor.locator('.photo-thumb').nth(2).click();
+  await editor.locator('[name=note2]').fill('');
+  await editor.locator('.photo-thumb').first().click();
+  await submit();
+  await invalid('[name=note2]', 'back of photo 3');
+  await samples();
+  await submit();
+  await invalid('[name=letter]', 'your letter');
+  await samples();
+  await expect(editor.locator('nav button')).toHaveText(['Names', 'Messages', 'Photos', 'Letter', 'Secure']);
+  await editor.getByRole('button', { name: 'Edit the ending' }).click();
+  await expect(editor.locator('nav [aria-current="step"]')).toHaveText('Letter');
+  await expect(editor.locator('[data-page="advanced"] #gift-lock')).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Add pin', exact: true }).click();
+  await expect(editor.getByRole('heading', { name: 'Secure your gift' })).toBeVisible();
+  await editor.locator('#previous').click();
+  await expect(editor.locator('[data-page="advanced"]')).toBeVisible();
+  await editor.getByRole('button', { name: 'Add pin', exact: true }).click();
+  await enterEveningPin(editor.locator('#gift-lock'), '12');
+  await tab('letter');
+  await editor.locator('#next').click();
+  await expect(editor.locator('.pin-dots .filled')).toHaveCount(2);
+  await expect(editor.locator('#next')).toHaveText('Continue to delivery');
+  await editor.locator('#next').click();
+  await invalid('#gift-lock', '4 digits');
+  await expect(editor.locator('nav [data-go="secure"]')).toHaveAttribute('aria-current', 'step');
+  await editor.getByRole('button', { name: 'Clear PIN' }).click();
+  await expect(error).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Skip to delivery' }).click();
+  await expect(page.getByRole('checkbox', { name: /^Email/ })).toBeVisible();
+});
+
+test('Our evening goes from Letter to Secure your gift and can skip the PIN without visiting Advanced', async ({ page }) => {
+  const { commands } = await setup(page, { template: 'our-evening' });
+  const editor = page.frameLocator('iframe[title="Personalise Our evening"]');
+  await editor.locator('main:not([inert])').waitFor();
+  for (const name of ['names', 'messages', 'photos', 'letter']) {
+    await editor.locator(`nav [data-go="${name}"]`).click();
+    await editor.locator('.sample-option:visible input').check();
+    if (name === 'photos') {
+      await editor.locator('#photo-file').setInputFiles([0, 1, 2].map(i => ({
+        name: `photo-${i}.png`, mimeType: 'image/png', buffer: tinyPng(40 * i, 40, 200, 40, 40),
+      })));
+      await expect(editor.locator('#photo-count')).toContainText('3 of 3');
+    }
+  }
+  await expect(editor.locator('#next')).toHaveText('Add pin');
+  await editor.locator('#preview').click();
+  await expect(editor.locator('#finish')).toBeHidden();
+  await expect(editor.locator('#continue')).toBeEnabled();
+  const scene = editor.frameLocator('#review iframe');
+  await expect(scene.locator('#promises p')).toHaveCount(3);
+  const promises = await scene.locator('#promises p').allTextContents();
+  const closing = await scene.locator('[data-key=closing]').textContent();
+  await editor.locator('#edit-again').click();
+  await editor.locator('#next').click();
+  await expect(editor.locator('#review')).toBeHidden();
+  await expect(editor.locator('#gift-lock')).toBeVisible();
+  await expect(editor.locator('#next')).toHaveText('Skip to delivery');
+  await editor.locator('#previous').click();
+  await expect(editor.locator('[name=letter]')).toBeVisible();
+  await expect(editor.locator('#next')).toHaveText('Add pin');
+  await editor.locator('#next').click();
+  await editor.getByRole('button', { name: 'Skip to delivery' }).click();
+  await page.getByRole('checkbox', { name: /^Email/ }).check();
+  await page.getByLabel('Your delivery email', { exact: true }).fill('buyer@example.com');
+  await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+  await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
+  await expect(paymentConfirmed(page)).toBeVisible();
+  const update = commands.find(c => c.action === 'personalizations.update')!.payload;
+  expect(update.data.promises).toEqual(promises);
+  expect(update.data.final_message).toBe(closing);
+  expect(update.pin).toBeUndefined();
 });
 
 test('Our evening keeps the three photo slots with their text through a guest draft and private checkout', async ({ page }) => {
@@ -1200,7 +1371,7 @@ test('Our evening keeps the three photo slots with their text through a guest dr
   await editor.getByRole('checkbox', { name: 'Use sample messages', exact: true }).check();
   await expect(firstMessage).toHaveValue('Your laugh');
   await expect(editor.locator('[name=message1]')).not.toHaveValue('');
-  for (const name of ['letter', 'advanced', 'photos']) {
+  for (const name of ['letter', 'photos']) {
     await tab(name);
     await samples().check();
   }
@@ -1209,7 +1380,7 @@ test('Our evening keeps the three photo slots with their text through a guest dr
   await picker.setInputFiles(images.slice(0, 2));
   await expect(editor.locator('#photo-count')).toContainText('Add 1 more');
   await editor.locator('#preview').click();
-  await expect(editor.locator('#continue')).toBeDisabled();
+  await expect(editor.locator('#continue')).toBeEnabled();
   await expect(editor.frameLocator('#review iframe').locator('#intro [data-key=to]')).toHaveText('Ari');
   await editor.locator('#samples').click();
   await picker.setInputFiles(images.slice(2));
@@ -1218,10 +1389,15 @@ test('Our evening keeps the three photo slots with their text through a guest dr
   await editor.locator('[name=title0]').fill('Our trip');
   await editor.locator('[name=note0]').fill('On the train.');
   await editor.locator('#move-right').click();
-  await tab('advanced');
-  await editor.locator('#gift-lock').fill('0620');
+  await tab('letter');
+  await editor.getByRole('button', { name: 'Edit the ending' }).click();
+  await editor.locator('[name=promise1]').fill('I’ll call you after dinner.');
+  await editor.locator('[name=closing]').fill('See you on Sunday.');
+  await editor.getByRole('button', { name: 'Add pin', exact: true }).click();
+  await enterEveningPin(editor.locator('#gift-lock'), '0620');
   await expect.poll(async () => (await savedDraft(page, 'our-evening'))?.fileSizes.length).toBe(3);
   await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+  expect((await savedDraft(page, 'our-evening'))?.pin).toBe('');
   await page.reload();
   await tab('photos');
   await expect(editor.locator('[name=title1]')).toHaveValue('Our trip');
@@ -1229,11 +1405,17 @@ test('Our evening keeps the three photo slots with their text through a guest dr
   await expect(editor.locator('[name=title0]')).toHaveValue('');
   await expect(editor.locator('[name=note1]')).toHaveValue('On the train.');
   await samples().check();
-  await tab('advanced');
-  await expect(editor.locator('#gift-lock')).toHaveValue('');
-  await editor.locator('#gift-lock').fill('0620');
-  await editor.locator('#preview').click();
-  await editor.locator('#continue').click();
+  await tab('letter');
+  await editor.locator('#next').click();
+  await expect(editor.locator('.pin-dots .filled')).toHaveCount(0);
+  await expect(editor.locator('#saved')).toBeHidden();
+  await expect(editor.locator('#access-status')).toHaveText('Without a PIN, anyone with the link can open your gift.');
+  await expect(editor.locator('[data-page=secure]')).not.toHaveClass(/locked/);
+  await enterEveningPin(editor.locator('#gift-lock'), '0620');
+  await expect(editor.locator('[data-page=secure]')).toHaveClass(/locked/);
+  await expect(editor.locator('#access-status')).toContainText('Share your PIN separately');
+  await expect(editor.locator('#next')).toHaveText('Continue to delivery');
+  await editor.locator('#next').click();
   await page.getByRole('checkbox', { name: /^Email/ }).check();
   await page.getByLabel('Your delivery email', { exact: true }).fill('buyer@example.com');
   await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
@@ -1241,6 +1423,8 @@ test('Our evening keeps the three photo slots with their text through a guest dr
   await expect(paymentConfirmed(page)).toBeVisible();
   expect(uploadedFiles).toHaveLength(3);
   const update = commands.find(c => c.action === 'personalizations.update')!.payload;
+  expect(update.data.promises).toEqual(['I’ll make time to hear about your day.', 'I’ll call you after dinner.', 'And when I see the moon, I’ll think of you.']);
+  expect(update.data.final_message).toBe('See you on Sunday.');
   expect(update.pin).toBe('0620');
   expect(update.data.pin).toBeUndefined();
   expect(update.data.photos).toHaveLength(3);

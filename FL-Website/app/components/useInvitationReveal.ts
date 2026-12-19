@@ -1,9 +1,57 @@
 import { useEffect, type RefObject } from 'react';
 
+function observeTouchEntrances(boundary: HTMLElement) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    || CSS.supports('(view-timeline: --invitation block) and (animation-timeline: --invitation) and (animation-range: entry 0% entry 100%)')) return;
+
+  const sections = boundary.querySelectorAll('[data-invitation-intro], [data-custom-invitation], #faq-help');
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      observer.unobserve(entry.target);
+      // Skip a restored position or direct link where the reader is already here.
+      if (entry.boundingClientRect.top > window.innerHeight * .35) {
+        entry.target.setAttribute('data-entered', '');
+      }
+    }
+  }, { rootMargin: '0px 0px -72px 0px' });
+  sections.forEach(section => observer.observe(section));
+
+  // Sample only the departing invitation. A short screen must show its
+  // last line before the exit starts, even with large system text.
+  const intro = boundary.querySelector<HTMLElement>('[data-invitation-intro]');
+  const closing = new IntersectionObserver(([entry]) => {
+    if (!intro || !entry.rootBounds) return;
+    if (entry.boundingClientRect.bottom >= entry.rootBounds.bottom) {
+      intro.removeAttribute('data-closing');
+      return;
+    }
+    const header = parseFloat(getComputedStyle(intro).scrollMarginTop) || 0;
+    const travel = Math.min(entry.boundingClientRect.height, entry.rootBounds.height - header);
+    const remaining = entry.boundingClientRect.bottom - header;
+    const progress = Math.min(1, (1 - remaining / travel - .02) / .89);
+    intro.toggleAttribute('data-closing', progress > 0);
+    if (progress > 0) {
+      const eased = progress * progress * (3 - 2 * progress);
+      intro.style.setProperty('--chapter-exit', String(eased));
+    }
+  }, { threshold: Array.from({ length: 61 }, (_, i) => i / 60) });
+  if (intro) closing.observe(intro);
+  return () => {
+    observer.disconnect();
+    closing.disconnect();
+    intro?.removeAttribute('data-closing');
+    intro?.style.removeProperty('--chapter-exit');
+    sections.forEach(section => section.removeAttribute('data-entered'));
+  };
+}
+
 export function useInvitationReveal(boundaryRef: RefObject<HTMLElement | null>, desktopMotion: boolean) {
   useEffect(() => {
-    if (!desktopMotion || !('IntersectionObserver' in window)) return;
-    const intro = boundaryRef.current?.querySelector<HTMLElement>('[data-invitation-intro]');
+    const boundary = boundaryRef.current;
+    if (!boundary || !('IntersectionObserver' in window)) return;
+    if (!desktopMotion) return observeTouchEntrances(boundary);
+    const intro = boundary.querySelector<HTMLElement>('[data-invitation-intro]');
     const lines = intro?.querySelectorAll<HTMLElement>('[data-invitation-reveal]');
     if (!intro || !lines?.length) return;
 

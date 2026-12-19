@@ -4,12 +4,28 @@
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
   const form = $('form');
   const sample = window.sameSky;
-  const pin = $('#gift-lock');
+  const pinPad = $('#gift-lock');
+  const pinDots = all('.pin-dots span');
+  const showPin = $('#show-pin');
+  let pin = '', maskTimer;
   const pages = all('[data-page]').map(page => page.dataset.page);
+  const addPin = { label: 'Add pin', page: 'secure' };
+  const nextSteps = {
+    names: { label: 'Write messages', page: 'messages' },
+    messages: { label: 'Choose photos', page: 'photos' },
+    photos: { label: 'Write a letter', page: 'letter' },
+    letter: addPin,
+    advanced: addPin,
+  };
   const files = sample.photos.map(() => null);
+  const fieldError = document.createElement('p');
+  fieldError.id = 'field-error';
+  fieldError.setAttribute('role', 'alert');
+  let invalidField;
   // Keep the sample identity even when a print has a custom photo on top.
   const sampleOrder = sample.photos.map((_, i) => i);
   const original = {};
+  let secureBack = 'letter';
   let scene = 'names', index = 0, reversed = false, loadingPhoto = false;
   const fold = $('#fold'), liveGift = $('#live-gift');
   let keyboardField = null;
@@ -75,7 +91,7 @@
   sample.promises.forEach((text, i) => {
     original['promise' + i] = text;
     add('#vows', 'label', `<span class="sr">Promise ${i + 1}</span>
-      <textarea name="promise${i}" rows="1" maxlength="140" required></textarea>`);
+      <textarea name="promise${i}" rows="1" maxlength="140"></textarea>`);
     add('#promises', 'p', '');
   });
 
@@ -103,27 +119,29 @@
     options[page].checked = !hasBlanks && hasSamples;
     options[page].disabled = !hasBlanks && !hasSamples;
   }
-  for (const [page, box] of Object.entries(options)) {
-    box.addEventListener('change', () => {
-      for (const input of groups[page]) {
-        const key = sampleKey(input.name);
-        if (box.checked) {
-          if (!empty(input)) continue;
-          input.value = original[key];
-          sampleFields.add(key);
-        } else {
-          if (!sampleFields.delete(key) || input.value !== original[key]) continue;
-          input.value = '';
-        }
-        input.removeAttribute('aria-invalid');
-        input.scrollTop = 0;
+  function applySamples(page, enabled) {
+    for (const input of groups[page]) {
+      const key = sampleKey(input.name);
+      if (enabled) {
+        if (!empty(input)) continue;
+        input.value = original[key];
+        sampleFields.add(key);
+      } else {
+        if (!sampleFields.delete(key) || input.value !== original[key]) continue;
+        input.value = '';
       }
-      syncOption(page);
-      $('.error').textContent = '';
-      renderText();
-      fitFields();
-      save();
-    });
+      input.removeAttribute('aria-invalid');
+      input.scrollTop = 0;
+    }
+    syncOption(page);
+    if (groups[page].includes(invalidField)) clearFieldError();
+    $('.error').textContent = '';
+    renderText();
+    fitFields();
+    save();
+  }
+  for (const [page, box] of Object.entries(options)) {
+    box.addEventListener('change', () => applySamples(page, box.checked));
   }
 
   function grow(input) {
@@ -258,10 +276,13 @@
 
   function renderPhoto(i) {
     for (const input of all('[name]', slots[i])) input.placeholder = example(input.name);
-    $('img', prints[i]).src = $('img', thumbs[i]).src = photoSrc(i);
+    $('img', prints[i]).src = photoSrc(i);
+    const thumbnail = $('img', thumbs[i]);
+    if (files[i]?.url) thumbnail.src = files[i].url;
+    else thumbnail.removeAttribute('src');
     $('img', prints[i]).alt = files[i] ? 'Photo ' + (i + 1) : sample.photos[sampleOrder[i]].alt;
     thumbs[i].classList.toggle('custom', !!files[i]);
-    thumbs[i].setAttribute('aria-description', files[i] ? 'Your photo' : 'Sample photo');
+    thumbs[i].setAttribute('aria-description', files[i] ? 'Your photo' : 'Empty photo slot');
     const label = (files[i] ? 'Change photo ' : 'Add photo to position ') + (i + 1);
     addButtons[i].title = label;
     addButtons[i].setAttribute('aria-label', label);
@@ -285,6 +306,7 @@
     if (back) $('.reverse span', prints[index]).scrollTop = 0;
   }
   function choose(i, back = false) {
+    if (scene === 'photos') clearFieldError();
     index = (i + prints.length) % prints.length;
     prints.forEach((print, j) => {
       print.className = 'print ' + (j === index ? 'selected' : (j + 1) % prints.length === index ? 'before' : 'after');
@@ -368,6 +390,7 @@
     pickerStart = undefined;
     picker.value = '';
     if (!selection.length || loadingPhoto) return;
+    clearFieldError();
     const targets = targetsFrom(start);
     // Keep the picker's order and skip extras before decoding any images.
     const skipped = selection.length - targets.length;
@@ -507,9 +530,66 @@
   });
   window.addEventListener('resize', () => endDrag());
 
+  // The sender uses buttons only. No editable field or device keyboard is needed.
+  function revealPin(visible) {
+    clearTimeout(maskTimer);
+    showPin.setAttribute('aria-pressed', String(visible));
+    pinDots.forEach((dot, i) => {
+      dot.textContent = visible && pin[i] ? pin[i] : '';
+    });
+    if (visible) maskTimer = setTimeout(() => revealPin(false), 4000);
+  }
+  showPin.onclick = () => revealPin(showPin.getAttribute('aria-pressed') !== 'true');
+  showPin.onblur = () => revealPin(false);
+  window.addEventListener('blur', () => revealPin(false));
+  document.addEventListener('visibilitychange', () => revealPin(false));
+
+  function renderPin() {
+    revealPin(false);
+    const locked = pin.length === pinDots.length;
+    $('[data-page="secure"]').classList.toggle('locked', locked);
+    pinDots.forEach((dot, i) => dot.classList.toggle('filled', i < pin.length));
+    showPin.hidden = !pin;
+    $('#pin-count').textContent = locked ? 'PIN set. 4 of 4 digits entered.' : pin.length + ' of 4 digits entered.';
+    const remaining = pinDots.length - pin.length;
+    $('#pin-hint').textContent = locked ? 'PIN set. They’ll need it to open your gift.'
+      : pin ? 'Enter ' + remaining + (remaining === 1 ? ' more digit.' : ' more digits.')
+      : 'Choose a 4-digit PIN or skip this step.';
+    $('#access-status').textContent = locked ? 'Share your PIN separately. It won’t be saved in this browser.'
+      : pin ? 'Tap Clear, then choose “Skip to delivery”.'
+      : 'Without a PIN, anyone with the link can open your gift.';
+    for (const key of all('.pin-keys button')) {
+      key.setAttribute('aria-disabled', String(key.value ? locked : !pin));
+    }
+  }
+  $('.pin-keys').onclick = event => {
+    const key = event.target.closest('button');
+    if (!key || key.getAttribute('aria-disabled') === 'true') return;
+    if (key.id === 'pin-clear') pin = '';
+    else if (key.id === 'pin-delete') pin = pin.slice(0, -1);
+    else pin += key.value;
+    clearFieldError();
+    $('.error').textContent = '';
+    renderPin();
+    updateNextLabel();
+    save();
+  };
+
+  function updateNextLabel() {
+    const deliveryLabel = scene === 'secure' && !pin ? 'Skip to delivery' : 'Continue to delivery';
+    $('#next span').textContent = nextSteps[scene]?.label || deliveryLabel;
+  }
+  const navStep = page => page === 'advanced' ? 'letter' : page;
   function show(page, focus = true) {
+    clearFieldError();
     endDrag();
+    if (page === 'secure' && scene !== 'secure') {
+      secureBack = scene === 'advanced' ? 'advanced' : 'letter';
+    }
+    if (scene === 'secure') revealPin(false);
     scene = page;
+    previewPane.hidden = scene === 'secure';
+    scheduleFit();
     keyboardField = null;
     setFolded(false, false);
     form.scrollTop = 0;
@@ -518,15 +598,17 @@
     for (const panel of all('[data-page], [data-show]')) panel.hidden = (panel.dataset.page || panel.dataset.show) !== page;
     updatePreviewLabel();
     for (const button of all('nav button')) {
-      if (button.dataset.go === page) button.setAttribute('aria-current', 'step');
+      if (button.dataset.go === navStep(page)) button.setAttribute('aria-current', 'step');
       else button.removeAttribute('aria-current');
     }
     const current = pages.indexOf(page);
     $('#previous').hidden = current === 0;
-    $('#next span').textContent = ['Write messages', 'Choose photos', 'Write a letter', 'Preview gift', 'Preview gift'][current];
+    updateNextLabel();
     $('.error').textContent = '';
-    $('.scene').scrollTop = 0;
-    $('.moment:not([hidden])').scrollTop = 0;
+    if (!previewPane.hidden) {
+      previewPane.scrollTop = 0;
+      $('.moment:not([hidden])').scrollTop = 0;
+    }
     fitFields();
     if (focus) {
       const heading = $('[data-page="' + page + '"] h1');
@@ -536,7 +618,7 @@
     }
   }
   for (const button of all('[data-go]')) button.onclick = () => show(button.dataset.go);
-  $('#previous').onclick = () => show(pages[pages.indexOf(scene) - 1]);
+  $('#previous').onclick = () => show(scene === 'secure' ? secureBack : pages[pages.indexOf(scene) - 1]);
   field('to').addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing || !value('to')) return;
     e.preventDefault();
@@ -550,7 +632,7 @@
   form.addEventListener('focusin', e => {
     if (e.target.name === 'note' + index) flip(true);
     if (e.target.name === 'title' + index) flip(false);
-    if (e.target.matches('input[name], #gift-lock, textarea')) {
+    if (e.target.matches('input[name], textarea')) {
       if (scene === 'advanced') promises.forEach((p, i) => p.classList.toggle('current', e.target.name === 'promise' + i));
       scheduleFit();
       followLine(e.target);
@@ -562,17 +644,11 @@
   });
   form.addEventListener('input', e => {
     const input = e.target;
-    if (input === pin) {
-      pin.value = pin.value.replace(/[^0-9]/g, '');
-      $('.error').textContent = '';
-      save();
-      return;
-    }
+    if (input === invalidField && !unanswered(input)) clearFieldError();
     if (!input.name) return;
     sampleFields.delete(sampleKey(input.name));
     syncOption(ownerOf(input));
     $('.error').textContent = '';
-    input.removeAttribute('aria-invalid');
     grow(input);
     renderText(input.name);
     if (input.name === 'note' + index && !reversed) flip(true);
@@ -589,10 +665,16 @@
   });
   // Scroll only the fields. The preview and navigation have their own space.
   function fitWritingField(input) {
+    // Keep the error with the focused field, even when the keyboard opens.
+    if (input === invalidField && !liveGift.inert &&
+        fieldError.getBoundingClientRect().bottom - input.getBoundingClientRect().top > form.clientHeight - 24) {
+      setFolded(true, false);
+    }
     const area = form.getBoundingClientRect();
     const box = input.getBoundingClientRect();
+    const bottom = input === invalidField ? fieldError.getBoundingClientRect().bottom : box.bottom;
     if (box.top < area.top + 12) form.scrollTop += box.top - area.top - 12;
-    else if (box.bottom > area.bottom - 12) form.scrollTop += box.bottom - area.bottom + 12;
+    else if (bottom > area.bottom - 12) form.scrollTop += bottom - area.bottom + 12;
   }
 
   const workspace = $('.workspace'), previewPane = $('.scene'), previewWindow = $('.preview-window');
@@ -623,7 +705,7 @@
   // A long text field, a zoomed page and the software keyboard keep their
   // native gestures. The handle still works while the keyboard is open.
   function canPull(target) {
-    if (!small.matches || (viewport?.scale || 1) !== 1) return false;
+    if (previewPane.hidden || !small.matches || (viewport?.scale || 1) !== 1) return false;
     return fold.contains(target) || !document.body.classList.contains('keyboard');
   }
   function scrollsInside(target, dy) {
@@ -726,7 +808,7 @@
       let input = document.activeElement;
       const view = viewport;
       const height = view?.height || innerHeight;
-      const editing = input?.matches('form input[name], #gift-lock, form textarea');
+      const editing = input?.matches('form input[name], form textarea');
       if (innerWidth !== lastWidth || (!editing && !keyboardField)) fullHeight = height;
       lastWidth = innerWidth;
       fullHeight = Math.max(fullHeight, height);
@@ -736,7 +818,7 @@
       if (keyboardChanged) cancelPull();
       document.body.classList.toggle('keyboard', keyboard);
       // Only intercept a form swipe when the preview can move automatically.
-      if (small.matches && !keyboard) form.addEventListener('touchmove', movePull, { passive: false });
+      if (small.matches && !keyboard && !previewPane.hidden) form.addEventListener('touchmove', movePull, { passive: false });
       else form.removeEventListener('touchmove', movePull);
       // Bring back the compact live text for writing, then restore the extra
       // room on dismissal. A deliberate tap on the bar overrides this.
@@ -752,7 +834,7 @@
         if (input === document.body) input = keyboardField;
         keyboardField = null;
       }
-      if (!small.matches || !input?.matches('form input[name], #gift-lock, form textarea')) return;
+      if (!small.matches || !input?.matches('form input[name], form textarea')) return;
       followLine(input);
       fitWritingField(input);
     });
@@ -765,30 +847,72 @@
   scheduleFit();
   document.fonts.ready.then(fitFields);
 
-  const unanswered = input => !input.validity.valid || !input.value.trim();
+  const unanswered = input => !input.validity.valid || (input.required && !input.value.trim());
   function photosReady() {
     if (loadingPhoto) $('.error').textContent = 'Please wait for the photo to finish loading.';
     return !loadingPhoto;
   }
+  function clearFieldError() {
+    if (!invalidField) return;
+    invalidField.removeAttribute('aria-invalid');
+    invalidField.removeAttribute('aria-errormessage');
+    invalidField = null;
+    fieldError.remove();
+  }
+  function reportField(input, message) {
+    const page = ownerOf(input);
+    show(page, false);
+    const photo = addButtons.indexOf(input);
+    if (input === pinPad) {
+      pinPad.before(fieldError);
+    } else if (photo >= 0) {
+      choose(photo);
+      $('.picks').after(fieldError);
+    } else {
+      if (page === 'photos') choose(Number(input.name.slice(-1)), input.name.startsWith('note'));
+      (input.closest('label') || input).after(fieldError);
+    }
+    invalidField = input;
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-errormessage', fieldError.id);
+    fieldError.textContent = message;
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ block: 'center' });
+    if (small.matches) fitWritingField(input);
+    return false;
+  }
+  function reportText(input) {
+    const number = Number(input.name.slice(-1)) + 1;
+    const message = input.name === 'to' ? 'Enter their name.' :
+      input.name === 'from' ? 'Enter your name.' :
+      input.name === 'letter' ? 'Write your letter or use the sample letter.' :
+      input.name.startsWith('message') ? 'Write message ' + number + ' or use the sample messages.' :
+      input.name.startsWith('title') ? 'Add a caption for photo ' + number + '.' :
+      'Add a note for the back of photo ' + number + '.';
+    return reportField(input, message);
+  }
+  function reportPhoto(index) {
+    return reportField(addButtons[index], files[index]
+      ? 'Photo ' + (index + 1) + ' is still loading. Wait a moment or choose another photo.'
+      : 'Add your own photo in slot ' + (index + 1) + '. All three photos are required.');
+  }
   function valid(page) {
     if (!photosReady()) return false;
-    const input = (page ? groups[page] : fields).find(unanswered);
-    if (input) {
-      const owner = ownerOf(input);
-      show(owner);
-      if (owner === 'photos') choose(Number(input.name.slice(-1)), input.name.startsWith('note'));
-      $('.error').textContent = 'Fill in this field or choose the sample for this section.';
-      input.setAttribute('aria-invalid', 'true');
-      input.focus();
-      input.scrollIntoView({ block: 'center' });
-      return false;
+    for (const section of page ? [page] : pages) {
+      if (section === 'photos') {
+        const missing = files.findIndex(file => !file?.url);
+        if (missing !== -1) return reportPhoto(missing);
+      }
+      const input = groups[section].find(unanswered);
+      if (input) return reportText(input);
     }
+    if (!page && pin && !/^[0-9]{4}$/.test(pin)) return reportField(pinPad, 'Enter all 4 digits to set your PIN.');
     return true;
   }
   form.onsubmit = e => {
     e.preventDefault();
-    if (scene === 'letter' || scene === 'advanced') return preview(e.submitter);
-    if (valid(scene)) show(pages[pages.indexOf(scene) + 1]);
+    if (!nextSteps[scene]) return deliver();
+    if (valid(scene)) show(nextSteps[scene].page);
   };
 
   function giftData() {
@@ -805,13 +929,12 @@
   }
   const review = $('#review'), frame = $('iframe');
 
-  function preview(opener) {
+  function preview() {
     if (!photosReady()) return;
     const missing = fields.find(unanswered);
     $('#finish').hidden = !missing;
-    $('#continue').disabled = !!missing || files.some(file => !file?.url);
     if (missing) {
-      const section = $('nav [data-go="' + ownerOf(missing) + '"]').textContent.trim();
+      const section = $('nav [data-go="' + navStep(ownerOf(missing)) + '"]').textContent.trim();
       $('#finish strong').textContent = 'Finish ' + section;
       $('#finish').setAttribute('aria-label', 'Sample text. Finish ' + section + ' to continue.');
     }
@@ -822,29 +945,22 @@
       $('.error').textContent = 'Waiting for your saved photos. Check your connection and try again.';
       return;
     }
+    revealPin(false);
     frame.evening = giftData();
     frame.src = 'scene.html';
     review.showModal();
-    // Set up the return position behind the dialog. On a short phone, the
-    // footer can leave the closing line partially hidden under the preview.
-    if (small.matches && scene === 'advanced' && opener === $('#next')) {
-      const area = form.getBoundingClientRect();
-      const clipped = area.top + 8 - $('.closing').getBoundingClientRect().top;
-      const room = area.bottom - opener.getBoundingClientRect().bottom - 8;
-      if (clipped > 0 && room > 0) form.scrollTop -= Math.min(clipped, room);
-    }
   }
-  $('#preview').onclick = e => preview(e.currentTarget);
+  $('#preview').onclick = preview;
   $('#edit-again').onclick = () => review.close();
   $('#finish').onclick = () => {
     review.close();
-    valid();
+    const missing = fields.find(unanswered);
+    if (missing) reportText(missing);
   };
   $('#samples').onclick = () => {
     review.close();
-    show('photos');
-    choose(files.indexOf(null));
-    $('#pick').focus({ preventScroll: true });
+    const missing = files.indexOf(null);
+    if (missing !== -1) reportPhoto(missing);
   };
   review.onclose = () => {
     frame.removeAttribute('src');
@@ -852,18 +968,15 @@
   };
   const status = $('#saved');
   let updateDraft, continueToDelivery;
-  $('#continue').onclick = () => {
-    if (!valid() || files.some(file => !file?.url)) return;
-    if (!pin.validity.valid) {
-      review.close();
-      show('advanced');
-      $('.error').textContent = 'Use 4 digits for your PIN or leave it blank.';
-      pin.focus();
-      return;
-    }
-    save();
+  $('#continue').onclick = deliver;
+  function deliver() {
+    if (review.open) review.close();
+    if (!valid()) return;
+    // Resolve optional lines only at handoff. Keep the v2 payload complete
+    // and mark just the defaults so Back to editing preserves personal lines.
+    applySamples('advanced', true);
     continueToDelivery();
-  };
+  }
 
   // The website owns the per-order draft and private uploads. Send only newly
   // selected blobs, never the full album on every keystroke.
@@ -874,14 +987,15 @@
     updateDraft({
       recipient: field('to').value, sender: field('from').value, message: field('letter').value,
       messages: list('message', 5), captions: list('title', 3), notes: list('note', 3),
-      promises: list('promise', 3), finalMessage: field('closing').value, pin: pin.value,
+      promises: list('promise', 3), finalMessage: field('closing').value, pin,
       photos: files.map(file => file?.id || ''), sampleOrder: [...sampleOrder], sampleFields: [...sampleFields],
     }, added.map(({ id, blob }) => ({ id, blob })));
     for (const file of added) delete file.blob;
   }
 
   function restore(draft, local = {}, urls = {}) {
-    pin.value = draft?.pin || '';
+    pin = draft?.pin || '';
+    renderPin();
     const order = draft?.sampleOrder;
     const validOrder = Array.isArray(order) && order.length === files.length && files.every((_, i) => order.includes(i));
     files.forEach((file, i) => {
@@ -896,7 +1010,7 @@
       draft?.[group]?.forEach((v, i) => { values[name + i] = v; });
     }
     sampleFields.clear();
-    for (const page of pages) {
+    for (const page of Object.keys(options)) {
       for (const input of groups[page]) {
         input.removeAttribute('aria-invalid');
         input.value = values[input.name] || '';
@@ -926,6 +1040,7 @@
       files.forEach((file, i) => {
         if (file && !file.id.startsWith('local-') && urls[file.id] && urls[file.id] !== file.url) {
           file.url = urls[file.id];
+          if (invalidField === addButtons[i]) clearFieldError();
           renderPhoto(i);
         }
       });
