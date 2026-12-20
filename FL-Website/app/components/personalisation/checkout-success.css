@@ -323,7 +323,7 @@
     --marker: 42px;
     position: relative;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--step-count), minmax(0, 1fr));
     padding: 0;
     margin-top: 24px;
     list-style: none;
@@ -331,7 +331,7 @@
 
   .gift-progress-timeline::before {
     position: absolute;
-    inset: calc(var(--marker) / 2) 12.5% auto;
+    inset: calc(var(--marker) / 2) calc(50% / var(--step-count)) auto;
     height: 1px;
     background: #baa0a5;
     content: '';
@@ -403,6 +403,9 @@
     .checkout-success-intro { border-radius: 18px; }
     .checkout-success-intro h1 em { display: block; }
     .confirmation-actions { margin-top: 20px; }
+  }
+
+  @media (max-width: 760px) {
     .gift-progress-heading { flex-direction: column; }
     .gift-progress-timeline {
       --marker: 36px;

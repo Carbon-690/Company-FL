@@ -7,6 +7,8 @@
   --field: #fffefa;
   --hint: #ac9f9a;
   --border: #dac9bf;
+  --warning: #a64700;
+  --warning-bg: #fff0bc;
 }
 body { background: var(--paper); overscroll-behavior-y: auto; }
 button, input, textarea { font-family: Sans, system-ui, sans-serif; }
@@ -50,6 +52,20 @@ nav button::after {
   transform: scaleX(0);
   background: currentColor;
   transition: transform .24s var(--ease);
+}
+nav [data-incomplete]:not([aria-current])::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 14px);
+  right: -5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffb21a;
+  border: 1px solid var(--warning);
+}
+@media (max-width: 980px) {
+  nav [data-incomplete]:not([aria-current])::before { top: calc(50% - 21px); right: calc(50% - 18px); }
 }
 nav [aria-current] { color: var(--wine); font-weight: 650; }
 nav [aria-current]::after { transform: scaleX(1); }
@@ -141,7 +157,10 @@ input::placeholder, textarea::placeholder { color: var(--hint); opacity: 1; }
 .sample-option input:focus-visible { outline: 2px solid var(--wine); outline-offset: 3px; }
 .page .sample-option + label { margin-top: 0; }
 input:focus, textarea:focus { outline: 0; border-color: var(--wine); box-shadow: 0 0 0 3px #98345011; }
-[aria-invalid="true"] { border-color: #ab3435; box-shadow: 0 0 0 2px #ab343522; }
+form :is(input, textarea)[aria-invalid="true"] {
+  border-color: var(--warning);
+  box-shadow: 0 0 0 3px #ffb21a50;
+}
 .entry { position: relative; display: block; }
 .entry input { font: 500 1.125rem/1.35 Sans, sans-serif; min-height: 58px; padding-inline: 18px 50px; }
 .entry svg { width: 17px; height: 17px; color: #8b6861; position: absolute; top: calc(50% - 9px); right: 20px; pointer-events: none; }
@@ -158,13 +177,39 @@ input:focus, textarea:focus { outline: 0; border-color: var(--wine); box-shadow:
 .foot svg { width: 17px; height: 17px; }
 .foot button { flex: none; }
 .foot button svg { width: 15px; }
-#photo-status, .error { color: var(--wine); font-size: .91rem; }
+#photo-status { color: var(--sub); font-size: .91rem; }
+:is(#field-error, .error:not(:empty), #photo-status[data-warning]:not(:empty)) {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid #e9ac32;
+  border-radius: 10px;
+  background: var(--warning-bg);
+  color: #502900;
+  text-align: left;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+:is(#field-error, .error:not(:empty), #photo-status[data-warning]:not(:empty))::before {
+  content: "";
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23a64700' d='M10.25 3.6a2 2 0 0 1 3.5 0l9 15.4a2 2 0 0 1-1.75 3H3a2 2 0 0 1-1.75-3z'/%3E%3Cpath stroke='white' stroke-width='2.4' stroke-linecap='round' d='M12 9v4.5M12 17.5v.1'/%3E%3C/svg%3E");
+}
 .error:not(:empty) { margin-top: 12px; }
-#field-error { color: var(--wine); font-size: .875rem; line-height: 1.4; margin-top: 7px; }
+#field-error { margin-top: 7px; }
 #field-error + label { margin-top: 16px; }
 #timeline #field-error { grid-column: 2; margin-top: -5px; }
 .picks + #field-error { margin-top: 12px; }
-.photo-add[aria-invalid="true"] { outline: 2px solid var(--wine); }
+.photo-thumb:has(+ .photo-add[aria-invalid="true"]) {
+  background: var(--warning-bg);
+  border-color: var(--warning);
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--warning);
+}
+.photo-add[aria-invalid="true"] { outline: 2px solid var(--warning); }
 #photo-status:not(:empty) + #photo-count { display: none; }
 @media (hover:hover) {
   nav button:hover, #previous:hover { color: var(--wine); }
@@ -317,6 +362,47 @@ input:focus, textarea:focus { outline: 0; border-color: var(--wine); box-shadow:
 .details { margin: 4px 0 10px; }
 #fold, .phone { display: none; }
 .preview-window, #live-gift { display: contents; }
+/* Choose the soundtrack on Names, keep playback within reach while writing. */
+.preview-actions { justify-self: end; display: flex; align-items: center; gap: 10px; }
+.preview-actions #listen { width: 44px; flex: none; }
+.preview-actions #listen .music-note { stroke: currentColor; fill: none; stroke-width: 1.8; }
+.soundtrack .music-note, #listen.playing .music-note, .preview-actions #listen:not(.playing) .playback { display: none; }
+@media (max-width: 370px) {
+  .preview-actions { gap: 4px; }
+  .preview-actions #preview { padding-inline: 10px; }
+}
+.soundtrack {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding-block: 10px;
+  margin: 10px 0;
+  border-block: 1px solid var(--border);
+}
+#listen { border-radius: 50%; background: #f5e4dc; color: var(--wine); height: 44px; }
+#listen svg { fill: currentColor; stroke: none; width: 20px; height: 20px; }
+#listen:not(.playing) .playback path:last-child, #listen.playing .playback path:first-child { display: none; }
+.track-info { font-size: .94rem; font-weight: 550; line-height: 1.4; }
+#song-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sub);
+  font-size: .83rem;
+  font-weight: 400;
+  margin-top: 2px;
+}
+#pick-song, #original-song { color: var(--wine); font-size: .875rem; font-weight: 550; }
+#pick-song { padding-inline: 14px; border: 1px solid #c58176; border-radius: 24px; }
+#original-song { grid-column: 2 / -1; justify-self: start; text-decoration: underline; text-underline-offset: 3px; }
+#song-error { grid-column: 1 / -1; }
+@media (max-width: 410px) {
+  .soundtrack { column-gap: 8px; }
+  #pick-song { padding-inline: 10px; font-size: .82rem; }
+  .track-info { font-size: .86rem; }
+}
 .ending-note {
   display: flex;
   align-items: center;
@@ -367,23 +453,6 @@ body:has(dialog[open]) { overflow: hidden; }
 .toolbar { display: flex; justify-content: space-between; align-items: center; padding: calc(11px + env(safe-area-inset-top)) var(--space) 11px; border-bottom: 1px solid var(--hairline); }
 .toolbar #continue { min-height: 44px; padding: 10px 20px; font-size: .94rem; }
 .toolbar button svg { width: 19px; height: 19px; }
-.preview-notices { display: flex; justify-content: center; background: #faebdf; }
-.preview-notices button {
-  flex: 1;
-  max-width: 360px;
-  font-size: .83rem;
-  line-height: 1.4;
-  color: var(--wine);
-  padding: 6px;
-}
-.preview-notices span { margin-right: 6px; font-weight: 400; }
-.preview-notices strong { font-weight: 600; }
-#finish:not([hidden]) + #samples { border-left: 1px solid var(--hairline); }
-@media (max-width: 500px) {
-  .preview-notices:not(:has([hidden])) span { display: block; margin: 0; }
-}
-#continue:disabled { cursor: default; }
-#samples:hover, #finish:hover { text-decoration: underline; }
 #review iframe { display: block; border: none; width: 100%; flex: 1; min-height: 0; }
 #restart p { margin: 18px auto 26px; color: var(--sub); }
 #restart .actions { gap: 10px; }
@@ -770,7 +839,7 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 820px) {
   /* Also covers keyboards which resize only the visual viewport. */
   .keyboard .page :is(h1, .tip, .kicker), .keyboard[data-scene="names"] #reset,
-  .compact [data-page="names"] .sample-option { display: none; }
+  .compact [data-page="names"] .sample-option, .keyboard .soundtrack { display: none; }
   .keyboard form { padding-block: 13px; }
   .keyboard[data-scene="names"] form { padding-block: 10px 5px; }
   .keyboard[data-scene="names"] .foot { margin-top: 6px; }
@@ -840,13 +909,13 @@ body:has(dialog[open]) { overflow: hidden; }
   font-size: clamp(36px, min(6.8svh, 11.4vw), 60px);
   margin-bottom: 8px;
 }
-#pin-hint, #access-status, [data-page="secure"] #field-error {
+#pin-hint, #access-status {
   color: var(--sub);
   line-height: 1.4;
   text-wrap: balance;
 }
 #pin-hint { font-size: clamp(.9rem, 1.3vw, 1rem); }
-[data-page="secure"] #field-error { color: var(--wine); font-weight: 600; }
+[data-page="secure"] #field-error { width: fit-content; margin: 0 auto; }
 #pin-hint:has(+ #field-error) { display: none; }
 #gift-lock {
   background: var(--field);

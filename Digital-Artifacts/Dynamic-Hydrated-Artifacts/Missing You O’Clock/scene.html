@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fff6de">
+<title>Missing You O’Clock</title>
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css">
+<script defer src="sample.js"></script>
+<script defer src="audio.js"></script>
+<script defer src="illustrations.js"></script>
+<script defer src="script.js"></script>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" fill="currentColor"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" stroke-width="3.5"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></symbol>
+  <symbol id="touch" viewBox="0 0 24 24"><path d="M8 11V6a1.6 1.6 0 0 1 3.2 0v6-2a1.5 1.5 0 0 1 3 0v2-1.1a1.55 1.55 0 0 1 3.1 0v1.6a1.6 1.6 0 0 1 3.2 0c.2 6.4-1 9-6 9H12c-2.3 0-3.2-.3-5.5-3l-3-4a1.7 1.7 0 0 1 2.5-2.1l2 1.9V11M4 9a6 6 0 1 1 11.5-2.6"/></symbol>
+ </defs>
+</svg>
+<div id="wash" aria-hidden="true"></div>
+<header>
+ <button id="times" aria-label="Choose a moment" aria-haspopup="dialog">
+  <span id="clock">8:12 am</span><svg><use href="#chev"/></svg>
+ </button>
+ <div class="timeline"><input id="day" type="range" min="1" step="0.01" value="1" aria-label="Move through the day"></div>
+ <button id="sound" aria-label="Mute all sound"><svg viewBox="0 0 24 24"><path d="M11 4 6 9H3v6h3l5 5z"/><path id="waves" d="M15 9q3 3 0 6M18 6q6 6 0 12"/><path id="mute" d="m15 10 5 5m0-5-5 5"/></svg></button>
+</header>
+<dialog aria-label="Jump to a moment in the day">
+ <form method="dialog"><h2>Our day</h2><button aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+ <nav></nav>
+</dialog>
+<main>
+<section id="cover">
+ <div class="opening">
+  <p class="dedication hand">For <bdi data-who></bdi></p>
+  <h1>Missing You <br><em>O’Clock</em></h1>
+  <p>It was an ordinary day.<br>I kept thinking of you.</p>
+ </div>
+ <figure data-scene="cover" aria-label="A little bear on a hill watches a paper plane carry a heart over the rooftops."></figure>
+ <button class="pill" id="start">Start the day <svg><use href="#down"/></svg></button>
+</section>
+<section id="wake">
+ <article>
+  <figure data-scene="wake" aria-label="Morning light falls across a sleepy bear and a phone.">
+   <button class="spot" id="phone" aria-label="Check the phone"></button>
+   <button class="spot" id="pillow" aria-label="Fluff the pillow"></button>
+  </figure>
+  <h2>First thing this morning</h2>
+  <p>I checked my phone while I was still half asleep.</p>
+  <div class="thought" aria-live="polite">Tap the phone or the pillow</div>
+ </article>
+</section>
+<section id="breakfast">
+ <article>
+  <figure data-scene="tea" aria-label="A little bear with a teapot, one full cup and an empty blue one.">
+   <button class="spot" id="cup" aria-label="Fill the second cup"></button>
+  </figure>
+  <h2>I took out two cups.</h2>
+  <p>I wished we could have breakfast together.</p>
+  <div class="thought" aria-live="polite">Tap the empty cup</div>
+ </article>
+</section>
+<section id="street">
+ <article>
+  <h2>On my walk…</h2>
+  <p>I kept seeing things I wanted to show you.</p>
+  <figure data-scene="walk" aria-label="A walk past a little shop. Five things to discover."></figure>
+  <div id="findings" aria-live="polite"><div class="thought">Tap the five little lights</div><div id="dots" aria-hidden="true"></div></div>
+ </article>
+</section>
+<section id="evening">
+ <article>
+  <figure data-scene="bench" aria-label="At sunset the little bear shares a bench with an empty space.">
+   <button class="spot" id="seat" aria-label="Sit beside me"></button>
+  </figure>
+  <h2>I saved you a seat.</h2>
+  <p>For a minute, the whole sky turned pink.</p>
+  <div class="thought" aria-live="polite">Tap the empty seat</div>
+ </article>
+</section>
+<section id="notes" class="night">
+ <article>
+  <h2 id="jarTitle">I saved these<br><em>for you.</em></h2>
+  <figure data-scene="fireflies" aria-label="A little bear holds a jar of four glowing fireflies under the stars.">
+   <button id="jar" aria-label="Release a firefly"></button>
+  </figure>
+  <div id="memory" role="status" aria-atomic="true">
+   <p>Four little moments that made me think of you.</p>
+  </div>
+  <button id="release"><svg aria-hidden="true"><use href="#touch"/></svg> <span>Tap a firefly</span></button>
+ </article>
+</section>
+<section id="music" class="night">
+ <article>
+  <figure data-scene="record" aria-label="The little bear listens to a record under the stars.">
+   <button id="spin" aria-label="Play the record"></button>
+  </figure>
+  <h2>This song reminds me of you.</h2>
+  <p>Want to listen together?</p>
+  <div class="player">
+   <button id="listen" aria-label="Play song"><svg><use href="#play"/></svg></button>
+   <div class="track"><strong>A little closer</strong><label><input id="seek" min="0" step="0.1" type="range" aria-label="Seek in the song" value="0"><time>0:00</time></label></div>
+  </div>
+ </article>
+</section>
+<section id="imagine" class="night">
+ <article>
+  <h2>If you were here…</h2>
+  <p>We wouldn’t even have to talk.</p>
+  <figure data-scene="room" aria-label="A sofa has room for two under the same blanket.">
+   <button id="draw" aria-label="Bring us together"></button>
+  </figure>
+  <div class="thought" aria-live="polite">Slide or tap to sit together</div>
+  <button id="join" hidden><svg><use href="#reset"/></svg> Imagine again</button>
+ </article>
+</section>
+<section id="admit" class="night">
+ <article>
+  <figure data-scene="midnight" aria-label="Back in bed under the moon, with one last message.">
+   <button class="spot" id="lock" aria-label="Check the phone at midnight" aria-expanded="false"></button>
+   <div id="echo" role="status" hidden></div>
+  </figure>
+  <p>I’ve wanted to say this all day…</p>
+  <h2><em>I miss you.</em></h2>
+  <div class="thought" aria-live="polite">Tap the phone</div>
+ </article>
+</section>
+<section id="present" class="night">
+ <article>
+  <h2>One last thing.</h2>
+  <div id="gift">
+   <button id="open" aria-label="Open the letter" aria-expanded="false"><span data-scene="envelope"></span></button>
+   <div class="letter" aria-live="polite" hidden tabindex="0">
+    <span class="hand"><bdi data-who></bdi>,</span>
+    <p id="letterBody" dir="auto"></p>
+    <span class="hand" id="signature" dir="auto"></span>
+   </div>
+  </div>
+  <button class="pill" id="lift">Open the letter</button>
+ </article>
+</section>
+<section id="end" class="night">
+ <article>
+  <h2>Goodnight,<br><em data-who dir="auto"></em></h2>
+  <p>Come back whenever you miss me too.</p>
+  <figure data-scene="end" aria-label="The two little bears sit together on the hill where the day began."></figure>
+  <p class="hand" id="from"></p>
+  <button class="pill" id="replay"><svg><use href="#reset"/></svg> Live the day again</button>
+ </article>
+</section>
+</main>
+<template id="next"><button class="forward" aria-label="Next moment"><svg><use href="#chev"/></svg></button></template>
+</body>
+</html>

@@ -1,0 +1,315 @@
+/* Invitation. The back of the envelope remains on the table as the seal
+   gives way, the two loose ends unwind and the flap opens on its hinge. */
+.envelope {
+  position: relative;
+  aspect-ratio: 1.42;
+  padding: 0;
+  background: none;
+  border: 0;
+  outline-offset: 12px;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+}
+.mail-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  container-type: inline-size;
+  border-radius: 1.4%;
+  background: linear-gradient(#9f4752 0%, #792d3d 16%, #6e2431 75%);
+  box-shadow:
+    0 1px 0 #c39873,
+    1px 3px 0 #ecd4b6,
+    1px 5px 5px #63250443,
+    5px 13px 16px -6px #5e270f47,
+    9px 32px 38px -8px #63271140;
+  transform: rotate(-4.5deg);
+  transition: transform 0.55s cubic-bezier(0.22, 0.65, 0.3, 1);
+  perspective: 1100px;
+  pointer-events: none;
+}
+.mail-art svg,
+.mail-art .iv-hinge,
+.mail-art .iv-seal {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mail-art .iv-materials {
+  overflow: hidden;
+}
+.iv-card {
+  position: absolute;
+  z-index: 2;
+  top: 3%;
+  left: 5%;
+  width: 90%;
+  height: 94%;
+  border-radius: 1%;
+  border: 1px solid #f8e4cd;
+  background: linear-gradient(145deg, #fffcf0, #fffaf4 55%, #f3ddc8);
+  color: var(--wine);
+  box-shadow:
+    0 1px 9px #64392759,
+    0 0 1px #b17846;
+  text-align: center;
+  line-height: 1.1;
+}
+.iv-card:before {
+  content: '';
+  position: absolute;
+  inset: 4.5% 3%;
+  border: 1px solid #cb9f60;
+  outline: 0.6px solid #dcb07a;
+  outline-offset: 3px;
+}
+.iv-card > span {
+  position: absolute;
+  left: 6%;
+  width: 88%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.iv-date {
+  top: 13%;
+  font-size: 11px;
+  font-size: 3.25cqw;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-weight: 550;
+}
+.iv-for {
+  top: 22%;
+  font: 400 30px/1.18 var(--display);
+  font-size: 9.5cqw;
+}
+.iv-from {
+  top: 42%;
+  font: 500 21px/1.25 var(--hand);
+  font-size: 6.8cqw;
+  color: var(--ink);
+}
+.iv-card .iv-sunset {
+  top: 61%;
+  left: 31%;
+  width: 38%;
+  height: 19%;
+}
+.long-name .iv-for {
+  top: 25%;
+  font-size: 6.1cqw;
+}
+.iv-folds {
+  z-index: 3;
+}
+.iv-hinge {
+  z-index: 4;
+  transform-origin: 50% 0;
+  transform-style: preserve-3d;
+}
+.iv-lid,
+.iv-inside {
+  backface-visibility: hidden;
+}
+.iv-lid {
+  filter: drop-shadow(0 1px 1px #74371554) drop-shadow(1px 5px 5px #6e341642);
+}
+.iv-inside {
+  transform: rotateX(180deg) scaleY(-1);
+}
+.iv-flowers {
+  z-index: 5;
+  transform-origin: 50% 55%;
+  filter: drop-shadow(1px 2px 1px #5e271249) drop-shadow(3px 6px 4px #79321740);
+}
+.iv-left,
+.iv-right {
+  z-index: 6;
+  transform-origin: 0 53%;
+  filter: drop-shadow(1px 3px 2px #5511094d) drop-shadow(2px 7px 8px #44070330);
+}
+.iv-right {
+  transform-origin: 100% 53%;
+}
+.iv-seal {
+  z-index: 7;
+  transform-origin: 50% 55%;
+  filter: drop-shadow(1px 3px 2px #47091280) drop-shadow(3px 6px 7px #40111156);
+}
+.iv-upper,
+.iv-lower {
+  transform-origin: 50% 55%;
+}
+.iv-lower {
+  opacity: 0;
+}
+.opening .iv-upper {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 53%,
+    60% 53%,
+    56% 56%,
+    54% 54%,
+    51% 57%,
+    49% 53%,
+    45% 55%,
+    44% 53%,
+    40% 58%,
+    0 58%
+  );
+}
+.opening .iv-lower {
+  opacity: 1;
+  clip-path: polygon(
+    0 57.6%,
+    40% 57.6%,
+    44% 52.6%,
+    45% 54.6%,
+    49% 52.6%,
+    51% 56.6%,
+    54% 53.6%,
+    56% 55.6%,
+    60% 52.6%,
+    100% 52.6%,
+    100% 100%,
+    0 100%
+  );
+}
+
+@media (hover: hover) {
+  .envelope:not(.opening):hover .mail-art {
+    transform: translateY(-2%) rotate(-3deg);
+  }
+}
+.envelope:not(.opening):active .mail-art {
+  transform: rotate(-4deg) scale(0.985);
+}
+.envelope.opening .mail-art {
+  transform: translateY(19%);
+  transition-duration: 1.5s;
+}
+.opening .iv-seal {
+  animation: iv-press 0.17s ease-in-out;
+}
+.opening .iv-upper {
+  animation: iv-snap-up 0.59s 0.16s ease-in forwards;
+}
+.opening .iv-lower {
+  animation: iv-snap-down 0.57s 0.16s ease-in forwards;
+}
+.opening .iv-left {
+  animation: iv-unwind-left 0.57s 0.27s ease-in-out forwards;
+}
+.opening .iv-right {
+  animation: iv-unwind-right 0.52s 0.3s ease-in-out forwards;
+}
+.opening .iv-flowers {
+  animation: iv-slide 0.82s 0.26s ease-in-out forwards;
+}
+.opening .iv-hinge {
+  animation: iv-unfold 0.72s 0.65s cubic-bezier(0.38, 0, 0.36, 1) forwards;
+}
+.opening .iv-card {
+  animation: iv-lift 0.86s 1.19s cubic-bezier(0.26, 0.64, 0.27, 1) forwards;
+}
+@keyframes iv-press {
+  68% {
+    transform: scale(0.935);
+  }
+}
+@keyframes iv-snap-up {
+  23% {
+    transform: translate(-1%, -4%) rotate(-10deg);
+  }
+  58% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-15%, 29%) rotate(-59deg);
+    opacity: 0;
+  }
+}
+@keyframes iv-snap-down {
+  25% {
+    transform: translate(1%, 6%) rotate(9deg);
+  }
+  59% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(10%, 62%) rotate(42deg);
+    opacity: 0;
+  }
+}
+@keyframes iv-unwind-left {
+  25% {
+    transform: rotate(5deg) skewY(3deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-52%, 27%) rotate(28deg);
+    opacity: 0;
+  }
+}
+@keyframes iv-unwind-right {
+  29% {
+    transform: rotate(-9deg) skewY(-3deg);
+  }
+  68% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(53%, 33%) rotate(-30deg);
+    opacity: 0;
+  }
+}
+@keyframes iv-slide {
+  23% {
+    transform: translate(1%, 7%) rotate(10deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(38%, 55%) rotate(54deg);
+    opacity: 0;
+  }
+}
+@keyframes iv-unfold {
+  0% {
+    transform: rotateX(0deg);
+    z-index: 4;
+  }
+  49.9% {
+    z-index: 4;
+  }
+  50% {
+    z-index: 1;
+  }
+  to {
+    transform: rotateX(179deg);
+    z-index: 1;
+  }
+}
+@keyframes iv-lift {
+  76% {
+    transform: translateY(-49%) rotate(-2deg);
+  }
+  to {
+    transform: translateY(-48%) rotate(-1deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .envelope .mail-art,
+  .envelope .mail-art * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

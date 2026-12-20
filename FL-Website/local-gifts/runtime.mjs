@@ -1,3 +1,4 @@
+import stories from '../scripts/story-artifacts.json' with { type: 'json' };
 import { createServer } from 'node:http';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { resolve, dirname, extname, sep } from 'node:path';
@@ -70,6 +71,13 @@ async function runWorker() {
 const timer = setInterval(() => { if (!paused) runWorker().catch(() => { lastWorker = { at: new Date().toISOString(), error: 'The local worker needs attention.' }; }); }, 4000);
 
 const templates = {
+  ...Object.fromEntries(Object.entries(stories).map(([key, { folder, entrypoints }]) =>
+    [key, { folder, files: entrypoints, assets: [] }])),
+  'miles-apart': { folder: 'Miles Apart', files: [
+    'index.html', 'favicon.ico', 'access.css', 'recipient-entry.js', 'gift-loader.js', 'runtime-config.js',
+    'scene.html', 'style.css', 'sample.js', 'art.js', 'music.js', 'story.js',
+    'assets/fonts/dm-serif-OFL.txt', 'assets/fonts/dm-sans-OFL.txt', 'assets/fonts/caveat-OFL.txt',
+  ], assets: ['assets/'] },
   'our-evening': { folder: 'Our evening', files: [
     'index.html', 'favicon.ico', 'access.css', 'recipient-entry.js', 'gift-loader.js', 'runtime-config.js',
     'scene.html', 'style.css', 'sample.js', 'lake.js', 'script.js',

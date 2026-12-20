@@ -37,13 +37,27 @@
       <button data-go="letter"><svg><use href="#mail-icon"/></svg>Letter</button>
       <button data-go="secure" aria-label="Secure your gift"><svg><use href="#pin-lock"/></svg>Secure</button>
     </nav>
-    <button class="subtle" id="preview" aria-label="Preview gift"><svg><use href="#play"/></svg><span>Preview<span class="wide"> gift</span></span></button>
+    <div class="preview-actions">
+      <button class="subtle" id="preview" aria-label="Preview gift"><svg><use href="#play"/></svg><span>Preview<span class="wide"> gift</span></span></button>
+    </div>
   </div>
 
   <main class="workspace" inert>
     <form autocomplete="off" novalidate>
       <div class="page" data-page="names">
         <h1>The two of <i>you</i><svg class="ink" aria-hidden="true"><use href="#ink"/></svg></h1>
+        <div class="soundtrack" role="group" aria-label="Background music">
+          <button type="button" id="listen" aria-label="Play background music" aria-describedby="song-name">
+            <svg class="music-note" viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></svg>
+            <svg class="playback" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+          </button>
+          <div class="track-info"><span>Background music</span><span id="song-name" role="status"></span></div>
+          <button type="button" id="pick-song" aria-describedby="song-types">Choose song</button>
+          <input type="file" id="song-file" hidden aria-label="Upload background music">
+          <span class="sr" id="song-types"></span>
+          <button type="button" id="original-song" hidden>Use original music</button>
+          <p class="error" id="song-error" role="alert"></p>
+        </div>
         <label class="sample-option"><input type="checkbox">Use sample names</label>
         <label>Their name<span class="entry"><input name="to" maxlength="32" autocapitalize="words" spellcheck="false" enterkeyhint="next" required><svg><use href="#edit"/></svg></span></label>
         <label>Your name<span class="entry"><input name="from" maxlength="32" autocapitalize="words" spellcheck="false" enterkeyhint="go" required><svg><use href="#edit"/></svg></span></label>
@@ -129,7 +143,7 @@
         </div>
         <p id="access-status"></p>
       </div>
-      <p class="error" role="alert"></p>
+      <p class="error" id="form-error" role="alert"></p>
       <div class="controls">
         <button type="button" id="previous" hidden><svg class="left"><use href="#right"/></svg>Back</button>
         <button class="main" type="submit" id="next"><span>Next</span><svg><use href="#right"/></svg></button>
@@ -192,10 +206,6 @@
     <div class="toolbar">
       <button id="edit-again" autofocus><svg class="left"><use href="#right"/></svg>Back to editing</button>
       <button id="continue" class="main">Continue to delivery<svg><use href="#right"/></svg></button>
-    </div>
-    <div class="preview-notices">
-      <button id="finish" hidden><span>Sample text</span> <strong></strong></button>
-      <button id="samples" hidden><span></span> <strong>Edit photos</strong></button>
     </div>
     <!-- The gift closes its chapter menu and postscript via form method="dialog". -->
     <iframe title="Personalised Our evening gift" referrerpolicy="no-referrer"></iframe>

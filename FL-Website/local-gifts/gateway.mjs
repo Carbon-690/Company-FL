@@ -10,7 +10,7 @@ export async function localGiftResponse(response, storageBase) {
   const value = await response.json();
   // gifts.ts creates media URLs from its Storage origin. Only those generated
   // URL fields are routed back through this local recipient gateway.
-  for (const item of [...(value.data?.payload?.photos ?? []), ...(Array.isArray(value.data?.payload?.music) ? value.data.payload.music : [value.data?.payload?.music])]) {
+  for (const item of [value.data?.payload?.attachment, ...(value.data?.payload?.photos ?? []), ...(value.data?.payload?.voice ?? []), ...(Array.isArray(value.data?.payload?.music) ? value.data.payload.music : [value.data?.payload?.music])]) {
     if (typeof item?.url === 'string' && item.url.startsWith(`${storageBase}/functions/v1/foreverlink-api/gift/media/`)) {
       item.url = item.url.replace(storageBase, 'https://localhost');
     }

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6e1c4">
+  <title>For Those Days</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="type.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="cover">
+  <svg class="symbols" aria-hidden="true" width="0" height="0">
+    <defs>
+      <symbol id="lotus" viewBox="0 0 52 38">
+        <path d="M26 32C11 22 23 9 26 3c3 6 15 19 0 29ZM26 32C9 32 8 16 8 10c8 3 10 6 11 8m7 14c17 0 18-16 18-22-8 3-10 6-11 8"/>
+        <path d="M26 32C11 36 5 28 1 20l9 2m16 10c15 4 21-4 25-12l-9 2M16 13l-1-7 6 6m15 1 1-7-6 6M13 36q13-5 26 0"/>
+      </symbol>
+      <symbol id="next" viewBox="0 0 26 24"><path d="M2 12h21m-7-7 7 7-7 7"/></symbol>
+      <symbol id="prev" viewBox="0 0 26 24"><path d="M24 12H3m7-7-7 7 7 7"/></symbol>
+      <symbol id="turn" viewBox="0 0 24 24"><path d="M3 11c2-8 17-7 18 1 1 8-11 10-16 4m5-1-5-1-1 5"/></symbol>
+      <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+      <symbol id="pen" viewBox="0 0 24 24"><path d="m16 4 4 4m-5-3 2-2a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-6 2 2-6Z"/></symbol>
+      <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+      <symbol id="post" viewBox="0 0 150 70">
+        <g stroke-width="1.25">
+          <path d="M2 20c25-12 42 16 75 1m-75 7c25-12 42 16 75 1m-75 7c25-12 42 16 75 1m-75 7c25-12 42 16 75 1"/>
+          <circle cx="110" cy="34" r="31"/><circle cx="110" cy="34" r="26.5"/>
+          <path d="m86 39 10-3 12-13 7-1 7 9 12 7M99 33l7-3 1 3 5-5 6 3M92 41h36m-29 4h23m-19 4h12"/>
+          <circle cx="99" cy="22" r="4" fill="currentColor"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+  <div id="view" aria-hidden="true">
+    <canvas id="air"></canvas>
+  </div>
+  <button class="corner" id="sound" aria-label="Mute sound">
+    <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+      <path class="on" d="M15.6 8.5a5 5 0 0 1 0 7M18 6a8 8 0 0 1 0 12"/>
+      <path class="off" d="m16 10 5 5m0-5-5 5"/>
+    </svg>
+  </button>
+  <button class="corner" id="back" hidden><svg aria-hidden="true" width="23" height="22"><use href="#prev"/></svg><span>Letters</span></button>
+  <main>
+    <section id="cover" aria-labelledby="title">
+      <header class="cover-type">
+        <div class="ornament" aria-hidden="true"><svg width="44" height="33"><use href="#lotus"/></svg></div>
+        <h1 tabindex="-1" id="title">For <em>Those Days</em></h1>
+        <p>Five letters from <span data-name="from"></span></p>
+      </header>
+      <button id="untie" aria-label="Untie the cord">
+        <span id="bundle" aria-hidden="true">
+          <span class="layer"></span><span class="layer"></span><span class="layer"></span><span class="layer"></span>
+          <span id="address">
+            <span class="stamp"></span><svg class="postmark" viewBox="0 0 150 70"><use href="#post"/></svg>
+            <span id="addressee"></span>
+          </span>
+          <svg id="thread" viewBox="0 0 600 350" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="silk" x1="0%" y1="0%" x2="80%" y2="65%">
+                <stop stop-color="#8b1816"/><stop offset=".23" stop-color="#e05232"/><stop offset=".38" stop-color="#a82013"/>
+                <stop offset=".68" stop-color="#cb321d"/><stop offset=".89" stop-color="#911510"/><stop offset="1" stop-color="#df4527"/>
+              </linearGradient>
+              <g id="tie">
+                <path d="M307 242Q303 229 311 225Q320 223 325 228Q331 221 340 228Q345 235 340 242Q332 249 326 244Q315 251 307 242Z" fill="#891610" stroke="#6c1b10"/>
+                <path d="M310 229Q322 226 330 245M336 228Q322 230 316 245" stroke="#bf2716" stroke-width="9"/>
+                <path d="M309 228Q317 226 322 231M337 226Q324 229 316 241" stroke="#fa7451" stroke-width="2"/>
+              </g>
+            </defs>
+            <g id="linework"></g>
+            <use id="knot" href="#tie"/>
+          </svg>
+        </span>
+        <span class="primary">Untie the cord <svg width="24" height="22"><use href="#next"/></svg></span>
+      </button>
+    </section>
+
+    <section id="letters" hidden aria-labelledby="greeting">
+      <header>
+        <h2 tabindex="-1" id="greeting"></h2>
+        <p id="introduction"></p>
+        <p class="signature" data-name="from"></p>
+      </header>
+      <div id="stack"></div>
+      <button id="last" class="primary" hidden>One more note <svg width="22" height="20" aria-hidden="true"><use href="#next"/></svg></button>
+    </section>
+
+    <section id="sealed" hidden aria-labelledby="occasion">
+      <header>
+        <p class="label">Open when</p>
+        <h2 tabindex="-1" id="occasion"></h2>
+      </header>
+      <button id="breakSeal" aria-label="Break the seal">
+        <span class="envelope" aria-hidden="true">
+          <span class="insert"><img alt=""></span>
+          <span class="pocket"></span>
+          <span class="flap"><span class="front"></span><span class="lining"></span></span>
+          <span class="seal"></span>
+        </span>
+        <span class="primary">Break the seal <svg width="24" height="22"><use href="#next"/></svg></span>
+      </button>
+      <div id="waiting" hidden>
+        <p id="date"></p>
+        <button class="primary" id="returnToStack">Back to the letters</button>
+      </div>
+    </section>
+
+    <section id="reading" hidden aria-labelledby="subject">
+      <article class="sheet paper">
+        <div class="reading-head">
+          <div><p class="label">Open when</p><h2 tabindex="-1" id="subject"></h2></div>
+          <span id="firstDate"></span>
+        </div>
+        <div id="print">
+          <button class="photo" aria-pressed="false">
+            <span class="picture"><img alt=""><span class="flip">Turn over <svg width="19" height="19" aria-hidden="true"><use href="#turn"/></svg></span></span>
+            <span class="reverse"><span class="label">P.S.</span><span id="ps"></span><svg width="22" height="22" aria-hidden="true"><use href="#turn"/></svg></span>
+          </button>
+        </div>
+        <p id="message" class="writing"></p>
+        <div class="autograph"><span data-name="sign"></span><strong data-name="from"></strong><svg width="36" height="36" aria-hidden="true"><use href="#lotus"/></svg></div>
+      </article>
+      <button class="primary" id="fold">Fold it back <svg width="21" height="21" aria-hidden="true"><use href="#turn"/></svg></button>
+    </section>
+
+    <section id="closing" hidden aria-labelledby="lastTitle">
+      <article class="sheet paper">
+        <div class="tea-scene" aria-hidden="true">
+          <svg class="cups" viewBox="0 0 300 104">
+            <defs>
+              <g id="cup">
+                <ellipse cx="49" cy="80" rx="50" ry="8" fill="#5e3e2b" opacity=".3" stroke="none"/>
+                <path fill="currentColor" d="M12 28Q16 68 31 74l1 7q14 6 32 0l1-8q17-11 20-45Z"/>
+                <path d="M21 54q8 9 31 9t25-6M27 66q11 5 34 4" stroke="#ecdbb3" stroke-width="2"/>
+                <ellipse cx="48.5" cy="28" rx="36" ry="10" fill="#f9ebce" stroke="#fff0d5" stroke-width="3"/>
+                <ellipse cx="48.5" cy="31" rx="31" ry="6" fill="#c78042" stroke="#a06539"/>
+                <path d="M28 30q13-4 27-3" stroke="#ffdab0" stroke-width="2"/>
+                <path d="M16 39q3 15 10 21" stroke="#f6e4c3" opacity=".5" stroke-width="4"/>
+              </g>
+            </defs>
+            <use href="#cup" color="#335970" transform="translate(51 0) rotate(-4 48 56)"/>
+            <use href="#cup" color="#a6422e" transform="translate(147 14) scale(.97)"/>
+            <g class="steam"><path d="M99 20c20-24-18-24-1-48"/><path d="M192 30c-19-26 17-29 0-46"/></g>
+          </svg>
+        </div>
+        <p class="label">One last note</p>
+        <h2 tabindex="-1" id="lastTitle"></h2>
+        <p class="writing" id="endNote"></p>
+        <div class="autograph"><span data-name="sign"></span><strong data-name="from"></strong><svg width="36" height="36" aria-hidden="true"><use href="#lotus"/></svg></div>
+      </article>
+      <p id="delivery" hidden aria-live="polite"></p>
+      <button class="primary" id="write">Write back <svg width="20" height="20" aria-hidden="true"><use href="#pen"/></svg></button>
+      <div class="again">
+        <button class="soft" id="return">Back to letters</button>
+        <button class="soft" id="replay">Replay gift <svg width="18" height="18" aria-hidden="true"><use href="#turn"/></svg></button>
+      </div>
+    </section>
+
+    <section id="reply" hidden aria-labelledby="replyTitle">
+      <div class="sheet paper">
+        <h2 tabindex="-1" id="replyTitle">A postcard for <em data-name="from"></em></h2>
+        <div id="postcard"><canvas id="card" width="1080" height="1350" role="img" aria-label="Your illustrated postcard"></canvas></div>
+        <div id="chooser" role="group" aria-label="Choose a postcard print"></div>
+        <label for="words">Your message</label>
+        <textarea id="words" rows="3" placeholder="I opened your letter today…" maxlength="160"></textarea>
+        <p id="downloadInfo" role="status">Save the picture to share it yourself.</p>
+        <button class="primary" id="download">Save postcard <svg width="20" height="20" aria-hidden="true"><use href="#save"/></svg></button>
+      </div>
+    </section>
+  </main>
+  <noscript>Open this gift in a browser with JavaScript enabled to untie the letters.</noscript>
+  <script src="sample.js"></script>
+  <script src="art.js"></script>
+  <script src="sound.js"></script>
+  <script src="desk.js"></script>
+  <script src="gift.js"></script>
+  <script src="postcard.js"></script>
+</body>
+</html>

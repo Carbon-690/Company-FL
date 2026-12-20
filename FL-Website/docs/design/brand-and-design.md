@@ -39,6 +39,8 @@ The [website build](../../scripts/store-demos.mjs) reads the public sample asset
 
 **Our evening · Secure your gift · Owner direction, 19 December 2026.** Use a compact, lightly outlined keypad on the same cream paper as the editor. Keep the header and full gift preview action. Omit the live preview pane and text field on this step. Verify that the lock closes on the fourth tap, correction reopens it, and clearing the PIN restores Skip to delivery.
 
+**Our evening · Missing fields · Owner direction, 20 December 2026.** Keep missing-field warnings beside the relevant field in its own section. Use an amber panel with a warning icon and dark text so errors stand apart from burgundy controls. Leave the full gift preview free of validation banners. Check that correcting the field clears its warning and continuing to delivery opens the first missing item, including the right photo.
+
 ## Homepage invitations and help · 15 December 2026
 
 The owner asked to refresh sections 5–7 in place, as with the Gift Store. Both [earlier concepts](../../storehouse/homepage-closing/README.md) are archived. The local draft keeps the original sequence, copy and actions. The main invitation leads to the catalogue, the custom strip offers a second path and the questions stay together with WhatsApp support.
@@ -78,6 +80,10 @@ The owner’s six screenshots showed that the old design remained inside each se
 We compared a compact list with a side panel against [dated gift cards](../../app/components/AccountOrders.tsx) with a separate detail view. The cards keep the date, reference, amount and status together on phones. Search and the Delayed filter limit scrolling. [Payment history](../../app/components/PaymentHistory.tsx) keeps a denser list for comparing transactions. Keep payment, delivery and hosting distinct, including for staff. Show saved words only on request and keep gift links and QR codes out of order details.
 
 [Retest](../../tests/dashboard.spec.ts) two identical purchases, returning from an open receipt, a long custom reference, deliberate star selection and discarding profile edits. Check the [admin editors](../../tests/admin-dashboard.spec.ts) on narrow screens with large text. Revisit the card layout if repeat buyers struggle to compare many orders.
+
+## Checkout delivery progress · 20 December 2026 · Owner request
+
+The owner flagged an extra WhatsApp step on email-only orders. On [confirmation and tracking](../../app/components/personalisation/CheckoutConfirmation.tsx), show only the methods saved for that order. [Check](../../tests/personalisation-journey.spec.ts) email alone, WhatsApp alone and both after changing a choice or refreshing. Keep each outcome visible if one send fails. A manual WhatsApp send counts as sent and an email delivery receipt confirms delivery.
 
 ## Gift product pages · 15 December 2026
 

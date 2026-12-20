@@ -51,7 +51,7 @@ begin
   raise exception using errcode='P0001',message='Local order not found or access denied.';
  end if;
  if o.payment_mode<>'live' or o.source<>'standard' or o.kind<>'paid' or o.currency<>'INR' or o.amount_minor is null or o.amount_minor<=0
- or o.template_version<>2 or o.template_key not in ('hold-me-close','promises-i-made','warm-of-kiss','melody-secret','valentine-edition','night-sky-love','our-evening')
+ or o.template_version<>2 or o.template_key not in ('hold-me-close','promises-i-made','warm-of-kiss','melody-secret','valentine-edition','night-sky-love','our-evening', 'miles-apart', 'missing-you-oclock', 'make-some-wishes', 'birthday-book', 'birthday-airmail', 'birthday-picnic', 'a-year-together', 'girlfriend-board-exam', 'boyfriend-board-exam', 'all-our-sundays', 'for-those-days', 'the-rose-i-kept', 'im-sorry-for-her', 'im-sorry-for-him')
  or o.content_deleted_at is not null or o.content_cleanup_started_at is not null or o.status in ('CANCELLED','CANCELLATION_PENDING') then
   raise exception using errcode='P0001',message='This order cannot receive a synthetic local capture. Test Mode orders cannot be converted.';
  end if;

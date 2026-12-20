@@ -1,0 +1,51 @@
+The Rose I Kept · 4. Local Store verified on 20 December 2026 · [Store](http://127.0.0.1:5175/gifts/the-rose-i-kept) · [Editor](http://127.0.0.1:5175/personalise/the-rose-i-kept) · Next, approval for unpublished hosting at checkpoint 5
+
+# The Rose I Kept
+
+[Store demo](http://127.0.0.1:5175/gift-previews/the-rose-i-kept/) · [Artwork v002](../../Warehouse/gift-visuals/the-rose-i-kept/v002/artwork.md)
+
+The Store slug and version 2 key are `the-rose-i-kept`. The local price of ₹69 for six months is provisional.
+
+For an anniversary, the sender revisits the story behind a pressed rose. Their partner turns over shared memories, picks petals for five reasons they are loved and unfolds a letter. Pressing the rose into a bookmark reveals a keepsake for their next chapter.
+
+## Buyer fields
+
+The [sample](sample.js) keeps the fictional anniversary separate from the [adapter](story-config.js) shared by preview and delivery. Required writing and photos have no private fallback.
+
+| Buyer label and key | Type and limit | Placement, sample and blank behaviour |
+| --- | --- | --- |
+| Their name `recipient` and your name `sender` | Two required text fields, 24 characters each | Deeksha and Akshay in the demo. Reused on the cover, greeting, folded and open letter, signature and bookmark. |
+| Anniversary date `date` | Optional text, 35 characters | Sample “14 July”. Blank hides the date on the invitation, open letter and both versions of the bookmark. |
+| First line `opening` | Required text, 52 characters | The pulled-out card and the first heading. Sample “I kept our rose.” |
+| How it began `beginning` | Required text, 560 characters | The first note beside the rose. The demo remembers a rainy day and a flower pressed in a book. |
+| Photos `photos` | 1–4 required private images | The first image peeks out of the opening note. All prints can be enlarged. The demo uses four illustrations. |
+| Memory titles `titles` | One required title per photo, 35 characters | Shown under each print and in its enlarged view. The first sample is “Room for two”. Private image descriptions use the position and title. |
+| Memory notes `captions` | One required note per photo, 250 characters | The first sample remembers sharing an umbrella. The note and title move with their photo in buyer order. |
+| Five petals `reasons` | Five required notes, 195 characters each | One per petal in fixed order. The reader can pick and revisit them in any order. The first demo note reads “You can tell from my voice when I’ve had a bad day.” |
+| Your letter `message` | Required text, 3,000 characters | Inside the folded letter. The sample opens with sharing good news. The greeting and signature use the names above. |
+| Date invitation title `closing` | Required text, 75 characters | Final heading, for example “A chai date with me?” |
+| Invitation `invitation` | Required text, 320 characters | The plan below the heading. The sample suggests staying together until the tea gets cold. |
+| Bookmark inscription `inscription` | Required text, 52 characters | “Five more minutes with you.” in the demo. Appears on the bookmark and in its 900 × 1980 PNG. |
+
+The anniversary heading, rose artwork, five-petal interaction, wax seal, greeting and sign-off stay fixed. The generated piano softens as the letter opens. The paper and petal sounds stay synchronised with their gestures. There is no separate song upload. The optional four-digit PIN belongs to the access screen.
+
+## Local scene checks
+
+Separated the original embedded demo photos, botanical artwork, licensed fonts and two paper sounds into local assets. Kept the creative source unchanged. Checked the original and rollout in Chromium phone emulation, the labelled demo at 390 × 844 and 1366 × 768, and synthetic previews at 320 × 568 and 390 × 844. Tested one and four memories, enlargement, maximum-length text, blank date, literal markup, all five petals, revisiting a note, mute and unmute, the unfolded letter, pressing the rose, PNG download and replay. Checked missing or extra images, mismatched notes, overlong text and invalid URL fragments. No physical phone or speaker test.
+
+## Store and delivery checks
+
+Checked on 20 December 2026 using the isolated local Store, simulated payment and Mailpit. The Store and editor were inspected in Chromium at 320, 390, 820, 821 and 1366 pixels wide. Phone checks used emulation.
+
+- Verified Store search, cover, price, duration, requirements and keyboard controls. The development and built samples opened without private gift requests. Checked separate guest drafts, signed-in reload and full preview.
+- Local test order 100618 had no PIN. Order 100624 required a PIN. The first used four reordered memories with their own titles and captions, plus a date. The second used a single memory with no date. Checked the extra-file warning, enlarged photos, five reasons, unfolded letter, invitation, personalised bookmark PNG and replay.
+- Both orders completed preparation. Saved fields and media order matched the previews in the private renderer. Both clean and versioned links worked. An incorrect PIN kept the scene hidden and a correct retry opened it.
+- A fragment-free link showed the labelled sample. A bare hash, empty or malformed gift value, unknown fragment and rejected token showed neither sample nor gift. Rollback-only database tests covered expiry and order isolation.
+- Checked each Mailpit cover, link and attachment. The attached QR card and buyer download for each order both decoded to that order’s clean link.
+- Served the packaged Pages Worker locally with Wrangler. The preview verifier passed for headers and metadata on `/` and `/v2/` and the 1200 × 630 WhatsApp JPEG. The local package identity was `5f727253ae77e2d1d54b5e6ecc2120c3a1dbad424ff6b9c73491e19e8f98862e`.
+
+[Listing](../../../FL-Website/app/data/story-gifts.json) · [Buyer fields](../Story%20editor/keepsake-fields.js) · [Registration](../../../FL-Website/supabase/migrations/20261220160000_keepsake_gifts.sql) · [SQL tests](../../../FL-Website/supabase/tests/keepsake_gifts.sql) · [Browser tests](../../../FL-Website/tests/personalisation-journey.spec.ts)
+
+## Release boundary
+
+Only the isolated fixtures are enabled. Confirm the provisional price, duration, artwork and host before separately authorising unpublished hosting. Public preview verification, a physical phone, a real inbox, a camera QR scan and an unsent WhatsApp draft remain outstanding. Store publication requires separate approval under the [roadmap](../../Gift-rollout-roadmap.md).

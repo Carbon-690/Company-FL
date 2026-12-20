@@ -5,6 +5,8 @@ import { tinyPng } from './helpers/photo-fixtures';
 const gift = 'https://evening.test/';
 const api = 'https://wbmymigalgpaictdhxhq.supabase.co/functions/v1/foreverlink-api/gift';
 const session = 'c'.repeat(64);
+const songId = '11111111-1111-4111-8111-111111111114';
+const song = { id: songId, url: api + '/media/' + songId + '?session=' + session };
 const payload = {
   recipient: 'Ari', sender: 'Lee', messages: ['One','Two','Three','Four','Five'],
   times: ['00:00','09:45','12:20','13:00','23:59'], promises: ['A','B','C'],
@@ -25,6 +27,15 @@ async function serve(page: Page) {
     '.jpeg': 'image/jpeg', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2',
   };
   const requests: string[] = [];
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      this.addEventListener('playing', () => {
+        if (this instanceof HTMLAudioElement) document.body.dataset.playingTrack = this.currentSrc;
+      }, { once: true });
+      return play.call(this);
+    };
+  });
   await page.route('**/*', async route => {
     const request = route.request(), url = request.url();
     if (url.startsWith(gift)) {
@@ -37,6 +48,7 @@ async function serve(page: Page) {
     requests.push(url);
     const headers = { 'access-control-allow-origin': 'https://evening.test', 'access-control-allow-headers': 'content-type' };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (url === song.url) return route.fulfill({ body: files.get('assets/Pichola.mp3'), contentType: 'audio/mpeg', headers });
     if (payload.photos.some(file => url === file.url)) return route.fulfill({ body: tinyPng(), contentType: 'image/png' });
     if (url !== api + '/open') return route.fulfill({ status: 403, headers });
     const { token, pin, template_key, template_version } = request.postDataJSON();
@@ -44,7 +56,8 @@ async function serve(page: Page) {
     if (token === 'ab12cd' && !pin) return route.fulfill({ headers, json: { data: { pin_required: true } } });
     if (token === 'ab12cd' && pin !== '0420') return route.fulfill({ headers, status: 403, json: { error: { code: 'PIN_INVALID' } } });
     const expires_at = new Date(Date.now() + (token === 'ef34gh' ? -1 : 300000)).toISOString();
-    const content = token === 'ij56kl' ? { ...payload, photos: payload.photos.slice(1) } : payload;
+    const content = token === 'ij56kl' ? { ...payload, photos: payload.photos.slice(1) }
+      : token === 'ab12cd' ? { ...payload, music: [song] } : payload;
     return route.fulfill({ headers, json: { data: {
       template_key: 'our-evening', template_version: 2, preview: false, session, expires_at, payload: content,
     } } });
@@ -92,6 +105,8 @@ for (const entry of [gift, gift + 'v2/']) test(`Our evening at ${entry} authoris
   const images = scene.locator('#stack img');
   expect(await images.evaluateAll(els => els.map(img => img.getAttribute('src')))).toEqual(payload.photos.map(file => file.url));
   await images.evaluateAll(els => Promise.all(els.map(img => (img as HTMLImageElement).decode())));
+  await scene.locator('#intro button.main').click();
+  await expect(scene.locator('body')).toHaveAttribute('data-playing-track', song.url);
   await page.goto(entry + '#gift=bad');
   await expect(page.locator('iframe')).toHaveCount(0);
   await expect(page.locator('#demo-label')).toBeHidden();

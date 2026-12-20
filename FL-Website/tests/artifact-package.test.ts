@@ -221,10 +221,33 @@ test('every gift packager ships the preview on both paths without changing rende
     const routes = JSON.parse(await readFile(join(output, '_routes.json'), 'utf8'));
     for (const path of ['/', '/v2/']) assert.ok(routes.include.includes(path));
     const worker = await readFile(join(output, '_worker.js'), 'utf8');
-    const image = key === 'our-evening' ? url + 'delivery/whatsapp-v1.jpg' : 'https://foreverlink.online/assets/gift-delivery/whatsapp-preview-v1.png';
+    const dedicated = ['our-evening', 'miles-apart', 'missing-you-oclock', 'make-some-wishes', 'birthday-book', 'birthday-airmail', 'birthday-picnic', 'a-year-together', 'girlfriend-board-exam', 'boyfriend-board-exam', 'all-our-sundays', 'for-those-days', 'the-rose-i-kept', 'im-sorry-for-her', 'im-sorry-for-him'].includes(key);
+    const image = dedicated ? url + 'delivery/whatsapp-v1.jpg' : 'https://foreverlink.online/assets/gift-delivery/whatsapp-preview-v1.png';
     assert.ok(worker.includes(image));
     assert.ok(worker.includes('og:image') && worker.includes(url));
     assert.doesNotMatch(worker, /#gift=|session=/);
-    if (key === 'our-evening') assert.equal(manifest.preview_files['delivery/whatsapp-v1.jpg'], hash(await readFile(join(output, 'delivery/whatsapp-v1.jpg'))));
+    if (dedicated) assert.equal(manifest.preview_files['delivery/whatsapp-v1.jpg'], hash(await readFile(join(output, 'delivery/whatsapp-v1.jpg'))));
+  }
+});
+
+test('story recipients ship their access code, scene scripts and local fonts, separate from public demos', async () => {
+  const { readProductFiles } = await load();
+  const { storeDemoFiles } = await import(new URL('../scripts/store-demos.mjs', import.meta.url).href);
+  const samples = new Set<string>();
+  for await (const [path, source] of storeDemoFiles()) {
+    samples.add(path);
+    // Birthday Book prints the document title on the actual cover.
+    if (path === 'birthday-book/index.html') assert.match(source.toString(), /<title>Birthday book<\/title>/);
+  }
+  for (const key of ['birthday-book', 'make-some-wishes', 'missing-you-oclock', 'birthday-airmail', 'birthday-picnic', 'a-year-together', 'girlfriend-board-exam', 'boyfriend-board-exam', 'all-our-sundays', 'for-those-days', 'the-rose-i-kept', 'im-sorry-for-her', 'im-sorry-for-him']) {
+    const { files } = await readProductFiles(key);
+    for (const file of ['scene.html', 'index.html', 'gift-loader.js', 'recipient-entry.js', 'access.css', 'style.css']) {
+      assert.ok(files.has(file), key + '/' + file);
+      const refs = /(?:src=|href=|url\(|from )["'](?:\.\/)?([^"']+\.(?:js|css|ico|woff2))["']/g;
+      for (const match of files.get(file).toString().matchAll(refs)) assert.ok(files.has(match[1]), key + '/' + match[1]);
+    }
+    assert.ok(samples.has(key + '/sample.js'));
+    for (const file of ['runtime-config.js', 'recipient-entry.js', 'scene.html', 'access.css'])
+      assert.ok(!samples.has(key + '/' + file));
   }
 });

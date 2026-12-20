@@ -135,7 +135,7 @@
     }
     syncOption(page);
     if (groups[page].includes(invalidField)) clearFieldError();
-    $('.error').textContent = '';
+    $('#form-error').textContent = '';
     renderText();
     fitFields();
     save();
@@ -396,6 +396,7 @@
     const skipped = selection.length - targets.length;
     if (skipped > 0) selection.length = targets.length;
     loadingPhoto = true;
+    photoStatus.removeAttribute('data-warning');
     updatePhotoControls();
     const previous = index;
     const added = [], errors = [];
@@ -424,6 +425,7 @@
         const summary = errors.length ? '' : 'Added the first ' + first + '. ';
         errors.push(summary + 'Skipped ' + extra + '.');
       }
+      photoStatus.toggleAttribute('data-warning', errors.length > 0);
       photoStatus.textContent = errors.join(' ');
       $('#order-status').textContent = added.length ? 'Updated photo positions ' + added.map(i => i + 1).join(', ') + '.' : '';
     } finally {
@@ -459,7 +461,7 @@
       renderPhoto(i);
       renderText('title' + i);
     });
-    $('.error').textContent = '';
+    $('#form-error').textContent = '';
     choose(to, from === index && reversed);
     thumbs[to].focus({ preventScroll: true });
     $('#order-status').textContent = 'Moved photo ' + (from + 1) + ' to position ' + (to + 1) + '.';
@@ -531,6 +533,88 @@
   window.addEventListener('resize', () => endDrag());
 
   // The sender uses buttons only. No editable field or device keyboard is needed.
+  const songPicker = $('#song-file'), listen = $('#listen'), songError = $('#song-error');
+  const player = new Audio();
+  player.preload = 'none';
+  player.volume = 0.28;
+  player.loop = true;
+  let song, musicTools, preparingSong = false, selectionVersion = 0;
+  function renderSong() {
+    $('#song-name').textContent = preparingSong ? 'Preparing your song…' : song ? song.name : 'Pichola · Original';
+    $('#pick-song').textContent = song ? 'Change song' : 'Choose song';
+    $('#pick-song').disabled = preparingSong;
+    $('#original-song').hidden = !song;
+    $('#original-song').disabled = preparingSong;
+    listen.disabled = preparingSong || !!(song && !song.url);
+    $('#preview').disabled = preparingSong;
+  }
+  function selectSong(next) {
+    player.pause();
+    discard(song);
+    song = next;
+    player.removeAttribute('src');
+    player.load();
+    playbackState();
+    songError.textContent = '';
+    renderSong();
+  }
+  function playbackState() {
+    listen.classList.toggle('playing', !player.paused);
+    const label = player.paused ? 'Play background music' : 'Pause background music';
+    listen.setAttribute('aria-label', label);
+    listen.title = label;
+  }
+  player.onplay = player.onpause = player.onended = playbackState;
+  listen.onclick = async () => {
+    if (!player.paused) return player.pause();
+    songError.textContent = '';
+    if (!player.src) player.src = song ? song.url : sample.music;
+    try { await player.play(); }
+    catch (error) {
+      if (error.name !== 'AbortError') {
+        const warning = scene === 'names' ? songError : $('#form-error');
+        warning.textContent = 'Couldn’t play this song. Try again or choose another file under Names.';
+        warning.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  };
+  $('#pick-song').onclick = () => { player.pause(); songPicker.click(); };
+  $('#original-song').onclick = () => {
+    selectSong(null);
+    save();
+    $('#pick-song').focus();
+  };
+  songPicker.onchange = async () => {
+    const file = songPicker.files[0];
+    songPicker.value = '';
+    if (!file || preparingSong) return;
+    const version = ++selectionVersion;
+    player.pause();
+    songError.textContent = '';
+    preparingSong = true;
+    renderSong();
+    try {
+      const blob = await musicTools.prepare(file);
+      if (version !== selectionVersion) return;
+      selectSong({ id: 'local-' + crypto.randomUUID(), name: blob.name, url: URL.createObjectURL(blob), blob });
+      save();
+    } catch (error) {
+      if (version === selectionVersion) songError.textContent = error.message || 'Try a different song.';
+    } finally {
+      if (version === selectionVersion) {
+        preparingSong = false;
+        renderSong();
+      }
+    }
+  };
+  function songReady() {
+    if (!preparingSong && (!song || song.url)) return true;
+    if (scene !== 'names') show('names', false);
+    songError.textContent = preparingSong ? 'Wait for your song to finish preparing.' : 'Your song hasn’t loaded. Try again or choose another song.';
+    songError.scrollIntoView({ block: 'nearest' });
+    return false;
+  }
+  window.addEventListener('pagehide', () => player.pause());
   function revealPin(visible) {
     clearTimeout(maskTimer);
     showPin.setAttribute('aria-pressed', String(visible));
@@ -569,7 +653,7 @@
     else if (key.id === 'pin-delete') pin = pin.slice(0, -1);
     else pin += key.value;
     clearFieldError();
-    $('.error').textContent = '';
+    $('#form-error').textContent = '';
     renderPin();
     updateNextLabel();
     save();
@@ -580,9 +664,23 @@
     $('#next span').textContent = nextSteps[scene]?.label || deliveryLabel;
   }
   const navStep = page => page === 'advanced' ? 'letter' : page;
+  const tabs = all('nav button');
+  function markIncomplete(tab, incomplete) {
+    tab.toggleAttribute('data-incomplete', incomplete);
+    if (incomplete) tab.setAttribute('aria-description', 'Incomplete');
+    else tab.removeAttribute('aria-description');
+  }
   function show(page, focus = true) {
+    // Move the control, keeping one uninterrupted audio element across sections.
+    $(page === 'names' ? '.soundtrack' : '.preview-actions').prepend(listen);
     clearFieldError();
     endDrag();
+    // Leave tab navigation open. Only mark sections the sender has left.
+    const leaving = tabs.find(button => button.dataset.go === scene);
+    if (focus && leaving && page !== scene) markIncomplete(leaving, !!firstMissing(scene));
+    const entering = tabs.find(button => button.dataset.go === page);
+    const incomplete = entering?.hasAttribute('data-incomplete');
+    if (incomplete) markIncomplete(entering, false);
     if (page === 'secure' && scene !== 'secure') {
       secureBack = scene === 'advanced' ? 'advanced' : 'letter';
     }
@@ -597,14 +695,14 @@
     document.body.classList.toggle('text-preview', textPreview());
     for (const panel of all('[data-page], [data-show]')) panel.hidden = (panel.dataset.page || panel.dataset.show) !== page;
     updatePreviewLabel();
-    for (const button of all('nav button')) {
+    for (const button of tabs) {
       if (button.dataset.go === navStep(page)) button.setAttribute('aria-current', 'step');
       else button.removeAttribute('aria-current');
     }
     const current = pages.indexOf(page);
     $('#previous').hidden = current === 0;
     updateNextLabel();
-    $('.error').textContent = '';
+    $('#form-error').textContent = '';
     if (!previewPane.hidden) {
       previewPane.scrollTop = 0;
       $('.moment:not([hidden])').scrollTop = 0;
@@ -615,6 +713,8 @@
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
       window.scrollTo(0, 0);
+      const missing = incomplete && firstMissing(page);
+      if (missing) reportField(missing, false);
     }
   }
   for (const button of all('[data-go]')) button.onclick = () => show(button.dataset.go);
@@ -642,13 +742,27 @@
       bubbles.forEach(b => b.classList.toggle('current', b === active));
     }
   });
+  // Feedback while writing must not take focus from the next field or
+  // move a button between pointer-down and click.
+  form.addEventListener('focusout', e => {
+    const input = e.target;
+    if (invalidField || !input.required || !unanswered(input) || e.relatedTarget?.closest('button')) return;
+    requestAnimationFrame(() => {
+      if (review.open || input === document.activeElement || !input.offsetWidth || !unanswered(input)) return;
+      if (invalidField) return;
+      reportField(input, false);
+      // On short screens the new line can push the next field out of view.
+      const active = document.activeElement;
+      if (small.matches && active.matches('input[name], textarea')) fitWritingField(active);
+    });
+  });
   form.addEventListener('input', e => {
     const input = e.target;
     if (input === invalidField && !unanswered(input)) clearFieldError();
     if (!input.name) return;
     sampleFields.delete(sampleKey(input.name));
     syncOption(ownerOf(input));
-    $('.error').textContent = '';
+    $('#form-error').textContent = '';
     grow(input);
     renderText(input.name);
     if (input.name === 'note' + index && !reversed) flip(true);
@@ -849,7 +963,7 @@
 
   const unanswered = input => !input.validity.valid || (input.required && !input.value.trim());
   function photosReady() {
-    if (loadingPhoto) $('.error').textContent = 'Please wait for the photo to finish loading.';
+    if (loadingPhoto) $('#form-error').textContent = 'Please wait for the photo to finish loading.';
     return !loadingPhoto;
   }
   function clearFieldError() {
@@ -859,9 +973,34 @@
     invalidField = null;
     fieldError.remove();
   }
-  function reportField(input, message) {
+  function firstMissing(section) {
+    if (section === 'photos') {
+      const slot = files.findIndex(file => !file?.url);
+      if (slot !== -1) return addButtons[slot];
+    }
+    if (section === 'secure' && pin && !/^[0-9]{4}$/.test(pin)) return pinPad;
+    return groups[section].find(unanswered);
+  }
+
+  function fieldMessage(input) {
+    if (input === pinPad) return 'Enter all 4 digits to set your PIN.';
+    const photo = addButtons.indexOf(input);
+    if (photo >= 0) return files[photo]
+      ? 'Photo ' + (photo + 1) + ' is still loading. Wait a moment or choose another photo.'
+      : 'Add your own photo in slot ' + (photo + 1) + '. All three photos are required.';
+    const number = Number(input.name.slice(-1)) + 1;
+    return input.name === 'to' ? 'Enter their name.' :
+      input.name === 'from' ? 'Enter your name.' :
+      input.name === 'letter' ? 'Write your letter or use the sample letter.' :
+      input.name.startsWith('message') ? 'Write message ' + number + ' or use the sample messages.' :
+      input.name.startsWith('title') ? 'Add a caption for photo ' + number + '.' :
+      'Add a note for the back of photo ' + number + '.';
+  }
+
+  function reportField(input, focus = true) {
     const page = ownerOf(input);
-    show(page, false);
+    if (page !== scene) show(page, false);
+    clearFieldError();
     const photo = addButtons.indexOf(input);
     if (input === pinPad) {
       pinPad.before(fieldError);
@@ -869,44 +1008,34 @@
       choose(photo);
       $('.picks').after(fieldError);
     } else {
-      if (page === 'photos') choose(Number(input.name.slice(-1)), input.name.startsWith('note'));
+      if (page === 'photos' && (focus || !input.offsetWidth)) {
+        choose(Number(input.name.slice(-1)), input.name.startsWith('note'));
+      }
       (input.closest('label') || input).after(fieldError);
     }
     invalidField = input;
     input.setAttribute('aria-invalid', 'true');
     input.setAttribute('aria-errormessage', fieldError.id);
-    fieldError.textContent = message;
-    input.focus({ preventScroll: true });
-    input.scrollIntoView({ block: 'center' });
-    if (small.matches) fitWritingField(input);
-    return false;
-  }
-  function reportText(input) {
-    const number = Number(input.name.slice(-1)) + 1;
-    const message = input.name === 'to' ? 'Enter their name.' :
-      input.name === 'from' ? 'Enter your name.' :
-      input.name === 'letter' ? 'Write your letter or use the sample letter.' :
-      input.name.startsWith('message') ? 'Write message ' + number + ' or use the sample messages.' :
-      input.name.startsWith('title') ? 'Add a caption for photo ' + number + '.' :
-      'Add a note for the back of photo ' + number + '.';
-    return reportField(input, message);
-  }
-  function reportPhoto(index) {
-    return reportField(addButtons[index], files[index]
-      ? 'Photo ' + (index + 1) + ' is still loading. Wait a moment or choose another photo.'
-      : 'Add your own photo in slot ' + (index + 1) + '. All three photos are required.');
-  }
-  function valid(page) {
-    if (!photosReady()) return false;
-    for (const section of page ? [page] : pages) {
-      if (section === 'photos') {
-        const missing = files.findIndex(file => !file?.url);
-        if (missing !== -1) return reportPhoto(missing);
-      }
-      const input = groups[section].find(unanswered);
-      if (input) return reportText(input);
+    fieldError.textContent = fieldMessage(input);
+    if (focus) {
+      input.focus({ preventScroll: true });
+      input.scrollIntoView({ block: 'center' });
+      if (small.matches) fitWritingField(input);
+    } else if (document.activeElement.matches('h1')) {
+      fieldError.scrollIntoView({ block: 'nearest' });
+      if (small.matches) fitWritingField(input);
     }
-    if (!page && pin && !/^[0-9]{4}$/.test(pin)) return reportField(pinPad, 'Enter all 4 digits to set your PIN.');
+  }
+
+  function valid(page) {
+    if (!photosReady() || ((!page || page === 'names') && !songReady())) return false;
+    for (const section of page ? [page] : pages) {
+      const missing = firstMissing(section);
+      if (missing) {
+        reportField(missing);
+        return false;
+      }
+    }
     return true;
   }
   form.onsubmit = e => {
@@ -917,7 +1046,7 @@
 
   function giftData() {
     return {
-      ...sample, to: previewValue('to'), from: previewValue('from'),
+      ...sample, music: song ? song.url : sample.music, to: previewValue('to'), from: previewValue('from'),
       messages: sample.messages.map(([time], i) => [time, previewValue('message' + i)]),
       photos: sampleOrder.map((id, i) => ({
         src: photoSrc(i), alt: files[i] ? previewValue('title' + i) : sample.photos[id].alt,
@@ -930,37 +1059,20 @@
   const review = $('#review'), frame = $('iframe');
 
   function preview() {
-    if (!photosReady()) return;
-    const missing = fields.find(unanswered);
-    $('#finish').hidden = !missing;
-    if (missing) {
-      const section = $('nav [data-go="' + navStep(ownerOf(missing)) + '"]').textContent.trim();
-      $('#finish strong').textContent = 'Finish ' + section;
-      $('#finish').setAttribute('aria-label', 'Sample text. Finish ' + section + ' to continue.');
-    }
-    const remaining = files.filter(file => !file).length;
-    $('#samples').hidden = !remaining;
-    $('#samples span').textContent = remaining + ' sample photo' + (remaining === 1 ? '' : 's');
-    if (files.some(file => file && !file.url)) {
-      $('.error').textContent = 'Waiting for your saved photos. Check your connection and try again.';
-      return;
-    }
+    if (!photosReady() || !songReady()) return;
+    player.pause();
+    const pending = files.findIndex(file => file && !file.url);
+    if (pending !== -1) return reportField(addButtons[pending]);
     revealPin(false);
     frame.evening = giftData();
     frame.src = 'scene.html';
     review.showModal();
   }
   $('#preview').onclick = preview;
-  $('#edit-again').onclick = () => review.close();
-  $('#finish').onclick = () => {
+  $('#edit-again').onclick = () => {
     review.close();
-    const missing = fields.find(unanswered);
-    if (missing) reportText(missing);
-  };
-  $('#samples').onclick = () => {
-    review.close();
-    const missing = files.indexOf(null);
-    if (missing !== -1) reportPhoto(missing);
+    const missing = firstMissing(scene);
+    if (missing) reportField(missing);
   };
   review.onclose = () => {
     frame.removeAttribute('src');
@@ -975,6 +1087,7 @@
     // Resolve optional lines only at handoff. Keep the v2 payload complete
     // and mark just the defaults so Back to editing preserves personal lines.
     applySamples('advanced', true);
+    player.pause();
     continueToDelivery();
   }
 
@@ -983,17 +1096,26 @@
   function save() {
     if (!updateDraft) return;
     const list = (prefix, count) => Array.from({ length: count }, (_, i) => field(prefix + i).value);
-    const added = files.filter(file => file?.blob);
+    const added = [...files, song].filter(file => file?.blob);
     updateDraft({
       recipient: field('to').value, sender: field('from').value, message: field('letter').value,
       messages: list('message', 5), captions: list('title', 3), notes: list('note', 3),
       promises: list('promise', 3), finalMessage: field('closing').value, pin,
+      musicIds: song ? [song.id] : [], musicNames: song ? [song.name] : [],
       photos: files.map(file => file?.id || ''), sampleOrder: [...sampleOrder], sampleFields: [...sampleFields],
     }, added.map(({ id, blob }) => ({ id, blob })));
     for (const file of added) delete file.blob;
   }
 
   function restore(draft, local = {}, urls = {}) {
+    for (const tab of tabs) markIncomplete(tab, false);
+    ++selectionVersion;
+    preparingSong = false;
+    const songId = draft?.musicIds?.[0];
+    selectSong(songId ? {
+      id: songId, name: draft.musicNames?.[0] || 'Your song',
+      url: local[songId] ? URL.createObjectURL(local[songId]) : urls[songId] || '',
+    } : null);
     pin = draft?.pin || '';
     renderPin();
     const order = draft?.sampleOrder;
@@ -1025,7 +1147,10 @@
   }
   all('svg').forEach(icon => icon.setAttribute('aria-hidden', 'true'));
   window.eveningEditor = {
-    open(draft, local, urls, change, next) {
+    open(draft, local, urls, change, next, music) {
+      musicTools = music;
+      songPicker.accept = music.accept;
+      $('#song-types').textContent = music.hint;
       updateDraft = change;
       continueToDelivery = next;
       restore(draft, local, urls);
@@ -1033,9 +1158,12 @@
     },
     sync(urls, label, error) {
       status.textContent = label;
+      if (song && !song.id.startsWith('local-') && urls[song.id] && urls[song.id] !== song.url) {
+        selectSong({ ...song, url: urls[song.id] });
+      }
       if (error) {
         review.close();
-        $('.error').textContent = error;
+        $('#form-error').textContent = error;
       }
       files.forEach((file, i) => {
         if (file && !file.id.startsWith('local-') && urls[file.id] && urls[file.id] !== file.url) {

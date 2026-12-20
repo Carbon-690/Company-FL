@@ -1,5 +1,7 @@
 # Gift conversion and release
 
+> **New Store gifts** — Start with the [digital gift rollout roadmap](Gift-rollout-roadmap.md). When the owner supplies a finished gift and its editable fields, skip the raw review below. Keep the source untouched and use this guide for technical reference.
+
 The editable standalone gifts in this checkout are in [`dump/LOCAL-ARTIFACTS/`](../dump/LOCAL-ARTIFACTS/), relative to the Company-FL repository root. Put the recipient-ready version in [`Digital-Artifacts/Dynamic-Hydrated-Artifacts/`](Dynamic-Hydrated-Artifacts/). Follow these steps for each gift.
 
 ## 1. Map the proposed personalisation fields

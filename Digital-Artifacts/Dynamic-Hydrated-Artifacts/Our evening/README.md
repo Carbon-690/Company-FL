@@ -34,6 +34,7 @@ With a simulated purchase, the gift can open from three minutes after payment. T
 | `recipient`, `sender` | Each name is required and allows 32 characters. |
 | `messages`, `times` | Five editable messages of up to 100 characters. The editor shows fixed timestamps at 6:07, 6:08, 6:09, 6:11 and 6:12 pm. New submissions supply those times in 24-hour format. Previously issued gifts retain their saved times. |
 | `photos` | Three distinct ready upload IDs from this order in the private bucket. The server accepts JPEG, PNG and WebP. |
+| `music` | Optional array with one private audio upload ID. If omitted, the original Pichola soundtrack plays. |
 | `captions`, `notes` | Three captions of up to 32 characters and three back notes of up to 240 characters. Each index follows its photo when reordered. |
 | `message` | The letter allows 3,000 characters. Blank lines separate paragraphs. |
 | `promises`, `final_message` | Three promises of up to 140 characters and one closing line of up to 160 characters. |
@@ -42,7 +43,7 @@ Advanced personalisation is optional. When moving to delivery, blank promises an
 
 ## Rendering and release
 
-The website builds the editor from `editor/` and the shared scene via `scripts/store-demos.mjs`. The editor receives only gift fields and selected photos. It creates no standalone download. The site owns order credentials and delivery contacts.
+The website builds the editor from `editor/` and the shared scene via `scripts/store-demos.mjs`. The editor receives gift fields, the selected photos and an optional song. Under Names, the sender can listen, choose a song or restore Pichola. Music keeps playing as they write, with a play or pause button beside Preview. The website prepares the song as MP3 before storing it in the draft. It creates no standalone download. The site owns order credentials and delivery contacts.
 
 The recipient package contains only the files explicitly selected by `scripts/package-product-artifact.mjs`. Use `node scripts/package-product-artifact.mjs our-evening <new-output-folder>` from the website workspace to materialise the root and versioned renderer for review.
 

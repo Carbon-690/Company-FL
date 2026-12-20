@@ -1,3 +1,4 @@
+import { isPersonalizationTemplate } from '../lib/personalization';
 import { LoadingIndicator } from './LoadingSkeleton';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
@@ -8,8 +9,7 @@ import { LocalGiftCheckout, localGiftCheckoutEnabled } from './LocalGiftCheckout
 import { CouponControls, CouponPrice, couponCheckoutBlocksPayment, couponSubmitLabel, useCouponCheckout } from './CouponCheckout';
 import styles from '../styles/backend.module.css';
 
-const supported = ['hold-me-close', 'promises-i-made', 'warm-of-kiss', 'melody-secret', 'valentine-edition', 'night-sky-love', 'our-evening'];
-export const isCheckoutTemplate = (key?: string) => supported.includes(key || '');
+export const isCheckoutTemplate = isPersonalizationTemplate;
 export function OrderCheckout({ order, locked, payment: savedPayment, delivery, onChanged, handOffSurface }: {
   order: OrderSummary; locked: boolean; payment?: PaymentSummary | null;
   delivery?: { email?: string; whatsapp?: string }; onChanged?: () => void; handOffSurface?: CheckoutSurfaceHandoff;

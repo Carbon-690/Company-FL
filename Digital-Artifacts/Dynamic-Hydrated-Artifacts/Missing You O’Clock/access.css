@@ -1,0 +1,13 @@
+@font-face { font-family: Cormorant; src: url("assets/fonts/regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: Evening; src: url("assets/fonts/dm-sans.woff2") format("woff2"); font-display: swap; }
+body { margin: 0; color: #362521; background: #fcf8f2; font: 1rem/1.5 Evening, sans-serif; }
+[hidden] { display: none !important; }
+#access-screen { display: grid; place-items: center; min-height: 100dvh; text-align: center; }
+#access-screen div { width: min(85%, 26rem); }
+.name { color: #893043; font: 1.6rem Cormorant, serif; }
+h1 { font: 500 clamp(2rem, 7vw, 3rem)/1 Cormorant, serif; }
+form { display: grid; justify-items: center; gap: .8rem; margin-top: 2rem; }
+input { width: 7em; text-align: center; padding: .6em; letter-spacing: .5em; font-size: 1.25rem; border: 1px solid #ba958c; border-radius: .65em; }
+button, #demo-label { border: none; border-radius: 2rem; background: #803045; color: white; padding: .85rem 1.5rem; font: inherit; cursor: pointer; }
+#demo-label { position: fixed; bottom: max(6px, env(safe-area-inset-bottom)); left: 6px; z-index: 1; font-size: .72rem; padding: .25rem .7rem; pointer-events: none; }
+iframe { position: fixed; inset: 0; height: 100%; width: 100%; border: 0; }

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router';
 import { formatMoney, type OrderSummary, type PaymentSummary } from '../../lib/backend';
 import { deliveryLabels } from '../../lib/order-delivery-state';
 import { SignInForm } from '../SignInForm';
@@ -7,9 +8,30 @@ import './checkout-confirmation.css';
 import './checkout-success.css';
 
 const channels = [
-  { key: 'email', label: 'Email', icon: 'mail' },
-  { key: 'whatsapp', label: 'WhatsApp', icon: 'whatsapp' },
+  { key: 'email', label: 'Email', name: 'email', icon: 'mail' },
+  { key: 'whatsapp', label: 'WhatsApp', name: 'WhatsApp', icon: 'whatsapp' },
 ] as const;
+
+function checkoutDeliveries(order: OrderSummary) {
+  // Current contacts take precedence over older jobs. Some responses only include masked status records.
+  const hasContacts = channels.some(({ key }) => order.delivery?.[key]?.trim());
+  return channels.flatMap(channel => {
+    const contact = order.delivery?.[channel.key]?.trim();
+    const event = order.delivery_status?.find(item => item.channel === channel.key);
+    if (hasContacts ? !contact : !event) return [];
+
+    // Before release there is no manual WhatsApp job yet. The legacy opt-in check applies to automated sends.
+    const beforeManualJob = channel.key === 'whatsapp' && !order.ready_at && !order.released_at && !event?.job_id && event?.status === 'blocked_opt_in';
+    const status = event?.delivered_at ? 'delivered' : event?.manual_sent_at ? 'manually_sent'
+      : beforeManualJob ? undefined : event?.status;
+    return [{
+      ...channel, contact: contact || event?.destination_masked, event, status,
+      complete: status === 'delivered' || status === 'manually_sent',
+      working: status === 'running' || status === 'sending' || status === 'prepared',
+      needsAttention: ['failed', 'uncertain', 'blocked', 'awaiting_configuration', 'awaiting_consent', 'blocked_opt_in', 'cancelled'].includes(status || ''),
+    }];
+  });
+}
 
 const motionPreferenceKey = 'foreverlink:checkout-success:motion-paused';
 
@@ -119,21 +141,23 @@ export function CheckoutConfirmation({
   const ready = !testPayment && Boolean(order.ready_at || order.released_at);
   const preparing = confirmed && !closed && !testPayment && !ready;
 
-  const delivery = channels.filter(({ key }) => paid || key === 'email' || order.delivery?.whatsapp || order.delivery_status?.some(event => event.channel === key)).map(({ key, label, icon }) => {
-    const event = order.delivery_status?.find(item => item.channel === key);
-    // A closed job can still carry an earlier confirmed delivery outcome.
-    const status = event?.delivered_at ? 'delivered' : event?.manual_sent_at ? 'manually_sent' : event?.status;
-    return { label, icon, status, event, contact: order.delivery?.[key] || event?.destination_masked };
-  });
-  const selected = delivery.filter(item => item.contact || item.status);
-  const sent = selected.length > 0 && selected.every(item => item.status === 'delivered' || item.status === 'manually_sent');
-  const manuallySent = selected.some(item => item.status === 'manually_sent');
-  const needsAttention = selected.some(item => ['failed', 'uncertain', 'blocked', 'awaiting_configuration', 'awaiting_consent', 'blocked_opt_in', 'cancelled'].includes(item.status || ''));
-  const nextDelivery = !tracking && ready && !closed && !needsAttention
-    ? selected.find(item => item.status !== 'delivered' && item.status !== 'manually_sent')?.label : undefined;
+  const delivery = checkoutDeliveries(order);
+  const deliveryChannels = delivery.map(item => item.name).join(' and ');
+  const pending = delivery.filter(item => !item.complete);
+  const sent = delivery.length > 0 && pending.length === 0;
+  const manuallySent = delivery.some(item => item.status === 'manually_sent');
+  const issues = pending.filter(item => item.needsAttention);
+  const needsAttention = issues.length > 0 && !closed && !testPayment;
+  const awaitingReceipt = pending.length > 0 && pending.every(item => item.status === 'accepted');
+  const inProgress = delivery.some(item => item.complete || item.working || item.status === 'accepted' || item.status === 'awaiting_manual_delivery');
+  const nextDelivery = ready && !closed && !needsAttention
+    ? pending.find(item => item.working) ?? pending.find(item => item.status !== 'accepted') ?? pending[0] : undefined;
   const statusLabel = closed ?? (testPayment ? 'Delivery paused'
-    : sent ? (manuallySent ? (selected.length === 2 ? 'Sent to both contacts' : 'Sent') : 'Delivered')
+    : sent ? (manuallySent ? (delivery.length === 2 ? 'Sent to both contacts' : 'Sent') : 'Delivered')
     : needsAttention ? 'Delivery needs attention'
+    : awaitingReceipt ? 'Awaiting delivery confirmation'
+    : inProgress ? 'Delivery in progress'
+    : ready && !delivery.length ? 'Delivery status unavailable'
     : ready ? 'Ready for delivery'
     : preparing ? 'Currently preparing' : 'Awaiting confirmation');
   const confirmation = !paid || couponConfirmed ? 'Gift confirmed'
@@ -144,19 +168,21 @@ export function CheckoutConfirmation({
     { label: tracking ? 'Preparing your gift' : 'Gift preparation', icon: 'gift', complete: ready, current: preparing,
       detail: testPayment ? 'Paused' : ready ? 'Completed' : preparing ? 'In progress' : closed ? 'Closed' : 'Up next',
       working: preparing, showDetail: ready || Boolean(closed) },
-    ...delivery.map(({ label, icon, status, event, contact }) => ({
+    ...delivery.map(({ key, label, icon, status, event, contact, complete, working }) => ({
       label: `${label} delivery`,
       icon,
-      complete: !testPayment && (status === 'delivered' || status === 'manually_sent'),
-      current: label === nextDelivery,
-      working: !closed && (status === 'running' || status === 'sending'),
+      complete: !testPayment && complete,
+      current: key === nextDelivery?.key,
+      working: !closed && !testPayment && working,
       detail: testPayment ? 'Paused'
+        : closed && !complete ? 'Closed'
         : status ? deliveryLabels[status] ?? 'Status unavailable'
-        : closed ? 'Closed' : !contact ? 'Not selected' : ready ? 'Awaiting delivery status' : 'Up next',
-      contact, showDetail: Boolean(status || closed || !contact),
+        : ready ? 'Awaiting delivery status' : 'Up next',
+      contact, showDetail: Boolean(status || closed || ready),
       timestamp: testPayment ? undefined : event?.delivered_at || event?.manual_sent_at || event?.failed_at || event?.accepted_at,
     })),
   ];
+  const timelineStyle = { '--step-count': checkpoints.length } as CSSProperties;
   const contacts = delivery.filter(item => item.contact);
   const deliveryLabel = contacts.map(item => item.label).join(' and ');
 
@@ -195,33 +221,46 @@ export function CheckoutConfirmation({
   const statusFeedback = lastStatusCheck && <p className="status-feedback" role="status">
     Status checked at <time dateTime={lastStatusCheck}>{new Date(lastStatusCheck).toLocaleTimeString()}</time>
   </p>;
+  const deliveryHelp = needsAttention && <Link className="text-button" to="/help#contact-support">
+    Get delivery help<Icon name="arrow" size={17} />
+  </Link>;
 
   if (!tracking) {
     const celebrate = paid && confirmed && !couponConfirmed && !testPayment && !closed;
-    const awaitingDelivery = confirmed && !closed && !testPayment && !sent && !needsAttention;
+    const awaitingDelivery = confirmed && !closed && !testPayment && !needsAttention && (preparing || pending.length > 0);
     const showContacts = !testPayment && !closed;
     const variant = testPayment ? 'test' : closed ? 'closed' : paid ? 'gift' : 'free';
     const arrival = sent ? (manuallySent ? 'has been sent.' : 'has arrived.') : 'is on its way.';
     const heading = testPayment ? 'Test payment confirmed.' : closed ?? (
       couponConfirmed ? 'Your gift is confirmed for ₹0.' : !confirmed ? confirmation
+        : needsAttention ? 'Your gift is confirmed.'
         : <>{paid ? 'A little joy' : 'Your free gift'} <em>{arrival}</em></>
     );
     const subtitle = testPayment ? 'No money was charged for this test payment.'
       : closed ? order.product_title
       : needsAttention ? 'View your order for the latest delivery details.'
-      : sent ? `Your ${order.product_title} gift has been sent.`
-      : ready ? `Your ${order.product_title} gift is ready for delivery.`
-      : couponConfirmed ? 'Your coupon covered the full price. We’ll prepare your gift and send it to your selected contacts.'
-      : preparing ? `We’re preparing your ${order.product_title} gift for delivery.`
+      : sent ? `${order.product_title} has been sent.`
+      : inProgress ? `Follow the delivery of ${order.product_title} below.`
+      : ready ? `${order.product_title} is ready for delivery.`
+      : couponConfirmed ? 'Your coupon covered the full price. We’re preparing your gift.'
+      : preparing ? `We’re preparing ${order.product_title} for delivery.`
       : 'We’ll prepare your gift once payment is confirmed.';
-    const deliveryChannels = selected.map(({ label }) => label === 'Email' ? 'email' : label).join(' and ');
-    const deliveryContents = paid ? 'your gift link and QR code for eligible paid gifts' : 'your gift link';
+    const deliveryContents = paid ? 'your gift link and QR code (if included)' : 'your gift link';
+    const updates = delivery.filter(item => !item.needsAttention).map(({ label, status, working }) => {
+      if (status === 'delivered') return `${label} delivered.`;
+      if (status === 'manually_sent') return `${label} message sent.`;
+      if (status === 'accepted') return `${label} sent. We’re waiting for delivery confirmation.`;
+      if (working) return `${label} delivery is in progress.`;
+      return `${label} delivery is pending.`;
+    }).join(' ');
     const deliveryMessage = closed ? 'Delivery is no longer active for this gift.'
-      : testPayment ? 'Email and WhatsApp delivery are paused in test mode.'
+      : testPayment ? 'Test payments don’t send a gift.'
       : !confirmed ? 'Delivery starts after payment is confirmed.'
-      : needsAttention ? 'Check your order for updates on your selected delivery methods.'
-      : deliveryChannels ? `${sent ? 'We sent' : 'We’ll send'} ${deliveryContents} by ${deliveryChannels}.`
-      : 'Delivery updates will appear here.';
+      : !deliveryChannels ? 'Delivery updates will appear here.'
+      : needsAttention ? updates || 'Please include your order reference when you contact us.'
+      : sent ? `We sent ${deliveryContents} by ${deliveryChannels}.`
+      : inProgress ? updates
+      : `We’ll send ${deliveryContents} by ${deliveryChannels}.`;
 
     return <div className="checkout-success-page" data-motion-paused={motionPaused || undefined}>
       <header className="checkout-success-intro" data-variant={variant}>
@@ -258,6 +297,7 @@ export function CheckoutConfirmation({
           <div>
             <h2 id="progress-heading">{closed ? 'Delivery status'
               : testPayment ? 'Gift delivery is paused.'
+              : issues.length === 1 ? `${issues[0].label} delivery needs attention.`
               : needsAttention ? 'Delivery needs attention.'
               : sent ? 'Your gift has been sent.'
               : !paid ? 'Here’s what happens next.'
@@ -266,15 +306,15 @@ export function CheckoutConfirmation({
             {awaitingDelivery && <p className="delivery-reassurance">You can close this page while we take care of delivery.</p>}
           </div>
           {!testPayment && <div className="progress-tools">
-            <p className="progress-status" role="status">
+            {deliveryHelp || <p className="progress-status" role="status">
               <Icon name={closed ? 'lock' : sent ? 'check' : 'clock'} size={19} />{statusLabel}
-            </p>
+            </p>}
             {awaitingDelivery && <button type="button" className="text-button motion-toggle" onClick={toggleMotion}>
               {motionPaused ? 'Resume motion' : 'Pause motion'}
             </button>}
           </div>}
         </div>
-        {!testPayment && <ol className="gift-progress-timeline" role="list" aria-label="Gift progress" aria-live="polite">
+        {!testPayment && <ol className="gift-progress-timeline" style={timelineStyle} role="list" aria-label="Gift progress" aria-live="polite">
           {checkpoints.map(({ label, icon, complete, current, working, detail, contact, showDetail }) =>
             <li key={label} className={complete ? 'is-complete' : current ? 'is-current' : undefined}
               aria-current={current ? 'step' : undefined} data-working={working || undefined}>
@@ -298,7 +338,8 @@ export function CheckoutConfirmation({
       <span className="success-mark"><Icon name="check" size={22} /></span>
       <p className="eyebrow">Order tracking</p>
       <h1 id="screen-heading" tabIndex={-1}>Track your gift.</h1>
-      <p className="success-subtitle">{testPayment ? 'No money was charged for this test payment.' : delivery.length === 1 ? 'See the latest status for email delivery.' : 'See the latest status for email and WhatsApp delivery.'}</p>
+      <p className="success-subtitle">{testPayment ? 'No money was charged for this test payment.'
+        : deliveryChannels ? `See the latest status for ${deliveryChannels} delivery.` : 'See the latest updates for your gift.'}</p>
     </header>
 
     <section className="progress-card" aria-labelledby="progress-heading">
@@ -308,10 +349,10 @@ export function CheckoutConfirmation({
           <h2 id="progress-heading">{testPayment ? 'Gift delivery is paused.' : 'From your heart, to theirs.'}</h2>
         </div>
         <div className="progress-badge" role="status">
-          <Icon name={closed || testPayment ? 'lock' : sent ? 'check' : 'clock'} size={17} />{statusLabel}
+          <Icon name={closed || testPayment ? 'lock' : needsAttention ? 'help' : sent ? 'check' : 'clock'} size={17} />{statusLabel}
         </div>
       </div>
-      <ol className="progress-timeline" role="list" aria-label="Gift progress" aria-live="polite">
+      <ol className="progress-timeline" style={timelineStyle} role="list" aria-label="Gift progress" aria-live="polite">
         {checkpoints.map(({ label, complete, current, detail, timestamp }, index) =>
           <li key={label} className={complete ? 'is-complete' : current ? 'is-current' : undefined}
             aria-current={current ? 'step' : undefined}>
@@ -323,6 +364,7 @@ export function CheckoutConfirmation({
             </div>
           </li>)}
       </ol>
+      {deliveryHelp}
       {statusFeedback}
     </section>
 

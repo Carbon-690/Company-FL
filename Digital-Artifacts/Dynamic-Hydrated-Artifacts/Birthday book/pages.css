@@ -1,0 +1,1970 @@
+/* A loose leaf and a present with an independently moving lid, bow and print. */
+.introduction,
+.reasons,
+.back-cover {
+  --pattern:
+    linear-gradient(90deg, #f8f3db48 50%, transparent 50%),
+    linear-gradient(#faf5e14f 50%, transparent 50%);
+  --size: 22px 22px;
+  --paper: #c3d9d9;
+}
+.introduction .stock:after,
+.back-cover .stock:after {
+  content: '';
+  position: absolute;
+  inset: 3.25%;
+  border: 1.5px dashed #597e8763;
+  border-radius: 12px;
+}
+.paper {
+  position: relative;
+  background-color: #fffbed;
+  box-shadow:
+    1px 2px 2px #57291125,
+    4px 10px 17px #5e371826;
+  color: var(--ink);
+  text-align: left;
+}
+.paper:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--grain);
+  opacity: 0.38;
+  pointer-events: none;
+}
+.note {
+  rotate: -4deg;
+  width: 93%;
+  padding: 9cqw 6.5cqw 7cqw 10cqw;
+  font: 600 6.2cqw/1.22 var(--hand);
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent 6.6cqw,
+      #da746763 6.6cqw,
+      #da746763 calc(6.6cqw + 1px),
+      transparent calc(6.6cqw + 1px)
+    ),
+    linear-gradient(#7ea2c456 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 1.22em;
+  background-position:
+    0 0,
+    0 5.1cqw;
+}
+.note .washi {
+  background: repeating-linear-gradient(120deg, #d63734a8 0 8px, #fff3cf96 8px 17px);
+  height: 7cqw;
+  rotate: 5deg;
+  top: -3.5cqw;
+}
+.note h2,
+.letter h2 {
+  font: 700 8.5cqw/1 var(--hand);
+  color: var(--red);
+  margin-bottom: 3.5cqw;
+}
+.note p {
+  white-space: pre-line;
+}
+.paper .sign {
+  text-align: right;
+  font-size: 6.8cqw;
+  margin-top: 5cqw;
+}
+.note .flower {
+  position: absolute;
+  width: 21%;
+  bottom: -6%;
+  left: -4%;
+  rotate: -7deg;
+}
+.airmail {
+  width: 43%;
+  align-self: flex-end;
+  margin: -1cqw 9% -3cqw 0;
+  rotate: 4deg;
+}
+.active .plane path:first-child {
+  animation: line 1.4s var(--ease);
+}
+@keyframes line {
+  from {
+    stroke-dashoffset: 130;
+  }
+}
+.birthday,
+.gallery,
+.closing,
+.post {
+  --pattern:
+    linear-gradient(#caa26c21 1px, transparent 1px),
+    linear-gradient(90deg, #caa26c21 1px, transparent 1px);
+  --size: 4.5cqw 4.5cqw;
+}
+.birthday .content {
+  padding-top: 25cqw;
+  gap: 6cqw;
+}
+.birthday .garland {
+  left: 10%;
+  width: 80%;
+}
+.present-wrap {
+  width: 85%;
+  position: relative;
+  height: 62cqw;
+  perspective: 920px;
+}
+.present-wrap > .rays {
+  width: 10%;
+  position: absolute;
+  left: 1%;
+  top: 22%;
+  transition: opacity 0.24s;
+}
+.present-wrap > .rays:last-child {
+  left: auto;
+  right: 1%;
+  transform: scaleX(-1);
+}
+.box {
+  position: absolute;
+  bottom: 6%;
+  left: 11%;
+  width: 78%;
+  height: 56%;
+  transform-origin: center bottom;
+  filter: drop-shadow(0 6px 2px #683c2533) drop-shadow(0 11px 12px #aa42202b);
+  transition: translate 0.2s;
+}
+.box:enabled {
+  animation: rattle 3.6s ease-in-out infinite;
+}
+@keyframes rattle {
+  0%,
+  46%,
+  78%,
+  100% {
+    rotate: 0deg;
+  }
+  54%,
+  68% {
+    rotate: 4deg;
+  }
+  61% {
+    rotate: -4deg;
+  }
+}
+.box:enabled:hover {
+  translate: 0 -5%;
+}
+.box-base,
+.lid {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 1.1cqw;
+  background:
+    var(--grain), linear-gradient(90deg, #fffaeb42, transparent 8% 87%, #ad1f293b),
+    repeating-linear-gradient(90deg, #ef596658 0 2.6cqw, transparent 2.6cqw 5.2cqw),
+    repeating-linear-gradient(#f2677258 0 2.6cqw, transparent 2.6cqw 5.2cqw), #ffe7d5;
+  box-shadow:
+    inset 0 -3px 3px #852e2b21,
+    inset 0 2px 2px #fff6ecab;
+  border: 1px solid #be564655;
+}
+.box-base:before,
+.lid:before {
+  content: '';
+  position: absolute;
+  inset: -1px 40%;
+  background: linear-gradient(90deg, #9a1427, #d9363d 9%, #f15753 44%, #c12733 90%, #98202a);
+  box-shadow: 2px 1px 2px #8331285e;
+}
+.box-base:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#48061799, transparent 39%);
+}
+.lid {
+  inset: -16% -5.5% 82%;
+  box-shadow:
+    1px 4px 5px #74171e55,
+    inset 0 2px 1px #fff3ddad;
+}
+.lid:before {
+  inset: -1px 41%;
+}
+.bow {
+  position: absolute;
+  inset: 0 0 100%;
+  perspective: 65cqw;
+}
+.bow i {
+  position: absolute;
+  width: 36%;
+  aspect-ratio: 1.48;
+  bottom: 0;
+  right: 49%;
+  border-radius: 80% 110% 28% 105%;
+  rotate: 14deg;
+  background: radial-gradient(
+    ellipse at 52% 75%,
+    #902034,
+    #b21123 42%,
+    #ed554e 46%,
+    #ff7c6a 49%,
+    #d22c34 58%,
+    #bd2533 72%,
+    #8a1326
+  );
+  border: 1px solid #ab1d26;
+  box-shadow:
+    inset 3px 3px 3px #fff6bb69,
+    2px 4px 4px #8713204a;
+  transform-origin: right bottom;
+}
+.bow i:nth-of-type(2) {
+  left: 49%;
+  right: auto;
+  transform: scaleX(-1);
+  rotate: -14deg;
+  transform-origin: center;
+}
+.bow b {
+  position: absolute;
+  width: 20%;
+  aspect-ratio: 1.2;
+  bottom: -2.5cqw;
+  left: 40%;
+  rotate: -8deg;
+  border-radius: 37%;
+  background: linear-gradient(90deg, #ae1c2e, #f04d41 30%, #ef5e51 56%, #ab1b2b);
+  box-shadow:
+    inset 1px 3px 2px #ff9473,
+    1px 3px 5px #5d0c25a1;
+}
+.tag {
+  position: absolute;
+  left: 60%;
+  top: 69%;
+  width: 18%;
+  aspect-ratio: 0.75;
+  display: grid;
+  place-items: center;
+  background: var(--grain), #fff6d9;
+  rotate: -22deg;
+  border-radius: 40% 40% 4% 4%;
+  box-shadow: 1px 2px 2px #78272b69;
+  transform-origin: 50% 0;
+  animation: tag 2.2s ease-in-out infinite alternate;
+}
+.tag:before {
+  content: '';
+  position: absolute;
+  inset: -70% 49% 82%;
+  background: #a9712e;
+}
+.tag svg {
+  width: 56%;
+  margin-top: 12%;
+}
+@keyframes tag {
+  to {
+    rotate: -9deg;
+  }
+}
+.open .lid,
+.open .box-base,
+.open .rays,
+.untying .lid,
+.untying .box-base,
+.untying .rays {
+  opacity: 0;
+  pointer-events: none;
+}
+.untying .lid {
+  animation: lift-lid 0.67s 0.29s var(--ease) backwards;
+}
+.untying .box-base {
+  animation: lower 0.81s 0.26s var(--ease) backwards;
+}
+@keyframes lift-lid {
+  0% {
+    opacity: 1;
+  }
+  25% {
+    transform: translateY(-95%) rotate(-6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-30%, -340%) rotate(-42deg);
+    opacity: 0;
+  }
+}
+@keyframes lower {
+  0%,
+  32% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(47%) scale(0.84);
+    opacity: 0;
+  }
+}
+.package-photo {
+  position: absolute;
+  inset: 0 12%;
+  transform: rotate(-4deg);
+  opacity: 0;
+  visibility: hidden;
+}
+.open .package-photo {
+  opacity: 1;
+  visibility: visible;
+}
+.package-photo .print {
+  height: 100%;
+}
+.print {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(120deg, #fff, #fffdf6);
+  box-shadow:
+    1px 2px 2px #5b321938,
+    2px 9px 13px #4f1f162a;
+  padding: 2cqw;
+  gap: 1.8cqw;
+  font: 650 clamp(18px, 5.2cqw, 31px)/1.05 var(--hand);
+  color: var(--ink);
+}
+.print img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  min-height: 0;
+}
+.print span {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  text-wrap: balance;
+  text-align: center;
+}
+
+/* The contact sheet and the loose stack use the same memory index. */
+.album {
+  --paper: #f5e5be;
+  --pattern: radial-gradient(#a9814e45 0.9px, transparent 1px);
+  --size: 3cqw 3cqw;
+}
+.album .content {
+  gap: 12cqw;
+}
+.lineup {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10cqw 3.5cqw;
+  width: 100%;
+  position: relative;
+}
+.lineup button {
+  position: relative;
+  background: #fffef6;
+  padding: 1.15cqw 1.15cqw 2cqw;
+  rotate: var(--tilt);
+  box-shadow:
+    1px 2px 3px #54251347,
+    2px 5px 9px #5425131a;
+  transition:
+    translate 0.25s,
+    scale 0.25s,
+    box-shadow 0.25s;
+}
+.lineup button img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.lineup button:before {
+  content: '';
+  position: absolute;
+  top: -10%;
+  left: 32%;
+  width: 40%;
+  height: 18%;
+  background: #86abb5a6;
+  rotate: 7deg;
+}
+.lineup button:nth-child(2n):before {
+  background: #e283739e;
+  rotate: -8deg;
+}
+.lineup button:nth-child(3n):before {
+  background: #ffc656af;
+  rotate: -4deg;
+}
+.lineup button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #bd383d,
+    1px 6px 12px #4d251d4d;
+  scale: 1.07;
+  z-index: 1;
+}
+.spread .lineup button {
+  animation: lay 0.44s calc(0.08s * var(--i)) var(--ease) backwards;
+}
+@keyframes lay {
+  from {
+    scale: 1.4;
+    opacity: 0;
+    translate: 0 -20%;
+  }
+}
+.lineup button:hover {
+  translate: 0 -5%;
+  z-index: 2;
+}
+.gallery .content {
+  gap: 7cqw;
+}
+.stack {
+  width: 87%;
+  position: relative;
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+  margin: 4cqw 0 2cqw;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.card {
+  grid-area: 1/1;
+  position: relative;
+  align-self: center;
+  transform: rotate(-4deg);
+  touch-action: pan-y pinch-zoom;
+  cursor: zoom-in;
+  z-index: 2;
+}
+.card:active {
+  cursor: grabbing;
+}
+.card:nth-child(2) {
+  transform: rotate(7deg);
+  z-index: 1;
+}
+.card:nth-child(3) {
+  transform: rotate(1deg) translateX(-4%);
+  z-index: 0;
+}
+.card.leaving {
+  z-index: 3;
+  pointer-events: none;
+}
+.card .print span {
+  min-height: 2.1em;
+}
+.card .hand-heart {
+  position: absolute;
+  right: -8%;
+  bottom: 8%;
+  width: 15%;
+  rotate: 13deg;
+  filter: drop-shadow(1px 2px #fff3db);
+}
+.card .washi {
+  height: 8%;
+  background: repeating-linear-gradient(130deg, #e44549b8 0 8px, #fff4d7d6 8px 16px);
+}
+
+/* The triangular flaps physically turn up over the folds. */
+.stationery,
+.sealed,
+.message {
+  --pattern:
+    linear-gradient(#ba715d1a 1px, transparent 1px),
+    linear-gradient(90deg, #ba715d1a 1px, transparent 1px);
+  --size: 5cqw 5cqw;
+  --paper: #ffebdb;
+}
+.stationery .content {
+  gap: 12cqw;
+  padding-top: 11cqw;
+}
+.mailbox {
+  width: 88%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8cqw 7cqw;
+}
+.env {
+  --face: #f39997;
+  --flap: #ffb5ad;
+  --inside: #bd6464;
+  position: relative;
+  background: var(--inside);
+  border-radius: 0.7cqw;
+  box-shadow:
+    0 1px 2px #8c432463,
+    1px 5px 8px #74362238;
+  rotate: -5deg;
+  aspect-ratio: 1.53;
+  perspective: 120cqw;
+  transition: translate 0.25s;
+}
+.mailbox .env:nth-child(even) {
+  rotate: 4deg;
+}
+.mailbox .env:nth-child(2),
+.mailbox .env:nth-child(5) {
+  --face: #92c2d3;
+  --flap: #b5d9e4;
+  --inside: #6496ab;
+}
+.mailbox .env:nth-child(3),
+.mailbox .env:nth-child(6) {
+  --face: #f0bc61;
+  --flap: #ffd788;
+  --inside: #d79744;
+  rotate: 2deg;
+}
+.mailbox .env:nth-child(4) {
+  --face: #a5c497;
+  --flap: #bfdeb2;
+  --inside: #71936c;
+  rotate: -6deg;
+}
+.env-paper,
+.env-front,
+.flap,
+.env-front:before,
+.env-front:after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.env-paper {
+  inset: 6% 5% 3%;
+  background: var(--grain), #fff8df;
+  box-shadow: 0 1px 3px #8643264f;
+  transition: translate 0.47s 0.18s var(--ease);
+}
+.env-front {
+  clip-path: polygon(0 0, 50% 55%, 100% 0, 100% 100%, 0 100%);
+  background: var(--grain), linear-gradient(120deg, #fff6dd45, transparent 45%, #932b2521), var(--face);
+  z-index: 1;
+}
+.env-front:before,
+.env-front:after {
+  content: '';
+  background: #40181629;
+  clip-path: polygon(50% 46%, 100% 97%, 100% 100%, 0 100%, 0 97%);
+}
+.env-front:after {
+  background: var(--grain), linear-gradient(15deg, #ffffff18, #fff5dd36), var(--face);
+  translate: 0 3%;
+}
+.flap {
+  inset: 0 0 auto;
+  height: 65%;
+  background: var(--grain), var(--flap);
+  clip-path: polygon(0 0, 100% 0, 53% 97%, 50% 99%, 47% 97%);
+  transform-origin: center top;
+  transition:
+    transform 0.46s var(--ease),
+    z-index 0s 0.21s;
+  z-index: 2;
+}
+/* Keep the lower folds soft. The top flap casts its shadow over both of them. */
+.mailbox .env-front {
+  clip-path: polygon(0 4%, 36% 45%, 64% 45%, 100% 4%, 100% 100%, 0 100%);
+  background: var(--grain), linear-gradient(115deg, #ffefd820, #7a36221c), var(--face);
+}
+.mailbox .env-front:before,
+.mailbox .env-front:after {
+  clip-path: polygon(0 100%, 40% 46%, 60% 46%, 100% 100%);
+}
+.mailbox .env-front:before {
+  background: #71371c18;
+}
+.mailbox .env-front:after {
+  translate: 0 1.3%;
+  background: var(--grain), linear-gradient(#fff8e632, transparent), var(--face);
+}
+.mailbox .flap {
+  height: 72%;
+  background: none;
+  clip-path: none;
+  filter: drop-shadow(0 1px 0 #6b321b38) drop-shadow(0 0.6cqw 0.5cqw #6b321b42);
+  transition: transform 0.44s ease-in-out, z-index 0s 0.23s;
+}
+.mailbox .flap:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--grain), linear-gradient(#fff9df4a, transparent 88%), var(--flap);
+  clip-path: polygon(0 0, 100% 0, 100% 13%, 99% 17%, 55% 95%, 52% 98%, 50% 99%,
+    48% 98%, 45% 95%, 1% 17%, 0 13%);
+  box-shadow: inset 0 1px #fff9e8a1;
+}
+.env > .heart {
+  width: 22%;
+  position: absolute;
+  top: 48%;
+  left: 39%;
+  z-index: 3;
+  rotate: -4deg;
+  filter: drop-shadow(1px 1px 1px #96271a61);
+  transition: scale 0.18s ease-in, opacity 0.16s;
+}
+.env:enabled:hover {
+  translate: 0 -5%;
+}
+.read .flap {
+  transform: rotateX(168deg);
+  z-index: 0;
+}
+.read .env-paper {
+  translate: 0 -21%;
+  z-index: 1;
+}
+.read > .heart {
+  scale: 0.6;
+  opacity: 0;
+}
+/* Leave space between rows for the raised flap and the edge of the card. */
+.mailbox .read .flap {
+  transform: rotateX(132deg) scaleY(0.48);
+  filter: brightness(0.91);
+}
+.mailbox .read .env-paper {
+  translate: 0 -25%;
+}
+.mailbox .env-paper:before {
+  content: '';
+  position: absolute;
+  inset: 14% 16% auto;
+  height: 1.4%;
+  rotate: -2deg;
+  background: #8498a756;
+  box-shadow: 0 2.3cqw #8498a756;
+}
+.env[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #aa313b,
+    1px 5px 10px #91332752;
+}
+.spread .mailbox button {
+  animation: lay 0.46s calc(0.06s * var(--i)) var(--ease) backwards;
+}
+.display-note {
+  position: relative;
+  width: 92%;
+  /* Keep the cake link in place when the illustration gives way to a note. */
+  min-height: 80cqw;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  pointer-events: none;
+}
+.invitation {
+  display: grid;
+  place-items: center;
+  gap: 7cqw;
+  font: 650 6.4cqw/1.1 var(--hand);
+  color: var(--blue);
+}
+.invitation img {
+  width: 85%;
+  rotate: -8deg;
+  filter: drop-shadow(3px 8px 7px #47251540);
+}
+.reason {
+  width: 95%;
+  background-color: #fffae6;
+  text-align: center;
+  transform: rotate(-3deg);
+  display: grid;
+  place-items: center;
+  gap: 4cqw;
+  min-height: 60cqw;
+  padding: 9cqw 5cqw;
+  font: 650 7.3cqw/1.15 var(--hand);
+}
+.reason .washi {
+  top: -3cqw;
+  height: 7cqw;
+}
+.reason > .heart {
+  width: 12cqw;
+}
+.reason .flower {
+  position: absolute;
+  width: 20%;
+  bottom: -8%;
+  right: 0;
+}
+.reasons .content {
+  gap: 10cqw;
+}
+
+@media (max-width: 639px),
+  (max-width: 819px) and (min-height: 541px),
+  (max-width: 819px) and (max-aspect-ratio: 3/2),
+  (max-aspect-ratio: 11/10) {
+  .birthday .content {
+    gap: 9cqw;
+    padding-top: 30cqw;
+  }
+  .birthday .garland {
+    width: 72%;
+    left: 18%;
+    top: 8cqw;
+  }
+  .note {
+    font-size: max(22px, 6.63cqw);
+    padding-block: 11cqw;
+  }
+  .gallery .content {
+    gap: 6cqw;
+  }
+  .gallery .lineup {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 1.45cqw;
+    order: 2;
+  }
+  .lineup button {
+    min-width: 0;
+    min-height: 42px;
+    padding: 0.8cqw 0.8cqw 1.6cqw;
+  }
+  .lineup button:before {
+    display: none;
+  }
+  .lineup button[aria-pressed='true'] {
+    box-shadow:
+      0 0 0 2px #b82e36,
+      2px 3px 4px #57231937;
+  }
+  .stack {
+    order: 1;
+    width: 82%;
+    margin: 5cqw 0 4cqw;
+  }
+  .gallery .action {
+    order: 3;
+  }
+  .reasons .content {
+    gap: 6cqw;
+  }
+  .reasons h2 {
+    margin-bottom: 6cqw;
+  }
+  .mailbox {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8cqw 4cqw;
+    width: 100%;
+  }
+  .mailbox .env {
+    min-height: 0;
+  }
+  .display-note {
+    min-height: 38cqw;
+  }
+  .reason {
+    font-size: max(22px, 6.6cqw);
+    padding: 6cqw 5cqw;
+    min-height: 37cqw;
+  }
+  .reason .heart {
+    display: none;
+  }
+  .reason .flower {
+    width: 14%;
+  }
+  .invitation {
+    font-size: max(24px, 6.8cqw);
+  }
+}
+
+/* The table goes dark with the cake. Keep the wicks in place as the smoke rises. */
+.night,
+.party {
+  --paper: #192847;
+  --pattern: radial-gradient(ellipse at 50% 86%, #786078, #35466d 49%, #172443 93%);
+  color: #fff4dc;
+}
+.night .content,
+.party .content,
+.balloons .content {
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.night em,
+.party em,
+.party .action,
+.night .back {
+  color: #ffcf75;
+}
+.party .back {
+  color: #fff2cf;
+}
+.party button:focus-visible {
+  outline-color: #ffe3a1;
+  border-radius: 0.4em;
+}
+.sky,
+.hills,
+.city {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.sky {
+  inset: 0;
+}
+.sky i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffe29c;
+  box-shadow: 0 0 6px #ffdf8f9c;
+  animation: twinkle 1.7s ease-in-out infinite alternate;
+  animation-delay: calc(-0.3s * var(--i));
+}
+.sky i:has(svg) {
+  background: none;
+  box-shadow: none;
+  width: 2.2cqw;
+  height: 3cqw;
+}
+@media (pointer: coarse), (max-width: 819px) {
+  .sky i:not(:nth-child(4n + 1)) {
+    animation: none;
+    opacity: 0.7;
+  }
+  .box {
+    filter: drop-shadow(0 6px 4px #683c2544);
+  }
+}
+.sky .spark {
+  fill: #fff5ba;
+}
+.hills,
+.city {
+  bottom: -1px;
+  width: 101%;
+  max-width: none !important;
+  left: -0.5%;
+  stroke: none;
+  filter: drop-shadow(0 -3px 4px #0c132833);
+}
+.hills path,
+.city g {
+  transform-origin: 50% 100%;
+  animation: rise 1s var(--ease) backwards;
+}
+.hills path:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.hills path:nth-child(3) {
+  animation-delay: 0.28s;
+}
+.hanging {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.hanging .gold {
+  position: absolute;
+  left: 17%;
+  top: 12%;
+  width: 6%;
+  filter: drop-shadow(2px 4px 4px #12182c82);
+  animation: dangle 3.2s infinite ease-in-out alternate;
+  transform-origin: 50% -240%;
+}
+.hanging .gold:nth-child(2) {
+  left: 31%;
+  top: 6%;
+  width: 4%;
+  animation-delay: -2s;
+}
+.hanging .gold:nth-child(3) {
+  left: auto;
+  right: 19%;
+  top: 9%;
+  width: 5%;
+  animation-delay: -1.7s;
+}
+.hanging .gold:nth-child(4) {
+  left: auto;
+  right: 7%;
+  top: 22%;
+  width: 7%;
+  animation-delay: -0.6s;
+}
+.hanging:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#f6cc8077 0 0) 20% 0 / 1px 12%,
+    linear-gradient(#f6cc8077 0 0) 33% 0 / 1px 6%,
+    linear-gradient(#f6cc8077 0 0) 78.5% 0 / 1px 9%,
+    linear-gradient(#f6cc8077 0 0) 89.5% 0 / 1px 22%;
+  background-repeat: no-repeat;
+}
+@keyframes dangle {
+  from {
+    transform: rotateY(-22deg) rotate(-4deg);
+  }
+  to {
+    transform: rotateY(28deg) rotate(4deg);
+  }
+}
+.night .content {
+  gap: 4cqw;
+  padding-top: 17cqw;
+}
+.moon {
+  border-radius: 50%;
+  width: 20cqw;
+  aspect-ratio: 1;
+  rotate: -29deg;
+  box-shadow: inset 5cqw -2cqw 0 #ffe18e;
+  filter: drop-shadow(0 0 12px #ffcf6194);
+  margin: 0 0 3cqw;
+}
+.constellation {
+  width: 69%;
+  aspect-ratio: 1.83;
+  position: relative;
+  margin: 2cqw 0;
+}
+.constellation i {
+  position: absolute;
+  width: 12%;
+  left: 0;
+  top: 14%;
+  opacity: 0.26;
+}
+.constellation i:nth-child(2) {
+  left: 34%;
+  top: 70%;
+}
+.constellation i:nth-child(3) {
+  left: 81%;
+  top: 1%;
+}
+.constellation .lit {
+  opacity: 1;
+  filter: drop-shadow(0 0 8px #ffe176);
+  transition: opacity 0.56s 0.28s;
+}
+.lit .spark {
+  animation: twinkle 1.6s ease-in-out infinite alternate;
+}
+.trail {
+  stroke: #ffe085;
+  stroke-width: 1.8;
+  stroke-dasharray: 6 8;
+  opacity: 0.4;
+  transition: opacity 1s;
+}
+.blown .trail {
+  opacity: 1;
+  animation: line 1.35s var(--ease);
+}
+.party .content {
+  gap: 6cqw;
+  padding-top: 19cqw;
+}
+.wish-title {
+  position: relative;
+  z-index: 2;
+}
+.light-box {
+  width: 100%;
+  height: 73cqw;
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.light-box:before {
+  content: '';
+  position: absolute;
+  inset: -25% -28%;
+  pointer-events: none;
+  background: radial-gradient(ellipse, #fa9e468a, transparent 66%);
+  transition: opacity 1.2s;
+  opacity: 1;
+}
+.light-box:has(.candle:disabled):before {
+  opacity: 0.72;
+}
+.light-box:has(.candle:disabled ~ .candle:disabled):before {
+  opacity: 0.49;
+}
+.blown .light-box:before {
+  opacity: 0.25 !important;
+}
+.cake {
+  width: 78%;
+  position: absolute;
+  bottom: 0;
+  touch-action: none;
+  transform-origin: center bottom;
+}
+.cake img {
+  width: 100%;
+  filter: drop-shadow(0 7px 4px #100e2344);
+}
+.candle {
+  position: absolute;
+  top: -32%;
+  left: 27.5%;
+  translate: -50% 0;
+  width: 23%;
+  height: 58%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  touch-action: none;
+}
+.candle:nth-of-type(2) {
+  left: 50%;
+  top: -38%;
+  --stripe: #658eb9;
+}
+.candle:nth-of-type(3) {
+  left: 72.5%;
+  --stripe: #e6a030;
+}
+.candle i {
+  width: 22%;
+  height: 61%;
+  position: relative;
+  border-radius: 0.9cqw;
+  display: block;
+  background:
+    linear-gradient(90deg, #8f321c59, #ffffff27 34%, transparent 50%, #741c2250),
+    repeating-linear-gradient(-35deg, #ffefd5 0 1.65cqw, var(--stripe, #df4a48) 1.65cqw 3cqw);
+  box-shadow: 1px 4px 2px #70141c50;
+}
+.candle i:before {
+  content: '';
+  position: absolute;
+  bottom: 99%;
+  left: 47%;
+  width: 10%;
+  height: 15%;
+  background: #54332d;
+}
+.candle b {
+  position: absolute;
+  height: 58%;
+  width: 153%;
+  bottom: 111%;
+  left: -27%;
+  border-radius: 87% 13% 67% 38% / 77% 33% 67% 23%;
+  transform-origin: 45% 77%;
+  rotate: -26deg;
+  background: radial-gradient(ellipse at 42% 73%, #fff 8%, #fffbc5 25%, #ffcc4d 62%, #ff7838 80%);
+  animation: flicker 0.56s ease-in-out infinite alternate;
+  box-shadow:
+    0 0 6px #ffef8c,
+    0 0 4cqw 1cqw #ffaf47cc,
+    0 0 8cqw 3cqw #ff78345c;
+}
+.candle:nth-of-type(2) b {
+  animation-delay: -0.35s;
+  animation-duration: 0.72s;
+}
+.candle:nth-of-type(3) b {
+  animation-delay: -0.28s;
+  animation-duration: 0.48s;
+}
+@keyframes flicker {
+  from {
+    transform: skewX(-3deg) scale(0.94, 1.07);
+  }
+  50% {
+    transform: skewX(6deg) scale(1.07, 0.95);
+  }
+  to {
+    transform: skewX(-7deg) scale(0.88, 1.14);
+  }
+}
+.candle:disabled b {
+  opacity: 0;
+  scale: 0.06;
+  transition:
+    opacity 0.18s,
+    scale 0.2s;
+}
+.candle:disabled i:before {
+  background: linear-gradient(#ffd5a0, #bc674c 30%, #5d3836 80%);
+}
+.smoke {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  height: 90%;
+  pointer-events: none;
+}
+.party .wish-title {
+  transition: opacity 0.42s, visibility 0.42s;
+}
+/* Reserve the instruction's space for the smoke without moving the cake. */
+.blown .party .wish-title {
+  opacity: 0;
+  visibility: hidden;
+}
+.party [data-act='send'] {
+  font-size: clamp(26px, 7.6cqw, 38px);
+  color: #ffe3a1;
+  text-shadow: 0 0 12px #ffb04566;
+  animation: wish-in 0.45s var(--ease) both;
+}
+.party [data-act='send'] .spark {
+  width: 0.48em;
+  height: 0.68em;
+  fill: currentColor;
+  animation: twinkle 1.8s ease-in-out infinite alternate;
+}
+.party [data-act='send']:after {
+  inset-inline: 1.15em;
+}
+.wish-reply {
+  color: #ffe3a1;
+  font: 650 clamp(19px, 6.2cqw, 32px)/1.1 var(--hand);
+  animation: wish-in 0.5s 0.75s both;
+}
+@keyframes wish-in {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+}
+@keyframes pulse {
+  0%,
+  60%,
+  100% {
+    scale: 1;
+  }
+  73% {
+    scale: 1.1;
+  }
+  86% {
+    scale: 1.03;
+  }
+  92% {
+    scale: 1.06;
+  }
+}
+
+/* Folds in paper balloons and a wax-sealed envelope. */
+.balloons {
+  --paper: #b3dce4;
+  --pattern: linear-gradient(#a1d0e1, #f6f0d0);
+}
+.balloons .content {
+  gap: 8cqw;
+  padding-bottom: 26cqw;
+}
+.cloud,
+.cloud:before,
+.cloud:after {
+  width: 34%;
+  height: 6%;
+  border-radius: 99px;
+  background: #fff9eb;
+  position: absolute;
+}
+.cloud {
+  top: 30%;
+  left: -9%;
+  filter: drop-shadow(0 4px 2px #4c768827);
+  animation: drift 11s ease-in-out infinite alternate;
+  z-index: -1;
+}
+.cloud:before,
+.cloud:after {
+  content: '';
+  bottom: 0;
+  left: 18%;
+  width: 44%;
+  height: 155%;
+}
+.cloud:after {
+  left: 50%;
+  width: 37%;
+  height: 127%;
+}
+.cloud:nth-of-type(2) {
+  left: auto;
+  top: 53%;
+  right: -16%;
+  animation-delay: -8s;
+  scale: 0.85;
+}
+@keyframes drift {
+  to {
+    translate: 43%;
+  }
+}
+.game {
+  position: relative;
+  width: 98%;
+  height: 74cqw;
+}
+.game button {
+  position: absolute;
+  width: 29%;
+  aspect-ratio: 1;
+  left: 5%;
+  top: 5%;
+  rotate: -10deg;
+}
+.game button:nth-child(2) {
+  left: auto;
+  right: 3%;
+  top: 1%;
+  rotate: 11deg;
+  --heart: #e96b7b;
+}
+.game button:nth-child(3) {
+  left: 36%;
+  top: 34%;
+  rotate: 3deg;
+  --heart: #d93c3d;
+}
+.game button:nth-child(4) {
+  top: 61%;
+  left: 1%;
+  rotate: -15deg;
+  --heart: #df5669;
+}
+.game button:nth-child(5) {
+  left: auto;
+  right: 3%;
+  top: 62%;
+  rotate: 14deg;
+}
+.balloon {
+  position: relative;
+  width: 86%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  margin: auto;
+  animation: float 3.7s calc(-1.47s * var(--i)) infinite alternate ease-in-out;
+  filter: drop-shadow(2px 5px 2px #97462c30);
+  transition: scale 0.15s;
+}
+@keyframes float {
+  0% {
+    translate: -12% 19%;
+    rotate: 8deg;
+  }
+  48% {
+    translate: 6% 2%;
+    rotate: -6deg;
+  }
+  100% {
+    translate: -3% -11%;
+    rotate: 4deg;
+  }
+}
+.game .heart {
+  grid-area: 1/1;
+  position: relative;
+  z-index: 1;
+}
+.game .heart:nth-child(2) {
+  clip-path: inset(0 0 0 50%);
+  filter: brightness(0.86);
+}
+.thread {
+  position: absolute;
+  width: 24%;
+  height: 47%;
+  top: 87%;
+  color: #735042;
+}
+.game button:enabled:hover .balloon {
+  scale: 1.12;
+}
+.game button:disabled {
+  visibility: hidden;
+}
+.stamps {
+  display: flex;
+  justify-content: center;
+  gap: 3cqw;
+  align-items: center;
+  width: 100%;
+}
+.stamps i {
+  width: 8.7%;
+  transition: transform 0.25s;
+}
+.stamps i:not(.filled) {
+  --heart: #fffbf15e;
+  opacity: 0.6;
+}
+.stamps .filled {
+  animation: stamp 0.45s var(--ease);
+}
+@keyframes stamp {
+  from {
+    scale: 1.65;
+    rotate: -28deg;
+  }
+}
+.sealed .content {
+  gap: 9cqw;
+}
+.sealed .controls {
+  width: 100%;
+}
+.seal {
+  --inside: #c2a382;
+  --face: #f8d5ad;
+  --flap: #fff0d2;
+  width: 88%;
+  aspect-ratio: 1.45;
+  rotate: -6deg;
+  margin: 5cqw 0;
+  border: 1px solid #ba845c55;
+}
+.seal .env-paper {
+  background: var(--grain), repeating-linear-gradient(#fffbe3 0 4cqw, #a6997b 4.1cqw 4.22cqw);
+}
+.seal .env-front {
+  clip-path: polygon(0 0, 50% 63%, 100% 0, 100% 100%, 0 100%);
+}
+.seal .flap {
+  filter: drop-shadow(0 4px 3px #31120b);
+}
+.wax {
+  position: absolute;
+  width: 22%;
+  left: 39%;
+  top: 42%;
+  aspect-ratio: 1;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  border-radius: 45% 57% 46% 53%;
+  background: radial-gradient(circle at 50% 50%, #c62b2f 53%, #84131b 55%, #ec5344 59%, #9d1e24 70%);
+  box-shadow:
+    2px 5px 5px #8131246b,
+    inset 1px 2px 2px #ff9266;
+  rotate: 9deg;
+}
+.wax .heart {
+  width: 56%;
+  --heart: #bb2627;
+  filter: drop-shadow(1px 2px 1px #730e14) drop-shadow(-1px -1px 1px #fd8761);
+}
+.seal .address {
+  position: absolute;
+  z-index: 2;
+  bottom: 2%;
+  left: 6%;
+  font: 650 5.3cqw/1.2 var(--hand);
+  color: #794831;
+}
+.seal .flower {
+  position: absolute;
+  top: -6%;
+  right: -5%;
+  z-index: 3;
+  width: 26%;
+  rotate: 14deg;
+}
+.seal .flower:last-child {
+  top: 19%;
+  right: -12%;
+  width: 18%;
+}
+.seal:enabled .wax {
+  animation: pulse 2s infinite;
+}
+.seal.read .wax {
+  opacity: 0;
+  translate: 18% 65%;
+  rotate: 27deg;
+  transition:
+    opacity 0.34s,
+    translate 0.4s,
+    rotate 0.4s;
+}
+.seal.read .flap {
+  transition-delay: 0.2s, 0.36s;
+}
+.postscript {
+  display: grid;
+  place-items: center;
+  gap: 5cqw;
+  rotate: -3deg;
+}
+.postscript img {
+  width: 77%;
+  filter: drop-shadow(3px 7px 6px #5c2b223d);
+}
+.postscript .plane {
+  width: 39%;
+  justify-self: end;
+  rotate: -8deg;
+}
+.letter {
+  width: 100%;
+  padding: 7cqw 6cqw 6cqw;
+  font-size: clamp(16px, 3.78cqw, 22px);
+  line-height: 1.47;
+  background-image: linear-gradient(
+    176deg,
+    transparent 32%,
+    #6e45231e 33%,
+    #fff 33.2%,
+    transparent 36%,
+    transparent 64%,
+    #7c49281a 65%,
+    #fff 65.2%,
+    transparent 67%
+  );
+  rotate: 1deg;
+  transform-origin: bottom center;
+}
+.letter div {
+  white-space: pre-line;
+}
+.letter .sign {
+  margin-top: 3cqw;
+}
+.message .content {
+  padding: 7.5cqw;
+  gap: 4cqw;
+}
+
+/* The last print is tucked face down so it can slide out before turning over. */
+.closing .content {
+  gap: 6cqw;
+}
+.fan {
+  width: 94%;
+  height: 44cqw;
+  position: relative;
+  isolation: isolate;
+}
+.fan .mini {
+  width: 44%;
+  padding: 2% 2% 7%;
+}
+.fan .under {
+  left: 6%;
+  top: 6%;
+  rotate: -13deg;
+}
+.fan .over {
+  right: 6%;
+  top: 5%;
+  rotate: 14deg;
+}
+.fan > img {
+  position: absolute;
+  height: 95%;
+  width: 52%;
+  object-fit: contain;
+  left: 24%;
+  bottom: -11%;
+  filter: drop-shadow(0 3px 3px #572f2147);
+}
+.fan .flower {
+  position: absolute;
+  right: 0;
+  width: 16%;
+  bottom: 6%;
+}
+.back-cover .content {
+  gap: 8cqw;
+}
+.tuck {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 94%;
+  height: 90cqw;
+  perspective: 1400px;
+}
+.souvenir {
+  display: block;
+  position: absolute;
+  bottom: 10%;
+  width: 74%;
+  aspect-ratio: 0.85;
+  transform: rotate(5deg);
+  touch-action: none;
+  perspective: 1000px;
+}
+.keepsake {
+  display: block;
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: peek 3s ease-in-out infinite;
+}
+@keyframes peek {
+  0%,
+  42%,
+  100% {
+    translate: 0;
+  }
+  60%,
+  80% {
+    translate: 0 -4%;
+  }
+  70% {
+    translate: 0 -2%;
+  }
+}
+.reverse,
+.keepsake .print {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.reverse {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3cqw;
+  background: var(--grain), #fffaf0;
+  box-shadow:
+    1px 2px 3px #48232133,
+    2px 8px 15px #62322932;
+  padding: 10% 4% 0;
+  font: 650 7cqw/1 var(--hand);
+  color: var(--blue);
+}
+.reverse svg {
+  width: 18%;
+}
+.keepsake .print {
+  transform: rotateY(-180deg);
+}
+.pocket {
+  position: absolute;
+  bottom: 1%;
+  width: 100%;
+  height: 47%;
+  border-radius: 2px 2px 3cqw 3cqw;
+  display: grid;
+  place-items: center;
+  box-shadow:
+    2px 6px 9px #56221736,
+    inset 0 2px #ffd3be;
+  background: var(--cloth), linear-gradient(#e98776, #d86761);
+}
+.pocket:enabled {
+  /* A pull can start on the pocket as well as on the card. */
+  touch-action: none;
+}
+.pocket:before {
+  content: '';
+  position: absolute;
+  inset: 2cqw;
+  border: 2px dashed #ffdfb2d1;
+  border-radius: inherit;
+}
+.pocket svg {
+  width: 19%;
+  --heart: #fff0da;
+  filter: drop-shadow(0 2px 1px #7a25274f);
+  rotate: -9deg;
+}
+.revealed .pocket {
+  opacity: 0;
+  scale: 0.8;
+  translate: 0 19%;
+  transition:
+    opacity 0.48s,
+    scale 0.54s,
+    translate 0.54s;
+  pointer-events: none;
+}
+.revealed .souvenir {
+  width: 89%;
+  bottom: 2%;
+  transform: rotate(-3deg);
+  cursor: zoom-in;
+  z-index: 1;
+  touch-action: manipulation;
+}
+.revealed .keepsake {
+  animation: none;
+  transform: rotateY(-180deg);
+}
+.revealed .print span {
+  font-size: 5.8cqw;
+}
+.back-cover [data-act='pull'].action .arrow {
+  rotate: -75deg;
+}
+.final-words:empty {
+  display: none;
+}
+.final-words {
+  display: grid;
+  gap: 4cqw;
+  justify-items: center;
+}
+
+@media (max-width: 639px),
+  (max-width: 819px) and (min-height: 541px),
+  (max-width: 819px) and (max-aspect-ratio: 3/2),
+  (max-aspect-ratio: 11/10) {
+  .party .content {
+    padding-block: 19cqw 3cqw;
+    gap: 5cqw;
+  }
+  .party .wish-title {
+    max-width: 73%;
+    font-size: 8cqw;
+  }
+  .light-box {
+    height: 77cqw;
+  }
+  .cake {
+    width: 79%;
+  }
+  .balloons .content {
+    padding-bottom: 25cqw;
+    gap: 10cqw;
+  }
+  .balloons h2 {
+    max-width: 92%;
+  }
+  .game {
+    height: 81cqw;
+  }
+  .stamps i {
+    width: 10%;
+  }
+  .sealed .content {
+    gap: 12cqw;
+  }
+  .message .content {
+    padding: 17cqw 5.4cqw 8cqw;
+  }
+  .letter {
+    font-size: clamp(16px, 4.7cqw, 21px);
+    padding: 6.5cqw 5.5cqw;
+    line-height: 1.42;
+  }
+  .back-cover .content {
+    gap: 5cqw;
+    padding: 16cqw 7cqw 8cqw;
+  }
+  .tuck {
+    height: 78cqw;
+  }
+  .souvenir {
+    width: 69%;
+  }
+  .revealed .souvenir {
+    width: 77%;
+  }
+  .back-cover .hand {
+    font-size: max(22px, 6.4cqw);
+  }
+  .pocket {
+    width: 90%;
+  }
+}
+
+/* The bow tightens under a drag and slips out before the lid lifts. */
+.bow .tail {
+  position: absolute;
+  width: 51%;
+  height: 9cqw;
+  top: 0;
+  left: 48%;
+  transform-origin: 5% 35%;
+  background: linear-gradient(#a11c2d, #ed4b4c 15%, #c5283c 63%, #991023);
+  clip-path: polygon(0 0, 100% 0, 81% 50%, 100% 100%, 0 100%);
+  rotate: calc(34deg - 28deg * var(--pull, 0));
+  scale: calc(1 + 0.4 * var(--pull, 0)) 1;
+}
+.bow .tail:first-child {
+  rotate: calc(144deg + 28deg * var(--pull, 0));
+}
+.bow b {
+  translate: calc(var(--direction, 1) * var(--pull, 0) * 62%);
+}
+.bow i {
+  scale: 1 calc(1 - 0.56 * var(--pull, 0));
+}
+.box:enabled {
+  cursor: grab;
+}
+.box:active {
+  cursor: grabbing;
+  animation-play-state: paused;
+}
+.untying .bow .tail {
+  animation: slip 0.47s var(--ease) forwards;
+}
+.untying .bow i {
+  animation: loop-out 0.32s var(--ease) forwards;
+}
+.untying .bow b {
+  opacity: 0;
+  transition: opacity 0.08s 0.25s;
+}
+.untying .box-base:before,
+.untying .lid:before {
+  scale: 1 0;
+  transform-origin: 50% 100%;
+  transition: scale 0.33s 0.15s var(--ease);
+}
+@keyframes slip {
+  45% {
+    scale: 1.3 0.6;
+    opacity: 1;
+  }
+  to {
+    transform: translateX(92%);
+    scale: 1.25 0.09;
+    opacity: 0;
+  }
+}
+@keyframes loop-out {
+  45% {
+    scale: 1.2 0.39;
+  }
+  to {
+    scale: 1.43 0.02;
+    opacity: 0;
+  }
+}
+
+.sealed.breaking h2,
+.sealed.breaking .controls {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.folds {
+  position: absolute;
+  perspective: 1400px;
+  rotate: 1deg;
+  pointer-events: none;
+}
+.fold {
+  height: 33.334%;
+  transform-style: preserve-3d;
+  position: relative;
+  box-shadow: 0 3px 7px #60381936;
+}
+.fold:first-child {
+  transform-origin: bottom;
+  z-index: 1;
+}
+.fold:last-child {
+  transform-origin: top;
+}
+.written {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.fold .letter {
+  position: absolute;
+  left: 0;
+  height: 300%;
+  rotate: 0deg;
+}
+.fold:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: rotateX(180deg);
+  backface-visibility: hidden;
+  background: var(--grain), #fff9e6;
+}
+.message .content:has(.folds) .action {
+  visibility: hidden;
+}
+
+@media (max-width: 365px) {
+  .gallery .content {
+    gap: 5cqw;
+    padding: 13cqw 6cqw 6cqw;
+  }
+  .stack {
+    width: 80%;
+  }
+  .introduction .content {
+    gap: 4cqw;
+  }
+  .back-cover .content {
+    gap: 4cqw;
+  }
+  .back-cover .hand {
+    font-size: 21px;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 11/10) {
+  .back-cover .content {
+    gap: 3cqw;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  :root {
+    --w: min(42vw, max(280px, 70svh));
+    --h: calc(var(--w) * 1.36);
+  }
+  body {
+    padding-block: 20px;
+  }
+  .birthday .content {
+    gap: 4cqw;
+  }
+  .gallery .content {
+    gap: 3cqw;
+  }
+  .gallery .stack {
+    width: 83%;
+    margin-bottom: 0;
+  }
+  .back {
+    left: 2%;
+    top: 1%;
+  }
+}
+
+/* Leave room for full-size handwriting and touch targets on shorter paper.
+   Pages can still grow to accommodate personal messages. */
+@media (orientation: portrait) and (max-width: 599px) {
+  .birthday .content {
+    gap: 7cqw;
+    padding-bottom: 7cqw;
+  }
+  .introduction .content {
+    gap: 5cqw;
+  }
+  .gallery .content {
+    gap: 4cqw;
+    padding-block: 13cqw 4cqw;
+  }
+  .gallery .stack {
+    width: 74%;
+    margin: 5cqw 0 2cqw;
+  }
+  .reasons .content {
+    gap: 5cqw;
+    padding-block: 13cqw 5cqw;
+  }
+  .reasons h2 {
+    margin-bottom: 3cqw;
+  }
+  .party .content {
+    padding-block: 22cqw 3cqw;
+    gap: 6.5cqw;
+  }
+  .light-box {
+    height: 82cqw;
+  }
+  .cake {
+    width: 85%;
+  }
+  .balloons .content {
+    gap: 7cqw;
+    padding-bottom: 21cqw;
+  }
+  .message .content {
+    padding-block: 15cqw 5cqw;
+    gap: 3cqw;
+  }
+  .back-cover .content {
+    gap: 3cqw;
+    padding-block: 15cqw 4cqw;
+  }
+  .tuck {
+    height: 63cqw;
+    width: 83%;
+  }
+}
+
+/* Keep the binding and page edges inside the shorter landscape viewport. */
+@media (max-height: 540px) and (min-width: 640px) and (min-aspect-ratio: 3/2) {
+  :root {
+    --w: min(41vw, max(245px, (100svh - 40px) / 1.36));
+  }
+  body {
+    padding-block: 12px 22px;
+  }
+  .ribbon {
+    width: max(62%, 165px);
+    bottom: 4%;
+  }
+  .cover-art {
+    inset-block: 14% 16%;
+    gap: 1%;
+  }
+  .birthday .content {
+    gap: 6cqw;
+    padding-block: 21cqw 3cqw;
+  }
+  .present-wrap {
+    width: 80%;
+    height: 59cqw;
+  }
+  .party .content {
+    padding-block: 25cqw 6cqw;
+  }
+  .closing .content,
+  .back-cover .content {
+    gap: 5cqw;
+  }
+  .message .content {
+    padding: 4cqw;
+    gap: 1cqw;
+  }
+  .letter {
+    padding: 4cqw 3cqw;
+    font-size: clamp(14px, 5.2cqw, 16px);
+    line-height: 1.3;
+  }
+}
+
+/* Preserve page turns and access to the next action for handwritten messages of any length. */
+.letter div, .note p:not(.sign), .reason p {
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  max-height: 54cqw;
+  touch-action: pan-y;
+  white-space: pre-wrap;
+}
+.letter div { max-height: 64cqw; }
+.reason p { max-height: 36cqw; }
+.byline, .cover-title .name, .sign, .paper h2, .content h1 em { overflow-wrap: anywhere; }
+body.long-name .cover-title .name, body.long-name .content h1 em { font-size: 6cqw; }
+body.long-name .paper h2, body.long-name .sign, body.long-name .byline { font-size: 4.8cqw; }

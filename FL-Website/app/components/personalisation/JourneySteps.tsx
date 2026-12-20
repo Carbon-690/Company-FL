@@ -1,3 +1,4 @@
+import { hasGiftEditor } from '../../lib/personalization';
 import { localGiftCheckoutEnabled } from '../LocalGiftCheckout';
 import { LoadingIndicator } from '../LoadingSkeleton';
 import type { ReactNode } from 'react';
@@ -35,7 +36,7 @@ export function PaymentStep({ draft: d, product, locked, paymentState, coupon, c
   coupon?: CouponQuote; couponNeedsSignIn?: boolean; couponControls?: ReactNode; action?: ReactNode;
 }) {
   const artwork = coverSources(product.cover_image?.url || product.image_url, product.cover_image, '(max-width: 760px) 64px, 76px');
-  const simulated = localGiftCheckoutEnabled && product.id === 'local-our-evening';
+  const simulated = localGiftCheckoutEnabled && hasGiftEditor(product.template_key) && product.id === 'local-' + product.template_key;
   const noPayment = d.kind === 'free' || coupon?.amount_minor === 0;
   const months = product.hosting_months || 6;
   const hosting = d.kind === 'free' ? '24 hours' : `${months} ${months === 1 ? 'month' : 'months'}`;

@@ -1,3 +1,4 @@
+import stories from './story-artifacts.json' with { type: 'json' };
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import demos from '../app/data/store-demos.json' with { type: 'json' };
@@ -6,6 +7,14 @@ export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 // Only reviewed public artwork. Never derive a preview from a request, gift
 // payload, uploaded photo, or a URL supplied by a customer.
+const miles = {
+  file: new URL('../../Digital-Artifacts/Dynamic-Hydrated-Artifacts/Miles Apart/delivery/whatsapp-v1.jpg', import.meta.url),
+  path: 'delivery/whatsapp-v1.jpg',
+  type: 'image/jpeg',
+  hash: '01e7fbdcfb306f1b30b8d0df5b93f4b6a27ff6f159997d92b9eea274dc00ef0b',
+  title: 'Miles Apart',
+  alt: 'Two hands meet on a night drive along the coast.',
+};
 const evening = {
   file: new URL('../../Digital-Artifacts/Dynamic-Hydrated-Artifacts/Our evening/delivery/whatsapp-v1.jpg', import.meta.url),
   path: 'delivery/whatsapp-v1.jpg',
@@ -28,7 +37,11 @@ export function previewSpec(key) {
   if (!Object.hasOwn(demos, key) || !/^https:\/\/[a-z0-9-]+\.(?:foreverlink\.online|pages\.dev)\/$/.test(root)) {
     throw new Error('Register a public gift root before packaging: ' + key);
   }
-  const art = key === 'our-evening' ? evening : standard;
+  const story = stories[key];
+  const art = story ? {
+    file: new URL('../../Digital-Artifacts/Dynamic-Hydrated-Artifacts/' + story.folder + '/delivery/whatsapp-v1.jpg', import.meta.url),
+    path: 'delivery/whatsapp-v1.jpg', type: 'image/jpeg', hash: story.previewHash, title: story.title, alt: story.alt,
+  } : key === 'miles-apart' ? miles : key === 'our-evening' ? evening : standard;
   const properties = {
     'og:title': art.title,
     'og:description': 'A personalized digital experience by Forever Link.',

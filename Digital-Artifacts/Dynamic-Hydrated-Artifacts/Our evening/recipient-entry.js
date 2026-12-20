@@ -24,7 +24,9 @@ function hydrate(p, resolveMedia) {
       !Array.isArray(p.photos) || p.photos.length !== 3 || new Set(p.photos.map(file => file.id)).size !== 3) {
     throw new Error('Incomplete gift');
   }
-  const { introduction, embrace, music, postscript } = window.sameSky;
+  const { introduction, embrace, postscript } = window.sameSky;
+  if (p.music !== undefined && (!Array.isArray(p.music) || p.music.length > 1)) throw new Error('Invalid music');
+  const music = p.music?.length ? resolveMedia(p.music[0]) : window.sameSky.music;
   return mount({
     introduction, embrace, music, postscript,
     to: p.recipient, from: p.sender,

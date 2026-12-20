@@ -1,9 +1,10 @@
+import { storyArtwork } from '../supabase/functions/foreverlink-api/gift-qr/story-artwork.ts';
 import {createHash, createHmac, randomUUID} from 'node:crypto';
 import {chmod, lstat, mkdir, open, readFile, rename, rm} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import {giftTokenFromHash} from '../supabase/functions/foreverlink-api/gift-token.ts';
 
-import {eveningArtworkUrl} from '../supabase/functions/foreverlink-api/gift-qr/evening-artwork.ts';
+import {eveningArtworkUrl,milesArtworkUrl} from '../supabase/functions/foreverlink-api/gift-qr/evening-artwork.ts';
 
 const queues = new Map();
 const reply = (status,error) => Response.json({error},{status});
@@ -162,6 +163,15 @@ export async function createLocalTransport({stateDir,supabaseUrl,mailpitUrl,fetc
   async function localFetch(input,init) {
     const request=new Request(input,init),url=new URL(request.url);
     if(url.username||url.password||url.hash)throw new Error('Local transport egress denied.');
+    const story = Object.values(storyArtwork).find(art => art.url === url.href);
+    if (request.method === 'GET' && story) {
+      const blank = new URL('../../Digital-Artifacts/Dynamic-Hydrated-Artifacts/' + story.folder + url.pathname, import.meta.url);
+      return new Response(await readFile(blank));
+    }
+    if(request.method==='GET'&&url.href===milesArtworkUrl) {
+      const blank=new URL('../../Digital-Artifacts/Dynamic-Hydrated-Artifacts/Miles Apart/delivery/qr-663b6626aaf24df6.bin',import.meta.url);
+      return new Response(await readFile(blank));
+    }
     if(request.method==='GET'&&url.href===eveningArtworkUrl) {
       const blank=new URL('../../Digital-Artifacts/Dynamic-Hydrated-Artifacts/Our evening/delivery/qr-e06c7c44098e8600.bin',import.meta.url);
       return new Response(await readFile(blank));

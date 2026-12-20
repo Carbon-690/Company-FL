@@ -1,3 +1,4 @@
+import stories from './story-artifacts.json' with { type: 'json' };
 import { previewAssets } from './gift-link-preview.mjs';
 import { readdir, readFile, mkdir, writeFile, lstat, open, rm } from 'node:fs/promises';
 import { constants } from 'node:fs';
@@ -9,6 +10,14 @@ import { spawn } from 'node:child_process';
 // Explicit public entrypoints prevent docs, configuration secrets and source
 // metadata from silently entering a recipient deployment.
 const products = {
+  ...stories,
+  'miles-apart': { folder: 'Miles Apart', entrypoints: [
+    'index.html', 'favicon.ico', 'access.css', 'recipient-entry.js', 'gift-loader.js', 'runtime-config.js',
+    'scene.html', 'style.css', 'sample.js', 'art.js', 'music.js', 'story.js',
+    'assets/fonts/dm-serif-OFL.txt', 'assets/fonts/dm-sans-OFL.txt', 'assets/fonts/caveat-OFL.txt',
+    'assets/fonts/dm-serif.woff2', 'assets/fonts/dm-sans.woff2', 'assets/fonts/caveat.woff2',
+    'assets/couple.jpg', 'assets/hug.webp', 'assets/memories.webp', 'assets/stationery.webp',
+  ] },
   'our-evening': { folder: 'Our evening', entrypoints: [
     'index.html', 'favicon.ico', 'access.css', 'recipient-entry.js', 'gift-loader.js', 'runtime-config.js',
     'scene.html', 'style.css', 'sample.js', 'lake.js', 'script.js',
@@ -138,6 +147,19 @@ export async function packageProductArtifact({ templateKey, sourceRoot = default
   for (const [path, bytes] of files) if (path !== '_headers') deployFiles.set(`v2/${path}`, bytes);
   // This immutable, unpersonalised QR blank is used only by the delivery worker.
   // It is never bundled into the storefront editor or loaded by the recipient.
+  if (Object.hasOwn(stories, templateKey)) {
+    const { qrHash } = stories[templateKey];
+    const name = 'delivery/qr-' + qrHash.slice(0, 16) + '.bin';
+    const blank = await regularFile(join(source, name));
+    if (hash(blank) !== qrHash) throw new Error('Unexpected gift QR artwork.');
+    deployFiles.set(name, blank);
+  }
+  if (templateKey === 'miles-apart') {
+    const name = 'delivery/qr-663b6626aaf24df6.bin';
+    const blank = await regularFile(join(source, name));
+    if (hash(blank) !== '663b6626aaf24df6f59d4089559caa5ddaaebda214da82e31ef204f3cf74d7de') throw new Error('Unexpected Miles Apart QR artwork.');
+    deployFiles.set(name, blank);
+  }
   if (templateKey === 'our-evening') {
     const name = 'delivery/qr-e06c7c44098e8600.bin';
     const blank = await regularFile(join(source, name));

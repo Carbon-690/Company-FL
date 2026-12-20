@@ -1,7 +1,9 @@
 import { Buffer } from 'node:buffer';
 import { brotliDecompressSync, deflateSync } from 'node:zlib';
 import { cosmic, valentine, vinyl } from './artwork.js';
-import { eveningArtwork } from './evening-artwork.ts';
+import { storyArtwork } from './story-artwork.ts';
+import { readBlank } from './evening-artwork.ts';
+import { eveningArtwork, milesArtwork } from './evening-artwork.ts';
 import { dimension, drawGiftQr, templates, type GiftQrTemplate } from './draw.ts';
 export type { GiftQrTemplate } from './draw.ts';
 
@@ -74,8 +76,14 @@ function pngAttachment(pixels: Uint8Array) {
   ]).toString('base64');
 }
 
+const isStoryCard = (id: GiftQrTemplate): id is keyof typeof storyArtwork => Object.hasOwn(storyArtwork, id);
+
 async function blankPixels(id: GiftQrTemplate, fetcher: typeof fetch) {
-  return artworkPixels(id === 'evening' ? await eveningArtwork(fetcher) : artwork[id]);
+  if (isStoryCard(id)) {
+    const { url, size, hash } = storyArtwork[id];
+    return artworkPixels(await readBlank(fetcher, url, size, hash));
+  }
+  return artworkPixels(id === 'miles' ? await milesArtwork(fetcher) : id === 'evening' ? await eveningArtwork(fetcher) : artwork[id]);
 }
 
 // Only for exporting the public, unpersonalised artwork for the browser.

@@ -1,3 +1,4 @@
+import { hasGiftEditor } from '../lib/personalization';
 import { PageError } from '../components/PageError';
 import { BloomLoader } from '../components/BloomLoader';
 import { LoadingIndicator } from '../components/LoadingSkeleton';
@@ -31,6 +32,7 @@ type Step = JourneySession['step'];
 type Resume = { order: OrderSummary; personalization: PersonalizationRecord['personalization'] | null; uploads: PrivateUpload[]; payment: PaymentSummary | null };
 const stages: Step[] = ['personalisation', 'delivery', 'payment'];
 const message = (failure: unknown) => failure instanceof Error ? failure.message : 'Something went wrong. Your draft is safe; please try again.';
+const embeddedEditor = (draft: { giftKey: string }) => hasGiftEditor(draft.giftKey);
 const locked = (session: JourneySession) => Boolean(session.order?.personalization_locked_at || session.order?.fulfilment_status === 'submitted' || session.order?.released_at || session.order?.paid_at || session.order?.coupon_confirmed_at);
 const paid = (session: JourneySession) => Boolean(session.order?.paid_at || session.payment?.status === 'captured');
 const confirmed = (session: JourneySession) => paid(session) || Boolean(session.order?.coupon_confirmed_at) || session.order?.kind === 'free' && Boolean(session.order.released_at || locked(session) && ['success', 'tracking'].includes(session.step));
@@ -75,7 +77,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   const order = session?.order;
   // Only the isolated DEV service has this synthetic product. Stop before
   // payment and use the existing authenticated simulator for local testing.
-  const localEvening = localGiftCheckoutEnabled && product.id === 'local-our-evening' && product.template_key === 'our-evening';
+  const localSimulation = localGiftCheckoutEnabled && hasGiftEditor(product.template_key) && product.id === 'local-' + product.template_key;
   const search = new URLSearchParams(location.search);
   const requestedAccountOrder = search.get('order'), requestedDraftKey = search.get('draft');
   const pending = session?.paymentNeedsCheck || session?.payment?.status === 'authorized';
@@ -262,17 +264,20 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [saveState]);
+  // Embedded editors own their local object URLs. Keep remote previews alive across
+  // local edits so adding a photo cannot interrupt a song from a saved order.
+  const previewFiles = session && embeddedEditor(session.draft) ? session.requestKey : session?.files;
   useEffect(() => {
     if (!session) return;
     const urls: Record<string, string> = {};
-    const evening = session.draft.giftKey === 'our-evening';
+    const evening = embeddedEditor(session.draft);
     if (!evening) {
       for (const [id, file] of Object.entries(session.files)) urls[id] = URL.createObjectURL(file);
     }
     const owned = Object.values(urls);
     let active = true;
     setMediaUrls(urls);
-    const ids = [...session.draft.photos, ...session.draft.musicIds].filter(id => id && !session.files[id]);
+    const ids = [...session.draft.photos, ...session.draft.musicIds, session.draft.attachment || ''].filter(id => id && !id.startsWith('art:') && !session.files[id]);
     if (session.order && session.step === 'personalisation') void Promise.allSettled(ids.map(async id => {
       try {
         const result = await request<{ signed_url: string }>('uploads.read', { upload_id: id }, session);
@@ -281,19 +286,21 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
           // Signed reads last one minute. Keep a preview in memory until the
           // editor closes so reordering or a later preview never reuses an expired URL.
           const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: AbortSignal.timeout(30000) });
-          if (!response.ok) throw new Error('Photo unavailable');
-          const photo = await response.blob();
+          if (!response.ok) throw new Error('Media unavailable');
+          const media = await response.blob();
           if (!active) return;
-          url = URL.createObjectURL(photo);
+          url = URL.createObjectURL(media);
           owned.push(url);
         }
         if (active) setMediaUrls(previous => ({ ...previous, [id]: url }));
       } catch {
-        if (active && evening) setError('Couldn’t load a saved photo. Reload the draft or choose a new photo.');
+        if (active && evening) setError(session.draft.musicIds.includes(id)
+          ? 'Couldn’t load your song. Reload the draft or change the music under Names.'
+          : 'Couldn’t load a saved photo. Reload the draft or choose a new photo.');
       }
     }));
     return () => { active = false; owned.forEach(url => URL.revokeObjectURL(url)); };
-  }, [session?.files, session?.step, session?.order?.id]);
+  }, [previewFiles, session?.step, session?.order?.id]);
   useEffect(() => {
     const current = latest.current;
     if (!current || inFlight.current) return;
@@ -305,7 +312,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       else change({ ...current, step });
       return;
     }
-    if (current.draft.giftKey === 'our-evening' && locked(current)) return;
+    if (embeddedEditor(current.draft) && locked(current)) return;
     if (!stages.includes(step) || step === current.step || confirmed(current) || ['success', 'tracking'].includes(current.step)) return;
     if (step !== 'personalisation' && Object.keys(validatePersonalisation(current.draft)).length) return;
     if (step === 'payment' && Object.keys(validateDelivery(current.draft, availability)).length) return;
@@ -387,7 +394,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   }
   function patchDraft(draft: Draft) {
     if (inFlight.current || locked(latest.current!)) return;
-    const selected = new Set([...draft.photos, ...draft.musicIds]);
+    const selected = new Set([...draft.photos, ...draft.musicIds, draft.attachment]);
     const next = change(current => {
       const entries = Object.entries(current.files).filter(([id]) => selected.has(id));
       return { ...current, draft, files: entries.length === Object.keys(current.files).length ? current.files : Object.fromEntries(entries) };
@@ -412,7 +419,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       else if (draft.giftKey === 'night-sky-love') {
         draft.photos = [...draft.photos.filter((photo, slot) => photo && slot !== index), id];
       } else { draft.photos = Array.from({ length: gifts.find(gift => gift.key === draft.giftKey)!.photoCount }, (_, slot) => slot === index ? id : draft.photos[slot] || ''); }
-      const selected = new Set([...draft.photos, ...draft.musicIds]);
+      const selected = new Set([...draft.photos, ...draft.musicIds, draft.attachment]);
       const next = { ...current, draft, files: Object.fromEntries(Object.entries({ ...current.files, [id]: prepared }).filter(([key]) => selected.has(key))) };
       // Commit only once the actual bytes have been saved on this device.
       await persist(next); refreshFieldErrors(change(next));
@@ -447,8 +454,8 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     if (appliedCoupon && !user) { await signInForCoupon(appliedCoupon.code); return; }
     if (current.draft.kind === 'free' && !user) { setLoginOpen(true); return; }
     if (current.draft.kind === 'free' && capabilities.free_claims_enabled !== true) { setError('Free gifts are temporarily unavailable. Please check back soon.'); return; }
-    if (!localEvening && current.draft.kind === 'paid' && capabilities.payments_enabled !== true) { setError('Payments are temporarily unavailable. Your draft is saved.'); return; }
-    if (!localEvening && !user && capabilities.guest_checkout_enabled !== true) { setError('Guest checkout is temporarily unavailable. Sign in to continue.'); setLoginOpen(true); return; }
+    if (!localSimulation && current.draft.kind === 'paid' && capabilities.payments_enabled !== true) { setError('Payments are temporarily unavailable. Your draft is saved.'); return; }
+    if (!localSimulation && !user && capabilities.guest_checkout_enabled !== true) { setError('Guest checkout is temporarily unavailable. Sign in to continue.'); setLoginOpen(true); return; }
     inFlight.current = true; setError(''); setBusy('Saving your gift…');
     try {
       await persist(current);
@@ -476,7 +483,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         const replaced: Record<string, string> = {};
         const existingSongs = usesExistingSongs(current.draft);
         const selectedMusic = existingSongs ? [] : current.draft.musicIds;
-        for (const id of [...current.draft.photos, ...selectedMusic].filter(Boolean)) {
+        for (const id of [...current.draft.photos, ...selectedMusic, current.draft.attachment || ''].filter(id => id && !id.startsWith('art:'))) {
           if (!alive.current) return;
           let file = current.files[id]; if (!file || replaced[id]) continue;
           // Drafts saved before MP3 normalization can still contain local M4A files.
@@ -499,7 +506,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
           await request('uploads.complete', { order_id: current.order!.id, upload_id: result.upload.id }, current);
           replaced[id] = result.upload.id;
           // Persist each completed file so interrupted uploads can resume.
-          current = change({ ...current, draft: { ...current.draft, photos: current.draft.photos.map(value => value === id ? result.upload.id : value), musicIds: current.draft.musicIds.map(value => value === id ? result.upload.id : value) }, files: Object.fromEntries(Object.entries(current.files).filter(([key]) => key !== id)) });
+          current = change({ ...current, draft: { ...current.draft, attachment: current.draft.attachment === id ? result.upload.id : current.draft.attachment, photos: current.draft.photos.map(value => value === id ? result.upload.id : value), musicIds: current.draft.musicIds.map(value => value === id ? result.upload.id : value) }, files: Object.fromEntries(Object.entries(current.files).filter(([key]) => key !== id)) });
           await persist(current);
         }
         if (!alive.current) return;
@@ -518,7 +525,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         await persist(current);
       }
       if (!alive.current) return;
-      if (localEvening) return;
+      if (localSimulation) return;
       if (current.draft.kind === 'free') {
         setBusy('Creating your gift…');
         await request('gifts.prepare', { order_id: current.order!.id }, current);
@@ -692,16 +699,23 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       </footer>
     </div>;
   }
-  if (step === 'personalisation' && d.giftKey === 'our-evening' && !isLocked) {
+  if (step === 'personalisation' && embeddedEditor(d) && !isLocked) {
     return <OurEveningEditor key={session.requestKey} draft={d} files={session.files} mediaUrls={mediaUrls}
       saveState={saveState} error={error || Object.values(errors)[0] || ''}
       onEdit={(patch, added) => {
         if (inFlight.current || !latest.current || locked(latest.current)) return;
         const next = change(current => {
           const draft = { ...current.draft, ...patch };
-          if (!added.length && Object.keys(current.files).every(id => draft.photos.includes(id))) return { ...current, draft };
-          const files = Object.fromEntries(Object.entries(current.files).filter(([id]) => draft.photos.includes(id)));
-          for (const { id, blob } of added) files[id] = new File([blob], 'memory-' + id.slice(6, 14) + '.jpg', { type: 'image/jpeg' });
+          const selected = new Set([...draft.photos, ...draft.musicIds, draft.attachment]);
+          if (!added.length && Object.keys(current.files).every(id => selected.has(id))) return { ...current, draft };
+          const files = Object.fromEntries(Object.entries(current.files).filter(([id]) => selected.has(id)));
+          for (const { id, blob } of added) {
+            files[id] = draft.attachment === id
+              ? new File([blob], draft.attachmentName || 'attachment', { type: blob.type })
+              : draft.musicIds.includes(id)
+              ? new File([blob], draft.musicNames[0], { type: 'audio/mpeg' })
+              : new File([blob], 'memory-' + id.slice(6, 14) + '.jpg', { type: 'image/jpeg' });
+          }
           return { ...current, files, draft };
         });
         refreshFieldErrors(next);
@@ -720,7 +734,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   const holdPersonalisation = step === 'personalisation' && d.giftKey === 'hold-me-close';
   const valentinePersonalisation = step === 'personalisation' && d.giftKey === 'valentine-edition';
   const noPayment = d.kind === 'free' || coupon.quote?.amount_minor === 0;
-  const paymentLabel = localEvening ? 'Submit local test gift' : pending ? 'Check payment status'
+  const paymentLabel = localSimulation ? 'Submit local test gift' : pending ? 'Check payment status'
     : couponNeedsSignIn ? 'Sign in to redeem'
     : d.kind === 'free' ? 'Create my free gift'
     : coupon.quote?.amount_minor === 0 ? 'Create my gift'
@@ -729,7 +743,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   const buttonLabel = step === 'personalisation' ? 'Continue to delivery'
     : step === 'delivery' ? `Continue to ${d.kind === 'free' ? 'confirmation' : 'payment'}`: paymentLabel;
   const paymentActionDescription = couponNeedsSignIn ? 'coupon-sign-in' : `${!isLocked ? 'payment-finality ' : ''}payment-assurance`;
-  const primaryAction = step === 'payment' && localEvening && isLocked && order
+  const primaryAction = step === 'payment' && localSimulation && isLocked && order
     ? order.role === 'guest' || !user
       ? <p role="status">Guest gift saved and locked for checkout. Payment simulation requires an account order.</p>
       : <LocalGiftCheckout order={order} onChanged={() => window.location.reload()} />
@@ -757,7 +771,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     {isJourney && <nav className="stepper" aria-label="Your gift journey"><ol>{['Personalisation', 'Delivery', lastLabel].map((label, index) => <li key={label} className={`${stepIndex === index ? 'active' : ''} ${stepIndex > index ? 'done' : ''}`}><button type="button" disabled={Boolean(busy) || index > 0 && Object.keys(validatePersonalisation(d)).length > 0 || index > 1 && Object.keys(validateDelivery(d, availability)).length > 0} aria-current={stepIndex === index ? 'step' : undefined} onClick={() => void go(stages[index])}><span className="step-circle">{stepIndex > index ? <Icon name="check" size={17} /> : index + 1}</span><span>{label}</span></button>{index < 2 && <span className="step-line" />}</li>)}</ol></nav>}
     {error && <div className="journey-feedback notice error-notice" role="alert"><Icon name="help" /><p>{error}</p><button className="icon-button" type="button" aria-label="Dismiss error" onClick={() => setError('')}><Icon name="close" /></button></div>}
     {isJourney ? <>
-      <div className={`journey-layout stage-${step}${holdPersonalisation ? ' hold-personalisation' : ''}${valentinePersonalisation ? ' valentine-personalisation' : ''}`}><div className="journey-main" key={step}><button type="button" className="back-link" disabled={Boolean(busy) || (isLocked && d.giftKey === 'our-evening')} onClick={() => step === 'personalisation' ? void leave() : void go(step === 'delivery' ? 'personalisation' : 'delivery')}><Icon name="back" size={17} />{step === 'personalisation' ? 'Back to gift' : step === 'delivery' ? 'Back to personalisation' : 'Back to delivery'}</button><h1 id="screen-heading" tabIndex={-1}>{heading}</h1>{step !== 'delivery' && <p className="screen-description">{description}</p>}
+      <div className={`journey-layout stage-${step}${holdPersonalisation ? ' hold-personalisation' : ''}${valentinePersonalisation ? ' valentine-personalisation' : ''}`}><div className="journey-main" key={step}><button type="button" className="back-link" disabled={Boolean(busy) || (isLocked && embeddedEditor(d))} onClick={() => step === 'personalisation' ? void leave() : void go(step === 'delivery' ? 'personalisation' : 'delivery')}><Icon name="back" size={17} />{step === 'personalisation' ? 'Back to gift' : step === 'delivery' ? 'Back to personalisation' : 'Back to delivery'}</button><h1 id="screen-heading" tabIndex={-1}>{heading}</h1>{step !== 'delivery' && <p className="screen-description">{description}</p>}
       {d.kind === 'free' && capabilities.free_claims_enabled === false && <p className="notice" role="status">Free gifts are temporarily unavailable. Your draft can still be saved.</p>}
       {step === 'payment' && saveState === 'error' && <p className="notice error-notice" role="status">Couldn’t save on this device. Keep this page open while you complete your order.</p>}
       <form id="journey-form" noValidate onSubmit={event => { event.preventDefault(); if (step !== 'payment') nextStep(); }}>

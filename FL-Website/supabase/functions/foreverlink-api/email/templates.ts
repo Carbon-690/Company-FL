@@ -7,6 +7,20 @@ import { sans, site } from './theme.ts';
 // Gift titles are frozen on orders. Only these public storefront covers can
 // become image requests. Unmapped or older titles still appear as text.
 const coverSlugs = new Map([
+  ['missing you o’clock', 'missing-you-oclock'],
+  ['make some wishes', 'make-some-wishes'],
+  ['birthday book', 'birthday-book'],
+  ['birthday airmail', 'birthday-airmail'],
+  ['birthday picnic', 'birthday-picnic'],
+  ['a year together', 'a-year-together'],
+  ['girlfriend board exam', 'girlfriend-board-exam'],
+  ['boyfriend board exam', 'boyfriend-board-exam'],
+  ['all our sundays', 'all-our-sundays'],
+  ['for those days', 'for-those-days'],
+  ['the rose i kept', 'the-rose-i-kept'],
+  ['i’m sorry — for her', 'im-sorry-for-her'],
+  ['i’m sorry — for him', 'im-sorry-for-him'],
+  ['miles apart', 'miles-apart'],
   ['our evening', 'our-evening'],
   ['constellation love', 'constellation-love'],
   ['hold me close', 'hold-me-close'],
@@ -14,6 +28,21 @@ const coverSlugs = new Map([
   ['promises i made', 'promises-i-made'],
   ['valentine edition', 'valentine-edition'],
   ['warm of kiss', 'warm-of-kiss'],
+]);
+
+const boundCovers = new Map([
+  ['clock', 'missing-you-oclock'], ['wishes', 'make-some-wishes'], ['book', 'birthday-book'],
+  ['airmail', 'birthday-airmail'],
+  ['picnic', 'birthday-picnic'],
+  ['year', 'a-year-together'],
+  ['girlfriend', 'girlfriend-board-exam'],
+  ['boyfriend', 'boyfriend-board-exam'],
+  ['sundays', 'all-our-sundays'],
+  ['letters', 'for-those-days'],
+  ['rose', 'the-rose-i-kept'],
+  ['sorryher', 'im-sorry-for-her'],
+  ['sorryhim', 'im-sorry-for-him'],
+  ['miles', 'miles-apart'], ['evening', 'our-evening'],
 ]);
 
 type GiftEmail = {
@@ -42,7 +71,7 @@ export function renderGiftEmail({ url, reference, recipient, sender, title, hasQ
   const sharing = 'To share your gift, select “View your gift” and then “Copy gift link”. Send the copied link to your recipient.';
   const qrNote = 'You can also send or print the attached QR card. Scanning it opens the same gift.';
   // A renamed listing keeps the cover that belongs to its bound QR card.
-  const cover = qrTemplate === 'evening' ? 'our-evening' : coverSlugs.get(title.trim().toLowerCase());
+  const cover = (qrTemplate && boundCovers.get(qrTemplate)) || coverSlugs.get(title.trim().toLowerCase());
   const thumbnail = cover ? `${site}/assets/store/email-covers/${cover}.jpg` : undefined;
   return {
     subject,

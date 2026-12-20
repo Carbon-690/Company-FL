@@ -45,13 +45,14 @@ export type OrderSummary = {
   coupon?: CouponQuote | null; coupon_state?: CouponCheckoutState | null;
   coupon_confirmed_at?: string | null; coupon_expires_at?: string | null;
 };
-export type PersonalizationData = {
+export type PersonalizationData = import('../../supabase/functions/foreverlink-api/story-gifts').StoryWriting & {
+  heading?: string; days_until?: string; days_together?: string; album?: string[]; attachment?: string;
   recipient?: string; sender?: string; message?: string; final_message?: string;
   photos?: string[]; videos?: string[]; music?: string | string[] | null; document?: string | null;
-  messages?: string[]; times?: string[]; captions?: string[]; notes?: string[];
-  promises?: string[]; instagram?: string; use_existing_songs?: boolean;
-  story?: string; dates?: string[];
-  first_meeting?: string; first_date?: string; proposal_date?: string; promise?: string; bucket_list?: string;
+  messages?: string[]; times?: string[]; captions?: string[];
+  instagram?: string; use_existing_songs?: boolean;
+  story?: string;
+  first_meeting?: string; first_date?: string; proposal_date?: string; bucket_list?: string;
   first_meeting_note?: string; first_date_note?: string; proposal_note?: string; bucket_list_extra?: string[];
 };
 export type PrivateUpload = { id: string; filename: string; content_type: string; size_bytes: number; status: string };

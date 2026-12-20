@@ -1,3 +1,4 @@
+import { hasGiftEditor } from '../lib/personalization';
 import { Link } from 'react-router';
 import { LoadingIndicator, LoadingSkeleton } from './LoadingSkeleton';
 import { useEffect, useId, useState, type FormEvent } from 'react';
@@ -167,8 +168,8 @@ export function PersonalizationEditor({ orderId, onChanged, onLocked, summaryWhe
     finally { setPending(''); }
   }
   if (pending === 'load') return <LoadingSkeleton variant="form" label="Loading your private personalization…" />;
-  if (record && template === 'our-evening') return locked ? <SavedPersonalisation record={record} />
-    : <Link className={styles.button} to={`/personalise/our-evening?order=${encodeURIComponent(orderId)}#personalisation`}>Continue personalising Our evening</Link>;
+  if (record && hasGiftEditor(template)) return locked ? <SavedPersonalisation record={record} />
+    : <Link className={styles.button} to={`/personalise/${template}?order=${encodeURIComponent(orderId)}#personalisation`}>Continue personalising your gift</Link>;
   if (record && template && locked && summaryWhenLocked) return <>
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     <SavedPersonalisation record={record} />

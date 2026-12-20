@@ -226,7 +226,7 @@
     --connector-duration: 650ms;
     --preparation-arrival: calc(var(--connector-delay) + var(--connector-duration));
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--step-count), minmax(0, 1fr));
     gap: var(--step-gap);
     list-style: none;
     margin: 44px 0 0;
@@ -255,7 +255,7 @@
 
   .progress-timeline > li:last-child::before,
   .progress-timeline > li:last-child::after {
-    width: calc(100% - var(--marker-size) - var(--marker-radius));
+    content: none;
   }
 
   .progress-timeline > .is-complete::after,
@@ -687,11 +687,6 @@
     .progress-timeline > .is-current::after {
       width: 2px;
       height: 26%;
-    }
-
-    .progress-timeline > li:last-child::before,
-    .progress-timeline > li:last-child::after {
-      display: none;
     }
 
     .checkpoint-copy {

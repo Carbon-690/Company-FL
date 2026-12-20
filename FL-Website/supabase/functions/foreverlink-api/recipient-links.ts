@@ -3,6 +3,20 @@ import { giftTokenFromHash } from './gift-token.ts';
 // These hosts serve the same v2 renderer at both addresses. Keep this list
 // independent of editable demo URLs. A new version needs its own routing review.
 const roots = {
+  'missing-you-oclock': 'https://missing-you-oclock.foreverlink.online/',
+  'make-some-wishes': 'https://make-some-wishes.foreverlink.online/',
+  'birthday-book': 'https://birthday-book.foreverlink.online/',
+  'birthday-airmail': 'https://birthday-airmail.foreverlink.online/',
+  'birthday-picnic': 'https://birthday-picnic.foreverlink.online/',
+  'a-year-together': 'https://a-year-together.foreverlink.online/',
+  'girlfriend-board-exam': 'https://girlfriend-board-exam.foreverlink.online/',
+  'boyfriend-board-exam': 'https://boyfriend-board-exam.foreverlink.online/',
+  'all-our-sundays': 'https://all-our-sundays.foreverlink.online/',
+  'for-those-days': 'https://for-those-days.foreverlink.online/',
+  'the-rose-i-kept': 'https://the-rose-i-kept.foreverlink.online/',
+  'im-sorry-for-her': 'https://im-sorry-for-her.foreverlink.online/',
+  'im-sorry-for-him': 'https://im-sorry-for-him.foreverlink.online/',
+  'miles-apart': 'https://miles-apart.foreverlink.online/',
   'our-evening': 'https://our-evening.foreverlink.online/',
   'night-sky-love': 'https://constellation-love.pages.dev/',
   'melody-secret': 'https://melody-secret.foreverlink.online/',

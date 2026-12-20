@@ -1,3 +1,4 @@
+import { isStoryGift, storyComplete, storyKeys, storyWriting } from './story-gifts.ts';
 import { fail, object, validateGiftPin, type Payload } from './validation.ts';
 import { isGiftToken, isShortGiftToken } from './gift-token.ts';
 
@@ -34,7 +35,7 @@ async function verifyPin(pin:string,encoded:string) {
   let difference=0;for(let i=0;i<actual.length;i++)difference|=actual.charCodeAt(i)^match![2].charCodeAt(i);
   if(difference!==0)fail(401,'PIN_INVALID','That PIN does not match. Please try again.');
 }
-export const productTemplateKeys = ['hold-me-close','promises-i-made','warm-of-kiss','melody-secret','valentine-edition','night-sky-love','our-evening'] as const;
+export const productTemplateKeys = ['hold-me-close','promises-i-made','warm-of-kiss','melody-secret','valentine-edition','night-sky-love','our-evening','miles-apart',...storyKeys] as const;
 export const supportedGiftTemplate = (key:unknown,version:unknown) => version===2&&productTemplateKeys.includes(key as typeof productTemplateKeys[number]);
 const calendarDate=(value:unknown)=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T00:00:00Z`))&&new Date(`${value}T00:00:00Z`).toISOString().slice(0,10)===value;
 function projection(result:any,session:string,api:URL) {
@@ -48,6 +49,65 @@ function projection(result:any,session:string,api:URL) {
   const photos=()=>{if(!Array.isArray(p.photos)||(key!=='hold-me-close'&&p.photos.length!==5)||new Set(p.photos.map((x:any)=>x?.id)).size!==p.photos.length)return bad();return p.photos.map(media);};
   let payload:Record<string,unknown>;
   if(key==='warm-of-kiss')payload={photos:photos()};
+  else if (isStoryGift(key)) {
+    const { pin_hash: _pin, owner_email: _owner, ...content } = p;
+    if (!storyComplete(key, content)) return bad();
+    const writing = storyWriting(key, content);
+    if (writing.questions) {
+      // The SQL contract allows whitespace for optional text. Keep the same
+      // empty-state behaviour as the editor for older or imported drafts.
+      writing.questions = writing.questions.map(q => q.reaction && !q.reaction.trim() ? { ...q, reaction: '' } : q);
+      if (writing.closing_note && !writing.closing_note.trim()) writing.closing_note = '';
+    }
+    const ids = new Set<string>();
+    const file = (item: any, types: string[]) => {
+      const entry = result.uploads?.find((f: any) => f.id === item?.id);
+      if (!entry || ids.has(entry.id) || !types.includes(entry.content_type)) return bad();
+      ids.add(entry.id);
+      return media(entry);
+    };
+    payload = {
+      recipient: p.recipient, sender: p.sender, ...writing,
+      ...(p.message !== undefined && { message: p.message }),
+      ...(Array.isArray(p.photos) && {
+        photos: p.photos.map(f => file(f, ['image/jpeg', 'image/png', 'image/webp'])), captions: p.captions,
+      }),
+      ...(Array.isArray(p.music) && p.music.length && {
+        [key === 'birthday-picnic' ? 'voice' : 'music']: p.music.map(f => file(f, ['audio/mpeg'])),
+      }),
+    };
+  }
+  else if(key==='miles-apart') {
+    const list=(name:string,n:number,limit:number)=>{
+      const a=p[name];
+      if(!Array.isArray(a)||a.length!==n||a.some(s=>typeof s!=='string'||!s.trim()||[...s].length>limit))return bad();
+      return a;
+    };
+    const count=(name:string)=>{
+      const s=text(name,5);
+      if(!s||!/^(0|[1-9][0-9]{0,4})$/.test(s))return bad();
+      return s;
+    };
+    if(!Array.isArray(p.album)||p.album.length<3||p.album.length>5||
+       p.album.some(s=>!['upload','date','car','goodbye','last'].includes(s))||
+       !Array.isArray(p.photos)||p.photos.length!==p.album.filter(s=>s==='upload').length||
+       (p.music!==undefined&&(!Array.isArray(p.music)||p.music.length>1)))return bad();
+    const ids=new Set<string>();
+    const file=(id:unknown,types:string[])=>{
+      const entry=result.uploads?.find((f:any)=>f.id===id);
+      if(!entry||ids.has(entry.id)||!types.includes(entry.content_type))return bad();
+      ids.add(entry.id);
+      return media(entry)!;
+    };
+    const images=['image/jpeg','image/png','image/webp'];
+    const attachment=p.attachment===undefined?null:file(p.attachment,[...images,'application/pdf']);
+    payload={recipient:text('recipient',32),sender:text('sender',32),heading:text('heading',32),
+      days_until:count('days_until'),days_together:count('days_together'),album:p.album,
+      photos:p.photos.map(f=>file(f?.id,images)),captions:list('captions',p.album.length,32),notes:list('notes',p.album.length,140),
+      ...(attachment?{attachment:{...attachment,pdf:result.uploads.find((f:any)=>f.id===attachment.id).content_type==='application/pdf'}}:{}),
+      ...(Array.isArray(p.music)&&p.music.length?{music:p.music.map(f=>file(f?.id,['audio/mpeg']))}:{}),
+      final_message:text('final_message',240),promises:list('promises',5,100),message:text('message',3000)};
+  }
   else if(key==='our-evening') {
     const list=(name:string,count:number,limit:number)=>{
       const values=p[name];
@@ -58,7 +118,11 @@ function projection(result:any,session:string,api:URL) {
     if(times.some((time:string)=>!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time))||
        !Array.isArray(p.photos)||p.photos.length!==3||p.photos.some((photo:any)=>!photo?.id)||
        new Set(p.photos.map((photo:any)=>photo.id)).size!==3)return bad();
+    const photoIds = p.photos.map((photo:any)=>photo.id);
+    if(p.music!==undefined && (!Array.isArray(p.music)||p.music.length>1||
+       p.music.some((song:any)=>!song?.id||photoIds.includes(song.id))))return bad();
     payload={recipient:text('recipient',32),sender:text('sender',32),messages:list('messages',5,100),times,
+      ...(p.music?.length ? {music:p.music.map(media)} : {}),
       photos:p.photos.map(media),captions:list('captions',3,32),notes:list('notes',3,240),
       message:text('message',3000),promises:list('promises',3,140),final_message:text('final_message',160)};
   }
@@ -136,12 +200,12 @@ export function giftService({rpc,storageBase,serviceKey,fetcher}:GiftDeps) {
     const range=request.headers.get('range');if(range&&(!/^bytes=(?:\d{1,12}-\d{0,12}|-\d{1,12})$/.test(range)))fail(416,'INVALID_RANGE','Only a single byte range is supported.');
     const result=authorized(await rpc('recipient.media',null,{_session_hash:await giftHash(session),upload_id:id}));
     const upload=result.upload;
-    if(upload?.id!==id||upload.bucket!=='foreverlink-private'||!new RegExp(`^orders/[a-f0-9-]{36}/${id}$`).test(upload.path)||!['image/jpeg','image/png','image/webp','audio/mpeg','audio/mp4'].includes(upload.content_type))fail(502,'GIFT_UNAVAILABLE','This media cannot be opened.');
+    if(upload?.id!==id||upload.bucket!=='foreverlink-private'||!new RegExp(`^orders/[a-f0-9-]{36}/${id}$`).test(upload.path)||!['image/jpeg','image/png','image/webp','audio/mpeg','audio/mp4','application/pdf'].includes(upload.content_type))fail(502,'GIFT_UNAVAILABLE','This media cannot be opened.');
     const storageHeaders:Record<string,string>={apikey:serviceKey,authorization:`Bearer ${serviceKey}`};if(range)storageHeaders.range=range;
     const upstream=await fetcher(`${storageBase}/storage/v1/object/authenticated/${upload.bucket}/${upload.path}`,{method:request.method,headers:storageHeaders,redirect:'error',signal:AbortSignal.timeout(30000)});
     if(upstream.status===416)return new Response(null,{status:416,headers:{...headers,'cache-control':'private, no-store',...(upstream.headers.get('content-range')?{'content-range':upstream.headers.get('content-range')!}:{})}});
     if(!upstream.ok||![200,206].includes(upstream.status))fail(404,'GIFT_UNAVAILABLE','This media is unavailable.');
-    const outgoing:Record<string,string>={...headers,'content-type':upload.content_type,'cache-control':'private, no-store','accept-ranges':'bytes','referrer-policy':'no-referrer','content-disposition':'inline','access-control-expose-headers':'Content-Range, Content-Length, Accept-Ranges'};
+    const outgoing:Record<string,string>={...headers,'content-type':upload.content_type,'cache-control':'private, no-store','accept-ranges':'bytes','referrer-policy':'no-referrer','content-disposition':upload.content_type==='application/pdf'?'attachment; filename="gift.pdf"':'inline','access-control-expose-headers':'Content-Range, Content-Length, Accept-Ranges'};
     for(const key of ['content-length','content-range']){const value=upstream.headers.get(key);if(value)outgoing[key]=value;}
     return new Response(upstream.body,{status:upstream.status,headers:outgoing});
   };

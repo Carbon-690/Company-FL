@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f9d4d3">
+  <title>I’m sorry.</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="sample.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></symbol>
+    <symbol id="share" viewBox="0 0 24 24"><path d="M3 9 21 3l-6 18-4-8-8-4Zm8 4L21 3"/></symbol>
+    <symbol id="replayIcon" viewBox="0 0 24 24"><path d="M4 4v6h6m-6 0a8.5 8.5 0 1 1 2 8"/></symbol>
+    <symbol id="spark" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M15 0Q15 14 30 16Q16 16 16 32Q16 18 1 17Q14 15 15 0"/></symbol>
+  </svg>
+  <button id="sound" aria-label="Music and sound effects" aria-pressed="true" title="Mute music and sound effects">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+      <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.8 5.5a9 9 0 0 1 0 13"/>
+      <path class="muted" d="m16 10 5 5m0-5-5 5"/>
+    </svg>
+  </button>
+  <main>
+    <div class="letterbox" data-page="0">
+      <div class="decor" aria-hidden="true">
+        <img class="pencil" src="assets/pencil.webp" alt="">
+        <img class="tulips" src="assets/couple/tulips.webp" alt="">
+        <img class="clip" src="assets/clip.webp" alt="">
+        <img class="flower" alt="">
+        <img class="bow" src="assets/bow.webp" alt="">
+        <span class="tape"></span>
+      </div>
+      <div class="paper">
+        <div class="postmark" aria-hidden="true">
+          <img src="assets/couple/heart.webp" alt="">
+          <svg viewBox="0 0 90 40"><path id="line" d="M1 5C16 -4 24 16 41 5S67 16 83 5"/><use href="#line" y="7"/><use href="#line" y="14"/><use href="#line" y="21"/></svg>
+        </div>
+        <button id="back" aria-label="Go back" hidden><svg class="icon reverse"><use href="#arrow"/></svg></button>
+        <section class="scene cover">
+          <div class="illustration">
+            <svg class="spark first"><use href="#spark"/></svg><svg class="spark second"><use href="#spark"/></svg>
+            <img src="assets/couple/flowers.webp" width="433" height="614" class="kitten" alt="A grey kitten in a blue jumper offers you pink tulips and daisies.">
+            <svg class="rays" viewBox="0 0 50 45" aria-hidden="true"><path d="M7 6l13 14m3-16 7 13M3 26l14 5"/></svg>
+            <svg class="spark third"><use href="#spark"/></svg>
+          </div>
+          <h1>I’m sorry, <span class="name"><span id="recipient"></span><svg viewBox="0 0 160 20" aria-hidden="true"><path d="M4 13Q59 3 152 9Q111 7 68 14"/></svg></span></h1>
+          <p id="intro" class="sender"></p>
+          <p id="byline">— <bdi></bdi></p>
+          <button class="primary" id="start">Let’s talk <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+        </section>
+
+        <section class="scene mood" hidden>
+          <h2>How are you<br>feeling?</h2>
+          <div id="face" aria-hidden="true">
+            <img src="assets/couple/angry.webp" alt="" hidden>
+            <img src="assets/couple/hurt.webp" alt="" hidden>
+            <img src="assets/couple/mixed.webp" alt="">
+            <img src="assets/couple/better.webp" alt="" hidden>
+            <img src="assets/couple/okay.webp" alt="" hidden>
+          </div>
+          <div class="mood-reading" aria-live="polite" aria-atomic="true">
+            <h3 id="moodName"></h3>
+            <p id="ack"></p>
+          </div>
+          <div class="slider">
+            <div class="track" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <input type="range" min="0" max="4" step="1" value="2" id="mood" aria-label="How are you feeling?">
+            <div class="ends receiver"><span>“Furious”</span><span>“I’m okay”</span></div>
+          </div>
+          <button class="primary" id="confirm" disabled>That’s how I feel <svg class="icon"><use href="#arrow"/></svg></button>
+          <button class="text" id="skip">Just read the letter</button>
+        </section>
+
+        <section class="scene notes" hidden>
+          <div id="messages" aria-live="polite">
+            <img id="pose" alt="">
+            <p id="number"></p>
+            <h2 id="noteTitle"></h2>
+            <p id="note" class="sender" dir="auto"></p>
+          </div>
+          <div id="pager">
+            <button class="round" aria-label="Previous note" id="prev"><svg class="icon reverse"><use href="#arrow"/></svg></button>
+            <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <button class="round" aria-label="Next note" id="next"><svg class="icon"><use href="#arrow"/></svg></button>
+            <button class="primary" id="after" hidden>My letter <svg class="icon"><use href="#arrow"/></svg></button>
+          </div>
+        </section>
+
+        <section class="scene offer" hidden>
+          <h2>For <span id="addressee"></span></h2>
+          <button id="openLetter" type="button" aria-label="Open the letter">
+            <span class="stage" aria-hidden="true">
+              <svg class="courier" viewBox="0 0 456 471">
+                <defs>
+                  <image id="boyfriend" href="assets/couple/offer.webp" width="456" height="471"/>
+                  <clipPath id="headShape">
+                    <path d="M0 0H456V306L450 332 373 297Q233 385 80 297L5 335Z"/>
+                  </clipPath>
+                  <clipPath id="jumper">
+                    <path d="M69 361Q49 326 78 295Q233 362 369 296Q398 329 380 356Q342 406 280 430H175Q110 409 69 361Z"/>
+                  </clipPath>
+                  <clipPath id="leftSleeve">
+                    <path d="M0 471V329L55 337Q137 328 159 394Q170 435 135 453L129 471Z"/>
+                  </clipPath>
+                  <clipPath id="rightSleeve">
+                    <path d="M456 471V329L400 337Q322 332 298 393Q282 435 318 453L327 471Z"/>
+                  </clipPath>
+                  <linearGradient id="furLid" x1="0" y1="0" x2="1" y2=".38">
+                    <stop stop-color="#816e68"/><stop offset=".57" stop-color="#b09588"/><stop offset="1" stop-color="#f6e0cf"/>
+                  </linearGradient>
+                  <g id="closedEye">
+                    <path d="M97 226Q113 237 136 221C179 198 207 216 206 267Q198 287 149 275Q119 265 115 247Z" fill="url(#furLid)"/>
+                    <path d="M108 238Q148 287 195 251Q150 274 108 238" fill="#432822"/>
+                  </g>
+                </defs>
+                <g class="breath">
+                  <use href="#boyfriend" clip-path="url(#jumper)"/>
+                  <g class="bow-head">
+                    <use href="#boyfriend" clip-path="url(#headShape)"/>
+                    <g class="lids">
+                      <use href="#closedEye"/>
+                      <use href="#closedEye" transform="translate(474 0) scale(-1 1)"/>
+                    </g>
+                  </g>
+                </g>
+              </svg>
+              <span class="delivery">
+                <svg class="grip" viewBox="0 0 456 471">
+                  <g class="left-paw"><use href="#boyfriend" clip-path="url(#leftSleeve)"/></g>
+                  <g class="right-paw"><use href="#boyfriend" clip-path="url(#rightSleeve)"/></g>
+                </svg>
+                <span class="packet">
+                  <span class="flap"></span>
+                  <span class="insert"><span></span></span>
+                  <span class="pocket"></span>
+                  <span class="closure">
+                    <svg viewBox="0 0 100 94">
+                      <defs><radialGradient id="wax" cx=".35" cy=".25" r=".8"><stop stop-color="#ff6470"/><stop offset=".55" stop-color="#e43645"/><stop offset="1" stop-color="#b82333"/></radialGradient></defs>
+                      <path fill="url(#wax)" stroke="#b62733" stroke-width="2" d="M50 89Q2 54 3 29C4 0 35 -4 50 19C66 -5 99 2 97 30Q98 50 50 89Z"/>
+                      <path d="M13 30Q14 13 30 14" fill="none" stroke="#ffcbad" stroke-linecap="round" stroke-width="5"/>
+                      <path d="M15 42Q21 55 50 78Q81 53 86 40" fill="none" stroke="#ffb296" stroke-width="2" stroke-dasharray="3 4"/>
+                    </svg>
+                  </span>
+                </span>
+              </span>
+            </span>
+            <span class="hint">Tap the heart to open</span>
+          </button>
+        </section>
+
+        <div class="balloons" aria-hidden="true" hidden>
+          <span class="balloon">sorry</span>
+          <span class="balloon">sorry</span>
+        </div>
+
+        <section class="scene letter" hidden>
+          <div class="folds" aria-hidden="true"></div>
+          <div class="writing">
+            <img class="waiting" src="assets/couple/letter.webp" alt="He writes to you in his own words.">
+            <h2 id="greeting" dir="auto"></h2>
+            <div id="handwriting"></div>
+            <p id="signature">Your boyfriend, <bdi></bdi></p>
+          </div>
+          <button class="primary" id="respond">My turn <svg class="icon"><use href="#arrow"/></svg></button>
+          <button class="text" id="finish">Finish without replying</button>
+        </section>
+
+        <section class="scene choose" hidden>
+          <img class="small-bow" alt="">
+          <h2>What feels right?</h2>
+          <p>You can edit your reply. Only you can send it.</p>
+          <div id="choices" class="receiver"></div>
+          <button class="text" id="write"><svg class="icon"><use href="#mail"/></svg> Write my own reply</button>
+          <button class="text" id="later">I’d rather not reply</button>
+        </section>
+
+        <section class="scene reply" hidden>
+          <img class="reply-art" id="quiet" src="assets/couple/read.webp" alt="She reads his letter beside a pink tulip." hidden>
+          <img class="reply-art" id="writing" src="assets/couple/write.webp" alt="She writes back in her own words." hidden>
+          <svg class="reply-art" id="space" hidden viewBox="0 0 419 377" role="img" aria-label="She takes a moment to herself with a quilt and a warm drink.">
+            <image href="assets/couple/space.webp" width="419" height="377"/>
+            <g class="steam" fill="none" stroke="#956455" stroke-width="4" stroke-linecap="round">
+              <path d="M171 211q-11-10 0-19t0-18"/><path d="M190 211q-11-10 0-19t0-18"/>
+            </g>
+          </svg>
+          <svg class="reply-art" id="talk" hidden viewBox="0 -56 410 394" role="img" aria-label="She tells him how she feels. He listens.">
+            <image href="assets/couple/talk.webp" width="410" height="338"/>
+            <g class="speech" fill="#43726a">
+              <path d="M174 9C116-28 205-78 246-38Q276 11 201 14L167 36Z" fill="#e2f1e8" stroke="#61958b" stroke-width="3" stroke-linejoin="round"/>
+              <circle cx="183" cy="-17" r="5"/><circle cx="204" cy="-17" r="5"/><circle cx="225" cy="-17" r="5"/>
+            </g>
+          </svg>
+          <svg class="reply-art" id="mend" hidden viewBox="0 0 230 182" role="img" aria-label="Gold stitches now hold the two halves of the red heart together.">
+            <image href="assets/couple/heart.webp" width="230" height="182"/>
+            <g class="stitch" fill="none" stroke="#fff0ad" stroke-linecap="round" stroke-width="2.7">
+              <path pathLength="1" d="M108 122l20 11"/><path pathLength="1" d="M129 121l-21 13"/>
+            </g>
+          </svg>
+          <svg class="reply-art" id="hug" hidden viewBox="0 -47 388 418" role="img" aria-label="They hug each other.">
+            <image href="assets/couple/hug.webp" width="388" height="371"/>
+            <path pathLength="1" d="M173 16C115-13 153-52 169-23C183-66 230-43 173 16Z" fill="none" stroke="#c93d50" stroke-width="6" stroke-linecap="round"/>
+          </svg>
+          <h2 id="replyTitle">Take your time.</h2>
+          <p id="answer"></p>
+          <p id="replySignature">— <bdi></bdi><img src="assets/couple/heart.webp" alt=""></p>
+          <div id="composer">
+            <label for="draft" id="draftLabel"></label>
+            <textarea id="draft" dir="auto" rows="3" placeholder="Write what you feel…" maxlength="600" spellcheck="true"></textarea>
+            <div class="actions">
+              <button class="primary" id="send"><svg class="icon" aria-hidden="true"><use href="#share"/></svg> WhatsApp</button>
+            </div>
+            <p id="status" role="status"></p>
+          </div>
+          <p id="sign"></p>
+          <button class="text" id="again"><svg class="icon"><use href="#replayIcon"/></svg> Read it again</button>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

@@ -81,6 +81,73 @@ values('local-night-sky-love','NightSkyLove','night-sky-love','night-sky-love',2
        'Follow the stars through your story and memories.','https://localhost/templates/night-sky-love/v2/')
 on conflict(id) do nothing;
 
+-- Register the private local renderers only in the isolated database.
+update foreverlink_private.template_releases
+set origin='https://localhost', base_url='https://localhost/templates/'||template_key||'/v2/',
+    release_identity='local-dev-'||template_key||'-v2', verified_at=clock_timestamp(), enabled=true
+where template_key in ('missing-you-oclock', 'make-some-wishes', 'birthday-book', 'birthday-airmail', 'birthday-picnic', 'a-year-together', 'girlfriend-board-exam', 'boyfriend-board-exam', 'all-our-sundays', 'for-those-days', 'the-rose-i-kept', 'im-sorry-for-her', 'im-sorry-for-him') and template_version=2
+  and not enabled and release_identity='pending-publication';
+
+do $$
+begin
+ if (select count(*) from foreverlink_private.template_releases
+     where template_key in ('missing-you-oclock', 'make-some-wishes', 'birthday-book', 'birthday-airmail', 'birthday-picnic', 'a-year-together', 'girlfriend-board-exam', 'boyfriend-board-exam', 'all-our-sundays', 'for-those-days', 'the-rose-i-kept', 'im-sorry-for-her', 'im-sorry-for-him') and template_version=2 and enabled
+       and origin='https://localhost' and base_url='https://localhost/templates/'||template_key||'/v2/'
+       and release_identity='local-dev-'||template_key||'-v2' and schema_version=2 and adapter_version=1
+       and verified_at is not null) <> 13 then
+   raise exception 'Local gift template registry drift detected.';
+ end if;
+end $$;
+
+with preset as (
+ select d, ord from jsonb_array_elements(:'stories'::jsonb) with ordinality as gifts(d, ord)
+), listing as (
+ insert into foreverlink_private.products
+  (id,title,slug,template_key,template_version,kind,price_minor,currency,hosting_months,published,position,
+   tagline,sub_description,personalization_description,demo_url,catalog_label,feature_badges,categories,search_keywords,image_url,image_alt)
+ select 'local-'||(d->>'slug'), d->>'title', d->>'slug', d->>'slug', 2, 'paid', (d->>'price_minor')::integer,'INR',
+   (d->>'hosting_months')::integer,true,101+ord,d->>'tagline',d->>'sub_description',d->>'personalization_description',d->>'demo_url',
+   d->>'catalog_label',d->'feature_badges',array(select jsonb_array_elements_text(d->'categories')),d->>'search_keywords',
+   '/assets/store/'||(d->>'slug')||'.webp',d->>'alt'
+ from preset on conflict(id) do nothing returning id,slug,image_url,image_alt
+)
+insert into foreverlink_private.catalog_media(id,product_id,status,url,legacy_url,alt,filename,ready_at)
+ select (d->>'cover_id')::uuid,id,'ready',image_url,image_url,image_alt,slug||'.webp',now()
+ from listing join preset on slug=d->>'slug';
+
+-- Miles Apart is only enabled on this isolated recipient host.
+update foreverlink_private.template_releases
+set origin='https://localhost',base_url='https://localhost/templates/miles-apart/v2/',
+    release_identity='local-dev-miles-apart-v2',verified_at=clock_timestamp(),enabled=true
+where template_key='miles-apart' and template_version=2 and not enabled and release_identity='pending-publication';
+
+do $$
+begin
+ if not exists(select 1 from foreverlink_private.template_releases where template_key='miles-apart' and template_version=2
+   and origin='https://localhost' and base_url='https://localhost/templates/miles-apart/v2/' and release_identity='local-dev-miles-apart-v2'
+   and schema_version=2 and adapter_version=1 and verified_at is not null) then
+  raise exception 'Local Miles Apart template registry drift detected.';
+ end if;
+end $$;
+
+-- Use the same defaults as Add gift. Upgrade only the original checkout
+-- fixture, so restarting the stack never republishes or resets an edited gift.
+with preset as (select :'miles'::jsonb as d), listing as (
+ insert into foreverlink_private.products as current_product
+  (id,title,slug,template_key,template_version,kind,price_minor,currency,hosting_months,published,position,
+   tagline,sub_description,personalization_description,demo_url,catalog_label,feature_badges,categories,search_keywords,image_url,image_alt)
+ select 'local-miles-apart',d->>'title',d->>'slug','miles-apart',2,'paid',(d->>'price_minor')::integer,'INR',
+   (d->>'hosting_months')::integer,true,101,d->>'tagline',d->>'sub_description',d->>'personalization_description',d->>'demo_url',
+   d->>'catalog_label',d->'feature_badges',array(select jsonb_array_elements_text(d->'categories')),d->>'search_keywords',
+   '/assets/store/miles-apart.webp','A couple embracing beside a suitcase at the airport'
+ from preset
+ on conflict(id) do nothing
+ returning id,image_url,image_alt
+)
+insert into foreverlink_private.catalog_media(id,product_id,status,url,legacy_url,alt,filename,ready_at)
+ select '72ee6d64-7954-4bc5-857a-92cf93c7a5c7',id,'ready',image_url,image_url,image_alt,'miles-apart.webp',now()
+ from listing;
+
 -- Our evening is only enabled on this isolated recipient host.
 update foreverlink_private.template_releases
 set origin='https://localhost',base_url='https://localhost/templates/our-evening/v2/',

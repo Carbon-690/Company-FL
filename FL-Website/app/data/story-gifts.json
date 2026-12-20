@@ -1,0 +1,377 @@
+{
+  "missing-you-oclock": {
+    "title": "Missing You O’Clock",
+    "slug": "missing-you-oclock",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "A whole day of little ways to say “I miss you.”",
+    "sub_description": "Pour a second cup of tea, save a seat at sunset and let the fireflies out. A tiny bear carries your love all the way to a midnight letter.",
+    "personalization_description": "Add both names. Keep the original music or choose your own song. The letter and illustrations are part of the gift. No photos needed. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "love"
+    ],
+    "search_keywords": "missing you oclock miss you long distance love partner bears tea fireflies song record",
+    "feature_badges": [
+      {
+        "label": "A day together",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Your song",
+        "icon": "Music"
+      },
+      {
+        "label": "Midnight letter",
+        "icon": "Letter"
+      }
+    ]
+  },
+  "make-some-wishes": {
+    "title": "Make Some Wishes",
+    "slug": "make-some-wishes",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "A birthday wish, a slice of cake and your favourite photos.",
+    "sub_description": "Open the invitation, switch on the lights and blow out the candles. After a slice of cake, your photos and letter lead to fireworks by the sea.",
+    "personalization_description": "Add both names, 3–5 photos with optional captions and a birthday letter. The music and closing line stay the same. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "birthday",
+      "party"
+    ],
+    "search_keywords": "happy birthday wishes party invitation cake candles letter photos fireworks",
+    "feature_badges": [
+      {
+        "label": "Birthday cake",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Photo carousel",
+        "icon": "Photos"
+      },
+      {
+        "label": "Your letter",
+        "icon": "Letter"
+      },
+      {
+        "label": "Birthday music",
+        "icon": "Music"
+      }
+    ]
+  },
+  "birthday-book": {
+    "title": "Birthday Book",
+    "slug": "birthday-book",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "Eight photos, six little envelopes and a birthday wish.",
+    "sub_description": "Untie the ribbon, turn the pages and open six tiny notes. Blow out the candles and catch the heart balloons to find your letter.",
+    "personalization_description": "Add both names, two cover photos and six more photos with captions. Write the opening note, six little notes and the final letter. Keep the original music or add your own. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "birthday"
+    ],
+    "search_keywords": "birthday book scrapbook album memories photos envelopes handmade cake balloons",
+    "feature_badges": [
+      {
+        "label": "Photo book",
+        "icon": "Photos"
+      },
+      {
+        "label": "Six envelopes",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Two letters",
+        "icon": "Letter"
+      },
+      {
+        "label": "Your song",
+        "icon": "Music"
+      }
+    ]
+  },
+  "birthday-airmail": {
+    "title": "Birthday Airmail",
+    "slug": "birthday-airmail",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "A birthday letter delivered by a kitten in a plane.",
+    "sub_description": "Pull the letter from the sky, scratch the ticket and make a wish. Pop the balloons for tiny notes, look through your photos and pick a birthday plan.",
+    "personalization_description": "Add both names, their age, 1–5 balloon notes, 1–8 captioned photos, three plans and a birthday letter. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "birthday"
+    ],
+    "search_keywords": "birthday surprise mail plane cake kitten scratch balloons plans photo letter",
+    "feature_badges": [
+      {
+        "label": "Scratch ticket",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Your photos",
+        "icon": "Photos"
+      },
+      {
+        "label": "Birthday letter",
+        "icon": "Letter"
+      }
+    ]
+  },
+  "birthday-picnic": {
+    "title": "Birthday Picnic",
+    "slug": "birthday-picnic",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "A birthday picnic with room for two.",
+    "sub_description": "Untie the ribbon, blow out the candles and share a slice of cake. A letter and a little photo surprise are waiting on the blanket.",
+    "personalization_description": "Add both names and your letter. You can include their age, up to 8 photos with notes, a voice message and an invitation. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "birthday",
+      "love"
+    ],
+    "search_keywords": "birthday cake picnic outdoors couple voice message candles photos date invitation",
+    "feature_badges": [
+      {
+        "label": "Birthday cake",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Voice note",
+        "icon": "Music"
+      },
+      {
+        "label": "Picnic letter",
+        "icon": "Letter"
+      }
+    ]
+  },
+  "a-year-together": {
+    "title": "A Year Together",
+    "slug": "a-year-together",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "A year of little things that added up to us.",
+    "sub_description": "Untie the bow to look back at the days you spent together. Flip through photo prints, play your record and open a letter for the year ahead.",
+    "personalization_description": "Add both names, the year, days together, six highlights, five captioned memories, song details, four promises and a letter. A sixth photo and your own song are optional. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "love",
+      "anniversary"
+    ],
+    "search_keywords": "year together anniversary year in review wrapped recap calendar couple memories record promises photos",
+    "feature_badges": [
+      {
+        "label": "Photo memories",
+        "icon": "Photos"
+      },
+      {
+        "label": "Your record",
+        "icon": "Music"
+      },
+      {
+        "label": "Four promises",
+        "icon": "Letter"
+      }
+    ]
+  },
+  "girlfriend-board-exam": {
+    "title": "Girlfriend Board Exam",
+    "slug": "girlfriend-board-exam",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "How well does she know you? Set her a love exam.",
+    "sub_description": "She gets a hug for a right answer and a dare for a miss. The kittens keep score, and she gets a certificate to save.",
+    "personalization_description": "Add both names, an opening letter and 1–20 questions with 2–6 choices each. Pick the correct answers and write a dare for each question. Reactions, a closing note and your own music are optional. No photos needed. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "love"
+    ],
+    "search_keywords": "girlfriend board exam relationship quiz questions game couple dares certificate cats girlfriend",
+    "feature_badges": [
+      {
+        "label": "Hug or dare",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Your music",
+        "icon": "Music"
+      },
+      {
+        "label": "Exam letter",
+        "icon": "Letter"
+      }
+    ]
+  },
+  "boyfriend-board-exam": {
+    "title": "Boyfriend Board Exam",
+    "slug": "boyfriend-board-exam",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "He says he knows you. Time for a little test.",
+    "sub_description": "He opens your note and takes a seat at the exam desk. Every answer earns a hug or a dare, with a certificate to save at the end.",
+    "personalization_description": "Add both names, an opening letter and 1–20 questions with 2–6 choices each. Pick the correct answers and write a dare for each question. Reactions, a closing note and your own music are optional. No photos needed. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "love"
+    ],
+    "search_keywords": "boyfriend board exam relationship quiz questions game couple dares certificate cats boyfriend",
+    "feature_badges": [
+      {
+        "label": "Hug or dare",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Your music",
+        "icon": "Music"
+      },
+      {
+        "label": "Exam letter",
+        "icon": "Letter"
+      }
+    ]
+  },
+  "all-our-sundays": {
+    "title": "All Our Sundays",
+    "slug": "all-our-sundays",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "A photo album with one more date tucked inside.",
+    "sub_description": "Turn the pages, lift a photo for a closer look and choose a favourite. It goes on a date invitation to save at the end.",
+    "personalization_description": "Add both names, 1–12 photos, a dedication, closing line and date invitation. Captions, chapter dates or places and your own song are optional. The first photo goes on the cover. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "love",
+      "anniversary"
+    ],
+    "search_keywords": "all our sundays album memories anniversary couple scrapbook love photographs date invitation",
+    "feature_badges": [
+      {
+        "label": "Photo album",
+        "icon": "Photos"
+      },
+      {
+        "label": "Your song",
+        "icon": "Music"
+      },
+      {
+        "label": "Date invitation",
+        "icon": "Interactive"
+      }
+    ]
+  },
+  "for-those-days": {
+    "title": "For Those Days",
+    "slug": "for-those-days",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "Five letters to open when they need you.",
+    "sub_description": "Untie the red cord and pick a letter for today. Turn over the painted prints for little notes and write a postcard back.",
+    "personalization_description": "Add both names, an introduction, five occasions and letters, and a final note. You can add a P.S. and an opening date to each letter. The reader’s device controls the dates. No photos needed. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "love"
+    ],
+    "search_keywords": "for those days open when letters comfort long distance miss you birthday postcard envelope",
+    "feature_badges": [
+      {
+        "label": "Five letters",
+        "icon": "Letter"
+      },
+      {
+        "label": "Reply postcard",
+        "icon": "Interactive"
+      }
+    ]
+  },
+  "the-rose-i-kept": {
+    "title": "The Rose I Kept",
+    "slug": "the-rose-i-kept",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "A pressed rose, your favourite memories and a question.",
+    "sub_description": "Lift the seal and turn the pages of your story. Each petal holds a reason you love them. A letter and a date invitation follow.",
+    "personalization_description": "Add both names, an opening note and story, 1–4 photos with titles and captions, five reasons, a letter, a date invitation and a bookmark inscription. A keepsake date is optional. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "love",
+      "anniversary"
+    ],
+    "search_keywords": "the rose i kept love romance flower petals memories anniversary bookmark invitation",
+    "feature_badges": [
+      {
+        "label": "Photo memories",
+        "icon": "Photos"
+      },
+      {
+        "label": "Five petals",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Your letter",
+        "icon": "Letter"
+      }
+    ]
+  },
+  "im-sorry-for-her": {
+    "title": "I’m Sorry — For Her",
+    "slug": "im-sorry-for-her",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "A way to say sorry and give her room to answer.",
+    "sub_description": "A little kitten brings her flowers and a sealed apology. She can tell you how she feels, ask for time or simply read your letter.",
+    "personalization_description": "Add both names, your apology, a reflection and a promise. You can customise your responses and choose your own music. No photos needed. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "sorry",
+      "love"
+    ],
+    "search_keywords": "im sorry for her i am sorry apology girlfriend wife kitten forgiveness love",
+    "feature_badges": [
+      {
+        "label": "Your apology",
+        "icon": "Letter"
+      },
+      {
+        "label": "Mood choices",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Your song",
+        "icon": "Music"
+      }
+    ]
+  },
+  "im-sorry-for-him": {
+    "title": "I’m Sorry — For Him",
+    "slug": "im-sorry-for-him",
+    "price_minor": 6900,
+    "hosting_months": 6,
+    "tagline": "A letter for him when you wish you’d done things differently.",
+    "sub_description": "A ginger kitten delivers your apology. He can choose how he feels, read what you’ll change and decide whether to reply.",
+    "personalization_description": "Add both names, your apology, a reflection and a promise. You can customise your responses and choose your own music. No photos needed. You can set a four-digit PIN.",
+    "catalog_label": "New",
+    "categories": [
+      "sorry",
+      "love"
+    ],
+    "search_keywords": "im sorry for him i am sorry apology boyfriend husband kitten forgiveness love",
+    "feature_badges": [
+      {
+        "label": "Your apology",
+        "icon": "Letter"
+      },
+      {
+        "label": "Mood choices",
+        "icon": "Interactive"
+      },
+      {
+        "label": "Your song",
+        "icon": "Music"
+      }
+    ]
+  }
+}

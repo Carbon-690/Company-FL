@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#fcf8f2">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Personalise Miles Apart</title>
+  <link rel="icon" href="data:,">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="form.css">
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body data-scene="names">
+  <svg class="symbols" aria-hidden="true"><defs>
+    <symbol id="right" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="love" viewBox="0 0 24 24"><path d="M12 21 3.5 12A5.7 5.7 0 0 1 12 4.6 5.7 5.7 0 0 1 20.5 12Z"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="M12 0Q12 12 24 12Q12 12 12 24Q12 12 0 12Q12 12 12 0"/></symbol>
+  </defs></svg>
+  <svg class="symbols" aria-hidden="true"><defs>
+    <symbol id="pin-lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14.5v2"/></symbol>
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1c0-3 2.8-5.1 6.5-5.1s6.5 2.1 6.5 5.1v1M16 5a3.5 3.5 0 0 1 0 6.6m2 3c2.2.8 3.5 2.3 3.5 5.4"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M6.5 18.2 3 21l.8-5.5A8 8 0 0 1 2.5 11c0-4.8 4.1-8 9.5-8s9.5 3.2 9.5 8-4.2 8.3-9.5 8.3a12 12 0 0 1-5.5-1.1Z"/><path stroke-width="2.4" d="M8 11h.01m4 0h.01m4 0h.01"/></symbol>
+    <symbol id="photos" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="17" rx="3"/><circle cx="8.5" cy="9" r="1.65"/><path d="m4 18 5.2-5 3.3 3 4.8-5 3.7 4"/></symbol>
+    <symbol id="mail-icon" viewBox="0 0 24 24"><rect x="2.4" y="4.7" width="19.2" height="14.6" rx="2.4"/><path d="m3.3 6 7.2 6a2.4 2.4 0 0 0 3 0l7.2-6"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M1.5 12S5.2 5 12 5s10.5 7 10.5 7-3.7 7-10.5 7S1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3.1"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="M3 21l1.2-5L17 3.2a2 2 0 0 1 2.8 0l1 1a2 2 0 0 1 0 2.8L8 19.8 3 21ZM15 5.4l3.6 3.6"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6.5 4.6a1 1 0 0 1 1.6-.9l12 7.5a1 1 0 0 1 0 1.6l-12 7.5a1 1 0 0 1-1.6-.9Z"/></symbol>
+    <symbol id="save" viewBox="0 0 24 24"><path d="M18 18.5a4.8 4.8 0 0 0 .7-9.5 7 7 0 0 0-13.3-1A5.5 5.5 0 0 0 6 18.5M8.5 14l2.5 2.5 5-5"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="ink" viewBox="0 0 45 40"><path d="M14 35C-9 10 1 1 9 7c5 3 9 12 9 12S22-1 33 3s4 18-21 35"/></symbol>
+    <symbol id="turn" viewBox="0 0 24 24"><path d="M3.4 9A9 9 0 1 1 4 16M3 3.5V9h5.5"/></symbol>
+  </defs></svg>
+
+  <div class="mast">
+    <div class="brand"><svg aria-hidden="true"><use href="#love"/></svg>Miles <i>Apart</i></div>
+    <nav aria-label="Personalisation">
+      <button data-go="names" aria-current="step"><svg><use href="#people"/></svg>Names</button>
+      <button data-go="messages"><svg><use href="#chat"/></svg>Messages</button>
+      <button data-go="photos"><svg><use href="#photos"/></svg>Photos</button>
+      <button data-go="letter"><svg><use href="#mail-icon"/></svg>Letter</button>
+      <button data-go="secure" aria-label="Secure your gift"><svg><use href="#pin-lock"/></svg>Secure</button>
+    </nav>
+    <div class="preview-actions">
+      <button class="subtle" id="preview" aria-label="Preview gift"><svg><use href="#play"/></svg><span>Preview<span class="wide"> gift</span></span></button>
+    </div>
+  </div>
+
+  <main class="workspace" inert>
+    <form autocomplete="off" novalidate>
+      <div class="page" data-page="names">
+        <h1>The two of <i>you</i><svg class="ink" aria-hidden="true"><use href="#ink"/></svg></h1>
+        <div class="soundtrack" role="group" aria-label="Background music">
+          <button type="button" id="listen" aria-label="Play background music" aria-describedby="song-name">
+            <svg class="music-note" viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></svg>
+            <svg class="playback" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+          </button>
+          <div class="track-info"><span>Background music</span><span id="song-name" role="status"></span></div>
+          <button type="button" id="pick-song" aria-describedby="song-types">Choose song</button>
+          <input type="file" id="song-file" hidden aria-label="Upload background music">
+          <span class="sr" id="song-types"></span>
+          <button type="button" id="original-song" hidden>Use original music</button>
+          <p class="error" id="song-error" role="alert"></p>
+        </div>
+        <label class="sample-option"><input type="checkbox">Use sample names and cover</label>
+        <label>Their name<span class="entry"><input name="to" maxlength="32" autocapitalize="words" spellcheck="false" enterkeyhint="next" required><svg><use href="#edit"/></svg></span></label>
+        <label>Your name<span class="entry"><input name="from" maxlength="32" autocapitalize="words" spellcheck="false" enterkeyhint="go" required><svg><use href="#edit"/></svg></span></label>
+        <label>Cover heading<input name="heading" maxlength="32" required></label>
+        <div class="counts">
+          <label>Days until we meet<input name="daysUntil" inputmode="numeric" maxlength="5" pattern="[0-9]{1,5}" required></label>
+          <label>Days of loving you<input name="daysTogether" inputmode="numeric" maxlength="5" pattern="[0-9]{1,5}" required></label>
+        </div>
+        <p class="hint">These numbers stay as you enter them.</p>
+      </div>
+      <div class="page" data-page="messages" hidden>
+        <h1>A little <i>surprise</i></h1>
+        <p class="tip">At the end of the chat, they’ll open a ticket with your names or a file you choose.</p>
+        <div class="upload">
+          <span id="attachment-name"></span>
+          <button class="subtle" type="button" id="attach">Choose file</button>
+          <button type="button" id="remove-file" hidden>Use gift ticket</button>
+          <input type="file" hidden id="attachment-file" aria-label="Chat attachment" accept="image/jpeg,image/png,image/webp,application/pdf">
+        </div>
+        <p class="hint">Optional · JPG, PNG, WebP or PDF up to 10 MB</p>
+        <p class="error" id="attachment-error" role="alert"></p>
+        <label class="sample-option"><input type="checkbox">Use sample message</label>
+        <label>Message after they open it<textarea name="finalMessage" rows="3" maxlength="240" required></textarea></label>
+        <p class="ending-note"><button type="button" data-go="advanced">Edit five “When we meet” plans</button></p>
+      </div>
+      <div class="page" data-page="photos" hidden>
+        <h1>Your <i>photos</i></h1>
+        <p id="photo-status" role="status"></p>
+        <p class="tip" id="photo-count"></p>
+        <div id="art-picks" aria-label="Gift illustrations" role="group"></div>
+        <div class="picks" role="group" aria-label="Photos in gift order" aria-describedby="photo-count order-tip"></div>
+        <div class="photo-actions">
+          <button type="button" id="pick"><svg><use href="#photos"/></svg>Add photo</button>
+          <input id="photo-file" type="file" hidden multiple accept="image/jpeg,image/png,image/webp">
+          <div class="photo-order">
+            <button type="button" id="move-left" aria-label="Move selected photo left"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+            <span id="order-tip">Move</span>
+            <button type="button" id="move-right" aria-label="Move selected photo right"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+          </div>
+        </div>
+        <label class="sample-option"><input type="checkbox">Use sample captions and notes</label>
+        <div id="photo-fields"></div>
+        <div class="details" id="photo-tools"><button type="button" id="replace-photo">Replace photo</button><button type="button" id="restore-photo">Remove photo</button></div>
+        <span id="order-status" class="sr" role="status"></span>
+      </div>
+      <div class="page" data-page="letter" hidden>
+        <h1>Your <i>letter</i></h1>
+        <label class="sample-option"><input type="checkbox">Use sample letter</label>
+        <label class="writing"><span class="sr">Your letter</span><textarea name="letter" required rows="9" maxlength="3000"></textarea></label>
+        <div class="details"><span id="count"></span><button type="button" data-go="names">Edit names</button></div>
+        <p class="ending-note">
+          <span>Advanced</span>
+          <button type="button" data-go="advanced" >Edit five “When we meet” plans</button>
+        </p>
+      </div>
+      <div class="page" data-page="advanced" hidden>
+        <p class="kicker">Advanced · Optional</p>
+        <h1>When we <i>meet</i></h1>
+        <p class="advanced-hint">Keep the suggested plans or write your own. They can tick their favourites.</p>
+        <label class="sample-option"><input type="checkbox">Use sample plans</label>
+        <div id="vows"></div>
+      </div>
+      <div class="page" data-page="secure" hidden>
+        <h1>Secure <i>your gift</i></h1>
+        <p id="pin-hint"></p>
+        <div id="gift-lock" role="group" aria-label="Gift PIN (optional)" aria-describedby="pin-count" tabindex="-1">
+          <svg class="pin-emblem" viewBox="0 0 146 62" aria-hidden="true">
+            <use href="#star" x="16" y="23" width="11" height="11"/>
+            <use href="#star" x="36" y="39" width="6" height="6"/>
+            <use href="#star" x="116" y="32" width="13" height="13"/>
+            <use href="#star" x="102" y="14" width="7" height="7"/>
+            <path class="shackle" d="M61 29V19a12 12 0 0 1 24 0v10"/>
+            <rect x="53" y="27" width="40" height="30" rx="8"/>
+            <use class="lock-heart" href="#love" x="64" y="33" width="18" height="18"/>
+          </svg>
+          <span id="pin-count" class="sr" role="status"></span>
+          <div class="pin-display">
+            <span class="pin-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+            <button type="button" id="show-pin" aria-label="Show PIN" aria-pressed="false" hidden>
+              <svg viewBox="0 0 24 24"><use href="#eye"/><path d="m3 3 18 18"/></svg>
+            </button>
+          </div>
+          <div class="pin-keys">
+            <button type="button" value="1">1</button>
+            <button type="button" value="2">2</button>
+            <button type="button" value="3">3</button>
+            <button type="button" value="4">4</button>
+            <button type="button" value="5">5</button>
+            <button type="button" value="6">6</button>
+            <button type="button" value="7">7</button>
+            <button type="button" value="8">8</button>
+            <button type="button" value="9">9</button>
+            <button type="button" id="pin-clear" aria-label="Clear PIN">Clear</button>
+            <button type="button" value="0">0</button>
+            <button type="button" id="pin-delete" aria-label="Delete last digit">
+              <svg viewBox="0 0 24 24"><path d="M9 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-7-7zM12 9l6 6m0-6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+        <p id="access-status"></p>
+      </div>
+      <p class="error" id="form-error" role="alert"></p>
+      <div class="controls">
+        <button type="button" id="previous" hidden><svg class="left"><use href="#right"/></svg>Back</button>
+        <button class="main" type="submit" id="next"><span>Next</span><svg><use href="#right"/></svg></button>
+      </div>
+      <div class="foot">
+        <span><svg><use href="#save"/></svg><span id="saved" role="status">Saved on this device</span></span>
+        <button type="button" id="reset"><svg><use href="#turn"/></svg>Start over</button>
+      </div>
+    </form>
+
+    <aside class="scene" aria-label="Live preview">
+      <p class="live wide"><svg><use href="#eye"/></svg><span>Live preview</span></p>
+      <button type="button" id="fold" class="live phone" aria-expanded="true" aria-controls="live-gift">
+        <svg><use href="#eye"/></svg><span>Live preview</span><svg class="chevron" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
+      </button>
+      <div class="preview-window">
+      <div id="live-gift">
+        <div class="moment" id="moment"></div>
+      </div>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="review" aria-label="Gift preview">
+    <div class="toolbar">
+      <button id="edit-again" autofocus><svg class="left"><use href="#right"/></svg>Back to editing</button>
+      <button id="continue" class="main">Continue to delivery<svg><use href="#right"/></svg></button>
+    </div>
+    <iframe title="Personalised Miles Apart gift" referrerpolicy="no-referrer"></iframe>
+  </dialog>
+  <dialog id="restart" aria-labelledby="ask">
+    <h2 id="ask">Start over?</h2>
+    <p>This will clear your words and photos from this draft on this device.</p>
+    <div class="actions"><button class="subtle" autofocus>Keep editing</button><button id="clear" class="main">Start over</button></div>
+  </dialog>
+  <noscript>Open this form in a browser with JavaScript enabled.</noscript>
+
+  <script src="sample.js"></script>
+  <script src="music.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>

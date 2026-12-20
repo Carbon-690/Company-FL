@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c1e3f9">
+  <title>Birthday Picnic</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-scene="cover">
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+   <defs>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C8 18 2 14 2 8.6 2 2.5 9 1.4 12 6c3-4.6 10-3.5 10 2.6C22 14 16 18 12 21Z"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M11 4 5.8 8H2v8h3.8l5.2 4zM15 8q3.8 4 0 8m3-11q6.8 7 0 14"/></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M11 4 5.8 8H2v8h3.8l5.2 4zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="parcel" viewBox="0 0 24 24"><path d="M4 11v10h16V11M2 7h20v4H2zM12 7v14M12 7C4 8 3 2 7 2c2.3 0 4 3 5 5Zm0 0c8 1 9-5 5-5-2.3 0-4 3-5 5Z"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0C13.6 9 15 10 23 12c-8 1.6-9 3-11 12-2-9-3.2-10-11-12C9 10 10.5 9 12 0Z"/></symbol>
+    <symbol id="camera" viewBox="0 0 24 24"><path d="M2 8q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2Z"/><circle cx="12" cy="13" r="4"/><path d="M18 9h.5"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="15" rx="2"/><path d="m3 6 9 8 9-8"/></symbol>
+    <symbol id="cakeIcon" viewBox="0 0 24 24"><path d="M2 21h20M4 21v-9a2 2 0 0 1 2-2h12q2 0 2 2v9M4 14q3 4 5.5 0 2.5 4 5 0 2.5 4 5.5 0M12 10V7M12 4V2M7 10V8m10 2V8"/></symbol>
+   </defs>
+  </svg>
+  <div id="world" aria-hidden="true">
+    <img class="meadow" alt="" src="assets/daylight.webp">
+    <div class="outlook">
+      <div class="day"></div>
+      <div class="dusk"></div>
+    </div>
+  </div>
+  <main id="picnic">
+    <svg class="bunting" aria-hidden="true" viewBox="0 0 500 95">
+      <path d="M-6 3 Q202 102 499 -16" stroke="#936039" stroke-width="2.2"/>
+      <g stroke-width="1.5" stroke="#fff8d6" stroke-opacity=".46">
+        <path d="M6 9q22 9 43 16L11 67Z" fill="#f55742"/>
+        <path d="M72 31q21 5 43 8L84 85Z" fill="#ffb42b"/>
+        <path d="M142 43l44 2-24 46Z" fill="#4089bb"/>
+        <path d="M212 46l44-2-19 45Z" fill="#ee533e"/>
+        <path d="M282 42l43-7-13 48Z" fill="#ffb72b"/>
+        <path d="M351 29l41-11-9 48Z" fill="#4089bb"/>
+        <path d="M416 11l40-12-7 48Z" fill="#ee533e"/>
+      </g>
+    </svg>
+    <section id="cover" aria-labelledby="greeting">
+      <div id="painting">
+        <div id="float">
+          <svg viewBox="0 0 100 240" preserveAspectRatio="none" aria-hidden="true"><path d="M33 65C102 123 64 174 15 232" stroke="#9e6752" stroke-width="1.65"/></svg>
+          <button aria-label="Pop the heart balloon" id="balloon"><img src="assets/balloon.webp" alt=""></button>
+        </div>
+        <img id="pair" fetchpriority="high" src="assets/picnic.webp" alt="A couple sharing flowers, a birthday parcel and strawberry cake on a picnic blanket.">
+        <button aria-label="Open the painted gift" id="paintedGift" tabindex="-1"></button>
+      </div>
+
+      <div id="invitation">
+        <div class="salute">
+          <div class="inscription"><i></i><span id="sender"></span><i></i></div>
+          <h1 id="greeting" tabindex="-1">
+            <span>Happy</span>
+            <span>Birthday,</span>
+            <span class="red-ink"><b id="who"></b><svg class="underline" viewBox="0 0 230 21" preserveAspectRatio="none" aria-hidden="true"><path d="M2 16Q77 -2 224 7Q230 9 219 10Q115 5 8 19Q1 20 2 16M48 19Q106 11 174 14Q122 15 48 21"/></svg></span>
+          </h1>
+          <svg aria-hidden="true" class="love" viewBox="0 0 100 92"><path d="M25 86C13 69-2 40 8 30c8-7 20 0 24 16C46 21 68 29 57 51Q50 65 25 86Z" fill="#df4030"/><path d="M69 39Q54 10 64 5q8-5 12 12Q95 0 96 13q2 10-27 26" fill="#eb6143"/><path d="M11 46q-3-19 10-10M68 11l-1 4" stroke="#ffb27d" fill="none" stroke-linecap="round" stroke-width="3"/></svg>
+          <svg aria-hidden="true" class="rays" viewBox="0 0 62 63"><path d="M48 34 16 7l-4 1 1 5 33 25ZM52 26l-7-24h-6l3 9 8 17ZM37 47 4 42l-2 5 37 4Z"/></svg>
+        </div>
+        <button class="action" id="start"><svg><use href="#parcel"/></svg>Open your gift</button>
+      </div>
+
+    </section>
+    <section id="stage" hidden></section>
+  </main>
+  <header>
+    <button id="back" class="ivory" hidden>Back</button>
+    <button id="audio" class="ivory" aria-label="Mute sound" title="Mute sound"><svg><use href="#sound"/></svg></button>
+  </header>
+  <canvas id="effects" aria-hidden="true"></canvas>
+  <div id="flash" aria-hidden="true"></div>
+  <dialog id="viewer" aria-label="Memory"><button class="ivory" id="closeViewer" aria-label="Close photo">×</button><img alt=""><p></p></dialog>
+  <div id="live" class="sr" role="status"></div>
+  <noscript>Please open this birthday gift in a browser with JavaScript enabled.</noscript>
+  <script src="sample.js"></script>
+  <script src="sound.js"></script>
+  <script src="picnic.js"></script>
+</body>
+</html>

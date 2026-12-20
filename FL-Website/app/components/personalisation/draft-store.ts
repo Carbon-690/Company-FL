@@ -1,3 +1,4 @@
+import { isStoryGift } from '../../lib/personalization';
 import type { BackendProduct, OrderSummary, PaymentSummary } from '../../lib/backend';
 import { nightSkyLimits, valentineLimits, valentineMilestones } from '../../lib/personalization';
 import { createDraft, gifts, type Draft, type GiftKey } from './model';
@@ -74,10 +75,35 @@ const object = (value: unknown): value is Record<string, unknown> => Boolean(val
 const strings = (value: unknown, maxItems: number) => Array.isArray(value) && value.length <= maxItems && value.every(item => typeof item === 'string');
 const nullableString = (value: unknown) => value === null || typeof value === 'string';
 
+function validWriting(value: unknown) {
+  if (!object(value)) return false;
+  return Object.entries(value).every(([key, v]) => {
+    if (key === 'questions') return Array.isArray(v) && v.length <= 20 && v.every(q =>
+      object(q) && strings(q.choices, 6) && ['question', 'answer', 'dare'].every(k => typeof q[k] === 'string')
+      && (q.reaction === undefined || typeof q.reaction === 'string'));
+    if (['dates', 'occasions', 'letters', 'postscripts', 'reasons', 'responses', 'answers',
+      'notes', 'plan_titles', 'plan_details', 'stat_values', 'stat_labels', 'stat_notes', 'titles', 'months', 'promises'].includes(key))
+      return strings(v, 6);
+    return typeof v === 'string';
+  });
+}
+
 function validDraft(value: unknown): value is Draft {
   if (!object(value) || !['paid', 'free'].includes(String(value.kind))) return false;
   const gift = gifts.find(gift => gift.key === value.giftKey);
   if (!gift) return false;
+  if (isStoryGift(gift.key) && (
+    (value.writing !== undefined && !validWriting(value.writing)) ||
+    !strings(value.captions, gift.photoCount) || !strings(value.notes, 6) || !strings(value.messages, 1) ||
+    !strings(value.musicIds, gift.musicCount) || !strings(value.photos, gift.photoCount) ||
+    (value.sampleFields !== undefined && !strings(value.sampleFields, 240))
+  )) return false;
+  if (gift.key === 'miles-apart' && (
+    !strings(value.captions, 5) || !strings(value.notes, 5) || !strings(value.musicIds, 1) ||
+    (value.sampleFields !== undefined && !strings(value.sampleFields, 24)) ||
+    ['heading', 'daysUntil', 'daysTogether', 'attachment', 'attachmentName', 'attachmentType']
+      .some(key => value[key] !== undefined && typeof value[key] !== 'string')
+  )) return false;
   if (gift.key === 'our-evening' && (
     !strings(value.messages, 5) || !strings(value.captions, 3) || !strings(value.notes, 3) ||
     !strings(value.photos, 3) || !strings(value.promises, 3) ||
@@ -91,7 +117,7 @@ function validDraft(value: unknown): value is Draft {
     (value.bucketListExtra !== undefined && !strings(value.bucketListExtra, valentineLimits.extraItems))
   )) return false;
   if (!['recipient', 'sender', 'message', 'promise', 'bucketList', 'finalMessage', 'instagram', 'pin'].every(key => typeof value[key] === 'string')) return false;
-  if (!strings(value.promises, 5) || !strings(value.photos, gift.key === 'night-sky-love' ? gift.photoCount : 5) || !strings(value.musicIds, 2) || !strings(value.musicNames, 2)) return false;
+  if (!strings(value.promises, 5) || !strings(value.photos, Math.max(5, gift.photoCount)) || !strings(value.musicIds, 2) || !strings(value.musicNames, 2)) return false;
   if (value.useExistingSongs !== undefined && typeof value.useExistingSongs !== 'boolean') return false;
   if (!object(value.dates) || !['meeting', 'date', 'proposal'].every(key => typeof value.dates === 'object' && value.dates !== null && typeof (value.dates as Record<string, unknown>)[key] === 'string')) return false;
   if (!object(value.delivery)) return false;

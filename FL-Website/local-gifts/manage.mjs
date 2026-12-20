@@ -1,5 +1,8 @@
+import stories from '../scripts/story-artifacts.json' with { type: 'json' };
 import { spawn, spawnSync } from 'node:child_process';
 import { readFile, writeFile, mkdir, readdir, chmod, access } from 'node:fs/promises';
+import listings from '../app/data/story-gifts.json' with { type: 'json' };
+import miles from '../app/data/miles-apart.json' with { type: 'json' };
 import evening from '../app/data/our-evening.json' with { type: 'json' };
 import demos from '../app/data/store-demos.json' with { type: 'json' };
 import { randomBytes } from 'node:crypto';
@@ -46,7 +49,11 @@ async function initialize() {
   validateLocalSettings(settings);
   const guard = "SET foreverlink.local_development='isolated-local-only';\n";
   sql(guard + await readFile(resolve(local, 'seed.sql'), 'utf8') + await readFile(resolve(local, 'capture.sql'), 'utf8'),
-    ['-v', 'evening=' + JSON.stringify({ ...evening, demo_url: demos['our-evening'] })]);
+    ['-v', 'stories=' + JSON.stringify(Object.entries(listings).map(([key, listing]) => ({
+       ...listing, demo_url: demos[key], cover_id: stories[key].coverId, alt: stories[key].coverAlt,
+     }))),
+     '-v', 'miles=' + JSON.stringify({ ...miles, demo_url: demos['miles-apart'] }),
+     '-v', 'evening=' + JSON.stringify({ ...evening, demo_url: demos['our-evening'] })]);
   let saved = {};
   if (await exists(resolve(state, 'settings.json'))) saved = JSON.parse(await readFile(resolve(state, 'settings.json'), 'utf8'));
   const config = {

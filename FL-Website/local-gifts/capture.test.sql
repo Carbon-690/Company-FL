@@ -31,8 +31,14 @@ begin
  perform pg_temp.assert_ok((r->'payment'->>'id')::uuid=first_payment and (select paid_at=captured from foreverlink_private.orders where id=oid) and (select count(*)=1 from foreverlink_private.payments where order_id=oid) and (select count(*)=1 from foreverlink_private.jobs where dedupe_key='local-payment-confirmed:'||first_payment),'repeat confirmation preserves payment, capture time and receipt');
  perform pg_temp.expect_domain(format('select public.fl_local_capture(''payment.confirm'',%L,%L::jsonb)',buyer,jsonb_build_object('order_id',oid,'request_key','different-confirm-key')::text),'different capture key cannot rewrite confirmation');
  r:=public.fl_gift('gifts.prepare_internal',null,jsonb_build_object('order_id',oid));
+ perform pg_temp.assert_ok(not (r->>'released')::boolean and not (r->>'viewable')::boolean,
+   'payment must not bypass the three-minute preparation window');
+ -- Move only this rolled-back fixture past preparation, still inside the five-minute email window.
+ update foreverlink_private.orders set paid_at=captured-interval '4 minutes' where id=oid;
+ r:=public.fl_gift('gifts.prepare_internal',null,jsonb_build_object('order_id',oid));
  perform pg_temp.assert_ok((r->>'released')::boolean and (r->>'viewable')::boolean,'existing preparation releases the locally captured gift');
- perform pg_temp.assert_ok((select count(*)=1 from foreverlink_private.jobs where order_id=oid and kind='notification.gift_ready'),'release creates one initial email');
+ perform pg_temp.assert_ok((select count(*)=1 from foreverlink_private.jobs where order_id=oid and kind='notification.gift_ready'
+   and available_at>=captured+interval '1 minute'),'release schedules one initial email after the delivery window');
  -- A second locked order is permanently Test Mode: the fixture must not convert it.
  r:=public.fl_production('orders.draft',buyer,'{"product_id":"xxx2","request_key":"local-capture-test-order","delivery":{"email":"test-recipient@example.invalid"}}'); tid:=(r->'order'->>'id')::uuid;
  perform public.fl_production('personalizations.update',buyer,jsonb_build_object('order_id',tid,'schema_version',2,'data',jsonb_build_object('recipient','Test recipient','message','Cannot release','music','[]'::jsonb)));

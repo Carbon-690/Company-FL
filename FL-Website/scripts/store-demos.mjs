@@ -1,3 +1,4 @@
+import stories from './story-artifacts.json' with { type: 'json' };
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -44,9 +45,17 @@ export async function* storeDemoFiles() {
     files.delete('runtime-config.js');
     files.set('gift-loader.js', loader);
     if (key === 'our-evening') eveningDemo(files);
+    if (key === 'miles-apart' || Object.hasOwn(stories, key)) {
+      files.set('index.html', files.get('scene.html').toString()
+        .replace(/<body([^>]*)>/, '<body$1 id="gift-content"><div id="demo-label" hidden>Demo gift</div>')
+        .replace('</head>', '<script type="module" src="preview.js"></script></head>'));
+      files.set('preview.js', "import { loadRecipientGift } from './gift-loader.js'; loadRecipientGift({ mountDemo() {} });");
+      files.set('style.css', files.get('style.css') + '\n#demo-label { position:fixed;bottom:6px;left:6px;z-index:10;padding:4px 10px;background:#803045;color:white;border-radius:2rem;font-size:12px;pointer-events:none }');
+      for (const name of ['scene.html', 'access.css', 'recipient-entry.js']) files.delete(name);
+    }
     const html = files.get('index.html').toString()
       .replace(/<section\b[^>]*id="access-screen"[^>]*>[\s\S]*?<\/section>/, '')
-      .replace(/<title>.*?<\/title>/, '<title>Gift preview</title>');
+      .replace(/<title>.*?<\/title>/, key === 'birthday-book' ? '<title>Birthday book</title>' : '<title>Gift preview</title>');
     if (html.includes('pin-form') || !html.includes('id="demo-label"')) throw new Error(`Invalid Store demo: ${key}`);
     files.set('index.html', html);
     if (files.has('config.js')) {
@@ -65,11 +74,39 @@ export const editorHeaders = {
   'X-Robots-Tag': 'noindex, nofollow',
   'Referrer-Policy': 'no-referrer',
   'Cache-Control': 'no-cache',
-  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
 };
 
 export async function* eveningEditorFiles() {
+  const miles = await readProductFiles('miles-apart');
+  for (const key of Object.keys(stories)) {
+    const { source, files } = await readProductFiles(key);
+    const shared = join(source, '..', 'Story editor');
+    const html = (await readFile(join(shared, 'index.html'), 'utf8'))
+      .replaceAll('{{title}}', stories[key].title).replaceAll('{{key}}', key);
+    if (files.has('story-config.js')) {
+      yield [key + '/keepsake-fields.js', await readFile(join(shared, 'keepsake-fields.js'))];
+      yield [key + '/story-fields.js', await readFile(join(shared, 'story-fields.js'))];
+      yield [key + '/index.html', html.replace('<script src="editor.js"></script>',
+        '<script type="module" src="story-fields.js"></script><script type="module" src="editor.js"></script>')];
+    } else yield [key + '/index.html', html];
+    for (const name of ['editor.css', 'editor.js']) yield [key + '/' + name, await readFile(join(shared, name))];
+    yield [key + '/form.css', await readFile(join(source, '..', 'Our evening', 'editor/editor.css'))];
+    for (const name of ['dm-sans.woff2', 'dm-serif.woff2', 'caveat.woff2', 'dm-serif-OFL.txt', 'dm-sans-OFL.txt', 'caveat-OFL.txt'])
+      yield [key + '/fonts/' + name, miles.files.get('assets/fonts/' + name)];
+    for (const [name, data] of files) {
+      if (!['_headers', 'index.html', 'access.css', 'recipient-entry.js', 'runtime-config.js', 'gift-loader.js'].includes(name))
+        yield [key + '/' + name, data];
+    }
+  }
+  for (const name of ['index.html', 'editor.css', 'editor.js'])
+    yield ['miles-apart/' + name, await readFile(join(miles.source, 'editor', name))];
+  for (const [name, content] of miles.files) {
+    if (name.startsWith('assets/') || ['scene.html', 'style.css', 'sample.js', 'music.js', 'art.js', 'story.js'].includes(name))
+      yield ['miles-apart/' + name, content];
+  }
   const { source, files } = await readProductFiles('our-evening');
+  yield ['miles-apart/form.css', await readFile(join(source, 'editor/editor.css'))];
   const scene = files.get('scene.html').toString();
   const symbols = scene.match(/<svg [^>]+class="symbols">[\s\S]+?<\/defs>\s*<\/svg>/)?.[0];
   if (!symbols) throw new Error('Missing Our evening icons');

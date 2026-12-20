@@ -21,12 +21,12 @@ begin
     insert into foreverlink_private.personalizations(order_id,schema_version,data) values (target,2,'{}');
     if i=1 then oid:=target; else other_order:=target; end if;
   end loop;
-  for i in 1..5 loop
+  for i in 1..7 loop
     ids:=array_append(ids,gen_random_uuid());
-    target:=case when i=4 then other_order else oid end;
+    target:=case when i in (4,7) then other_order else oid end;
     insert into foreverlink_private.uploads(id,order_id,path,filename,content_type,size_bytes,status,verified_at,upload_expires_at)
     values(ids[i],target,'orders/'||target||'/'||ids[i],'synthetic-file',
-      case when i=5 then 'audio/mpeg' else 'image/jpeg' end,32,'ready',now(),now()-interval '1 minute');
+      case when i>=5 then 'audio/mpeg' else 'image/jpeg' end,32,'ready',now(),now()-interval '1 minute');
   end loop;
   payload:=jsonb_build_object('recipient','Jo','sender','Lee','message','A letter','final_message','Good night',
     'messages',array['one','two','three','four','five'],'times',array['00:00','06:07','12:09','18:00','23:59'],
@@ -41,7 +41,14 @@ begin
     end;
     raise exception 'Missing required field accepted: %', k;
   end loop;
+  if foreverlink_private.product_payload('our-evening',payload) ? 'music' then
+    raise exception 'Default soundtrack changed the original payload';
+  end if;
   for bad in select * from (values
+    (jsonb_build_object('music',ids[5:6])),
+    (jsonb_build_object('music',array[ids[7]])),
+    (jsonb_build_object('music',array[ids[1]])),
+    ('{"music":["https://example.invalid/song.mp3"]}'::jsonb),
     ('{"photos":[]}'::jsonb),('{"photos":["assets/memory-0.webp","b","c"]}'::jsonb),
     (jsonb_build_object('photos',ids[1:2])),(jsonb_build_object('photos',ids[1:4])),
     (jsonb_build_object('photos',array[ids[1],ids[1],ids[2]])),
@@ -59,12 +66,14 @@ begin
     end;
     raise exception 'Invalid evening content accepted: %', bad;
   end loop;
+  payload:=payload||jsonb_build_object('music',array[ids[5]]);
   perform public.fl_production('personalizations.update',owner_id,jsonb_build_object('order_id',oid,'schema_version',2,'data',payload));
   perform public.fl_production('personalizations.lock',owner_id,jsonb_build_object('order_id',oid));
   perform public.fl_gift('gifts.prepare',owner_id,jsonb_build_object('order_id',oid));
   if not exists(select from foreverlink_private.artifacts where order_id=oid and released_at is null
     and private_payload#>>'{photos,0,id}'=ids[3]::text and private_payload#>>'{captions,0}'='C'
-    and private_payload#>>'{notes,0}'='Third' and jsonb_array_length(media_manifest)=3) then
+    and private_payload#>>'{notes,0}'='Third' and jsonb_array_length(media_manifest)=4
+    and private_payload#>>'{music,0,id}'=ids[5]::text and media_manifest#>>'{3,id}'=ids[5]::text) then
     raise exception 'Prepared content did not retain its private photo order';
   end if;
   -- An otherwise eligible, fully prepared snapshot whose entire hosting

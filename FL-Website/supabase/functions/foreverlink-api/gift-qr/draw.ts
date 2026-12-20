@@ -1,6 +1,8 @@
 import QRCode from './qr-code.js';
 
-export type GiftQrTemplate = 'cosmic' | 'vinyl' | 'valentine' | 'evening';
+import type { storyArtwork } from './story-artwork.ts';
+
+export type GiftQrTemplate = 'cosmic' | 'vinyl' | 'valentine' | 'evening' | 'miles' | keyof typeof storyArtwork;
 
 type Colour = readonly [red: number, green: number, blue: number];
 type Rectangle = readonly [x: number, y: number, width: number, height: number];
@@ -19,6 +21,104 @@ const samplesPerAxis = 4;
 const samplesPerPixel = samplesPerAxis ** 2;
 const gold: Colour = [255, 229, 201];
 export const templates: Record<GiftQrTemplate, Template> = {
+  clock: {
+    filename: 'missing-you-oclock-qr.png',
+    center: [627, 601],
+    symbolSize: 448,
+    ink: [72, 43, 37],
+    paper: [253, 245, 224],
+  },
+  wishes: {
+    filename: 'make-some-wishes-qr.png',
+    center: [627, 627],
+    symbolSize: 448,
+    ink: [73, 28, 41],
+    paper: [254, 246, 236],
+  },
+  book: {
+    filename: 'birthday-book-qr.png',
+    center: [626, 585],
+    symbolSize: 448,
+    ink: [67, 36, 27],
+    paper: [253, 243, 224],
+  },
+  airmail: {
+    filename: 'birthday-airmail-qr.png',
+    center: [622, 674],
+    symbolSize: 448,
+    ink: [66, 33, 61],
+    paper: [253, 241, 227],
+  },
+  picnic: {
+    filename: 'birthday-picnic-qr.png',
+    center: [623, 606],
+    symbolSize: 448,
+    ink: [25, 43, 73],
+    paper: [253, 246, 228],
+  },
+  year: {
+    filename: 'a-year-together-qr.png',
+    center: [627, 734],
+    symbolSize: 448,
+    ink: [73, 37, 63],
+    paper: [252, 241, 231],
+  },
+  girlfriend: {
+    filename: 'girlfriend-board-exam-qr.png',
+    center: [625, 666],
+    symbolSize: 448,
+    ink: [67, 35, 48],
+    paper: [253, 250, 246],
+  },
+  boyfriend: {
+    filename: 'boyfriend-board-exam-qr.png',
+    center: [627, 650],
+    symbolSize: 448,
+    ink: [35, 51, 82],
+    paper: [253, 253, 253],
+  },
+  sundays: {
+    filename: 'all-our-sundays-qr.png',
+    center: [627, 627],
+    symbolSize: 448,
+    ink: [7, 54, 45],
+    paper: [252, 244, 231],
+  },
+  letters: {
+    filename: 'for-those-days-qr.png',
+    center: [627, 627],
+    symbolSize: 448,
+    ink: [21, 53, 81],
+    paper: [252, 231, 202],
+  },
+  rose: {
+    filename: 'the-rose-i-kept-qr.png',
+    center: [627, 627],
+    symbolSize: 448,
+    ink: [73, 23, 40],
+    paper: [252, 245, 234],
+  },
+  sorryher: {
+    filename: 'im-sorry-for-her-qr.png',
+    center: [627, 627],
+    symbolSize: 448,
+    ink: [80, 40, 53],
+    paper: [253, 245, 235],
+  },
+  sorryhim: {
+    filename: 'im-sorry-for-him-qr.png',
+    center: [623, 562],
+    symbolSize: 448,
+    ink: [82, 35, 51],
+    paper: [253, 239, 212],
+  },
+  miles: {
+    filename: 'miles-apart-qr.png',
+    center: [624, 564],
+    symbolSize: 448,
+    ink: [55, 26, 50],
+    paper: [253, 228, 202],
+  },
   evening: {
     filename: 'our-evening-qr.png',
     center: [627, 627],

@@ -18,7 +18,26 @@ const templates = {
   'warm-of-kiss': { id: 'xxx4', title: 'Warm of Kiss', photos: 5, songs: 0, recipient: false, sender: false, letter: null },
   'valentine-edition': { id: 'xxx1', title: 'Valentine Edition', photos: 5, songs: 0, recipient: true, sender: true, letter: 'Letter inside the envelope' },
 } as const;
-type Template = keyof typeof templates | 'constellation-love' | 'our-evening';
+const storyTitles = {
+  'all-our-sundays': 'All Our Sundays',
+  'for-those-days': 'For Those Days',
+  'the-rose-i-kept': 'The Rose I Kept',
+  'im-sorry-for-her': 'I’m Sorry — For Her',
+  'im-sorry-for-him': 'I’m Sorry — For Him',
+  'birthday-airmail': 'Birthday Airmail',
+  'birthday-picnic': 'Birthday Picnic',
+  'a-year-together': 'A Year Together',
+  'girlfriend-board-exam': 'Girlfriend Board Exam',
+  'boyfriend-board-exam': 'Boyfriend Board Exam',
+  'birthday-book': 'Birthday Book',
+  'make-some-wishes': 'Make Some Wishes',
+  'missing-you-oclock': 'Missing You O’Clock',
+} as const;
+type Template = keyof typeof storyTitles | keyof typeof templates | 'constellation-love' | 'our-evening' | 'miles-apart';
+
+function isStoryTitle(template: Template): template is keyof typeof storyTitles {
+  return Object.hasOwn(storyTitles, template);
+}
 
 async function savedDraft(page: Page, slug: string) {
   return page.evaluate(async slug => {
@@ -38,7 +57,10 @@ async function setup(page: Page, { free = false, signedIn = false, pending = fal
   await setupBackendBoundary(page, { signedIn, allowEmailCode, allowGoogleSignIn });
   const commands: { action: string; payload: Record<string, any>; guest?: string; authorization?: string }[] = [];
   const constellation = template === 'constellation-love';
-  const meta = template === 'our-evening' ? { id: 'gift_our_evening', title: 'Our evening' } : constellation ? { id: 'gift_constellation_love', title: 'Constellation Love' } : templates[template];
+  const story = isStoryTitle(template);
+  const meta = story ? { id: 'gift_' + template, title: storyTitles[template] }
+    : template === 'miles-apart' ? { id: 'gift_miles_apart', title: 'Miles Apart' }
+    : template === 'our-evening' ? { id: 'gift_our_evening', title: 'Our evening' } : constellation ? { id: 'gift_constellation_love', title: 'Constellation Love' } : templates[template];
   const product = { id: meta.id, slug: template, title: meta.title, kind: free ? 'free' : 'paid', price_minor: free ? 0 : price, currency: 'INR', published: true, template_key: constellation ? 'night-sky-love' : template, template_version: 2, hosting_months: 9, image_url: '/assets/store/gift-2-ivory-v2.webp' };
   const otherTemplate = template === 'melody-secret' ? 'hold-me-close' : 'melody-secret';
   const otherProduct = { ...product, id: templates[otherTemplate].id, slug: otherTemplate, title: templates[otherTemplate].title, template_key: otherTemplate };
@@ -110,7 +132,9 @@ async function setup(page: Page, { free = false, signedIn = false, pending = fal
     return route.fallback();
   });
   await page.goto(`/personalise/${template}`);
-  if (template === 'our-evening') await expect(page.frameLocator('iframe[title="Personalise Our evening"]').locator('[name=to]')).toBeVisible();
+  if (story) await expect(page.frameLocator('iframe[title="Personalise ' + meta.title + '"]').locator('main:not([inert])')).toBeVisible();
+  else if (template === 'miles-apart') await expect(page.frameLocator('iframe[title="Personalise Miles Apart"]').locator('main:not([inert])')).toBeVisible();
+  else if (template === 'our-evening') await expect(page.frameLocator('iframe[title="Personalise Our evening"]').locator('[name=to]')).toBeVisible();
   else await expect(page.getByRole('heading', { name: template === 'hold-me-close' ? 'Personalise Hold Me Close' : 'Make it personal.', exact: true })).toBeVisible();
   return { commands, order, product, uploadedFiles, setCouponStatus: (status: CouponCheckoutStatus) => { couponStatus = status; } };
 }
@@ -135,6 +159,14 @@ async function fillJourney(page: Page, bothChannels = false) {
 
 const paymentConfirmed = (page: Page) => page.getByRole('heading', { name: /^A little joy (is on its way|has arrived|has been sent)\.$/, level: 1 });
 const giftProgress = (page: Page) => page.getByRole('list', { name: 'Gift progress' });
+
+async function expectSingleDelivery(page: Page, channel: 'Email' | 'WhatsApp') {
+  const timeline = giftProgress(page);
+  await expect(timeline.getByRole('listitem')).toHaveCount(3);
+  await expect(timeline.getByText(`${channel} delivery`, { exact: true })).toBeVisible();
+  await expect(page.locator('.checkout-complete')).not.toContainText(channel === 'Email' ? /WhatsApp/i : /\bemail\b/i);
+  await expect(timeline).not.toContainText('Not selected');
+}
 
 async function expectPrivateDelivery(page: Page) {
   await expect(page.getByRole('button', { name: /Get your gift link|Show private access link/ })).toHaveCount(0);
@@ -250,6 +282,7 @@ test('buying the same gift from the store after a ₹0 confirmation starts a fre
   await expect(page).toHaveURL(/#success$/);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Your gift is confirmed for ₹0.' })).toBeVisible();
+  await expectSingleDelivery(page, 'Email');
   await page.getByRole('link', { name: 'Explore more gifts' }).click();
   await page.getByRole('link', { name: 'Personalize Melody Secret' }).click();
   await page.getByRole('link', { name: 'Personalize this gift' }).click();
@@ -517,6 +550,8 @@ test('paid guests complete the three checkpoints using actual catalog totals and
   await page.reload();
   await expect(paymentConfirmed(page)).toBeVisible();
   await expect(timeline.locator('[aria-current="step"]')).toContainText('WhatsApp delivery');
+  await expect(page.locator('.progress-status')).toHaveText('Delivery in progress');
+  await expect(page.locator('.gift-progress-heading')).toContainText('Email delivered. WhatsApp delivery is pending.');
   await expect(timeline.getByRole('listitem').filter({ hasText: 'Email delivery' })).toContainText('Delivered');
   await expect(timeline.getByRole('listitem').filter({ hasText: 'WhatsApp delivery' }).getByText('Awaiting delivery', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume motion' })).toBeVisible();
@@ -537,6 +572,7 @@ test('paid guests complete the three checkpoints using actual catalog totals and
   await page.getByRole('button', { name: 'Verify and sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Track your gift.', level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/#tracking$/);
+  await expect(timeline.locator('[aria-current="step"]')).toContainText('WhatsApp delivery');
   expect(commands.filter(command => command.action === 'checkout.claim')).toEqual([
     expect.objectContaining({ payload: { order_id: orderId }, guest: expect.stringMatching(/^[a-f0-9]{64}$/), authorization: expect.stringMatching(/^Bearer .+\.external-provider-fixture$/) }),
   ]);
@@ -546,6 +582,7 @@ test('paid guests complete the three checkpoints using actual catalog totals and
   await page.getByRole('button', { name: 'Refresh order status', exact: true }).click();
   await expect.poll(() => commands.filter(command => command.action === 'orders.get').length).toBe(checks + 1);
   await expect(page.getByRole('button', { name: 'Refresh order status', exact: true })).toBeEnabled();
+  await expect(page.locator('.progress-badge')).toHaveText('Sent to both contacts');
   await expect(timeline.getByRole('listitem').filter({ hasText: 'WhatsApp delivery' }).getByText('Sent', { exact: true })).toBeVisible();
   await expectPrivateDelivery(page);
   expect(commands.some(command => command.action === 'gifts.link')).toBe(false);
@@ -601,6 +638,42 @@ test('Melody Secret explains who receives the gift link above the delivery optio
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
+test('email-only progress follows the final checkout choice through preparation, sending and delivery', async ({ page }) => {
+  const { order, commands } = await setup(page, { signedIn: true });
+  await fillJourney(page, true);
+  await page.getByRole('button', { name: 'Back to delivery', exact: true }).click();
+  await page.getByRole('checkbox', { name: /^WhatsApp/ }).uncheck();
+  await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+  await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
+  await expect(paymentConfirmed(page)).toBeVisible();
+  expect(commands.find(command => command.action === 'checkout.delivery')?.payload.delivery).toEqual({ email: 'buyer@example.com' });
+  await expectSingleDelivery(page, 'Email');
+  const timeline = giftProgress(page);
+  await expect(timeline.locator('[aria-current="step"]')).toContainText('Gift preparation');
+  await expect(page.locator('.gift-progress-heading')).toContainText('by email');
+
+  order.ready_at = order.released_at = now;
+  order.delivery_status = [{ channel: 'email', status: 'accepted', accepted_at: now }];
+  await page.reload();
+  await expectSingleDelivery(page, 'Email');
+  await expect(timeline.locator('[aria-current="step"]')).toContainText('Sent, awaiting delivery confirmation');
+  await expect(page.locator('.progress-status')).toHaveText('Awaiting delivery confirmation');
+  await page.getByRole('button', { name: 'View your order' }).click();
+  await expect(page.getByRole('heading', { name: 'Track your gift.' })).toBeVisible();
+  await expectSingleDelivery(page, 'Email');
+  await expect(page.locator('.success-subtitle')).toContainText('email delivery');
+
+  order.delivery_status = [{ channel: 'email', status: 'delivered', delivered_at: now }];
+  await page.getByRole('button', { name: 'Refresh order status' }).click();
+  await expect(page.locator('.progress-badge')).toHaveText('Delivered');
+  await page.getByRole('button', { name: 'Back to confirmation' }).click();
+  await expect(page.locator('.progress-status')).toHaveText('Delivered');
+  await expectSingleDelivery(page, 'Email');
+  await expect(timeline.locator('.is-complete')).toHaveCount(3);
+  await expect(timeline.locator('[aria-current]')).toHaveCount(0);
+  await expect(page.locator('.delivery-reassurance')).toHaveCount(0);
+});
+
 test('guests can choose WhatsApp delivery without adding email', async ({ page }) => {
   const { commands } = await setup(page);
   await openDeliveryStep(page);
@@ -634,6 +707,124 @@ test('guests can choose WhatsApp delivery without adding email', async ({ page }
   for (const action of ['checkout.create', 'checkout.delivery']) {
     expect(commands.find(command => command.action === action)?.payload.delivery).toEqual({ whatsapp: '+919876543210' });
   }
+  await expectSingleDelivery(page, 'WhatsApp');
+  await expect(page.locator('.gift-progress-heading')).toContainText('by WhatsApp');
+});
+
+test('WhatsApp-only tracking follows the saved number through a failed attempt and a manual send', async ({ page }) => {
+  const { order } = await setup(page, { signedIn: true });
+  order.delivery_status = [{ channel: 'whatsapp', status: 'blocked_opt_in' }];
+  await openDeliveryStep(page);
+  await page.getByRole('checkbox', { name: /^WhatsApp/ }).check();
+  await page.getByLabel('Your WhatsApp number').fill('98765 43210');
+  await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+  await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
+  await expectSingleDelivery(page, 'WhatsApp');
+  await expect(page.locator('.progress-status')).toHaveText('Currently preparing');
+  await expect(giftProgress(page)).not.toContainText('opt-in');
+
+  order.ready_at = order.released_at = now;
+  order.delivery_status = [
+    { channel: 'email', status: 'failed', destination_masked: 'o***@old.example' },
+    { channel: 'whatsapp', status: 'awaiting_manual_delivery', delivery_mode: 'manual_whatsapp' },
+  ];
+  await page.getByRole('button', { name: 'View your order' }).click();
+  await expect(page.locator('.success-subtitle')).toContainText('WhatsApp delivery');
+  await expectSingleDelivery(page, 'WhatsApp');
+  const timeline = giftProgress(page);
+  await expect(timeline.locator('[aria-current="step"]')).toContainText('Awaiting delivery');
+  await expect(page.locator('.delivery-contacts')).toContainText('9876543210');
+  await expect(page.locator('.delivery-contacts')).not.toContainText('old.example');
+
+  const refresh = page.getByRole('button', { name: 'Refresh order status' });
+  order.delivery = undefined;
+  order.delivery_status = [{ channel: 'whatsapp', status: 'failed', destination_masked: '***3210', failed_at: now }];
+  await refresh.click();
+  await expect(page.locator('.progress-badge')).toHaveText('Delivery needs attention');
+  await expect(page.getByRole('link', { name: 'Get delivery help' })).toHaveAttribute('href', '/help#contact-support');
+  await expect(page.locator('.delivery-contacts')).toContainText('***3210');
+  await expectSingleDelivery(page, 'WhatsApp');
+  await expect(timeline.locator('[aria-current]')).toHaveCount(0);
+  order.delivery_status = [{ channel: 'whatsapp', status: 'manually_sent', manual_sent_at: now, destination_masked: '***3210' }];
+  await refresh.click();
+  await expect(page.locator('.progress-badge')).toHaveText('Sent');
+  await expect(page.getByRole('link', { name: 'Get delivery help' })).toHaveCount(0);
+  await expect(timeline).not.toContainText('Delivered');
+  await page.getByRole('button', { name: 'Back to confirmation' }).click();
+  await expect(page.locator('.progress-status')).toHaveText('Sent');
+  await expectSingleDelivery(page, 'WhatsApp');
+  await expect(timeline.locator('.is-complete')).toHaveCount(3);
+  await expect(page.locator('.gift-progress-heading')).toContainText('by WhatsApp');
+});
+
+test('a delivery issue names the affected method and preserves the other outcome', async ({ page }) => {
+  const { order } = await setup(page, { signedIn: true });
+  await fillJourney(page, true);
+  await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
+  await expect(paymentConfirmed(page)).toBeVisible();
+  order.ready_at = order.released_at = now;
+  order.delivery_status = [{ channel: 'email', status: 'delivered' }, { channel: 'whatsapp', status: 'failed' }];
+  await page.reload();
+  const progress = page.locator('.gift-progress');
+  await expect(progress.getByRole('heading')).toHaveText('WhatsApp delivery needs attention.');
+  await expect(progress).toContainText('Email delivered.');
+  await expect(progress.locator('[aria-current]')).toHaveCount(0);
+  order.delivery_status = [{ channel: 'email', status: 'failed' }, { channel: 'whatsapp', status: 'manually_sent' }];
+  await page.reload();
+  await expect(progress.getByRole('heading')).toHaveText('Email delivery needs attention.');
+  await expect(progress).toContainText('WhatsApp message sent.');
+  order.delivery_status[1].status = 'failed';
+  await page.reload();
+  await expect(progress.getByRole('heading')).toHaveText('Delivery needs attention.');
+  await expect(progress).not.toContainText(/you can close|has been sent|delivered/i);
+  await progress.getByRole('link', { name: 'Get delivery help' }).press('Enter');
+  await expect(page).toHaveURL(/\/help#contact-support$/);
+  await expect(page.getByRole('button', { name: 'Write to us' })).toBeVisible();
+});
+
+test('automatic progress updates follow contact corrections and stop showing activity after closure', async ({ page }) => {
+  await page.clock.install();
+  const { order } = await setup(page, { signedIn: true });
+  await fillJourney(page, true);
+  await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
+  const timeline = giftProgress(page);
+  await expect(timeline.getByRole('listitem')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'View your order' })).toBeEnabled();
+
+  order.ready_at = order.released_at = now;
+  order.delivery = { email: 'corrected@example.com' };
+  order.delivery_status = [{ channel: 'email', status: 'sending' }];
+  await page.clock.fastForward(15_000);
+  await expect(timeline.locator('[aria-current="step"]')).toContainText('Sending');
+  await expectSingleDelivery(page, 'Email');
+  await expect(timeline).toContainText('corrected@example.com');
+  await expect(timeline).not.toContainText('buyer@example.com');
+
+  order.status = 'REFUNDED';
+  await page.clock.fastForward(15_000);
+  await expect(page.locator('.progress-status')).toHaveText('Order refunded');
+  await expect(timeline).toContainText('Closed');
+  await expect(timeline).not.toContainText(/Sending|corrected@example.com/);
+  await expect(timeline.locator('[aria-current], [data-working]')).toHaveCount(0);
+  await expect(page.locator('.delivery-reassurance')).toHaveCount(0);
+});
+
+test('missing delivery details never invent contacts or completion', async ({ page }) => {
+  const { order } = await setup(page, { signedIn: true });
+  await fillJourney(page);
+  await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
+  await expect(paymentConfirmed(page)).toBeVisible();
+  order.ready_at = order.released_at = now;
+  order.delivery = {};
+  order.delivery_status = [];
+  await page.reload();
+  await expect(giftProgress(page).getByRole('listitem')).toHaveCount(2);
+  await expect(page.locator('.gift-progress')).not.toContainText(/email|WhatsApp|delivered|not selected/i);
+  await expect(page.locator('.gift-progress-heading')).toContainText('Delivery updates will appear here.');
+  await page.getByRole('button', { name: 'View your order' }).click();
+  await expect(page.getByRole('heading', { name: 'Track your gift.' })).toBeVisible();
+  await expect(page.locator('.success-page')).not.toContainText(/email|WhatsApp|delivered|not selected/i);
+  await expect(page.locator('.delivery-contacts')).toHaveCount(0);
 });
 
 test('pending payment stays at checkout until provider status confirms capture', async ({ page }) => {
@@ -984,7 +1175,9 @@ test('a signed-in free claim uploads five WebP photos and prepares the gift with
   await expect(page.getByRole('checkbox', { name: /^WhatsApp/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue to confirmation', exact: true }).click();
   await page.getByRole('button', { name: 'Create my free gift', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Your free gift is on its way.', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your gift is confirmed.', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Email delivery needs attention.' })).toBeVisible();
+  await expect(page.locator('.gift-progress-heading')).not.toContainText(/pending|you can close/i);
   await expect(page.getByText(/QR code/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Play confirmation sound' })).toHaveCount(0);
   await expect(giftProgress(page).getByRole('listitem').filter({ hasText: 'Email delivery' })).toContainText('Needs attention');
@@ -1019,12 +1212,13 @@ test('a signed-in free claim uploads five WebP photos and prepares the gift with
 
 test('a captured test payment stays separate from live payment and delivery', async ({ page }) => {
   const { commands } = await setup(page, { signedIn: true, paymentMode: 'test' });
-  await fillJourney(page, true);
+  await fillJourney(page);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
   await expect(page.getByRole('heading', { name: 'Test payment confirmed.', level: 1 })).toBeVisible();
   await expect(page.getByText(/No (real )?money was charged/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Gift delivery is paused.' })).toBeVisible();
+  await expect(page.locator('.gift-progress')).not.toContainText('WhatsApp');
   await expect(giftProgress(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Play confirmation sound' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Download receipt', exact: true })).toBeVisible();
@@ -1033,6 +1227,7 @@ test('a captured test payment stays separate from live payment and delivery', as
   await page.getByRole('button', { name: 'View your order', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Track your gift.', level: 1 })).toBeVisible();
   await expect(page.getByText('Delivery paused', { exact: true })).toBeVisible();
+  await expectSingleDelivery(page, 'Email');
   await expectPrivateDelivery(page);
 });
 
@@ -1238,6 +1433,49 @@ test('Our evening uses an optional on-screen keypad without an editable PIN or p
   await expect(editor.locator('[name=letter]')).toBeVisible();
 });
 
+test('Our evening keeps missing-field feedback in the section being edited, outside Preview', async ({ page }) => {
+  await setup(page, { template: 'our-evening' });
+  const editor = page.frameLocator('iframe[title="Personalise Our evening"]');
+  const tab = (name: string) => editor.locator(`nav [data-go="${name}"]`);
+  const name = editor.locator('[name=to]');
+  const sender = editor.locator('[name=from]');
+  const error = editor.locator('#field-error');
+  await expect(error).toHaveCount(0);
+  await name.fill('  ');
+  await sender.focus();
+  await expect(editor.locator('[data-page=names] #field-error')).toContainText('their name');
+  await expect(sender).toBeFocused();
+  await name.fill('Ari');
+  await expect(name).not.toHaveAttribute('aria-invalid');
+  await expect(error).toHaveCount(0);
+  await tab('messages').click();
+  await expect(tab('names')).toHaveAttribute('data-incomplete', '');
+  await expect(error).toHaveCount(0);
+  await tab('names').click();
+  await expect(error).toContainText('your name');
+  await sender.fill('Kim');
+  await tab('messages').click();
+  await expect(tab('names')).not.toHaveAttribute('data-incomplete');
+  await editor.locator('.sample-option:visible input').check();
+  const missing = editor.locator('[name=message2]');
+  await missing.fill('');
+  await editor.locator('#preview').click();
+  await expect(editor.locator('#review')).toBeVisible();
+  await expect(editor.locator('#review .preview-notices')).toHaveCount(0);
+  await editor.locator('#edit-again').click();
+  await expect(missing).toBeFocused();
+  await expect(editor.locator('[data-page=messages] #field-error')).toContainText('message 3');
+  await missing.fill('Dinner on the balcony');
+  await expect(error).toHaveCount(0);
+  await tab('letter').click();
+  await editor.getByRole('button', { name: 'Edit the ending' }).click();
+  await editor.locator('[name=promise0]').focus();
+  await editor.locator('[name=closing]').focus();
+  await editor.locator('#next').click();
+  await expect(editor.locator('#gift-lock')).toBeVisible();
+  await expect(error).toHaveCount(0);
+});
+
 test('Our evening takes both delivery buttons to the first missing field', async ({ page }) => {
   await setup(page, { template: 'our-evening' });
   const editor = page.frameLocator('iframe[title="Personalise Our evening"]');
@@ -1325,7 +1563,7 @@ test('Our evening goes from Letter to Secure your gift and can skip the PIN with
   }
   await expect(editor.locator('#next')).toHaveText('Add pin');
   await editor.locator('#preview').click();
-  await expect(editor.locator('#finish')).toBeHidden();
+  await expect(editor.locator('#review .preview-notices')).toHaveCount(0);
   await expect(editor.locator('#continue')).toBeEnabled();
   const scene = editor.frameLocator('#review iframe');
   await expect(scene.locator('#promises p')).toHaveCount(3);
@@ -1346,10 +1584,52 @@ test('Our evening goes from Letter to Secure your gift and can skip the PIN with
   await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
   await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
   await expect(paymentConfirmed(page)).toBeVisible();
+  await expectSingleDelivery(page, 'Email');
   const update = commands.find(c => c.action === 'personalizations.update')!.payload;
+  expect(update.data.music).toBeUndefined();
   expect(update.data.promises).toEqual(promises);
   expect(update.data.final_message).toBe(closing);
   expect(update.pin).toBeUndefined();
+});
+
+test('Our evening previews the chosen song, keeps it on error and restores Pichola', async ({ page }) => {
+  await setup(page, { template: 'our-evening' });
+  const editor = page.frameLocator('iframe[title="Personalise Our evening"]');
+  await expect(editor.locator('[data-page=names] #pick-song')).toBeVisible();
+  const picker = editor.locator('#song-file');
+  const title = editor.locator('#song-name');
+  await expect(title).toHaveText('Pichola · Original');
+  await editor.locator('#listen').click();
+  await expect(editor.locator('#listen')).toHaveAccessibleName('Pause background music');
+  await picker.setInputFiles({ name: 'evening.wav', mimeType: 'audio/wav', buffer: await musicTone('wav') });
+  await expect(title).toHaveText('evening.mp3');
+  await expect(editor.locator('#listen')).toHaveAccessibleName('Play background music');
+  await picker.setInputFiles({ name: 'broken.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('bad') });
+  await expect(editor.locator('#song-error')).toContainText('could not be opened');
+  await expect(title).toHaveText('evening.mp3');
+  await editor.locator('#listen').click();
+  await editor.locator('nav [data-go=messages]').click();
+  await editor.locator('[name=message0]').fill('A line inspired by the song');
+  await expect(editor.locator('.preview-actions #listen')).toHaveAccessibleName('Pause background music');
+  await editor.locator('nav [data-go=letter]').click();
+  await editor.locator('#listen').click();
+  await expect(editor.locator('#listen')).toHaveAccessibleName('Play background music');
+  await editor.locator('#listen').click();
+  const previewTrack = async () => {
+    await editor.locator('#preview').click();
+    const scene = editor.frameLocator('#review iframe');
+    await expect(scene.locator('#intro')).toBeVisible();
+    return scene.locator('body').evaluate(() => (window as any).sameSky.music);
+  };
+  expect(await previewTrack()).toMatch(/^blob:/);
+  await editor.locator('#edit-again').click();
+  await expect(editor.locator('#listen')).toHaveAccessibleName('Play background music');
+  await editor.locator('nav [data-go=names]').click();
+  await editor.locator('#original-song').click();
+  await expect(title).toHaveText('Pichola · Original');
+  await expect(editor.locator('#song-error')).toBeEmpty();
+  await expect.poll(async () => (await savedDraft(page, 'our-evening'))?.fileSizes).toEqual([]);
+  expect(await previewTrack()).toBe('assets/Pichola.mp3');
 });
 
 test('Our evening keeps the three photo slots with their text through a guest draft and private checkout', async ({ page }) => {
@@ -1357,6 +1637,8 @@ test('Our evening keeps the three photo slots with their text through a guest dr
   const editor = page.frameLocator('iframe[title="Personalise Our evening"]');
   const tab = (name: string) => editor.locator(`nav [data-go="${name}"]`).click();
   const samples = () => editor.locator('.sample-option:visible input');
+  await editor.locator('#song-file').setInputFiles({ name: 'ours.wav', mimeType: 'audio/wav', buffer: await musicTone('wav') });
+  await expect(editor.locator('#song-name')).toHaveText('ours.mp3');
   await editor.locator('[name=to]').fill('Ari');
   await samples().check();
   await expect(editor.locator('[name=to]')).toHaveValue('Ari');
@@ -1382,7 +1664,9 @@ test('Our evening keeps the three photo slots with their text through a guest dr
   await editor.locator('#preview').click();
   await expect(editor.locator('#continue')).toBeEnabled();
   await expect(editor.frameLocator('#review iframe').locator('#intro [data-key=to]')).toHaveText('Ari');
-  await editor.locator('#samples').click();
+  await editor.locator('#edit-again').click();
+  await expect(editor.locator('[data-page=photos] #field-error')).toContainText('slot 3');
+  await expect(editor.locator('.photo-add').nth(2)).toBeFocused();
   await picker.setInputFiles(images.slice(2));
   await expect(editor.locator('#photo-count')).toContainText('3 of 3');
   await editor.locator('.photo-thumb').first().click();
@@ -1395,10 +1679,11 @@ test('Our evening keeps the three photo slots with their text through a guest dr
   await editor.locator('[name=closing]').fill('See you on Sunday.');
   await editor.getByRole('button', { name: 'Add pin', exact: true }).click();
   await enterEveningPin(editor.locator('#gift-lock'), '0620');
-  await expect.poll(async () => (await savedDraft(page, 'our-evening'))?.fileSizes.length).toBe(3);
+  await expect.poll(async () => (await savedDraft(page, 'our-evening'))?.fileSizes.length).toBe(4);
   await expect(editor.locator('#saved')).toHaveText('Saved on this device');
   expect((await savedDraft(page, 'our-evening'))?.pin).toBe('');
   await page.reload();
+  await expect(editor.locator('#song-name')).toHaveText('ours.mp3');
   await tab('photos');
   await expect(editor.locator('[name=title1]')).toHaveValue('Our trip');
   await samples().uncheck();
@@ -1421,13 +1706,16 @@ test('Our evening keeps the three photo slots with their text through a guest dr
   await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
   await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
   await expect(paymentConfirmed(page)).toBeVisible();
-  expect(uploadedFiles).toHaveLength(3);
+  expect(uploadedFiles).toHaveLength(4);
+  expect(uploadedFiles[3].type).toBe('audio/mpeg');
+  expect(startsWithMp3Frame(uploadedFiles[3].bytes)).toBe(true);
   const update = commands.find(c => c.action === 'personalizations.update')!.payload;
   expect(update.data.promises).toEqual(['I’ll make time to hear about your day.', 'I’ll call you after dinner.', 'And when I see the moon, I’ll think of you.']);
   expect(update.data.final_message).toBe('See you on Sunday.');
   expect(update.pin).toBe('0620');
   expect(update.data.pin).toBeUndefined();
   expect(update.data.photos).toHaveLength(3);
+  expect(update.data.music).toEqual(['1a2463c7-2134-4bfa-b479-000000000004']);
   expect(update.data.captions[1]).toBe('Our trip');
   expect(update.data.notes[1]).toBe('On the train.');
   expect(update.data.messages[0]).toBe('Your laugh');
@@ -1442,3 +1730,324 @@ test('Our evening keeps the three photo slots with their text through a guest dr
   await expect(editor.locator('#photo-count')).toContainText('0 of 3');
   expect(commands.filter(c => c.action === 'checkout.create')).toHaveLength(1);
 });
+
+test('Miles Apart restores a mixed album, keeps the first five and previews the selected music and words', async ({ page, isMobile }) => {
+  await setup(page, { template: 'miles-apart' });
+  const editor = page.frameLocator('iframe[title="Personalise Miles Apart"]');
+  const next = editor.locator('#next');
+  const samples = editor.locator('.page:visible .sample-option input');
+  await editor.locator('[name=to]').fill('River');
+  await samples.check();
+  await editor.locator('[name=daysUntil]').fill('0');
+  await expect(editor.locator('.counter')).toContainText('Today');
+  await editor.locator('#song-file').setInputFiles({ name: 'tune.wav', mimeType: 'audio/wav', buffer: await musicTone('wav') });
+  await editor.locator('#original-song').click();
+  await expect(editor.locator('#song-name')).toHaveText('Original piano');
+  if (isMobile) {
+    await editor.locator('#fold').click();
+    await expect(editor.locator('#fold')).toHaveAttribute('aria-expanded','false');
+    await editor.locator('#fold').click();
+  }
+  await next.click();
+  await editor.locator('[name=finalMessage]').fill('See you at the gate');
+  await editor.locator('#attachment-file').setInputFiles({ name: 'surprise.png', mimeType: 'image/png', buffer: tinyPng() });
+  await expect(editor.locator('#attachment-name')).toHaveText('surprise.png');
+  await next.click();
+  await next.click();
+  await expect(editor.locator('#field-error')).toContainText('at least 3');
+  await editor.locator('#art-picks button').first().click();
+  await editor.locator('[name=title0]').fill('Our day');
+  await editor.locator('[name=note0]').fill('The very first time');
+  await editor.locator('#photo-file').setInputFiles([30,60,90,120,150].map(red => ({
+    name: 'photo-' + red + '.png', mimeType: 'image/png', buffer: tinyPng(red, 20, 50, 40, 40),
+  })));
+  await expect(editor.locator('#photo-status')).toContainText('Skipped 1');
+  await samples.check();
+  await editor.locator('.photo-thumb').first().click();
+  await editor.locator('#move-right').click();
+  await next.click();
+  await samples.check();
+  await editor.locator('[data-page=letter] [data-go=advanced]').click();
+  await editor.locator('[name=plan2]').fill('Dance in the rain');
+  await next.click();
+  await expect.poll(async () => (await savedDraft(page, 'miles-apart'))?.photos[1]).toBe('art:date');
+  await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+  await page.reload();
+  await expect(editor.locator('[name=to]')).toHaveValue('River');
+  await editor.locator('#preview').click();
+  const scene = editor.frameLocator('#review iframe');
+  await expect(scene.locator('h1')).toHaveText('I Miss You');
+  const gift = await scene.locator('h1').evaluate(() => (window as any).gift);
+  expect(gift.memories).toHaveLength(5);
+  expect(gift.memories[1]).toMatchObject({ title: 'Our day', note: 'The very first time', scene: 'date' });
+  expect(gift.promises[2]).toBe('Dance in the rain');
+  expect(gift.lastBubble).toBe('See you at the gate');
+  expect(gift.ticket).toMatch(/^blob:/);
+  expect(gift.music).toBe('');
+  await editor.locator('#continue').click();
+  await expect(editor.locator('#gift-lock')).toBeVisible();
+  await next.click();
+  await expect(page.getByRole('group', { name: 'Delivery methods' })).toBeVisible();
+});
+
+for (const template of ['birthday-book', 'make-some-wishes', 'missing-you-oclock'] as const) {
+  test(storyTitles[template] + ' keeps its own fields, media order and private draft', async ({ page, isMobile }) => {
+    await setup(page, { template });
+    const editor = page.frameLocator('iframe[title="Personalise ' + storyTitles[template] + '"]');
+    const next = editor.locator('#next');
+    const samples = editor.locator('.page:visible .sample-option input');
+    const book = template === 'birthday-book';
+    const clock = template === 'missing-you-oclock';
+    const images = Array.from({ length: 7 }, (_, i) => ({
+      name: 'photo-' + i + '.png', mimeType: 'image/png', buffer: tinyPng(i * 35, 40, 160, 40, 40),
+    }));
+    await next.click();
+    await expect(editor.locator('#field-error')).toBeVisible();
+    await editor.locator('[name=to]').fill('Ira');
+    await samples.check();
+    await expect(editor.locator('[name=to]')).toHaveValue('Ira');
+    if (isMobile) {
+      await editor.locator('#fold').click();
+      await expect(editor.locator('#fold')).toHaveAttribute('aria-expanded','false');
+      await editor.locator('#fold').click();
+    }
+    if (book || clock) {
+      await editor.locator('#song-file').setInputFiles({ name: 'sample.wav', mimeType: 'audio/wav', buffer: await musicTone('wav') });
+      await editor.locator('#original-song').click();
+      await expect(editor.locator('#song-name')).toHaveText('Original music');
+    } else await expect(editor.locator('#pick-song')).toBeHidden();
+    await next.click();
+    if (book) {
+      await editor.locator('[name=opening]').fill('For your birthday');
+      await editor.locator('[name=note5]').fill('Envelope six');
+      await samples.check();
+      await next.click();
+      await next.click();
+      await expect(editor.locator('#field-error')).toContainText('cover');
+      await editor.locator('#cover-file').setInputFiles(images.slice(0, 3));
+      await expect(editor.locator('#cover-status')).toContainText('Skipped 1');
+      await expect(editor.locator('.cover-bear')).toBeVisible();
+    }
+    if (!clock) {
+      await next.click();
+      await expect(editor.locator('#field-error')).toContainText(book ? '6 album' : 'at least 3');
+      const size = book ? 6 : 5;
+      await editor.locator('#photo-file').setInputFiles(images.slice(0, size + 1));
+      await expect(editor.locator('#photo-status')).toContainText('Skipped 1');
+      await expect(editor.locator('#album button')).toHaveCount(size);
+      await editor.locator('#album button').first().click();
+      await editor.locator('[name=title0]').fill('First memory');
+      if (book) await samples.check();
+      await expect.poll(async () => (await savedDraft(page, template))?.photos.length).toBe(book ? 8 : 5);
+      const original = (await savedDraft(page, template))!.photos;
+      await editor.locator('#move-right').click();
+      const offset = book ? 2 : 0;
+      const expected = [...original];
+      expected.splice(offset, 2, original[offset + 1], original[offset]);
+      await expect.poll(async () => (await savedDraft(page, template))!.photos).toEqual(expected);
+      await next.click();
+      await samples.check();
+      await next.click();
+    }
+    await editor.locator('.pin-keys [value="4"]').click();
+    await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+    await expect.poll(async () => (await savedDraft(page, template))?.pin).toBe('');
+    await page.reload();
+    await expect(editor.locator('[name=to]')).toHaveValue('Ira');
+    await editor.locator('#preview').click();
+    const scene = editor.frameLocator('#review iframe');
+    await expect(scene.locator(clock ? '#start' : book ? '.ribbon' : '#openMail')).toBeVisible();
+    const gift = await scene.locator('body').evaluate(() => (window as any).storySample);
+    expect(gift.recipientName || gift.recipient).toBe('Ira');
+    if (!clock) expect(gift.memories[1].caption).toBe('First memory');
+    if (book) {
+      expect(gift.reasons[5]).toBe('Envelope six');
+      expect(gift.note).toBe('For your birthday');
+      expect(gift.portrait).not.toEqual(gift.memories[0].photo);
+      expect(gift.secondCover).toMatch(/^blob:/);
+    }
+    await editor.locator('#continue').click();
+    await expect(next).toContainText('Skip to delivery');
+    await next.click();
+    await expect(page.getByRole('group', { name: 'Delivery methods' })).toBeVisible();
+  });
+}
+
+for (const template of ['birthday-airmail', 'birthday-picnic', 'a-year-together', 'girlfriend-board-exam', 'boyfriend-board-exam'] as const) {
+  test(storyTitles[template] + ' restores writing and previews the actual recipient scene', async ({ page, isMobile }) => {
+    await setup(page, { template });
+    const editor = page.frameLocator('iframe[title="Personalise ' + storyTitles[template] + '"]');
+    const next = editor.locator('#next');
+    const samples = editor.locator('.page:visible .sample-option input');
+    const picnic = template === 'birthday-picnic';
+    const year = template === 'a-year-together';
+    const exam = template.endsWith('-exam');
+    const photos = year ? 6 : picnic || exam ? 0 : 8;
+    const name = editor.locator('[name=to]');
+    await name.fill('Ada');
+    await samples.check();
+    await expect(name).toHaveValue('Ada');
+    if (isMobile) {
+      await editor.locator('#fold').click();
+      await expect(editor.locator('#fold')).toHaveAttribute('aria-expanded', 'false');
+    }
+    if (year) {
+      await editor.locator('[name=year]').fill('2025');
+      await editor.locator('[name=days]').fill('366');
+      await next.click();
+      await expect(editor.locator('#field-error')).toContainText('365');
+      await editor.locator('[name=year]').fill('2024');
+    }
+    await next.click();
+    if (!picnic) {
+      if (exam) {
+        await editor.locator('[name=q0_question]').fill('Where did we meet?');
+        await editor.locator('[name=q0_answer]').selectOption('D');
+        await editor.getByRole('button', { name: 'Remove last choice' }).click();
+        await expect(editor.locator('[name=q0_answer]')).toHaveValue('');
+        await editor.locator('[name=q0_answer]').selectOption('B');
+      }
+      await samples.check();
+      if (exam) {
+        await expect(editor.locator('[name=q0_question]')).toHaveValue('Where did we meet?');
+        await editor.locator('[name=q0_reaction]').fill('');
+        await expect(editor.locator('#moment')).toContainText('I owe you a hug!');
+        await editor.locator('#add-question').click();
+        await editor.locator('#remove-question').click();
+      }
+      await next.click();
+    }
+    if (photos) {
+      await editor.locator('#photo-file').setInputFiles(Array.from({ length: photos + 1 }, (_, i) => ({
+        name: 'memory-' + i + '.png', mimeType: 'image/png', buffer: tinyPng(20 * i, 75, 130, 48, 48),
+      })));
+      await expect(editor.locator('#photo-status')).toContainText('Skipped 1');
+      await editor.locator('#album button').first().click();
+      await editor.locator('[name=title0]').fill('My first memory');
+      if (year) await editor.locator('[name=month0]').selectOption('January');
+      await samples.check();
+      await editor.locator('#move-right').click();
+      await expect(editor.locator('[name=title1]')).toHaveValue('My first memory');
+      if (year) await expect(editor.locator('[name=month1]')).toHaveValue('January');
+      await next.click();
+    } else if (picnic) await next.click();
+    await editor.locator('[name=letter]').fill('A real letter');
+    await editor.locator('[data-page=letter] summary').click();
+    await expect(editor.locator('#moment')).toContainText('A real letter');
+    if (picnic) {
+      await editor.locator('[name=ticket_note]').fill('Picnic at sunset');
+      await next.click();
+      await expect(editor.locator('#field-error')).toContainText('title');
+      await editor.locator('[name=ticket_title]').fill('A plan');
+    }
+    await next.click();
+    await editor.locator('.pin-keys [value="7"]').click();
+    await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+    await expect.poll(async () => (await savedDraft(page, template))?.pin).toBe('');
+    await page.reload();
+    await expect(name).toHaveValue('Ada');
+    await editor.locator('#preview').click();
+    const frame = editor.locator('#review iframe');
+    await expect(frame.contentFrame().locator(exam ? '#open' : picnic ? '#start' : '#parcel')).toBeVisible();
+    const scene = await frame.evaluate(el => (el as any).storyData);
+    expect(scene.to || scene.recipientName).toBe('Ada');
+    if (exam) {
+      expect(scene.questions).toHaveLength(1);
+      expect(scene.questions[0]).toMatchObject({ question: 'Where did we meet?', reaction: '', answer: 'B' });
+      expect(scene.questions[0].choices).toHaveLength(3);
+    } else if (year) {
+      expect(scene.days).toBe(366);
+      expect(scene.memories[1].slice(1)).toEqual(['January', 'My first memory']);
+      expect(scene.photos).toHaveLength(6);
+    } else if (picnic) {
+      expect(scene.memories).toEqual([]);
+      expect(scene.ticketTitle).toBe('A plan');
+      expect(scene.voice).toBe('');
+    } else {
+      expect(scene.memories[1].text).toBe('My first memory');
+      expect(scene.memories).toHaveLength(8);
+      expect(scene.plans).toHaveLength(3);
+    }
+    await editor.locator('#continue').click();
+    await expect(next).toContainText('Skip to delivery');
+    await next.click();
+    await expect(page.getByRole('group', { name: 'Delivery methods' })).toBeVisible();
+  });
+}
+
+for (const template of ['all-our-sundays', 'for-those-days', 'the-rose-i-kept', 'im-sorry-for-her', 'im-sorry-for-him'] as const) {
+  test(storyTitles[template] + ' restores a keepsake draft and opens its own scene', async ({ page, isMobile }) => {
+    await setup(page, { template });
+    const editor = page.frameLocator('iframe[title="Personalise ' + storyTitles[template] + '"]');
+    const next = editor.locator('#next');
+    const samples = editor.locator('.page:visible .sample-option input');
+    const album = template === 'all-our-sundays';
+    const bundle = template === 'for-those-days';
+    const rose = template === 'the-rose-i-kept';
+    const name = editor.locator('[name=to]');
+    await name.fill('Leela');
+    await samples.check();
+    await expect(name).toHaveValue('Leela');
+    await expect(editor.locator('.soundtrack')).toBeVisible({ visible: !bundle && !rose });
+    await expect(editor.locator('#track-tip')).toBeVisible({ visible: !bundle && !rose });
+    if (isMobile) {
+      await editor.locator('#fold').click();
+      await expect(editor.locator('#fold')).toHaveAttribute('aria-expanded', 'false');
+    }
+    await next.click();
+    const line = editor.locator('[data-page=messages] [name]').first();
+    await line.fill('A line of my own');
+    await samples.check();
+    await expect(line).toHaveValue('A line of my own');
+    if (bundle) {
+      await editor.locator('[name=dates0]').fill('2099-01-01');
+      await next.click();
+      await expect(editor.locator('#field-error')).toContainText('hosting period');
+      await editor.locator('[name=dates0]').fill('');
+    }
+    await next.click();
+    if (album || rose) {
+      const limit = album ? 12 : 4;
+      const pictures = Array.from({ length: limit + 1 }, (_, i) => ({
+        name: 'photo-' + i + '.png', mimeType: 'image/png', buffer: tinyPng(15 * i, 75, 130, 48, 48),
+      }));
+      const input = editor.locator('#photo-file');
+      await input.setInputFiles(pictures.slice(0, 1));
+      await editor.locator('[name=title0]').fill('First photo');
+      if (rose) await editor.locator('[name=memory0]').fill('A trip');
+      await input.setInputFiles(pictures.slice(1));
+      await expect(editor.locator('#photo-status')).toContainText('Skipped 1');
+      await expect(editor.locator('#album button')).toHaveCount(limit);
+      await samples.check();
+      await editor.locator('#album button').first().click();
+      await editor.locator('#move-right').click();
+      await expect(editor.locator('[name=title1]')).toHaveValue('First photo');
+      if (rose) await expect(editor.locator('[name=memory1]')).toHaveValue('A trip');
+      await next.click();
+    }
+    await samples.check();
+    await editor.locator('[name=letter]').fill('My own words <3');
+    await next.click();
+    await editor.locator('.pin-keys [value="7"]').click();
+    await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+    await expect.poll(async () => (await savedDraft(page, template))?.pin).toBe('');
+    await page.reload();
+    await expect(name).toHaveValue('Leela');
+    await expect(line).toHaveValue('A line of my own');
+    await editor.locator('#preview').click();
+    const frame = editor.locator('#review iframe');
+    const open = album ? '#open' : rose ? '#envelope' : bundle ? '#untie' : '#start';
+    await expect(frame.contentFrame().locator(open)).toBeVisible();
+    const scene = await frame.evaluate(el => (el as any).storyData);
+    expect(scene.to || scene.recipient).toBe('Leela');
+    expect(scene.letter || scene.closing || scene.dedication || scene.reflection).toBe('My own words <3');
+    if (album) expect(scene.chapters[0].photos[1][1]).toBe('First photo');
+    if (rose) expect(scene.memories[1]).toMatchObject({ title: 'A trip', note: 'First photo' });
+    if (bundle) expect(scene.letters).toHaveLength(5);
+    if (template.startsWith('im-sorry')) expect(scene.messages.moods).toHaveLength(5);
+    await editor.locator('#continue').click();
+    await expect(next).toContainText('Skip to delivery');
+    await next.click();
+    await expect(page.getByRole('group', { name: 'Delivery methods' })).toBeVisible();
+  });
+}

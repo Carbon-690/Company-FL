@@ -1,3 +1,4 @@
+import { templates, type GiftQrTemplate } from './gift-qr/draw.ts';
 import type { Payload } from './validation.ts';
 import { giftTokenFromHash } from './gift-token.ts';
 import { publicGiftLink } from './recipient-links.ts';
@@ -82,8 +83,10 @@ export function manualWhatsAppTaskResponse(task:Payload,open:boolean,message?:st
   };
 }
 
+const isGiftCard = (key: unknown): key is GiftQrTemplate => typeof key === 'string' && Object.hasOwn(templates, key);
+
 async function giftQrAttachment(card:unknown,link:string,fetcher:typeof fetch) {
-  if(card!=='cosmic'&&card!=='vinyl'&&card!=='valentine'&&card!=='evening')throw new NotificationError('The prepared gift QR template is unavailable.');
+  if (!isGiftCard(card)) throw new NotificationError('The prepared gift QR template is unavailable.');
   try {
     const {renderGiftQr}=await import('./gift-qr/render.ts');
     return await renderGiftQr(card,link,fetcher);
@@ -93,7 +96,7 @@ async function giftQrAttachment(card:unknown,link:string,fetcher:typeof fetch) {
 }
 
 export function manualWhatsAppQr(task:Payload,fetcher:typeof fetch) {
-  if(task.status!=='ready'||!['cosmic','vinyl','valentine','evening'].includes(String(task.qr_template)))throw new NotificationError('This QR card is no longer available.');
+  if (task.status !== 'ready' || !isGiftCard(task.qr_template)) throw new NotificationError('This QR card is no longer available.');
   return giftQrAttachment(task.qr_template,giftLink(task.gift_url),fetcher);
 }
 

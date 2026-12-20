@@ -3,6 +3,20 @@ import type { GiftQrTemplate } from '../../supabase/functions/foreverlink-api/gi
 
 type Gift = { title: string; card?: GiftQrTemplate; art?: string };
 const releases: Record<RecipientKey, Gift> = {
+  'missing-you-oclock': { title: 'Missing You O’Clock', card: 'clock' },
+  'make-some-wishes': { title: 'Make Some Wishes', card: 'wishes' },
+  'birthday-book': { title: 'Birthday Book', card: 'book' },
+  'birthday-airmail': { title: 'Birthday Airmail', card: 'airmail' },
+  'birthday-picnic': { title: 'Birthday Picnic', card: 'picnic' },
+  'a-year-together': { title: 'A Year Together', card: 'year' },
+  'girlfriend-board-exam': { title: 'Girlfriend Board Exam', card: 'girlfriend' },
+  'boyfriend-board-exam': { title: 'Boyfriend Board Exam', card: 'boyfriend' },
+  'all-our-sundays': { title: 'All Our Sundays', card: 'sundays' },
+  'for-those-days': { title: 'For Those Days', card: 'letters' },
+  'the-rose-i-kept': { title: 'The Rose I Kept', card: 'rose' },
+  'im-sorry-for-her': { title: 'I’m Sorry — For Her', card: 'sorryher' },
+  'im-sorry-for-him': { title: 'I’m Sorry — For Him', card: 'sorryhim' },
+  'miles-apart': { title: 'Miles Apart', card: 'miles' },
   'our-evening': { title: 'Our evening', card: 'evening' },
   'night-sky-love': { title: 'Constellation Love', card: 'cosmic', art: 'constellation-love' },
   'melody-secret': { title: 'Melody Secret', card: 'vinyl' },
