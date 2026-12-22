@@ -15,7 +15,7 @@ type Boundary = { calls: Command[]; pageErrors: string[]; unsupported: string[];
 const boundaries = new WeakMap<Page, Boundary>();
 
 /** Mock only external Auth, PostgREST and Edge API boundaries; keep the real admin UI. */
-async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreates = 0, failedRemovals = 0, couponListsUnavailable = false, showCouponAttention = false } = {}) {
+async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreates = 0, failedRemovals = 0, failedCouponDeletes = 0, couponListsUnavailable = false, showCouponAttention = false, campaignExamples = false, reorderExamples = 0 } = {}) {
   const result: Boundary = { calls: [], pageErrors: [], unsupported: [], allowCouponLists: () => { couponListsUnavailable = false; } };
   boundaries.set(page, result);
   page.on('pageerror', error => result.pageErrors.push(error.message));
@@ -23,10 +23,23 @@ async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreat
     { id: 'gift-valentine', title: 'Valentine Edition', slug: 'valentine-edition', kind: 'paid', price_minor: 6900, currency: 'INR', published: true, template_key: 'valentine-edition', tagline: 'A little world for your favourite person', head_description: 'A personal Valentine surprise.', sub_description: 'Photos, memories and a message to keep.', personalization_description: 'Add your favourite photos and a personal note.', template_version: 2, hosting_months: 6, categories: ['Love', 'Anniversary'], search_keywords: 'valentine love', feature_badges: [{ label: 'Personalised', icon: 'heart' }], detail_steps: [{ title: 'Make it yours', description: 'Add memories and a message.' }] },
     { id: 'gift-melody', title: 'Melody Secret', slug: 'melody-secret', kind: 'paid', price_minor: 9900, currency: 'INR', published: false, template_key: 'melody-secret', template_version: 2, hosting_months: 12, categories: ['Music'] },
   ];
-  const coupons: Array<{
-    id: string; code: string; product_id: string | null; discount_bps: number; redemption_limit: number;
-    active: boolean; completed: number; pending: number; available: number; needs_attention: number;
-  }> = showCouponAttention ? [{ id: 'coupon-late', code: 'LATE10', product_id: null, discount_bps: 1000, redemption_limit: 5, active: true, completed: 1, pending: 2, available: 2, needs_attention: 1 }] : [];
+  if (campaignExamples) products[1].published = true;
+  if (reorderExamples) {
+    Object.assign(products[0], { position: 1, image_url: '/assets/store/gift-1.webp' });
+    Object.assign(products[1], { position: 2, image_url: '/assets/store/gift-2-ivory-v2.webp' });
+    for (const [slug, title] of [['our-evening', 'Our evening'], ['miles-apart', 'Miles Apart'], ['birthday-book', 'Birthday Book']]) {
+      products.push({ ...products[0], id: slug, slug, title, template_key: slug, image_url: `/assets/store/${slug}.webp`, position: products.length + 97 });
+    }
+    for (let i = 5; i <= reorderExamples; i++) {
+      products.push({ ...products[0], id: `gift-${i}`, slug: `gift-${i}`, title: `Anniversary gift number ${i}`, position: 97 + i });
+    }
+  }
+  const deletedUsage = { completed: 0, pending: 0 };
+  const example = { product_id: null, discount_bps: 2000, redemption_limit: 50, active: true, completed: 50, pending: 0, available: 0, needs_attention: 0, revision: 1, account_limit: 1 };
+  const coupons: Array<Record<string, unknown> & { revision: number; completed: number; pending: number }> = campaignExamples ? [
+    { ...example, id: 'demo1', code: 'BIRTHDAY20', categories: ['Love'] },
+    { ...example, id: 'demo2', code: 'WELCOME10', discount_bps: 1000, completed: 48, pending: 2, audience: 'first' },
+  ] : showCouponAttention ? [{ ...example, id: 'coupon-late', code: 'LATE10', discount_bps: 1000, redemption_limit: 5, completed: 1, pending: 2, available: 2, needs_attention: 1 }] : [];
   const couponAttention = showCouponAttention ? [{ code: 'LATE10', order_reference: 'FL-O-AWAITING202', provider_payment_id: 'pay_late_example', detected_at: now }] : [];
   const order = (overrides: Partial<OrderSummary>): OrderSummary => ({ id: 'order-released', reference: 'FL-O-RELEASED101', product_id: products[0].id, product_title: products[0].title, kind: 'paid', status: 'RELEASED', fulfilment_status: 'released', amount_minor: 6900, currency: 'INR', created_at: now, paid_at: now, ready_at: now, released_at: now, delivered_at: null, expires_at: '2027-05-07T10:00:00Z', hosting_active: true, content_deleted_at: null, template_key: 'valentine-edition', template_version: 2, hosting_value: 6, hosting_unit: 'months', ...overrides });
   const orders = [
@@ -97,12 +110,27 @@ async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreat
     if (action === 'admin.overview') return data({ products, orders, tickets, support_requests: support, jobs, payments, settings });
     if (action === 'admin.coupons.list') {
       if (couponListsUnavailable) return json({ error: { code: 'DOMAIN_ERROR', message: 'Coupon records could not be loaded.' } }, 503);
-      return data({ coupons, attention: couponAttention });
+      return data({ coupons, attention: couponAttention, deleted_usage: deletedUsage });
     }
     if (action === 'admin.coupons.create') {
-      const { code, product_id, discount_bps, redemption_limit } = payload;
-      if (typeof code !== 'string' || (product_id !== null && typeof product_id !== 'string') || typeof discount_bps !== 'number' || typeof redemption_limit !== 'number') return unsupported(`${action}: invalid coupon`);
-      coupons.push({ id: `coupon-${code}`, code, product_id, discount_bps, redemption_limit, active: true, completed: 0, pending: 0, available: redemption_limit, needs_attention: 0 });
+      if (coupons.some(c => c.code === payload.code)) return json({ error: { code: 'DOMAIN_ERROR', message: 'This coupon code already exists.' } }, 409);
+      coupons.push({ ...example, ...payload, id: `coupon-${payload.code}`, completed: 0, available: payload.redemption_limit, created_at: now });
+      return data({});
+    }
+    if (action === 'admin.coupons.update' || action === 'admin.coupons.archive') {
+      const coupon = coupons.find(item => item.id === payload.coupon_id);
+      if (!coupon) return unsupported(action);
+      Object.assign(coupon, payload, action.endsWith('archive') ? { active: false } : { available: payload.redemption_limit }, { revision: coupon.revision + 1 });
+      return data({});
+    }
+    if (action === 'admin.coupons.delete') {
+      const index = coupons.findIndex(item => item.id === payload.coupon_id);
+      const coupon = coupons[index];
+      if (!coupon?.archived || payload.revision !== coupon.revision) return unsupported(action);
+      if (failedCouponDeletes-- > 0) return json({ error: { code: 'DOMAIN_ERROR', message: 'Could not delete this coupon.' } }, 409);
+      deletedUsage.completed += coupon.completed;
+      deletedUsage.pending += coupon.pending;
+      coupons.splice(index, 1);
       return data({});
     }
     if (action === 'admin.coupons.set_active') {
@@ -112,6 +140,13 @@ async function boundary(page: Page, { admin = true, failedSaves = 0, failedCreat
       return data({});
     }
     if (action === 'admin.catalog.media.pending') return data({ deletions: [] });
+    if (action === 'admin.catalog.reorder') {
+      if (failedSaves-- > 0) return json({ error: { code: 'DOMAIN_ERROR', message: 'Could not save the store order.' } }, 503);
+      const ids = payload.product_ids as string[];
+      for (const gift of products) if (gift.published) gift.position = ids.indexOf(gift.id) + 1;
+      products.sort((a, b) => Number(a.position) - Number(b.position) || a.id.localeCompare(b.id));
+      return data({ products });
+    }
     if (action === 'admin.catalog.create') {
       if (failedCreates-- > 0) return json({ error: { code: 'DOMAIN_ERROR', message: 'This URL slug is already in use.' } }, 409);
       const product: BackendProduct = { id: 'gift-new', slug: '', title: '', kind: Number(payload.price_minor) === 0 ? 'free' : 'paid', price_minor: 0, currency: 'INR', template_key: '', ...payload, published: false };
@@ -212,45 +247,48 @@ test('coupon scope, decimal percentage and count are saved and the coupon can be
   await page.goto('/admin#coupons');
   await expect(page.getByRole('heading', { name: 'No coupons yet', exact: true })).toBeVisible();
 
+  await page.getByRole('button', { name: 'Create coupon' }).click();
   const scope = page.getByLabel('Applies to');
-  await expect(scope.getByRole('option')).toHaveText(['All eligible gifts', 'Valentine Edition']);
-  await scope.selectOption({ label: 'Valentine Edition' });
+  await scope.selectOption('gifts');
+  await expect(page.getByRole('checkbox', { name: 'Melody Secret' })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Valentine Edition' }).check();
   await page.getByLabel('Coupon code').fill('  love12  ');
   await page.getByLabel('Discount percentage').fill('12.345');
-  await page.getByLabel('Redemption limit').fill('4');
+  await page.getByRole('textbox', { name: 'Total uses', exact: true }).fill('4');
   await page.getByRole('button', { name: 'Create coupon', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('up to two decimal places');
   expect(state.calls.some(call => call.action === 'admin.coupons.create')).toBe(false);
 
   await page.getByLabel('Discount percentage').fill('12.35');
-  await page.getByLabel('Redemption limit').fill('4.5');
+  await page.getByRole('textbox', { name: 'Total uses', exact: true }).fill('4.5');
   await page.getByRole('button', { name: 'Create coupon', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('positive whole number');
   expect(state.calls.some(call => call.action === 'admin.coupons.create')).toBe(false);
 
-  await page.getByLabel('Redemption limit').fill('4');
+  await page.getByRole('textbox', { name: 'Total uses', exact: true }).fill('4');
   await page.getByRole('button', { name: 'Create coupon', exact: true }).click();
   const coupon = page.getByRole('article', { name: 'LOVE12', exact: true });
   await expect(coupon).toContainText('12.35% off');
   await expect(coupon).toContainText('Valentine Edition');
-  expect(state.calls.find(call => call.action === 'admin.coupons.create')?.payload).toEqual({ code: 'LOVE12', product_id: 'gift-valentine', discount_bps: 1235, redemption_limit: 4 });
+  expect(state.calls.find(call => call.action === 'admin.coupons.create')?.payload).toMatchObject({ code: 'LOVE12', product_id: 'gift-valentine', discount_bps: 1235, redemption_limit: 4 });
 
-  await coupon.getByRole('button', { name: 'Disable LOVE12', exact: true }).click();
-  await expect(coupon).toContainText('Disabled');
-  await coupon.getByRole('button', { name: 'Enable LOVE12', exact: true }).click();
+  await coupon.getByRole('button', { name: 'Pause LOVE12', exact: true }).click();
+  await expect(coupon).toContainText('Paused');
+  await coupon.getByRole('button', { name: 'Resume LOVE12', exact: true }).click();
   await expect(coupon).toContainText('Active');
   expect(state.calls.filter(call => call.action === 'admin.coupons.set_active').map(call => call.payload)).toEqual([
     { coupon_id: 'coupon-LOVE12', active: false },
     { coupon_id: 'coupon-LOVE12', active: true },
   ]);
 
-  await expect(scope).toHaveValue('');
+  await page.getByRole('button', { name: 'Create coupon' }).click();
+  await expect(scope).toHaveValue('all');
   await page.getByLabel('Coupon code').fill('all100');
   await page.getByLabel('Discount percentage').fill('100');
-  await page.getByLabel('Redemption limit').fill('1');
+  await page.getByRole('textbox', { name: 'Total uses', exact: true }).fill('1');
   await page.getByRole('button', { name: 'Create coupon', exact: true }).click();
   await expect(page.getByRole('article', { name: 'ALL100', exact: true })).toContainText('All eligible gifts');
-  expect(state.calls.filter(call => call.action === 'admin.coupons.create').at(-1)?.payload).toEqual({ code: 'ALL100', product_id: null, discount_bps: 10000, redemption_limit: 1 });
+  expect(state.calls.filter(call => call.action === 'admin.coupons.create').at(-1)?.payload).toMatchObject({ code: 'ALL100', product_id: null, discount_bps: 10000, redemption_limit: 1 });
   await noDocumentOverflow(page);
 });
 
@@ -264,7 +302,7 @@ test('coupon records recover from a load error and show late captures that need 
   const coupon = page.getByRole('article', { name: 'LATE10', exact: true });
   await expect(coupon).toContainText('Completed1');
   await expect(coupon).toContainText('Pending2');
-  await expect(coupon).toContainText('Available2');
+  await expect(coupon).toContainText('Available now2');
   await expect(coupon).toContainText('Limit5');
   await expect(coupon).toContainText('1 needs attention');
   const attention = page.getByRole('region', { name: 'Payments needing attention' });
@@ -339,9 +377,211 @@ test('sections have durable URLs, browser history and a contained mobile navigat
   }
 });
 
+test('store order includes all published gifts, cancels safely and survives a failed save, retry and reload', async ({ page }, info) => {
+  const state = await boundary(page, { reorderExamples: 4, failedSaves: 1 });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const rows = page.getByRole('region', { name: 'Store order' }).getByRole('listitem').locator('strong');
+  const initial = ['Valentine Edition', 'Our evening', 'Miles Apart', 'Birthday Book'];
+  const desired = ['Birthday Book', 'Our evening', 'Valentine Edition', 'Miles Apart'];
+  await page.goto('/admin#catalogue');
+  const search = page.getByRole('searchbox', { name: 'Search catalogue' });
+  await search.fill('Miles');
+  await button('Reorder gifts').click();
+  await expect(rows).toHaveText(initial);
+  await expect(button('Save order')).toBeDisabled();
+  await expect(button('Move Valentine Edition up')).toBeDisabled();
+  await expect(button('Move Birthday Book down')).toBeDisabled();
+  await button('Move Our evening up').click();
+  await expect(rows.first()).toHaveText('Our evening');
+  await button('Cancel').click();
+  await expect(search).toHaveValue('Miles');
+  expect(state.calls.some(call => call.action === 'admin.catalog.reorder')).toBe(false);
+  await button('Reorder gifts').click();
+  await expect(rows).toHaveText(initial);
+  await page.getByLabel('Position of Birthday Book').selectOption('1');
+  await button('Move Valentine Edition down').press('Enter');
+  await expect(rows).toHaveText(desired);
+  await expect(button('Move Valentine Edition down')).toBeFocused();
+  await noDocumentOverflow(page);
+  await page.screenshot({ path: info.outputPath('store-order.png'), scale: 'css' });
+  await button('Save order').click();
+  await expect(page.getByRole('alert')).toContainText('Could not save');
+  await expect(rows).toHaveText(desired);
+  await button('Save order').click();
+  await expect(page.getByText('Store order saved.', { exact: true })).toBeVisible();
+  await expect(search).toHaveValue('');
+  const saves = state.calls.filter(call => call.action === 'admin.catalog.reorder');
+  expect(saves).toHaveLength(2);
+  expect(saves[0].payload).toEqual({
+    expected_order: ['gift-valentine', 'our-evening', 'miles-apart', 'birthday-book'],
+    product_ids: ['birthday-book', 'our-evening', 'gift-valentine', 'miles-apart'],
+  });
+  expect(saves[1]).toEqual(saves[0]);
+  expect(state.calls.some(call => call.action === 'admin.catalog.update')).toBe(false);
+  await expect(page.getByRole('button', { name: /^Edit gift / }).first()).toHaveAccessibleName('Edit gift Birthday Book');
+  await expect(button('Edit gift Melody Secret')).toBeVisible();
+  await page.reload();
+  await button('Reorder gifts').click();
+  await expect(rows).toHaveText(desired);
+  await button('Cancel').click();
+  await page.getByRole('link', { name: 'View storefront', exact: true }).click();
+  await expect(page.locator('article[data-gift] h2')).toHaveText(desired);
+});
+
+async function orderPointer(page: Page, touch: boolean) {
+  const session = touch ? await page.context().newCDPSession(page) : null;
+  return {
+    async press(x: number, y: number) {
+      if (session) return session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+    },
+    async move(x: number, y: number) {
+      if (session) return session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+      await page.mouse.move(x, y, { steps: 5 });
+    },
+    async release(cancel = false) {
+      if (session) return session.send('Input.dispatchTouchEvent', { type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: [] });
+      if (cancel) await page.keyboard.press('Escape');
+      await page.mouse.up();
+    },
+  };
+}
+
+test('store order supports holding and dragging by grip or title, cancellation and explicit save', async ({ page, isMobile }, info) => {
+  const state = await boundary(page, { reorderExamples: 4 });
+  await page.goto('/admin#catalogue');
+  await page.getByRole('button', { name: 'Reorder gifts' }).click();
+  const list = page.getByRole('region', { name: 'Store order' }).getByRole('list');
+  await list.evaluate(el => {
+    if (el.getBoundingClientRect().bottom > window.innerHeight - 80) el.scrollIntoView({ block: 'center', behavior: 'instant' });
+  });
+  const rows = list.getByRole('listitem');
+  const pointer = await orderPointer(page, isMobile);
+  const point = (index: number, selector: string) => rows.nth(index).locator(selector).evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+  const grip = await point(0, '[data-grip]');
+  const second = await point(1, 'strong');
+  const third = await point(2, 'strong');
+  await pointer.press(grip.x, grip.y);
+  await expect(rows.first()).toHaveAttribute('data-held', 'true');
+  await pointer.move(grip.x, (second.y + third.y) / 2 + 5);
+  await expect(page.getByLabel('Position of Valentine Edition')).toHaveValue('3');
+  // The row sliding up underneath the held gift must never paint over it.
+  await expect.poll(() => rows.first().evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return document.elementFromPoint(rect.left + 12, rect.top + 10)?.closest('li') === el;
+  })).toBe(true);
+  await pointer.move(grip.x, third.y);
+  await expect.poll(() => rows.evaluateAll(items => {
+    const [held, , above] = items.map(item => item.getBoundingClientRect());
+    return Math.abs(above.bottom - held.top);
+  })).toBeLessThan(2);
+  await page.screenshot({ path: info.outputPath('dragging.png'), scale: 'css' });
+  await pointer.release();
+  const draft = ['Our evening', 'Miles Apart', 'Valentine Edition', 'Birthday Book'];
+  await expect(rows.locator('strong')).toHaveText(draft);
+  await expect(list.locator('[data-held]')).toHaveCount(0);
+
+  for (const cancel of [true, false]) {
+    const title = await point(3, 'strong');
+    await pointer.press(title.x, title.y);
+    await expect(rows.last()).toHaveAttribute('data-held', 'true');
+    await pointer.move(title.x, grip.y);
+    await expect(page.getByLabel('Position of Birthday Book')).toHaveValue('1');
+    await pointer.release(cancel);
+    await expect(list.locator('[data-held]')).toHaveCount(0);
+    if (cancel) await expect(rows.locator('strong')).toHaveText(draft);
+  }
+  const desired = ['Birthday Book', 'Our evening', 'Miles Apart', 'Valentine Edition'];
+  await expect(rows.locator('strong')).toHaveText(desired);
+  expect(state.calls.filter(call => call.action === 'admin.catalog.reorder')).toHaveLength(0);
+  await page.getByRole('button', { name: 'Save order' }).click();
+  await expect(page.getByText('Store order saved.')).toBeVisible();
+  expect(state.calls.filter(call => call.action === 'admin.catalog.reorder')).toHaveLength(1);
+  await page.getByRole('link', { name: 'View storefront' }).click();
+  await expect(page.locator('article[data-gift] h2')).toHaveText(desired);
+});
+
+test('store order auto-scrolls during a drag and allows quick touch swipes to scroll normally', async ({ page, isMobile }) => {
+  await boundary(page, { reorderExamples: 21 });
+  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/admin#catalogue');
+  await page.getByRole('button', { name: 'Reorder gifts' }).click();
+  const list = page.getByRole('region', { name: 'Store order' }).getByRole('list');
+  const pointer = await orderPointer(page, isMobile);
+  const row = list.getByRole('listitem').first();
+  const save = page.getByRole('button', { name: 'Save order' });
+  // A hold without any movement must not displace even a partly hidden row.
+  const visible = await row.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const header = parseFloat(getComputedStyle(el).getPropertyValue('--cover-header'));
+    window.scrollBy({ top: rect.top + rect.height * .65 - header, behavior: 'instant' });
+    return { x: rect.left + 16, y: el.getBoundingClientRect().bottom - 8 };
+  });
+  await pointer.press(visible.x, visible.y);
+  await expect(row).toHaveAttribute('data-held', 'true');
+  await pointer.release();
+  await expect(list.locator('[data-held]')).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  await list.evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - 80, behavior: 'instant' }));
+  const grip = await row.locator('[data-grip]').boundingBox();
+  const edge = await save.evaluate(el => el.getBoundingClientRect().top);
+  const start = await page.evaluate(() => window.scrollY);
+  const x = grip!.x + 20;
+  await pointer.press(x, grip!.y + 20);
+  await expect(row).toHaveAttribute('data-held', 'true');
+  await pointer.move(x, edge);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(start + 180);
+  expect(await row.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(edge);
+  await pointer.release();
+  await expect(save).toBeEnabled();
+  await expect(page.getByLabel('Position of Valentine Edition')).not.toHaveValue('1');
+  if (isMobile) {
+    const title = list.locator('strong').nth(2);
+    await title.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const rect = await title.boundingBox();
+    const initial = await page.evaluate(() => window.scrollY);
+    const before = await list.locator('strong').allTextContents();
+    await pointer.press(rect!.x + 8, rect!.y + 12);
+    await pointer.move(rect!.x + 8, rect!.y - 35);
+    await pointer.move(rect!.x + 8, rect!.y - 90);
+    await pointer.release();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(initial);
+    await expect(list.locator('[data-held]')).toHaveCount(0);
+    await expect(list.locator('strong')).toHaveText(before);
+  }
+});
+
+test('store order keeps the moved gift and Save in reach on long lists', async ({ page, isMobile }, info) => {
+  await boundary(page, { reorderExamples: 21 });
+  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/admin#catalogue');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Reorder gifts').click();
+  const moved = page.getByLabel('Position of Valentine Edition');
+  await moved.selectOption('21');
+  await expect(moved).toBeFocused();
+  await expect(moved).toBeInViewport({ ratio: 1 });
+  const save = button('Save order');
+  await expect(save).toBeInViewport({ ratio: 1 });
+  const bottom = await moved.evaluate(el => el.getBoundingClientRect().bottom);
+  expect(bottom).toBeLessThan(await save.evaluate(el => el.getBoundingClientRect().top));
+  await noDocumentOverflow(page);
+  await page.screenshot({ path: info.outputPath('long-order.png'), scale: 'css' });
+  await button('Move Valentine Edition up').click();
+  await expect(moved).toHaveValue('20');
+  await moved.selectOption('1');
+  await expect(moved).toBeInViewport({ ratio: 1 });
+  await expect(save).toBeDisabled();
+});
+
 test('catalogue selection keeps one editable gift and retries a failed INR save without false success', async ({ page }, info) => {
   const state = await boundary(page, { failedSaves: 1 });
   await page.goto('/admin#catalogue');
+  await expect(page.getByRole('button', { name: 'Reorder gifts' })).toBeDisabled();
   await page.getByRole('button', { name: 'Edit gift Valentine Edition', exact: true }).click();
   const editor = page.getByRole('article', { name: 'Valentine Edition', exact: true });
   await expect(page.getByLabel('Gift title', { exact: true })).toHaveCount(1);
@@ -576,4 +816,178 @@ test('Our evening defaults create an editable draft and preserve custom choices'
   await expect(editor.getByRole('status')).toContainText(/saved/i);
   expect(state.calls.find(call => call.action === 'admin.catalog.update')?.payload).toMatchObject({ position: 8, published: false });
   await noDocumentOverflow(page);
+});
+
+test('coupon manager distinguishes holds, schedules a targeted offer, edits, duplicates and archives it', async ({ page }, info) => {
+  const state = await boundary(page, { campaignExamples: true });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const record = (name: string) => page.getByRole('article', { name, exact: true });
+  await page.goto('/admin');
+  await section(page, 'Coupons');
+  await expect(record('BIRTHDAY20')).toContainText('Fully redeemed');
+  await expect(record('WELCOME10')).toContainText('Remaining uses held');
+  await button('Create coupon').click();
+  await button('Generate code').click();
+  await expect(page.getByLabel('Coupon code')).toHaveValue(/^[A-Z0-9]{10}$/);
+  await page.getByLabel('Coupon code').fill('weekend49');
+  await page.getByLabel('Campaign name').fill('Weekend special');
+  await page.getByLabel('Discount type').selectOption('price');
+  await page.getByRole('textbox', { name: 'Selling price' }).fill('69');
+  await page.getByLabel('Applies to').selectOption('gifts');
+  await page.getByLabel('Valentine Edition').check();
+  await page.getByLabel('Melody Secret').check();
+  await page.getByLabel('Customer eligibility').selectOption('selected');
+  await page.getByLabel('Customer account emails').fill('BUYER@example.test');
+  await page.getByLabel('Unlimited total uses').check();
+  await page.getByRole('textbox', { name: 'Uses per account' }).fill('3');
+  await page.getByLabel('Starts (IST)').fill('2099-02-14T00:00');
+  await page.getByLabel('Ends (IST)').fill('2099-02-16T00:00');
+  await button('Schedule coupon').click();
+  await expect(page.getByRole('alert')).toContainText('at least ₹1');
+  await page.getByRole('textbox', { name: 'Selling price' }).fill('49');
+  const preview = page.getByRole('complementary', { name: 'Offer preview' });
+  await expect(preview).toContainText('buyer@example.test');
+  await page.getByLabel('Customer account emails').fill('other@example.test');
+  await expect(preview).toContainText('other@example.test');
+  await page.getByLabel('Customer account emails').fill('buyer@example.test');
+  await expect(preview).toContainText('Sat');
+  await expect(preview).toContainText('Mon');
+  await expect(preview).toContainText('₹49');
+  await expect(preview).toContainText('₹50');
+  await noDocumentOverflow(page);
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.screenshot({ path: info.outputPath('editor.png'), fullPage: true, scale: 'css' });
+  await button('Schedule coupon').click();
+  const offer = record('WEEKEND49');
+  await expect(offer).toContainText('Scheduled');
+  await expect(offer).toContainText('Available now0');
+  await expect(offer).toContainText('Pay ₹49');
+  await page.screenshot({ path: info.outputPath('scheduled.png'), fullPage: true, scale: 'css' });
+  expect(state.calls.find(c => c.action === 'admin.coupons.create')?.payload).toMatchObject({
+    code: 'WEEKEND49', product_ids: ['gift-valentine', 'gift-melody'], value_minor: 4900, discount_kind: 'price',
+    customer_emails: ['buyer@example.test'], redemption_limit: null, account_limit: 3, starts_at: '2099-02-13T18:30:00.000Z',
+  });
+  await offer.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByLabel('Coupon code')).toHaveAttribute('readonly');
+  await page.getByLabel('Applies to').selectOption('categories');
+  await page.getByRole('checkbox', { name: 'Anniversary' }).check();
+  await page.getByLabel('Discount type').selectOption('amount');
+  await page.getByLabel('Discount amount').fill('10');
+  await page.getByLabel('Starts (IST)').fill('');
+  await page.getByLabel('Ends (IST)').fill('');
+  await button('Save changes').click();
+  await expect(offer).toContainText('₹10 off · Anniversary');
+  await expect(offer).toContainText('Active');
+  await page.screenshot({ path: info.outputPath('list.png'), fullPage: true, scale: 'css' });
+  await button('Filters').click();
+  await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('Music');
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await button('Clear filters').click();
+  await page.getByLabel('Search coupons').fill('weekend');
+  await offer.getByRole('button', { name: 'Duplicate' }).click();
+  await expect(page.getByLabel('Coupon code')).toHaveValue('');
+  await page.getByLabel('Coupon code').fill('weekend49');
+  await button('Create coupon').click();
+  await expect(page.getByRole('alert')).toContainText('already exists');
+  await expect(page.getByLabel('Discount amount')).toHaveValue('10');
+  await button('Cancel').click();
+  await offer.getByRole('button', { name: 'Archive' }).click();
+  await button('Confirm archive').click();
+  await expect(offer).toHaveCount(0);
+  await page.getByLabel('Coupon status').selectOption('Archived');
+  await offer.getByRole('button', { name: 'Restore' }).click();
+  await button('Confirm restore').click();
+  await page.getByLabel('Coupon status').selectOption('Paused');
+  await expect(offer).toContainText('Paused');
+  await expect(offer).toContainText('Available now0');
+  await button('Clear filters').click();
+  for (const width of [960, 910, 620, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    // The workspace swaps its sidebar for the mobile section strip on resize.
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+    await page.screenshot({ path: info.outputPath(`list-${width}.png`), fullPage: true, scale: 'css' });
+  }
+});
+
+test('only archived coupons offer deletion with cancel, failure and retry', async ({ page }, info) => {
+  const state = await boundary(page, { campaignExamples: true, failedCouponDeletes: 1 });
+  if (info.project.name === 'mobile-chromium') await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto('/admin#coupons');
+  const offer = page.getByRole('article', { name: 'WELCOME10' });
+  const button = (name: string) => offer.getByRole('button', { name, exact: true });
+  await expect(offer).toBeVisible();
+  await expect(button('Delete')).toHaveCount(0);
+  await button('Archive').click();
+  await button('Confirm archive').click();
+  await expect(offer).toHaveCount(0);
+  await page.getByLabel('Coupon status').selectOption('Archived');
+  await button('Delete').click();
+  await expect(offer).toContainText('Delete WELCOME10 permanently?');
+  await noDocumentOverflow(page);
+  await offer.screenshot({ path: info.outputPath('delete-confirmation.png') });
+  await button('Cancel').click();
+  await expect(button('Confirm delete')).toHaveCount(0);
+  expect(state.calls.filter(c => c.action === 'admin.coupons.delete')).toHaveLength(0);
+  await button('Delete').click();
+  await button('Confirm delete').click();
+  await expect(offer.getByRole('alert')).toContainText('Could not delete');
+  await button('Confirm delete').click();
+  await expect(page.getByText('WELCOME10 deleted.')).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  await expect(page.getByText('No matching coupons')).toBeVisible();
+  await expect(page.locator('dl').filter({ hasText: 'Redeemed' })).toContainText('Redeemed98Pending2');
+  expect(state.calls.filter(c => c.action === 'admin.coupons.delete').map(c => c.payload)).toEqual([
+    { coupon_id: 'demo2', revision: 2 }, { coupon_id: 'demo2', revision: 2 },
+  ]);
+  await page.reload();
+  await expect(page.getByRole('article', { name: 'BIRTHDAY20' })).toBeVisible();
+  await page.getByLabel('Coupon status').selectOption('Archived');
+  await expect(page.getByText('No matching coupons')).toBeVisible();
+});
+
+test('coupon cap, minimum, schedule filters and full discount remain usable at 320px', async ({ page }, info) => {
+  const state = await boundary(page, { campaignExamples: true });
+  await page.setViewportSize({ width: 320, height: 690 });
+  await page.goto('/admin#coupons');
+  const create = page.getByRole('button', { name: 'Create coupon', exact: true });
+  await create.click();
+  const code = 'LONGCODE'.repeat(5);
+  await page.getByLabel('Coupon code').fill(code);
+  await page.getByLabel('Discount percentage').fill('50');
+  await page.getByLabel('Maximum discount').fill('20.50');
+  await page.getByLabel('Minimum gift price').fill('70');
+  await page.getByLabel('Unlimited uses per account').check();
+  await page.getByRole('textbox', { name: 'Total uses' }).fill('10');
+  await page.getByLabel('Ends (IST)').fill('2099-01-02T00:00');
+  const preview = page.getByRole('complementary', { name: 'Offer preview' });
+  await expect(preview).toContainText('₹78.50');
+  await expect(preview).toContainText('₹205');
+  await expect(preview).not.toContainText('Valentine Edition');
+  await noDocumentOverflow(page);
+  await create.click();
+  const result = page.getByRole('article', { name: code });
+  await expect(result).toContainText('50% off up to ₹20.50');
+  expect(state.calls.find(c => c.action === 'admin.coupons.create')?.payload).toMatchObject({
+    cap_minor: 2050, minimum_minor: 7000, account_limit: null, redemption_limit: 10,
+  });
+  await noDocumentOverflow(page);
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await page.getByLabel('Valid on (IST)').fill('2099-01-02');
+  await expect(result).toHaveCount(0);
+  await page.getByLabel('Valid on (IST)').fill('2099-01-01');
+  await expect(result).toBeVisible();
+  await result.getByRole('button', { name: 'Duplicate' }).click();
+  await page.getByLabel('Coupon code').fill('COMPENSATE');
+  await page.getByLabel('Discount type').selectOption('free');
+  await expect(preview).toContainText('Buyers pay ₹0');
+  await page.getByLabel('Customer eligibility').selectOption('first');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.screenshot({ path: info.outputPath('editor-320.png'), fullPage: true, scale: 'css' });
+  await noDocumentOverflow(page);
+  await create.click();
+  await expect(page.getByRole('article', { name: 'COMPENSATE' })).toContainText('First-time buyers');
+  expect(state.calls.filter(c => c.action === 'admin.coupons.create').at(-1)?.payload)
+    .toMatchObject({ discount_bps: 10000, cap_minor: null, ends_at: null });
 });

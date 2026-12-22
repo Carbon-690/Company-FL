@@ -33,7 +33,7 @@ function link(a = attempt, overrides: Record<string, unknown> = {}) {
     expire_by: Date.parse(a.expires_at) / 1000, upi_link: false, accept_partial: false,
     status: 'created', short_url: checkoutUrl, payments: null, ...overrides };
 }
-function setup(options: { env?: Record<string, string>; attempt?: typeof attempt; state?: string; refresh?: boolean; preview?: unknown; provider?: (path: string, body: any) => unknown } = {}) {
+function setup(options: { env?: Record<string, string>; attempt?: typeof attempt; state?: string; previous?: object; refresh?: boolean; preview?: unknown; provider?: (path: string, body: any) => unknown } = {}) {
   const a = { ...(options.attempt ?? attempt) };
   let state = options.state ?? (a.provider_link_id ? 'open' : 'pending');
   const provider: { path: string; body: any; auth: string | null }[] = [];
@@ -55,7 +55,10 @@ function setup(options: { env?: Record<string, string>; attempt?: typeof attempt
       case 'catalog.list': return Response.json({ products: [] });
       case 'coupons.preview': return Response.json(options.preview ?? { state: 'preview', coupon: { ...coupon, redemption_limit: 42 }, internal: actor });
       case 'coupons.quote': return Response.json({ coupon });
-      case 'coupons.start': return Response.json({ ...current(), claim_token: a.provider_link_id ? null : claim });
+      case 'payment.event': return Response.json({ payment: { ...options.previous, status: body.p_payload.status } });
+      case 'coupons.start':
+        if (options.previous && !body.p_payload._checked_payment) return Response.json({ check_payment: options.previous });
+        return Response.json({ ...current(), claim_token: a.provider_link_id ? null : claim });
       case 'coupons.status': return Response.json({ ...current(), refresh: options.refresh ?? true });
       case 'coupons.due': return Response.json({ attempts: body.p_payload._mode === a.provider_mode ? [a] : [] });
       case 'coupons.find': return Response.json({ attempt: body.p_payload._mode === a.provider_mode && (body.p_payload.provider_reference === a.provider_reference || body.p_payload.provider_link_id === a.provider_link_id) ? a : null });
@@ -258,4 +261,76 @@ test('a signed paid event retries if fresh payment link state still contradicts 
   const response = await x.webhook(link(a, { status: 'paid' }));
   assert.equal(response.status, 502);
   assert.equal(x.sql.some(call => call.action === 'coupons.reconcile'), false);
+});
+
+const previous = {
+  id: claim, order_id: order, amount_minor: 10000, currency: 'INR', status: 'created', purpose: 'purchase',
+  provider_mode: 'live', provider_order_id: 'order_previous', setup_state: 'ready', updated_at: '2026-12-22T11:28:00Z',
+};
+const switchRequest = { code: coupon.code, order_id: order, ...amounts };
+const previousOrder = { entity: 'order', id: 'order_previous', receipt: 'fl_' + claim, amount: 10000, amount_due: 10000,
+  currency: 'INR', amount_paid: 0, attempts: 0, status: 'created' };
+const previousAttempt = (status: string) => ({ entity: 'payment', id: 'pay_previous', order_id: 'order_previous',
+  amount: 10000, currency: 'INR', status, captured: status === 'captured' });
+
+test('coupon switch checks the original Razorpay order and only resubmits the server snapshot', async () => {
+  for (const failed of [false, true]) {
+    const x = setup({ previous, provider(path) {
+      if (path.endsWith('/payments')) return { entity: 'collection', count: Number(failed), items: failed ? [previousAttempt('failed')] : [] };
+      if (path.endsWith('/order_previous')) return failed ? { ...previousOrder, status: 'attempted', attempts: 1 } : previousOrder;
+    } });
+    assert.equal((await x.request('coupons.start', { ...switchRequest, _checked_payment: previous })).status, 400);
+    const response = await x.request('coupons.start', switchRequest);
+    assert.equal(response.status, 200);
+    assert.equal(JSON.stringify(await response.json()).includes('order_previous'), false);
+    assert.deepEqual(x.provider.map(v => v.path), ['/v1/orders/order_previous/payments', '/v1/orders/order_previous', '/v1/payment_links']);
+    assert.deepEqual(x.sql.filter(v => v.action === 'coupons.start').map(v => v.payload._checked_payment), [undefined, previous]);
+  }
+});
+
+test('a pending, captured, mismatched or unreachable earlier checkout blocks the switch', async () => {
+  for (const status of ['authorized', 'created', 'captured', 'mismatch', 'unreachable', 'race']) {
+    const x = setup({ previous, provider(path) {
+      if (status === 'unreachable') return new Response('', { status: 503 });
+      if (path.endsWith('/payments')) return ['race','mismatch'].includes(status)
+        ? { entity: 'collection', count: 0, items: [] }
+        : { entity: 'collection', count: 1, items: [previousAttempt(status)] };
+      return status === 'race' ? { ...previousOrder, status: 'paid', amount_paid: 10000 } : { ...previousOrder, receipt: 'wrong' };
+    } });
+    const response = await x.request('coupons.start', switchRequest);
+    assert.ok(response.status >= 400, status);
+    assert.equal(x.sql.filter(v => v.action === 'coupons.start').length, 1);
+    assert.equal(x.provider.some(v => v.body), false);
+    if (['authorized','captured'].includes(status)) assert.equal(x.sql.find(v => v.action === 'payment.event')?.payload.status, status);
+  }
+});
+
+test('coupon management validates scopes, limits, schedules and private offers at the API boundary', async () => {
+  const x = setup();
+  const payload = { code: ' vip49 ', discount_kind: 'price', value_minor: 4900, redemption_limit: null, account_limit: 3,
+    product_ids: ['xxx1','xxx2'], audience: 'selected', customer_emails: ['BUYER@example.test'],
+    starts_at: '2099-02-12T04:30:00Z', ends_at: '2099-02-15T04:30:00Z' };
+  assert.equal((await x.request('admin.coupons.create', payload, false)).status, 401);
+  for (const patch of [{ value_minor: -1 }, { discount_bps: 1 }, { cap_minor: 99 }, { value_minor: 5.1 },
+    { redemption_limit: 0 }, { account_limit: 0 }, { categories: ['love'] }, { customer_emails: ['bad'] },
+    { customer_emails: [] }, { audience: 'everyone' }, { ends_at: 'yesterday' }, { ends_at: payload.starts_at },
+    { _mode: 'test' }, { archived: false }]) {
+    assert.equal((await x.request('admin.coupons.create', { ...payload, ...patch })).status, 400, JSON.stringify(patch));
+  }
+  assert.equal((await x.request('admin.coupons.update', { ...payload, coupon_id: id })).status, 400);
+  assert.equal((await x.request('admin.coupons.archive', { coupon_id: id, archived: 'false' })).status, 400);
+  assert.equal((await x.request('admin.coupons.delete', { coupon_id: id, revision: 2 }, false)).status, 401);
+  for (const body of [{ coupon_id: id }, { coupon_id: 'bad', revision: 1 }, { coupon_id: id, revision: 0 },
+    { coupon_id: id, revision: 2, archived: true }]) {
+    assert.equal((await x.request('admin.coupons.delete', body)).status, 400);
+  }
+  assert.equal(x.sql.length, 0);
+  assert.equal((await x.request('admin.coupons.create', payload)).status, 200);
+  assert.equal(x.sql[0].payload.code, 'VIP49');
+  assert.deepEqual(x.sql[0].payload.customer_emails, ['buyer@example.test']);
+  assert.equal((await x.request('admin.coupons.update', { ...payload, coupon_id: id, revision: 1 })).status, 200);
+  assert.equal((await x.request('admin.coupons.archive', { coupon_id: id, archived: true })).status, 200);
+  assert.equal((await x.request('admin.coupons.delete', { coupon_id: id, revision: 2 })).status, 200);
+  assert.equal((await x.request('admin.coupons.create', { code: 'OLD', discount_bps: 1000, redemption_limit: 20 })).status, 200);
+  assert.ok(x.sql.every(item => item.actor === actor && item.name === 'fl_coupon' && item.payload._mode === 'live'));
 });

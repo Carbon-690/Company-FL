@@ -77,6 +77,10 @@ We compared a welcome page of summaries with a [shared section index](../../app/
 
 At 320px, a horizontal strip alone made the last sections easy to miss. **All sections** exposes the full list and utility links. Check keyboard focus, rotation, large text and direct links on both sides of the sidebar breakpoint. Revisit the index if people still miss settings or admin access. Retest [sign-in recovery](../../tests/auth.spec.ts), [customer records and private gift access](../../tests/dashboard.spec.ts) and [admin actions](../../tests/admin-dashboard.spec.ts) together.
 
+### Store order · 22 December 2026 · Owner request
+
+The owner asked to hold and drag gifts in Admin to change their order on the Store page. The [reorder view](../../app/components/AdminStoreOrder.tsx) also offers numbers and arrows. Check that a quick swipe on the title scrolls the list, a hold lets the operator move the gift, and only **Save order** changes the storefront. [Test long lists and cancelled drags](../../tests/admin-dashboard.spec.ts).
+
 ### Admin delivery contacts · 19 December 2026 · Owner request
 
 The owner flagged masked contact details in Gift delivery. Show the full current email and WhatsApp number in Store Orders. In Operations, show the destination recorded for each attempt while retained. [Check long addresses on mobile](../../tests/admin-dashboard.spec.ts) and [keep customer delivery status masked](../../tests/gift-delivery.spec.ts).
@@ -89,7 +93,19 @@ We compared a compact list with a side panel against [dated gift cards](../../ap
 
 [Retest](../../tests/dashboard.spec.ts) two identical purchases, returning from an open receipt, a long custom reference, deliberate star selection and discarding profile edits. Check the [admin editors](../../tests/admin-dashboard.spec.ts) on narrow screens with large text. Revisit the card layout if repeat buyers struggle to compare many orders.
 
-## Checkout delivery progress · 20 December 2026 · Owner request
+## Gift confirmation and tracking · 22 December 2026 · Owner direction
+
+The owner chose the same standalone success page for signed-in buyers and guests. This supersedes the automatic dashboard redirect and embedded celebration. Keep buyers on confirmation while they check delivery, expand **Order details** or download the receipt. Signed-in buyers see **Saved to your account** and can choose **Manage my gift** to open this purchase in the ordinary dashboard. Browser Back returns to confirmation.
+
+Place the optional guest invitation after the receipt. **Save & manage my gift** explains how an account helps buyers find the order on another device, request a resend and change the gift PIN. Keep **Maybe later** available. Delivery continues either way.
+
+Open guest sign-in in a centered dialog over the blurred confirmation page. Match the heading to **Order details** or **Save & manage my gift** and explain that signing in saves the gift to the chosen account. Let the buyer continue as a guest or use Google or email. On dismissal, restore focus to the opening button without moving the page. On success, open that exact order in the dashboard. If saving fails, keep progress visible and let the buyer retry without repeating checkout.
+
+Keep the warm confirmation header, explain where the buyer can find the link to share, and show each selected contact, outcome and time in one timeline. Keep refresh, delivery help and **Download receipt** available without opening **Order details**. Offer a receipt for a captured payment above ₹0. Prices and discounts belong in the expandable section, including a ₹0 total. On phones, place the receipt after the expanded content so it never separates the control from its details.
+
+Keep the [tracking link and sign-in return](../../tests/order-tracking-auth.spec.ts) working without replaying the checkout celebration. Check account access before showing the order reference and price breakdown. Keep the private gift link and QR code in the delivery messages. Retest [guest sign-in, partial delivery and refresh recovery](../../tests/personalisation-journey.spec.ts) on desktop and mobile.
+
+### Checkout delivery progress · 20 December 2026 · Owner request
 
 The owner flagged an extra WhatsApp step on email-only orders. On [confirmation and tracking](../../app/components/personalisation/CheckoutConfirmation.tsx), show only the methods saved for that order. [Check](../../tests/personalisation-journey.spec.ts) email alone, WhatsApp alone and both after changing a choice or refreshing. Keep each outcome visible if one send fails. A manual WhatsApp send counts as sent and an email delivery receipt confirms delivery.
 
@@ -109,4 +125,14 @@ For [short-form examples](../../reference/marketing/), lead with the feeling or 
 
 The owner approved a notification-only admin email and a dedicated delivery section. The ordinal counts all paid orders, including email-only purchases. Keep it separate from the pending badge and the count of WhatsApp sends. A numbered, dated alert opens the exact protected task. The Admin queue works independently of email.
 
-Use the existing section navigation and an oldest-first list leading to one order at a time. An inline editor in every row would put several customers’ send controls together on small screens. Keep the buyer and current number visible above the message and QR actions. On mobile, prepare the card before switching apps. Retest failed alerts, contact corrections and QR-only resume with [delivery fixtures](../../tests/gift-delivery.spec.ts). Phone handoff remains a separate release check.
+Use the existing section navigation and an oldest-first list leading to one order at a time. An inline editor in every row would put several customers’ send controls together on small screens. Keep the buyer and current number visible above the message and QR actions. Retest failed alerts, contact corrections and QR-only resume with [delivery fixtures](../../tests/gift-delivery.spec.ts). Phone handoff remains a separate release check.
+
+### WhatsApp Delivery · 22 December 2026 · Guided steps selected
+
+The owner chose Guided steps and requested a professional tone and **Copy message**. Keep one active stage, one prominent action and the buyer’s full number above the work. Use short status labels and reserve confirmation for sends made outside Admin. The gift link comes first, followed by the QR card, its caption and final confirmation. The link checkpoint protects against sending the first message again after an interruption.
+
+### Admin coupons · Phase 1 local draft · 22 December 2026
+
+The owner requested flexible offer rules and a redesigned Coupons section. A permanently split list and form would keep creation in sight on wide screens but leave little width for comparing offers. On phones it would push either existing offers or the form below the fold. Use a searchable list first, with Create coupon opening a dedicated editor. On wide screens show a paper offer preview alongside the fields. On narrow screens put the same review directly above the save action. Keep text and controls live, using the workspace type, paper and wine action styles. Show the actual discounted price per eligible gift, the intended customer and unambiguous IST dates before scheduling.
+
+Keep manual controls distinct from availability. Compare a fully redeemed code, a pending last slot, a paused unlimited offer and a scheduled weekend code in [Admin browser tests](../../tests/admin-dashboard.spec.ts). Revisit the layout if operators miss creation or have to scroll repeatedly to compare the preview and settings. See [coupon management](../operations/coupon-management.md).

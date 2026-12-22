@@ -54,7 +54,7 @@ export function PaymentStep({ draft: d, product, locked, paymentState, coupon, c
     {couponControls}
     <dl className="payment-totals" aria-label="Price breakdown">
       <div className="payment-total">
-        <dt>{coupon ? 'Final Price' : 'Total'}</dt>
+        <dt>{couponNeedsSignIn ? 'Estimated total' : coupon ? 'Final Price' : 'Total'}</dt>
         <dd>{coupon ? <span className="payment-discounted-total">
           <s><span className="sr-only">Original price </span>{formatMoney(coupon.original_amount_minor, coupon.currency)}</s>
           <span>{formatMoney(amount, coupon.currency)}</span>

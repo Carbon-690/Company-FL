@@ -15,11 +15,21 @@ export function GiftRibbon() {
   </svg>;
 }
 
-// Use the sender and recipient from the homepage's four-panel illustration.
+const steps = '/assets/story/gift-steps.webp';
+
+// The homepage already needs the whole sheet for the story. Only the standalone
+// store opts into the smaller two-portrait sheet, with the same crop positions.
 export function StorePortrait({ side, eager }: { side: 'sender' | 'recipient'; eager: boolean }) {
+  const image = <img src={steps} alt="" width="1254" height="1254"
+    loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'low' : undefined} decoding="async" />;
+
   return <span data-portrait={side} aria-hidden="true">
-    <img src="/assets/story/gift-steps.webp" alt="" width="1254" height="1254"
-      loading={eager ? 'eager' : 'lazy'} decoding="async" />
+    {eager ? <picture>
+      {/* The sheet is twice the width of a portrait in Storefront.module.css. */}
+      <source media="(max-width: 767px)" sizes="(max-width: 600px) 50.5vw, 47vw"
+        srcSet={`/assets/story/gift-steps-store-627.webp 627w, ${steps} 1254w`} />
+      {image}
+    </picture> : image}
   </span>;
 }
 

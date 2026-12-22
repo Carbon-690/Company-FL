@@ -32,9 +32,10 @@ Publish and verify the website route before enabling the new email template in t
 ## Manual WhatsApp
 
 1. Open **Admin → WhatsApp Delivery** directly, or choose **Open WhatsApp delivery** in the admin alert. Pending orders are oldest first. A failed alert leaves the order actionable. **Needs attention** also lists unfinished QR sends and older requests that need Operations.
-2. Match the order reference, buyer and current number. Edit the introduction if needed. The server appends the original gift link and sign-off when opening the chat. The edit applies to this draft only.
-3. If offered, download the QR card and copy the caption. Choose **Open WhatsApp draft**, check the business account and number, then press Send. Attach the PNG in the same chat.
-4. After both messages, choose **Mark both as sent**. If interrupted after sending the link, choose **Link sent · QR still pending** and resume the card later. Use **Mark as sent** after the last remaining step or a link-only send. This records the operator’s confirmation. Only the buyer's email channel has provider delivery receipts for new orders.
+2. Match the order, buyer and current number. **Edit** changes the introduction for this draft only. **Open WhatsApp draft** and **Copy message** both use the complete server-prepared message with the private link and signature. If clipboard access is blocked, copy the selected text manually.
+3. Send the message from Forever Link’s WhatsApp Business account. For a card order, choose **Confirm link sent**. Orders with a downloadable card now resume at **Finish QR** in the pending queue. Link-only orders go straight to final confirmation.
+4. Choose **Download QR card**. The Admin filename starts with the order reference. Use **Copy QR caption**, attach the matching PNG, paste the caption and send in the same chat.
+5. Check the send confirmation and choose **Mark as sent**. This records the operator’s confirmation. Only the buyer's email channel has provider delivery receipts for new orders.
 
 ### Daily number and alert
 
@@ -55,7 +56,7 @@ Use [daily number fixtures](../../supabase/tests/whatsapp_daily_numbers.sql) and
 A captured standard purchase of the canonical `our-evening` product using `our-evening` template version 2 qualifies for the `evening` card. The first preparation binds the card to the order and delivery job. Retries reuse the binding and the original private link. A matching display title alone cannot qualify a different product for this card.
 
 - The buyer email uses `/assets/store/email-covers/our-evening.jpg` and attaches `our-evening-qr.png`. The optional PIN remains separate. The email and QR open the same versioned gift.
-- For manual WhatsApp delivery, use **Download QR card** and **Copy QR caption** on the current ready Admin task. The download checks the operator, contact revision, job and active gift again. It does not record a send. Complete the two messages before confirming **Mark both as sent**.
+- For manual WhatsApp delivery, use **Download QR card** and **Copy QR caption** after confirming the link send. The download checks the operator, contact revision, job and active gift again. It does not record a send. Complete both messages before choosing **Mark as sent**.
 - The artwork comes from `Digital-Artifacts/Warehouse/gift-visuals/our-evening/v001/exports/`. The [recipient package](../../scripts/package-product-artifact.mjs) carries a lossless Paeth and Brotli encoding of `qr-blank.png`. The [server](../../supabase/functions/foreverlink-api/gift-qr/evening-artwork.ts) downloads only the fixed public blank, verifies its SHA-256 digest and then renders the private card. A missing or altered asset fails before dispatch. Preserve the content-addressed file when updating Pages. Use the matching `qr-layout.json` for the layout in `gift-qr/render.ts`. Keep private QR cards out of the public assets.
 
 Before publishing, verify the recipient host and release identity for version 2, the bundled email cover and the manual delivery flags. The [Step 7 record](../history/releases/OUR-EVENING-20261218.json) identifies the hosted migration and API version. The two local Our evening migrations were combined on the host. Avoid reapplying them by filename. Keep the Store listing unpublished until the hosted recipient, real email client and phone QR scan checks have been authorized and completed.

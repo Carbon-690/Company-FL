@@ -7,15 +7,16 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { orderIdPattern } from '../auth/sign-in-return';
 import { backendRequest, formatMoney, type BackendProduct, type Catalog, type OrderSummary, type PaymentSummary, type PersonalizationRecord, type PrivateUpload } from '../lib/backend';
+import { readPurchasedOrder } from '../lib/purchased-order';
 import { convertImage } from '../lib/image-conversion';
 import { prepareMusicFile } from '../lib/music-preparation';
-import { payForOrder, refreshPayment, type PaymentMode, type PaymentResult } from '../lib/payments.client';
+import { CheckoutInterrupted, payForOrder, refreshPayment, type PaymentMode, type PaymentResult } from '../lib/payments.client';
 import { useCatalog } from '../lib/useCatalog';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp-number';
 import { AccountDialog } from '../components/AccountDialog';
 import { SignInForm } from '../components/SignInForm';
-import { CouponControls, couponCheckoutBlocksPayment, couponSubmitLabel, useCouponCheckout } from '../components/CouponCheckout';
-import { CheckoutConfirmation, CompletedCheckoutSteps } from '../components/personalisation/CheckoutConfirmation';
+import { canSwitchToCoupon, CouponControls, couponCheckoutBlocksPayment, couponSubmitLabel, useCouponCheckout } from '../components/CouponCheckout';
+import { CheckoutConfirmation } from '../components/personalisation/CheckoutConfirmation';
 import { FormSectionNavigation, PersonalisationStep } from '../components/personalisation/PersonalisationStep';
 import { DeliveryStep, PaymentStep } from '../components/personalisation/JourneySteps';
 import { localGiftCheckoutEnabled, LocalGiftCheckout } from '../components/LocalGiftCheckout';
@@ -29,7 +30,10 @@ import '../components/personalisation/styles.css';
 import '../components/personalisation/payment-checkout.css';
 import '../components/personalisation/draft-preview.css';
 
-export const meta = () => [{ title: 'Make it personal — Forever Link' }, { name: 'robots', content: 'noindex, nofollow' }, { name: 'referrer', content: 'no-referrer' }];
+export const meta = ({ location }: { location: { hash: string } }) => [
+  { title: ['#success', '#tracking'].includes(location.hash) ? 'Your gift order — Forever Link' : 'Make it personal — Forever Link' },
+  { name: 'robots', content: 'noindex, nofollow' }, { name: 'referrer', content: 'no-referrer' },
+];
 type Step = JourneySession['step'];
 type Resume = { order: OrderSummary; personalization: PersonalizationRecord['personalization'] | null; uploads: PrivateUpload[]; payment: PaymentSummary | null };
 const stages: Step[] = ['personalisation', 'delivery', 'payment'];
@@ -38,7 +42,7 @@ const embeddedEditor = (draft: { giftKey: string }) => hasGiftEditor(draft.giftK
 const locked = (session: JourneySession) => Boolean(session.order?.personalization_locked_at || session.order?.fulfilment_status === 'submitted' || session.order?.released_at || session.order?.paid_at || session.order?.coupon_confirmed_at);
 const paid = (session: JourneySession) => Boolean(session.order?.paid_at || session.payment?.status === 'captured');
 const confirmed = (session: JourneySession) => paid(session) || Boolean(session.order?.coupon_confirmed_at) || session.order?.kind === 'free' && Boolean(session.order.released_at || locked(session) && ['success', 'tracking'].includes(session.step));
-const receiptDownloadKey = (orderId: string) => `foreverlink-receipt-auto-download-v1:${orderId}`;
+const saveIntentKey = 'foreverlink:save-guest-order';
 const confirmationKey = (slug: string) => `foreverlink-confirmation:${slug}`;
 
 async function archiveOrder(session: JourneySession) {
@@ -47,7 +51,7 @@ async function archiveOrder(session: JourneySession) {
 
 export default function PersonalisePage() {
   const { slug } = useParams();
-  const { catalog, error, loading } = useCatalog();
+  const { catalog, error, loading } = useCatalog({ checkout: true });
   const product = catalog?.products.find(item => item.slug === slug && item.published && item.template_version === 2 && gifts.some(gift => gift.key === item.template_key));
   if (loading) return <BloomLoader label="Finding your gift…" />;
   if (!catalog || !product) return <PageError kind={error ? 'catalogue' : 'unavailable'} />;
@@ -70,12 +74,27 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   const [loginOpen, setLoginOpen] = useState(false), [helpOpen, setHelpOpen] = useState(false);
   const [couponLoginOpen, setCouponLoginOpen] = useState(false);
   const paymentActionRef = useRef<HTMLButtonElement>(null);
-  const [trackedOrder, setTrackedOrder] = useState<{ orderId: string; userId: string } | null>(null);
+  const [trackedOrder, setTrackedOrder] = useState<{ orderId: string; userId: string; expanded: boolean } | null>(null);
   const [lastStatusCheck, setLastStatusCheck] = useState<string>();
-  const [receiptBusy, setReceiptBusy] = useState(false);
-  const [receiptOrderId, setReceiptOrderId] = useState<string>();
-  const [receiptError, setReceiptError] = useState('');
-  const receiptInFlight = useRef(false), automaticReceiptAttempts = useRef(new Set<string>());
+  function openDashboardOrder(id: string, saved = false) {
+    // Only a deliberate management action or a verified guest save leaves confirmation.
+    navigate('/account#orders', { replace: saved, state: {
+      accountRecord: { section: 'orders', id, productId: product.id, from: 'checkout', saved },
+    } });
+  }
+  const savingOrder = useRef<string | null>(null);
+  // An old tracking URL or a sign-in in another tab is not permission to claim a gift.
+  function rememberSaveIntent(id: string | null) {
+    savingOrder.current = id;
+    try {
+      if (id) window.sessionStorage.setItem(saveIntentKey, id);
+      else window.sessionStorage.removeItem(saveIntentKey);
+    } catch { /* Email sign-in can still return within this page. */ }
+  }
+  function requestedSave(id: string) {
+    if (savingOrder.current === id) return true;
+    try { return window.sessionStorage.getItem(saveIntentKey) === id; } catch { return false; }
+  }
   const availability = { email: capabilities.delivery_channels?.email === true, whatsapp: product.kind !== 'free' && capabilities.delivery_channels?.whatsapp === true };
   const order = session?.order;
   // Only the isolated DEV service has this synthetic product. Stop before
@@ -89,13 +108,13 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     && (!order || order.source === 'standard' && ['guest', 'purchaser', 'purchaser_owner'].includes(order.role || '')
       && !order.paid_at && !order.coupon_confirmed_at && !order.released_at && !order.content_deleted_at
       && !/cancel|refund|fail/i.test(`${order.status} ${order.fulfilment_status || ''}`))
-    && !(order?.payment_mode === 'test' && capabilities.payments_mode === 'live') && !session?.payment && !pending;
+    && !(order?.payment_mode === 'test' && capabilities.payments_mode === 'live') && canSwitchToCoupon(session?.payment, capabilities.payments_mode) && !pending;
   const coupon = useCouponCheckout({ userId: user?.id, productId: product.id, contextKey: session?.requestKey, order, enabled: couponAvailable && !authLoading,
     guestPreview: true, savedCode: session?.couponCode, onEdit: clearSavedCoupon, testMode: capabilities.payments_mode === 'test', paused: Boolean(busy || session?.step !== 'payment'), onConfirmed: refreshConfirmedCoupon });
 
   const change = useCallback((value: JourneySession | ((current: JourneySession) => JourneySession)) => {
     const updated = typeof value === 'function' ? value(latest.current!) : value;
-    const next = user ? { ...updated, ownerUserId: updated.ownerUserId || user.id } : updated;
+    const next = user && updated.order?.role !== 'guest' ? { ...updated, ownerUserId: updated.ownerUserId || user.id } : updated;
     latest.current = next; if (alive.current) setSession(next); return next;
   }, [user?.id]);
   const persist = useCallback(async (value = latest.current!) => {
@@ -130,13 +149,9 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         claimFailure = failure;
       }
     }
-    const { order, payments } = await backendRequest<{ order: OrderSummary; payments: PaymentSummary[] }>('orders.get', { order_id: orderId }, { expectedUserId: userId })
+    const { order, payment } = await readPurchasedOrder(orderId, product.id, userId)
       .catch(failure => { throw claimFailure ?? failure; });
-    if (order.id !== orderId || order.product_id !== product.id || !['purchaser_owner', 'purchaser'].includes(order.role || '')) {
-      throw new Error('Order not found or access denied.');
-    }
-    return { ...current, order: { ...order, personalization_locked_at: order.personalization_locked_at ?? current.order?.personalization_locked_at },
-      payment: payments.find(payment => payment.order_id === orderId && payment.purpose === 'purchase') ?? null };
+    return { ...current, order: { ...order, personalization_locked_at: order.personalization_locked_at ?? current.order?.personalization_locked_at }, payment };
   }
 
   useEffect(() => {
@@ -212,26 +227,33 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       // links still restore their checkout, including interrupted payments.
       const openingGift = !accountOrderId && !requestedDraft && !orderId && (!hash || hash === 'personalisation');
       const requestingTracking = hash === 'tracking' || hash !== 'success' && current.step === 'tracking';
+      const saveGuest = hash === 'tracking' && current.order?.role === 'guest' && requestedSave(current.order.id);
       if (!active) return;
+      if (saveGuest && user) rememberSaveIntent(null);
       if (current.order && !(openingGift && confirmed(current))) {
         try {
           const requestingAccountOrder = current.order.role !== 'guest' && (requestingTracking || hash === 'success' && accountOrderId || current.order.role === 'purchaser' && confirmed(current));
-          if (user && (requestingAccountOrder || requestingTracking && confirmed(current))) {
-            const tracked = await readTrackedOrder(current, user.id, requestingTracking);
+          if (user && (requestingAccountOrder || saveGuest && confirmed(current))) {
+            const tracked = await readTrackedOrder(current, user.id, saveGuest);
             current = tracked;
-            if (active) setTrackedOrder({ orderId: tracked.order.id, userId: user.id });
+            if (active) setTrackedOrder({ orderId: tracked.order.id, userId: user.id, expanded: requestingTracking });
           } else {
             current = await resume(current, useServerDraft);
-            if (active && requestingTracking && user && confirmed(current)) {
-              const tracked = await readTrackedOrder(current, user.id, true);
+            if (active && requestingTracking && user && confirmed(current) && (saveGuest || current.order?.role !== 'guest')) {
+              const tracked = await readTrackedOrder(current, user.id, saveGuest);
               current = tracked;
-              if (active) setTrackedOrder({ orderId: tracked.order.id, userId: user.id });
+              if (active) setTrackedOrder({ orderId: tracked.order.id, userId: user.id, expanded: requestingTracking });
             }
           }
           if (confirmed(current)) current.step = requestingTracking ? 'tracking' : 'success';
           else if (accountOrderId && (hash === 'tracking' || hash === 'success')) throw new Error('This order has not been confirmed yet.');
           else if (locked(current)) current.step = 'payment';
-        } catch (failure) { if (active) setError(message(failure)); if (orderId || accountOrderId) return; }
+        } catch (failure) {
+          if (active) setError(saveGuest && user
+            ? 'We couldn’t confirm that your order was saved. Try Save & manage my gift again. Your payment is confirmed.'
+            : message(failure));
+          if (orderId || accountOrderId) return;
+        }
       }
       if (active && openingGift && confirmed(current)) {
         try { await archiveOrder(current); }
@@ -247,7 +269,14 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         try { await preserveJourneySession(replacedSession.key, replacedSession.session); }
         catch (failure) { if (active) setError(message(failure)); return; }
       }
-      if (active) { change(current); setSaveState('saved'); }
+      if (active) {
+        const next = change(current);
+        if (saveGuest && user && next.order && next.order.role !== 'guest' && confirmed(next)) {
+          await persist(next).catch(() => {});
+          if (active && activeUserId.current === user.id) openDashboardOrder(next.order.id, true);
+        }
+        if (active) setSaveState('saved');
+      }
     })();
     return () => { active = false; alive.current = false; };
   }, [product.id, authLoading, user?.id, requestedAccountOrder, requestedDraftKey]);
@@ -308,7 +337,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     // returns to that URL after the buyer visits delivery.
     const step = (location.hash.slice(1) || 'personalisation') as Step;
     if (confirmed(current) && (step === 'success' || step === 'tracking') && step !== current.step) {
-      if (step === 'tracking') void viewOrder();
+      if (step === 'tracking' && user && current.order?.role !== 'guest') void viewOrder();
       else change({ ...current, step });
       return;
     }
@@ -318,11 +347,19 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     if (step === 'payment' && Object.keys(validateDelivery(current.draft, availability)).length) return;
     change({ ...current, step });
   }, [location.hash, change]);
+  // The tracking deep link and guest sign-in are part of the confirmation.
+  // Opening the guest dialog or signed-in details should keep the buyer's place.
+  const focusStep = session?.step === 'tracking' ? 'success' : session?.step;
   useEffect(() => {
-    if (!session || session.step === 'tracking' && !user) return;
+    if (!focusStep || session?.step === 'tracking' && !user) return;
+    if (session?.step === 'tracking' && !requestedAccountOrder && trackedOrder?.expanded) {
+      document.getElementById('details-button')?.focus({ preventScroll: true });
+      document.getElementById('order-panel')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      return;
+    }
     window.scrollTo({ top: 0 });
     document.getElementById('screen-heading')?.focus({ preventScroll: true });
-  }, [session?.step, user?.id]);
+  }, [focusStep, user?.id]);
   // Poll only an actually completed order. Server delivery states stay authoritative.
   useEffect(() => {
     if (!session?.order || !['success', 'tracking'].includes(session.step)) return;
@@ -332,14 +369,14 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       if (document.visibilityState !== 'visible' || inFlight.current) return;
       const current = latest.current;
       if (!current?.order) return;
-      const refresh = user && trackedOrder?.userId === user.id && trackedOrder.orderId === current.order?.id
+      const refresh = user && current.order.role !== 'guest'
         ? readTrackedOrder(current, user.id) : resume(current);
       void refresh.then(next => {
         if (!cancelled && !inFlight.current && latest.current === current) change(next);
       }).catch(() => {});
     }, 15000);
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [session?.step, session?.order?.id, trackedOrder, user?.id]);
+  }, [session?.step, session?.order?.id, user?.id]);
   useEffect(() => {
     if (user || session?.step !== 'payment') {
       if (loginOpen) setError('');
@@ -482,7 +519,9 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         await backendRequest('checkout.claim', { order_id: current.order.id }, { expectedUserId: user.id, guestToken: current.guestToken });
         current = change(await resume(current)); await persist(current);
       }
-      if (appliedCoupon && current.payment) throw new Error('An existing payment must be checked before changing checkout. Remove the coupon to check your payment.');
+      if (appliedCoupon && !canSwitchToCoupon(current.payment, capabilities.payments_mode)) {
+        throw new Error('Check your earlier payment before applying a coupon.');
+      }
       if (current.paymentNeedsCheck) {
         const result = await refreshPayment(current.order!.id, (current.payment?.provider_mode || current.order!.payment_mode || 'live') as PaymentMode, { guestToken: current.guestToken });
         await applyPayment(result, current); return;
@@ -557,8 +596,12 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
         const result = await payForOrder(current.order!.id, mode, product.title, contacts(current.draft).email,
           stage => { if (alive.current) setBusy(stage === 'opening' ? 'Opening secure payment…' : 'Confirming payment…'); },
           () => { if (!alive.current) throw new Error('Return to your saved gift to continue payment.'); },
-          { guestToken: current.guestToken });
-        await applyPayment(result, current);
+          { guestToken: current.guestToken }).catch(async failure => {
+            if (!(failure instanceof CheckoutInterrupted) || !couponAvailable || !alive.current || latest.current !== current) throw failure;
+            setBusy('Checking your payment…');
+            return refreshPayment(current.order!.id, mode, { guestToken: current.guestToken });
+          });
+        if (alive.current && latest.current === current) await applyPayment(result, current);
       }
     } catch (failure) { if (alive.current) setError(message(failure)); }
     finally { inFlight.current = false; if (alive.current) setBusy(''); }
@@ -587,7 +630,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     if (inFlight.current || !current?.order) return;
     inFlight.current = true; setBusy('Checking your gift…'); setError('');
     try {
-      const next = user && trackedOrder?.orderId === current.order.id && trackedOrder.userId === user.id
+      const next = user && current.order.role !== 'guest'
         ? await readTrackedOrder(current, user.id) : await resume(current);
       if (alive.current && latest.current === current) {
         change(next); setLastStatusCheck(new Date().toISOString()); await persist(next);
@@ -597,17 +640,26 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   }
   async function viewOrder() {
     const current = latest.current;
-    if (inFlight.current || !current?.order) return;
-    if (!user) { await go('tracking'); return; }
+    if (inFlight.current || !current?.order || !user) return;
+    if (trackedOrder?.userId === user.id && trackedOrder.orderId === current.order.id) {
+      setTrackedOrder({ ...trackedOrder, expanded: true });
+      return;
+    }
     const userId = user.id;
     inFlight.current = true; setBusy('Opening your order…'); setError('');
     try {
-      const loaded = await readTrackedOrder(current, userId, true);
+      const savingGuest = current.order.role === 'guest';
+      const loaded = await readTrackedOrder(current, userId, savingGuest);
       if (!alive.current || activeUserId.current !== userId || latest.current !== current) return;
-      const next = change({ ...loaded, step: 'tracking' });
-      setTrackedOrder({ orderId: loaded.order.id, userId });
-      await persist(next);
-      if (alive.current && activeUserId.current === userId && location.hash !== '#tracking') navigate({ search: location.search, hash: '#tracking' });
+      const next = change(loaded);
+      if (savingGuest) {
+        await persist(next).catch(() => {});
+        if (!alive.current || activeUserId.current !== userId || latest.current !== next) return;
+        rememberSaveIntent(null);
+        openDashboardOrder(loaded.order.id, true);
+      } else {
+        setTrackedOrder({ orderId: loaded.order.id, userId, expanded: true });
+      }
     } catch (failure) { if (alive.current && activeUserId.current === userId) setError(message(failure)); }
     finally { inFlight.current = false; if (alive.current) setBusy(''); }
   }
@@ -628,38 +680,6 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       const next = newJourneySession(product); await persist(next); change(next); setTrackedOrder(null); setLastStatusCheck(undefined); setError(''); navigate({ search: '', hash: '#personalisation' });
     } catch (failure) { setError(message(failure)); }
   }
-  const downloadReceipt = useCallback(async () => {
-    const current = latest.current;
-    if (receiptInFlight.current || current?.order?.kind !== 'paid' || current.order.coupon_confirmed_at || current.payment?.status !== 'captured' || current.payment.amount_minor <= 0 || current.payment.order_id !== current.order.id) return;
-    receiptInFlight.current = true;
-    setReceiptBusy(true); setReceiptError(''); setReceiptOrderId(undefined);
-    try {
-      const { createOrderReceipt } = await import('../lib/order-receipt.client');
-      const { blob, filename } = await createOrderReceipt(current.order, current.payment);
-      if (!alive.current || latest.current?.order?.id !== current.order.id) return;
-      const url = URL.createObjectURL(blob), anchor = document.createElement('a');
-      anchor.href = url; anchor.download = filename; document.body.append(anchor); anchor.click(); anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      setReceiptOrderId(current.order.id);
-      try { window.localStorage.setItem(receiptDownloadKey(current.order.id), '1'); } catch { /* Manual download still works when storage is unavailable. */ }
-    } catch (failure) {
-      if (alive.current && latest.current?.order?.id === current.order.id) setReceiptError(message(failure));
-    }
-    finally { receiptInFlight.current = false; if (alive.current) setReceiptBusy(false); }
-  }, []);
-
-  useEffect(() => {
-    const current = latest.current;
-    if (current?.step !== 'success' || current.order?.kind !== 'paid' || current.order.coupon_confirmed_at || current.payment?.status !== 'captured' || current.payment.amount_minor <= 0 || current.payment.order_id !== current.order.id) return;
-    const orderId = current.order.id;
-    if (automaticReceiptAttempts.current.has(orderId)) return;
-    try { if (window.localStorage.getItem(receiptDownloadKey(orderId)) === '1') return; } catch { /* Still allow one automatic attempt in this page. */ }
-    // Reserve the attempt before generating the PDF so rerenders cannot duplicate it.
-    // Failed attempts remain retryable through the manual download button.
-    automaticReceiptAttempts.current.add(orderId);
-    void downloadReceipt();
-  }, [session?.step, session?.order?.id, session?.order?.kind, session?.payment?.id, session?.payment?.status, downloadReceipt]);
-
   if (!authLoading && !user && requestedAccountOrder && orderIdPattern.test(requestedAccountOrder)) {
     return <section className="personalisation-journey"><div className="landing-page">
       <section className="journey-login" aria-labelledby="order-sign-in-heading">
@@ -673,42 +693,41 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     return <BloomLoader label="Opening your little details…" />;
   }
   const d = session.draft, step = session.step, isJourney = stages.includes(step), isLocked = locked(session);
-  const tracking = step === 'tracking' && Boolean(user && trackedOrder?.userId === user.id && trackedOrder.orderId === session.order?.id);
-  const orderLoginOpen = step === 'tracking' && !user;
   if (session.order && (step === 'success' || step === 'tracking')) {
-    const helpButton = <button type="button" className="text-button" aria-expanded={helpOpen}
-      aria-controls={helpOpen ? 'checkout-help' : undefined} onClick={() => setHelpOpen(!helpOpen)}>
-      {!tracking && <Icon name="help" size={17} />}Help with your gift
-    </button>;
-    const helpPanel = helpOpen && <aside id="checkout-help" className="help-panel" aria-labelledby="checkout-help-heading">
-      <h2 id="checkout-help-heading">Help with your gift</h2>
-      <p>Sign in to view your order details and check each delivery.</p>
-      <Link className="text-button" to="/help">Get help with your gift</Link>
-    </aside>;
-    return <div className={`checkout-complete${tracking ? '' : ' checkout-complete--success'}`}>
-      {tracking ? <CompletedCheckoutSteps free={session.order.kind === 'free'} /> : <header className="journey-header">
+    const orderId = session.order.id;
+    const purchased = ['purchaser_owner', 'purchaser'].includes(session.order.role || '');
+    const detailsOpen = Boolean(user && trackedOrder?.expanded && trackedOrder.userId === user.id && trackedOrder.orderId === session.order.id);
+    const showSignIn = step === 'tracking' && !user;
+    function toggleDetails() {
+      // Only guests need the sign-in return hash. Let the location effect
+      // open and close the form without adding a second page to history.
+      if (!user) {
+        rememberSaveIntent(null);
+        navigate({ search: location.search, hash: showSignIn ? '#success' : '#tracking' },
+          { replace: true, preventScrollReset: true });
+      } else if (detailsOpen && trackedOrder) setTrackedOrder({ ...trackedOrder, expanded: false });
+      else void viewOrder();
+    }
+    return <div className="checkout-complete">
+      <header className="journey-header">
         <div className="journey-header-bar">
           <Link className="journey-wordmark" to="/">Forever Link<span aria-hidden="true">.</span></Link>
-          {helpButton}
+          <Link className="text-button" to="/help"><Icon name="help" size={17} />Help with your gift</Link>
         </div>
-        {helpPanel}
-      </header>}
-      {error && <p className="checkout-notice" role="alert">{error}</p>}
-      {busy && <div className="checkout-notice" role="status"><LoadingIndicator>{busy}</LoadingIndicator></div>}
-      <CheckoutConfirmation order={session.order} payment={session.payment} tracking={tracking}
-        signedIn={Boolean(user)} showSignIn={orderLoginOpen && !user} busy={Boolean(busy)}
-        receiptBusy={receiptBusy} receiptDownloadStarted={receiptOrderId === session.order.id} receiptError={receiptError}
-        lastStatusCheck={lastStatusCheck} onRefreshOrder={() => void refreshOrder()} onDownloadReceipt={() => void downloadReceipt()}
-        onDismissReceiptError={() => setReceiptError('')} onViewOrder={() => void viewOrder()}
+      </header>
+      <CheckoutConfirmation key={session.order.id} order={session.order} payment={session.payment}
+        returning={step === 'tracking' && Boolean(user)} signedIn={Boolean(user)}
+        detailsOpen={detailsOpen} showSignIn={showSignIn} busy={busy} error={error}
+        autoReceipt={step === 'success'} onAuthenticate={started => rememberSaveIntent(started ? orderId : null)}
+        lastStatusCheck={lastStatusCheck} onRefreshOrder={() => void refreshOrder()}
+        onManage={user && purchased && confirmed(session) ? () => openDashboardOrder(orderId) : undefined}
+        onToggleDetails={toggleDetails}
       />
       <footer className="journey-footer">
         <div className="journey-links">
-          {tracking && <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => void go('success')}>Back to confirmation</button>}
-          <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => { setReceiptError(''); void startAnother(); }}>Create another gift</button>
-          <Link className="text-button" to="/gifts">Explore more gifts{!tracking && <Icon name="arrow" size={16} />}</Link>
-          {tracking && helpButton}
+          <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => void startAnother()}>Create another gift</button>
+          <Link className="text-button" to="/gifts">Explore more gifts<Icon name="arrow" size={16} /></Link>
         </div>
-        {tracking && helpPanel}
       </footer>
     </div>;
   }

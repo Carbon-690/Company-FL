@@ -37,3 +37,25 @@ test('removal accepts only a concrete catalog identifier and never client owners
     const x = setup(); assert.equal((await x.request('admin.catalog.remove', payload)).status, 400); assert.equal(x.calls.length, 0);
   }
 });
+
+test('reordering requires an admin and a permutation of the original published gift IDs', async () => {
+  const order = { expected_order: ['xxx1', 'gift_22'], product_ids: ['gift_22', 'xxx1'] };
+  const action = 'admin.catalog.reorder';
+  assert.equal((await setup().request(action, order, false)).status, 401);
+  assert.equal((await setup(true).request(action, order)).status, 403);
+  const admin = setup();
+  assert.equal((await admin.request(action, order)).status, 200);
+  assert.deepEqual(admin.calls.at(-1), {
+    url: 'https://db.example/rest/v1/rpc/fl_production',
+    body: { p_action: action, p_actor: actor, p_payload: order },
+  });
+  for (const change of [
+    { product_ids: null }, { product_ids: ['xxx1'] }, { product_ids: ['xxx1', 'xxx1'] },
+    { expected_order: ['xxx1', 'xxx1'] }, { product_ids: ['xxx1', 'unknown'] },
+    { expected_order: ['xxx1', 2], product_ids: [2, 'xxx1'] }, { published: true },
+  ]) {
+    const invalid = setup();
+    assert.equal((await invalid.request(action, { ...order, ...change })).status, 400);
+    assert.equal(invalid.calls.length, 0);
+  }
+});

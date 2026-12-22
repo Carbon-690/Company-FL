@@ -70,7 +70,15 @@ test('public Pages routes contain useful content and metadata with JavaScript di
       await expect(page.locator('main h1')).toBeVisible();
       await expectCanonical(page, path);
       await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /\S.{30,}/);
-      if (path === '/gifts') await expect(page.locator(`a[href="/gifts/${product.slug}"]`).first()).toBeVisible();
+      if (path === '/gifts') {
+        const cards = page.locator('#store article[data-gift]');
+        await expect(cards).toHaveCount(catalog.products.length);
+        for (const item of catalog.products) {
+          const link = cards.locator(`a[href="/gifts/${item.slug}"]`).first();
+          await expect(link).toBeVisible();
+          if (item.image_url || item.cover_image) await expect(link.locator('img')).toHaveAttribute('src', /\S/);
+        }
+      }
       if (path.startsWith('/gifts/')) {
         const item = catalog.products.find(candidate => path === `/gifts/${candidate.slug}`)!;
         await expect(page.locator('h1')).toHaveText(item.title);

@@ -6,7 +6,7 @@ import { formatMoney, type OrderSummary, type PaymentSummary } from '../lib/back
 import { payForOrder, refreshPayment, type CheckoutSurfaceHandoff, type PaymentMode, type PaymentResult } from '../lib/payments.client';
 import { useCatalog } from '../lib/useCatalog';
 import { LocalGiftCheckout, localGiftCheckoutEnabled } from './LocalGiftCheckout';
-import { CouponControls, CouponPrice, couponCheckoutBlocksPayment, couponSubmitLabel, useCouponCheckout } from './CouponCheckout';
+import { canSwitchToCoupon, CouponControls, CouponPrice, couponCheckoutBlocksPayment, couponSubmitLabel, useCouponCheckout } from './CouponCheckout';
 import styles from '../styles/backend.module.css';
 
 export const isCheckoutTemplate = isPersonalizationTemplate;
@@ -15,7 +15,7 @@ export function OrderCheckout({ order, locked, payment: savedPayment, delivery, 
   delivery?: { email?: string; whatsapp?: string }; onChanged?: () => void; handOffSurface?: CheckoutSurfaceHandoff;
 }) {
   const { user } = useAuth();
-  const { catalog } = useCatalog();
+  const { catalog } = useCatalog({ checkout: true });
   const [payment, setPayment] = useState<PaymentSummary | null>(savedPayment || null);
   const [busy, setBusy] = useState(''), [notice, setNotice] = useState(''), [error, setError] = useState('');
   const [needsRefresh, setNeedsRefresh] = useState(false);
@@ -35,7 +35,7 @@ export function OrderCheckout({ order, locked, payment: savedPayment, delivery, 
   const enabled = catalog?.capabilities.payments_enabled === true && ['test', 'live'].includes(activeMode || '')
     && !historicalTest && (!payment || payment.provider_mode === activeMode);
   const testMode = mode === 'test';
-  const couponEnabled = eligible && enabled && !payment && !couponConfirmed && catalog?.capabilities.coupons_enabled === true
+  const couponEnabled = eligible && enabled && !needsRefresh && canSwitchToCoupon(payment, activeMode) && !couponConfirmed && catalog?.capabilities.coupons_enabled === true
     && catalog.products.some(product => product.id === order.product_id && product.published && product.kind === 'paid' && product.template_version === 2);
   const coupon = useCouponCheckout({ userId: eligible ? user?.id : undefined, productId: order.product_id, order,
     enabled: couponEnabled, testMode, paused: Boolean(busy || captured || couponConfirmed), onConfirmed: onChanged });
@@ -44,8 +44,8 @@ export function OrderCheckout({ order, locked, payment: savedPayment, delivery, 
   const contacts = order.delivery || delivery;
   function apply(result: PaymentResult) {
     setPayment(previous => previous?.order_id === order.id && previous.status === 'captured' ? previous : result.payment);
-    setNeedsRefresh(false);
-    setNotice(result.payment?.status === 'captured' ? '' : result.payment?.status === 'failed' ? `The last attempt did not complete. You can try ${testMode ? 'test ' : ''}checkout again.` : result.payment?.status === 'created' && result.payment.setup_state === 'ready' ? `Payment status checked. You can continue ${testMode ? 'test ' : ''}checkout.` : '');
+    setNeedsRefresh(Boolean(result.pending));
+    setNotice(result.pending ? 'Your earlier payment is processing. Refresh its status before continuing.' : result.payment?.status === 'captured' ? '' : result.payment?.status === 'failed' ? `The last attempt did not complete. You can try ${testMode ? 'test ' : ''}checkout again.` : result.payment?.status === 'created' && result.payment.setup_state === 'ready' ? `Payment status checked. You can continue ${testMode ? 'test ' : ''}checkout.` : '');
     onChanged?.();
   }
   async function act(action: 'pay' | 'refresh') {
@@ -63,7 +63,7 @@ export function OrderCheckout({ order, locked, payment: savedPayment, delivery, 
       }
       const current = await refreshPayment(order.id, mode);
       apply(current);
-      if (action === 'refresh' || current.payment?.status === 'captured' || current.payment?.status === 'authorized' || ['creating', 'unknown'].includes(current.payment?.setup_state || '')) return;
+      if (action === 'refresh' || current.pending || current.payment?.status === 'captured' || current.payment?.status === 'authorized' || ['creating', 'unknown'].includes(current.payment?.setup_state || '')) return;
       const result = await payForOrder(order.id, mode, order.product_title, contacts?.email || user?.email, stage => setBusy(stage), handOffSurface);
       apply(result);
     } catch (failure) {

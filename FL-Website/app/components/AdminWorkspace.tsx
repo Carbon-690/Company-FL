@@ -6,6 +6,7 @@ import { backendRequest, formatMoney, statusLabel, type BackendProduct, type Cus
 import { adminDate, adminDateTime, adminStatusTone, type AdminOverview } from '../lib/admin';
 import { AdminProductEditor } from './AdminProductEditor';
 import { AdminProductCreator } from './AdminProductCreator';
+import { AdminStoreOrder } from './AdminStoreOrder';
 import { AdminCoupons } from './AdminCoupons';
 import { AdminMembers, AdminReviews } from './AdminCommunity';
 import { AdminOperations } from './AdminOperations';
@@ -32,7 +33,12 @@ const sections = [
   { id: 'access', label: 'Admin Access', description: '' },
 ] as const;
 
-type Selection = { kind: 'product' | 'order' | 'ticket' | 'support'; id: string } | { kind: 'new-product' } | null;
+type Selection = { kind: 'product' | 'order' | 'ticket' | 'support'; id: string } | { kind: 'new-product' | 'reorder' } | null;
+
+function byStorePosition(a: BackendProduct, b: BackendProduct) {
+  if (a.position === undefined || b.position === undefined) return 0;
+  return a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
 
 function Status({ value }: { value: string }) {
   return <span className={`${styles.badge} ${styles[adminStatusTone(value)]}`}>{statusLabel(value)}</span>;
@@ -160,6 +166,7 @@ export function AdminWorkspace() {
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState<Selection>(null);
   const [catalogueNotice, setCatalogueNotice] = useState('');
+  const reorderButton = useRef<HTMLButtonElement>(null);
   const [orderTab, setOrderTab] = useState<'orders' | 'payments'>('orders');
   const records = useRef<HTMLDivElement>(null);
   const [revision, setRevision] = useState(0);
@@ -190,16 +197,25 @@ export function AdminWorkspace() {
   const updateProduct = (product: BackendProduct) => setData(previous => previous ? {
     ...previous,
     products: previous.products.map(item => item.id === product.id
-      ? { ...product, position: product.position ?? item.position } : item),
+      ? { ...product, position: product.position ?? item.position } : item).sort(byStorePosition),
   } : previous);
   const createProduct = (product: BackendProduct) => {
-    setData(previous => previous ? { ...previous, products: [product, ...previous.products] } : previous);
+    setData(previous => previous ? { ...previous, products: [...previous.products, product].sort(byStorePosition) } : previous);
     setQuery(''); setSelection({ kind: 'product', id: product.id });
     setCatalogueNotice('Gift added as a draft. Add images and page content, then publish when ready.');
   };
   const removeProduct = (id: string) => {
     setData(previous => previous ? { ...previous, products: previous.products.filter(item => item.id !== id) } : previous);
     setSelection(null); setCatalogueNotice('Gift removed. Existing orders and delivered gifts are preserved.');
+  };
+  const finishReorder = (products?: BackendProduct[]) => {
+    if (products) {
+      setData(previous => previous ? { ...previous, products } : previous);
+      setCatalogueNotice('Store order saved.');
+      setQuery('');
+    }
+    setSelection(current => current?.kind === 'reorder' ? null : current);
+    requestAnimationFrame(() => reorderButton.current?.focus());
   };
   const updateTicket = (ticket: CustomTicket) => setData(previous => previous ? { ...previous, tickets: previous.tickets.map(item => item.id === ticket.id ? ticket : item) } : previous);
   const openOrder = (id: string) => { setSelection({ kind: 'order', id }); setOrderTab('orders'); navigate('/admin#orders'); };
@@ -216,7 +232,10 @@ export function AdminWorkspace() {
   const taskId = deliveryJob && orderIdPattern.test(deliveryJob) ? deliveryJob : null;
   const queue = useWhatsAppQueue(section.id === 'whatsapp' && !taskId);
   const navigation = sections.map(item => item.id === 'whatsapp' ? { ...item, count: queue.count } : item);
-  const hasOwnRefresh = ['whatsapp', 'access', 'coupons', 'operations', 'reviews'].includes(section.id);
+  const reordering = section.id === 'catalogue' && selection?.kind === 'reorder';
+  const hasOwnRefresh = reordering || ['whatsapp', 'access', 'coupons', 'operations', 'reviews'].includes(section.id);
+  const canReorder = (data?.products.filter(product => product.published).length ?? 0) > 1;
+  const matchingGifts = data?.products.filter(product => matches(product.title, product.slug)) ?? [];
   return <Workspace kind="admin" sections={navigation} section={section} onNavigate={showList}
     actions={!hasOwnRefresh && <div className={styles.refreshControls}>
       <button type="button" className={styles.secondary} disabled={loading} onClick={() => setRevision(value => value + 1)}>
@@ -235,7 +254,34 @@ export function AdminWorkspace() {
     {data && section.id !== 'whatsapp' && <div ref={records} tabIndex={-1} className={styles.sectionContent}>
       {section.id === 'overview' && <Overview data={data} onNavigate={showList} openOrder={openOrder} openTicket={openTicket} />}
       {section.id === 'catalogue' && catalogueNotice && <p role="status" className={styles.catalogueNotice}>{catalogueNotice}</p>}
-      {section.id === 'catalogue' && (selection?.kind === 'new-product' ? <div className={styles.editorSurface}><AdminProductCreator onCreate={createProduct} onCancel={() => setSelection(null)} /></div> : activeProduct ? <>{back('Back to catalogue')}<div className={styles.editorSurface}><AdminProductEditor key={activeProduct.id} product={activeProduct} onSave={updateProduct} onRemove={removeProduct} /></div></> : <><div className={styles.catalogueToolbar}>{search('Search catalogue')}<button type="button" className={styles.primary} onClick={() => { setCatalogueNotice(''); setSelection({ kind: 'new-product' }); }}>Add gift</button></div><p className={styles.contextNote}>Catalogue changes apply to future orders. Existing orders keep their saved price, template, and hosting period.</p><div className={styles.catalogueList}>{data.products.filter(product => matches(product.title, product.slug)).map(product => <article className={styles.catalogueRow} key={product.id}><div className={styles.catalogueIdentity}>{product.image_url && <img src={product.image_url} alt="" width="60" height="60" />}<div><h2>{product.title}</h2><span>{product.slug}</span></div></div><span className={styles.amount}>{product.price_minor === 0 ? 'Free' : formatMoney(product.price_minor, product.currency)}</span><Status value={product.published ? 'Published' : 'Draft'} /><button type="button" className={styles.secondary} onClick={() => setSelection({ kind: 'product', id: product.id })} aria-label={`Edit gift ${product.title}`}>Edit gift <ArrowIcon /></button></article>)}</div>{!data.products.some(product => matches(product.title, product.slug)) && empty('No gifts found.', query ? 'Try another title or URL slug.' : 'Add your first gift to start the catalogue.')}</>)}
+      {section.id === 'catalogue' && (reordering
+        ? <AdminStoreOrder products={data.products} onSave={finishReorder} onCancel={() => finishReorder()} />
+        : selection?.kind === 'new-product'
+          ? <div className={styles.editorSurface}><AdminProductCreator onCreate={createProduct} onCancel={() => setSelection(null)} /></div>
+          : activeProduct
+            ? <>{back('Back to catalogue')}<div className={styles.editorSurface}><AdminProductEditor key={activeProduct.id} product={activeProduct} onSave={updateProduct} onRemove={removeProduct} /></div></>
+            : <>
+              <div className={styles.catalogueToolbar}>
+                {search('Search catalogue')}
+                <button type="button" ref={reorderButton} className={styles.secondary} disabled={loading || !canReorder}
+                  onClick={() => { setCatalogueNotice(''); setSelection({ kind: 'reorder' }); }}>Reorder gifts</button>
+                <button type="button" className={styles.primary} onClick={() => { setCatalogueNotice(''); setSelection({ kind: 'new-product' }); }}>Add gift</button>
+              </div>
+              <p className={styles.contextNote}>{!canReorder && 'Publish at least two gifts to change the store order. '}Catalogue changes apply to future orders. Existing orders keep their saved price, template, and hosting period.</p>
+              <div className={styles.catalogueList}>
+                {matchingGifts.map(product => <article className={styles.catalogueRow} key={product.id}>
+                  <div className={styles.catalogueIdentity}>
+                    {product.image_url && <img src={product.image_url} alt="" width="60" height="60" />}
+                    <div><h2>{product.title}</h2><span>{product.slug}</span></div>
+                  </div>
+                  <span className={styles.amount}>{product.price_minor === 0 ? 'Free' : formatMoney(product.price_minor, product.currency)}</span>
+                  <Status value={product.published ? 'Published' : 'Draft'} />
+                  <button type="button" className={styles.secondary} onClick={() => { setCatalogueNotice(''); setSelection({ kind: 'product', id: product.id }); }}
+                    aria-label={`Edit gift ${product.title}`}>Edit gift <ArrowIcon /></button>
+                </article>)}
+              </div>
+              {!matchingGifts.length && empty('No gifts found.', query ? 'Try another title or URL slug.' : 'Add your first gift to start the catalogue.')}
+            </>)}
       {section.id === 'orders' && (activeOrder ? <>{back('Back to store orders')}<AdminOrder order={activeOrder} /></> : <><div className={styles.subtabs} role="group" aria-label="Order records"><button type="button" aria-pressed={orderTab === 'orders'} onClick={() => setOrderTab('orders')}>Orders</button><button type="button" aria-pressed={orderTab === 'payments'} onClick={() => setOrderTab('payments')}>Payment records</button></div>{orderTab === 'orders' ? <>{search('Search orders')}{data.orders.some(order => matches(order.reference, order.product_title, order.status, order.fulfilment_status)) ? <OrderList orders={data.orders.filter(order => matches(order.reference, order.product_title, order.status, order.fulfilment_status))} onSelect={openOrder} /> : empty('No orders found.', query ? 'Try a gift title, reference, or status.' : 'Saved store orders will appear here.')}</> : <>{data.payments.length ? <div className={styles.paymentList}>{data.payments.map(payment => <article key={payment.id}><div><h2>{formatMoney(payment.amount_minor, payment.currency)}</h2><p>{statusLabel(payment.purpose)}{payment.provider_mode === 'test' ? ' · Test mode, no real money charged' : ''}</p><span className={styles.reference}>{payment.id}</span></div><Status value={payment.status} /><time dateTime={payment.created_at}>{adminDate(payment.created_at)}</time></article>)}</div> : empty('No payment records yet.', 'Saved payment records will appear here.')}</>}</>)}
       {section.id === 'custom-orders' && (activeTicket ? <>{back('Back to custom orders')}<div className={styles.editorSurface}><CustomEditor ticket={activeTicket} payments={data.payments} onChange={updateTicket} /></div></> : <>{search('Search custom orders')}<div className={styles.requestList}>{data.tickets.filter(ticket => matches(ticket.reference, ticket.brief, ticket.status)).map(ticket => <article key={ticket.id}><div><span className={styles.reference}>{ticket.reference}</span><h2>{ticket.brief || 'Custom gift request'}</h2><p>{adminDate(ticket.created_at)} · {formatMoney(ticket.amount_minor, ticket.currency)}</p></div><Status value={ticket.status} /><button type="button" className={styles.secondary} aria-label={`View request ${ticket.reference}`} onClick={() => setSelection({ kind: 'ticket', id: ticket.id })}>View request <ArrowIcon /></button></article>)}</div>{!data.tickets.some(ticket => matches(ticket.reference, ticket.brief, ticket.status)) && empty('No custom requests found.', 'Saved requests and quotes will appear here.')}</>)}
       {section.id === 'support' && (activeSupport ? <>{back('Back to support requests')}<div className={styles.editorSurface}><SupportEditor key={activeSupport.id} request={activeSupport} onChange={request => setData(previous => previous ? { ...previous, support_requests: previous.support_requests.map(item => item.id === request.id ? request : item) } : previous)} /></div></> : <>{search('Search support requests')}<div className={styles.requestList}>{data.support_requests.filter(request => matches(request.reference, request.subject, request.status, request.order_reference)).map(request => <article key={request.id}><div><span className={styles.reference}>{request.reference}</span><h2>{request.subject}</h2><p>{adminDate(request.created_at)}{request.order_reference ? ` · ${request.order_reference}` : ''}</p></div><Status value={request.status} /><button type="button" className={styles.secondary} aria-label={`View request ${request.reference}`} onClick={() => setSelection({ kind: 'support', id: request.id })}>View request <ArrowIcon /></button></article>)}</div>{!data.support_requests.some(request => matches(request.reference, request.subject, request.status, request.order_reference)) && empty('No support requests found.', 'Customer enquiries will appear here.')}</>)}

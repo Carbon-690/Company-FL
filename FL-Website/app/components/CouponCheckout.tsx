@@ -1,6 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { backendRequest, formatMoney, type CouponCheckoutStatus, type CouponQuote, type OrderSummary } from '../lib/backend';
+import { backendRequest, formatMoney, type CouponCheckoutStatus, type CouponQuote, type OrderSummary, type PaymentSummary } from '../lib/backend';
 import styles from '../styles/backend.module.css';
+
+export function canSwitchToCoupon(payment: PaymentSummary | null | undefined, mode?: string) {
+  return !payment || (payment.purpose === 'purchase' && payment.provider_mode === mode
+    && !payment.paid_at && !payment.captured_at && ['created', 'failed'].includes(payment.status)
+    && (payment.setup_state === 'ready' && Boolean(payment.provider_order_id)
+      || payment.setup_state === 'failed' && !payment.provider_order_id));
+}
 
 export function couponCheckoutBlocksPayment(status?: CouponCheckoutStatus | null) {
   return Boolean(status && !['none', 'expired'].includes(status.state));
@@ -171,7 +178,8 @@ export function CouponControls({ checkout, enabled, orderId, disabled, compact =
             value={code} onChange={event => edit(event.target.value)} maxLength={40} disabled={disabled} readOnly={busy}
             onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); if (!quote) void apply(); } }} /></label>
           <div className={`${styles.actions}${compact ? ' coupon-entry-actions' : ''}`}>
-            <button className={styles.secondary} type="button" disabled={!enabled || disabled || busy || !code.trim() || Boolean(quote)} onClick={() => void apply()}>{compact ? 'Apply' : 'Apply coupon'}</button>
+            {compact && previewNotice ? <button type="button" className={styles.secondary} disabled={disabled || busy} aria-label="Remove coupon" onClick={() => edit('')}>Remove</button>
+              : <button className={styles.secondary} type="button" disabled={!enabled || disabled || busy || !code.trim() || Boolean(quote)} onClick={() => void apply()}>{compact ? 'Apply' : 'Apply coupon'}</button>}
             {!compact && remove}
           </div>
         </div>

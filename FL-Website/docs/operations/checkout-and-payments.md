@@ -10,7 +10,15 @@ Use the server’s saved order, provider ledger, and advertised payment capabili
 
 ## Coupons
 
-The **Have a coupon?** control can preview an eligible offer before sign-in. The preview retains the buyer’s place through sign-in. A verified account rechecks the offer and reviewed totals on the saved order. Previewing a code does not reserve a redemption.
+See [Coupon management](coupon-management.md) for eligibility, scheduling, usage limits and Admin actions.
+
+The **Coupon code (optional)** field can preview an eligible offer before sign-in. The preview retains the buyer’s place through sign-in. A verified account rechecks the offer and reviewed totals on the saved order. Previewing a code does not reserve a redemption.
+
+When a buyer closes Razorpay, checkout checks the existing payment. A saved, unpaid order can still use a coupon. The buyer keeps the same order, delivery details and locked personalisation. If a check is interrupted, use **Check payment status** before retrying. An authorisation, pending payment or uncertain checkout setup blocks the switch.
+
+Before replacing a full-price checkout, the API checks Razorpay’s [payments for the order](https://razorpay.com/docs/api/orders/fetch-payments/) and [order details](https://razorpay.com/docs/api/orders/fetch-with-id/). The database rechecks the original payment under the order lock and marks it `superseded_purchase` only when it accepts the new checkout. The old Razorpay order may still receive a payment from another tab. Review any late authorisation or capture in **Admin → Coupons → Payments needing attention** against both provider records. A late event on the old payment never triggers a second fulfilment or an automatic refund.
+
+Release the [migration](../../supabase/migrations/20261222115114_coupon_after_unpaid_checkout.sql), the matching API and then the storefront together. Test with the [rollback fixture](../../supabase/tests/coupon_after_unpaid_checkout.sql) before release. Keep receipt handling for superseded payments active even if new coupons are paused.
 
 A positive discounted total opens a Razorpay Payment Link. Zero-charge fulfilment for a verified full discount is live-mode only. Test and live coupon inventories and outcomes stay separate. Resuming the order refreshes the existing attempt. An expired link can still have an unresolved provider attempt, so status and redemption availability come from reconciliation.
 

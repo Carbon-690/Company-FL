@@ -132,18 +132,47 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
     if (p.status === 'created') return null;
     return { provider_order_id: p.order_id, provider_payment_id: p.id, amount_minor: p.amount, currency: 'INR', status: p.status };
   }
-  async function attempts(payment: PaymentSummary): Promise<Facts[]> {
+  async function paymentList(payment: PaymentSummary) {
     const result = await provider(`orders/${payment.provider_order_id}/payments`);
     if (result.entity !== 'collection' || !Array.isArray(result.items) || result.items.length > 100
       || !Number.isSafeInteger(result.count) || result.count !== result.items.length) return providerInvalid();
     // Validate the whole bounded response before writing; capture is processed last.
     const facts = result.items.map(item => paymentFacts(item, payment)).filter((item): item is Facts => item !== null);
     if (facts.filter(item => item.status === 'captured').length > 1) return providerInvalid();
-    return facts.sort((a, b) => ({ failed: 0, authorized: 1, captured: 2 }[a.status] - { failed: 0, authorized: 1, captured: 2 }[b.status]));
+    return { count: result.count, facts: facts.sort((a, b) => ({ failed: 0, authorized: 1, captured: 2 }[a.status] - { failed: 0, authorized: 1, captured: 2 }[b.status])) };
+  }
+  // Only receipt handling can see a retired binding. Never return it from
+  // begin/read as the current purchase or treat a late event as settlement.
+  function receiptSummary(value: unknown, expectedOrder?: string) {
+    const row = record(value);
+    return summary(row?.purpose === 'superseded_purchase' ? { ...row, purpose: 'purchase' } : row, expectedOrder);
   }
   async function recordEvent(payment: PaymentSummary, facts: Facts, eventId: string) {
     const result = await call('payment.event', null, { provider_event_id: eventId, ...facts });
-    return summary(result?.payment, payment.order_id);
+    // A switch can win the order lock between a customer read and its event.
+    // Keep the verified evidence but don't return the retired row as payable.
+    if (result?.payment?.purpose === 'superseded_purchase' && !eventId.startsWith('webhook:')) {
+      fail(409, 'CHECKOUT_CHANGED', 'Checkout changed. Reopen your saved order to check its status.');
+    }
+    return receiptSummary(result?.payment, payment.order_id);
+  }
+  async function checkCouponSwitch(value: unknown, orderId: string, amount: unknown) {
+    configured();
+    const payment = summary(value, orderId);
+    if (payment.amount_minor !== amount || !['created', 'failed'].includes(payment.status)
+      || payment.paid_at || payment.captured_at) return ledgerInvalid();
+    if (payment.setup_state === 'failed' && !payment.provider_order_id) return;
+    if (payment.setup_state !== 'ready' || !payment.provider_order_id) return ledgerInvalid();
+    const { count, facts } = await paymentList(payment);
+    const activePayment = facts.findLast(fact => fact.status !== 'failed');
+    if (activePayment) await recordEvent(payment, activePayment, `status:${activePayment.provider_payment_id}:${activePayment.status}`);
+    const pending = () => fail(409, 'PAYMENT_IN_PROGRESS', 'Check your earlier payment before continuing. Your gift is saved.');
+    // A created payment is still in flight, unlike a created order with no payments.
+    if (activePayment || count !== facts.length) return pending();
+    const order = await provider(`orders/${payment.provider_order_id}`);
+    orderFacts(order, payment);
+    if (order.status !== (count ? 'attempted' : 'created') || order.attempts !== count
+      || order.amount_paid !== 0 || order.amount_due !== payment.amount_minor) return pending();
   }
   const capability = (payload: Payload) => payload._guest_hash === undefined ? {} : { _guest_hash: payload._guest_hash };
   async function begin(actor: string | null, payload: Payload) {
@@ -180,14 +209,17 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
       fail(401, 'INVALID_PAYMENT_SIGNATURE', 'The checkout confirmation could not be verified.');
     }
     const facts = paymentFacts(await provider(`payments/${payload.razorpay_payment_id}`), payment, String(payload.razorpay_payment_id));
-    return { payment: facts ? await recordEvent(payment, facts, `verify:${facts.provider_payment_id}:${facts.status}`) : payment, mode };
+    if (!facts) return { payment, mode, pending: true };
+    return { payment: await recordEvent(payment, facts, `verify:${facts.provider_payment_id}:${facts.status}`), mode };
   }
   async function status(actor: string | null, payload: Payload) {
     const orderId = input(actor, payload), result = await call('payment.read', actor, { order_id: orderId, ...capability(payload) });
     if (result?.payment === null) return { payment: null, mode };
     let payment = summary(result?.payment, orderId);
     if (payment.provider_order_id && payment.status !== 'captured') {
-      for (const facts of await attempts(payment)) payment = await recordEvent(payment, facts, `status:${facts.provider_payment_id}:${facts.status}`);
+      const list = await paymentList(payment);
+      for (const facts of list.facts) payment = await recordEvent(payment, facts, `status:${facts.provider_payment_id}:${facts.status}`);
+      if (list.count > list.facts.length && payment.status !== 'captured') return { payment, mode, pending: true };
     }
     return { payment, mode };
   }
@@ -211,7 +243,7 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
     if (typeof orderId !== 'string' || !providerOrderId.test(orderId)) fail(400, 'INVALID_PAYMENT_RECEIPT', 'The payment receipt has no valid provider order.');
     const found = await call('payment.lookup', null, { provider_order_id: orderId });
     if (found?.ignored === true || found?.payment === null) return { received: true, ignored: true };
-    const payment = summary(found?.payment);
+    const payment = receiptSummary(found?.payment);
     if (payment.provider_order_id !== orderId) return ledgerInvalid();
     let facts: Facts;
     if (event.event === 'order.paid') {
@@ -224,7 +256,7 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
         if (!complete || complete.status !== 'captured') return providerInvalid();
         facts = complete;
       } else {
-        const captures = (await attempts(payment)).filter(item => item.status === 'captured');
+        const captures = (await paymentList(payment)).facts.filter(item => item.status === 'captured');
         if (captures.length !== 1) return providerInvalid();
         facts = captures[0];
         if (paymentEntity?.id !== undefined && paymentEntity.id !== facts.provider_payment_id) return providerInvalid();
@@ -237,5 +269,5 @@ export function paymentService({ env, rpc, fetcher = fetch }: Deps) {
     await recordEvent(payment, facts, `webhook:${id}`);
     return { received: true };
   }
-  return { enabled, mode, credentialsReady, binding, provider, begin, verify, status, webhook };
+  return { enabled, mode, credentialsReady, binding, provider, begin, verify, status, webhook, checkCouponSwitch };
 }

@@ -1,4 +1,66 @@
 import { expect, test } from '@playwright/test';
+import { gifts } from '../app/data/gifts';
+import { mockStoreCatalogue } from './helpers/store-catalogue';
+
+test('store portraits share one image at the required display resolution', async ({ page, isMobile }) => {
+  await mockStoreCatalogue(page);
+  const requests: string[] = [];
+  page.on('request', request => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/assets/story/gift-steps')) requests.push(pathname);
+  });
+  await page.goto('/gifts');
+  const portraits = page.locator('#store [data-portrait] img');
+  const original = '/assets/story/gift-steps.webp';
+  const mobile = '/assets/story/gift-steps-store-627.webp';
+  const expected = isMobile ? mobile : original;
+  const sources = () => portraits.evaluateAll(images => images.map(node => {
+    const image = node as HTMLImageElement;
+    return image.naturalWidth ? new URL(image.currentSrc).pathname : '';
+  }));
+  await expect.poll(sources).toEqual([expected, expected]);
+  expect(requests).toEqual([expected]);
+
+  if (isMobile) {
+    // A wider 3x display needs more than 627 pixels for the double-width sheet.
+    await page.setViewportSize({ width: 430, height: 932 });
+    await expect.poll(sources).toEqual([original, original]);
+  }
+});
+
+test('mobile store prioritises four gifts and fetches later artwork as it approaches', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Two-column phone layout');
+  const items = Array.from({ length: 18 }, (_, index) => ({
+    ...gifts[0], id: `gift-${index}`, slug: `gift-${index}`, title: `Gift ${index}`,
+    image: `/assets/store/tickets/melody-secret.webp?slot=${index}`,
+  }));
+  await mockStoreCatalogue(page, { items });
+  const requests = new Set<string>();
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.searchParams.has('slot')) requests.add(url.pathname + url.search);
+  });
+  await page.goto('/gifts');
+  const cards = page.locator('#store article[data-gift]');
+  await expect(cards).toHaveCount(items.length);
+  await expect(cards.locator('img[loading="eager"][fetchpriority="high"]')).toHaveCount(4);
+  await expect(cards.nth(5).locator('img')).toHaveAttribute('loading', 'lazy');
+  await expect.poll(() => requests.size).toBeGreaterThanOrEqual(6);
+  expect([...requests].sort()).toEqual(items.slice(0, 6).map(gift => gift.image));
+
+  const last = cards.last();
+  await expect(last.locator('a').first()).toHaveAttribute('href', '/gifts/gift-17');
+  await expect(last.locator('img')).toHaveCount(0);
+  await last.scrollIntoViewIfNeeded();
+  await expect.poll(() => last.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(686);
+  expect(requests.has(items[17].image)).toBeTruthy();
+
+  // A previously distant result must load immediately when a search moves it to the top.
+  await page.getByRole('searchbox', { name: 'Search gifts' }).fill('gift 11');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.locator('img')).toHaveAttribute('src', items[11].image);
+  await expect(cards.locator('img')).toHaveAttribute('fetchpriority', 'high');
+});
 
 test('touch homepage uses native chapters and skips the desktop transitions', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Touch layout');

@@ -17,10 +17,13 @@ export function requestCatalog() {
   return pending = request;
 }
 export function cachedCatalog() { return saved; }
-export function useCatalog() {
-  const { catalog: initial, catalogError } = (useRouteLoaderData('root') as { catalog?: Catalog | null; catalogError?: string } | undefined) ?? {};
+export function useCatalog({ checkout = false } = {}) {
+  const data = useRouteLoaderData('root') as { catalog?: Catalog | null; catalogError?: string } | undefined;
+  // Direct Pages links hydrate with a public SEO snapshot. It omits coupon
+  // availability, so checkout must wait for the current API capabilities.
+  const { catalog: initial, catalogError } = checkout ? {} : data ?? {};
   const revalidator = useRevalidator();
-  const [catalog, setCatalog] = useState<Catalog | null>(initial || saved);
+  const [catalog, setCatalog] = useState<Catalog | null>(checkout ? null : initial || saved);
   const [error, setError] = useState('');
   useEffect(() => {
     if (initial) {

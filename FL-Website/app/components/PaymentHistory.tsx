@@ -6,6 +6,7 @@ import { InkArrow } from './StorefrontArtwork';
 import styles from './PaymentHistory.module.css';
 
 const states = {
+  replaced: ['Replaced', 'archived', 'You switched to coupon checkout. See the order for the current total.'],
   captured: ['Paid', 'ready', 'Payment confirmed. Check the order for delivery updates.'],
   authorized: ['Awaiting confirmation', 'progress', 'The payment is authorised. Wait for confirmation before trying again.'],
   created: ['Started', 'progress', 'Checkout started. Payment has not been confirmed.'],
@@ -21,8 +22,10 @@ function paymentState(status: string) {
 
 export function PaymentHistory({ data, onViewOrder }: { data: AccountRecords; onViewOrder: (id: string) => void }) {
   const [filter, setFilter] = useState('');
-  const statuses = [...new Set(data.payments.map(payment => payment.status))];
-  const rows = filter && statuses.includes(filter) ? data.payments.filter(p => p.status === filter) : data.payments;
+  const payments = data.payments.map(payment => payment.purpose === 'superseded_purchase'
+    ? { ...payment, purpose: 'purchase', status: 'replaced' } : payment);
+  const statuses = [...new Set(payments.map(payment => payment.status))];
+  const rows = filter && statuses.includes(filter) ? payments.filter(p => p.status === filter) : payments;
   if (!data.payments.length) return <section className={styles.empty} aria-label="Your payments">
     <TopicIcon topic="payments" /><h2>No payments recorded yet.</h2><p>Your payment history will appear here when you use checkout.</p>
   </section>;

@@ -1,10 +1,14 @@
 import { LoadingIndicator } from './LoadingSkeleton';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { InkArrow, OccasionIcon } from './StorefrontArtwork';
 import styles from './AccountDialog.module.css';
 
-export function SignInForm({ destination }: { destination?: string } = {}) {
+export function SignInForm({ destination, onAuthenticate, emailIcon }: {
+  destination?: string;
+  onAuthenticate?: (started: boolean) => void;
+  emailIcon?: ReactNode;
+} = {}) {
   const { configured, loading, sendEmailCode, verifyEmailCode, signInWithGoogle } = useAuth();
   const id = useId();
   const emailInput = useRef<HTMLInputElement>(null);
@@ -64,8 +68,8 @@ export function SignInForm({ destination }: { destination?: string } = {}) {
     setError('');
     setNotice('');
     setPending('verify');
-    try { await verifyEmailCode(email, code.trim()); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'That code couldn’t be verified. Please try again.'); }
+    try { onAuthenticate?.(true); await verifyEmailCode(email, code.trim()); }
+    catch (failure) { onAuthenticate?.(false); setError(failure instanceof Error ? failure.message : 'That code couldn’t be verified. Please try again.'); }
     finally { setPending(null); }
   }
 
@@ -73,8 +77,8 @@ export function SignInForm({ destination }: { destination?: string } = {}) {
     if (disabled) return;
     setError('');
     setPending('google');
-    try { await signInWithGoogle(destination); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'Google sign-in couldn’t start. Please try again.'); }
+    try { onAuthenticate?.(true); await signInWithGoogle(destination); }
+    catch (failure) { onAuthenticate?.(false); setError(failure instanceof Error ? failure.message : 'Google sign-in couldn’t start. Please try again.'); }
     finally { setPending(null); }
   }
 
@@ -106,7 +110,7 @@ export function SignInForm({ destination }: { destination?: string } = {}) {
         <input ref={emailInput} id={`${id}-email`} name="email" type="email" required maxLength={254} autoComplete="email" placeholder="you@example.com" value={email} onChange={event => setEmail(event.target.value)} disabled={!!pending} />
         <p>Use a one-time code. No password to remember.</p>
         <button type="submit" className={styles.primary} disabled={disabled}>{pending === 'email' ? <LoadingIndicator>Sending code…</LoadingIndicator> : 'Send sign-in code'}<InkArrow /></button>
-      </form> : <button type="button" className={styles.emailButton} disabled={disabled} onClick={() => setEmailOpen(true)}><OccasionIcon name="sorry" />Continue with email</button>}
+      </form> : <button type="button" className={styles.emailButton} disabled={disabled} onClick={() => setEmailOpen(true)}>{emailIcon ?? <OccasionIcon name="sorry" />}Continue with email</button>}
     </>}
     {!codeSent && error && <p className={styles.notice} role="alert">{error}</p>}
     {notice && <p className={styles.notice} role="status">{notice}</p>}

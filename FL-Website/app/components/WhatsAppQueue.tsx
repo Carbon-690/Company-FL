@@ -21,14 +21,15 @@ export function useWhatsAppQueue(showList: boolean) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const request = useRef(0);
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (includeNext = false) => {
     const current = ++request.current;
     if (showList) setLoading(true);
     try {
-      const next = await backendRequest<Queue>('admin.delivery.whatsapp_queue', { summary: !showList });
+      const next = await backendRequest<Queue>('admin.delivery.whatsapp_queue', { summary: !showList && !includeNext });
       if (current !== request.current) return;
       setCount(next.pending_count);
       if (showList) { setData(next); setError(''); }
+      if (includeNext) return next.pending.find(item => !item.legacy)?.id;
     } catch (failure) {
       if (showList && current === request.current) setError(failure instanceof Error ? failure.message : 'Could not refresh deliveries.');
     } finally {
@@ -78,7 +79,7 @@ export function WhatsAppQueue({ queue }: { queue: ReturnType<typeof useWhatsAppQ
     <div className={styles.summary}>
       {data && <div><span>Today · IST</span><strong>{data.paid_today}</strong> paid {data.paid_today === 1 ? 'order' : 'orders'}
         <strong>{data.sent_today}</strong> sent via WhatsApp</div>}
-      <button type="button" disabled={loading} className={base.secondary} onClick={refresh}>{loading ? 'Refreshing…' : 'Refresh'}</button>
+      <button type="button" disabled={loading} className={base.secondary} onClick={() => void refresh()}>{loading ? 'Refreshing…' : 'Refresh'}</button>
     </div>
     {error && <p role="alert" className={styles.warning}>{error} {data && 'Showing the last saved list.'}</p>}
     {!data && !error && <LoadingSkeleton variant="list" label="Loading WhatsApp deliveries…" />}

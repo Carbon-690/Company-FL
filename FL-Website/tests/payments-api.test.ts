@@ -189,3 +189,28 @@ test('created provider attempt remains pending and provider read failures expose
   const waiting=setup({provider:()=>Response.json({...paymentEntity,status:'created',captured:false})});const result=await waiting.service.verify(actor,callback());assert.equal(result.payment.status,'created');assert.equal(waiting.calls.some(c=>c.action==='payment.event'),false);
   const unavailable=setup({provider:()=>{throw new Error('private-key-secret database password');}});await assert.rejects(unavailable.service.verify(actor,callback()),error=>isError(502)(error)&&!String(error).includes('private-key-secret'));
 });
+
+test('a created payment remains pending while an empty Razorpay order can be retried', async () => {
+  for (const items of [[], [{ ...paymentEntity, status: 'created', captured: false }]]) {
+    const x = setup({ provider: () => Response.json({ entity: 'collection', count: items.length, items }) });
+    const result = await x.service.status(actor, { order_id: orderId });
+    assert.equal(Boolean(result.pending), items.length > 0);
+    assert.deepEqual(x.calls.map(call => call.action), ['payment.read']);
+  }
+});
+
+test('a superseded purchase accepts signed late receipts but cannot serve as an active checkout', async () => {
+  const retired = { ...ledger, purpose: 'superseded_purchase' };
+  const x = setup({ payment: retired, rpc: action => action === 'payment.event' ? { payment: retired } : undefined });
+  await assert.rejects(x.service.begin(actor, { order_id: orderId }), isError(409));
+  await assert.rejects(x.service.status(actor, { order_id: orderId }), isError(409));
+  assert.deepEqual(await x.service.webhook(await webhook(capturedEvent)), { received: true });
+  assert.equal(x.calls.filter(call => call.action === 'payment.event').length, 1);
+});
+
+test('a switch during a status check never returns a retired payment as payable', async () => {
+  const x = setup({ rpc: action => action === 'payment.event'
+    ? { payment: { ...ledger, purpose: 'superseded_purchase' } } : undefined });
+  await assert.rejects(x.service.status(actor, { order_id: orderId }), isError(409));
+  assert.equal(x.calls.filter(call => call.action === 'payment.event').length, 1);
+});

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { backendRequest } from '../lib/backend';
-import { AccountOrders } from './AccountOrders';
+import { orderIdPattern } from '../auth/sign-in-return';
+import { AccountOrders, CheckoutOrder } from './AccountOrders';
 import { AccountReviews } from './AccountReviews';
 import { LoadingIndicator } from './LoadingSkeleton';
 import { ProfileForm } from './ProfileForm';
@@ -20,13 +21,16 @@ const sections = [
 
 export function AccountWorkspace() {
   const { user, profile, signOut } = useAuth();
-  const { hash } = useLocation();
+  const { hash, state } = useLocation();
+  const selection = state?.accountRecord;
   const section = sections.find(item => item.id === hash.slice(1)) ?? sections[0];
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const [admin, setAdmin] = useState(false);
   const [record, setRecord] = useState<'orders' | 'custom-requests' | null>(null);
-  const detail = record === section.id ? (record === 'orders' ? 'Order details' : 'Request details') : null;
+  const checkout = section.id === 'orders' && selection?.section === 'orders' && selection.from === 'checkout'
+    && orderIdPattern.test(selection.id) && typeof selection.productId === 'string';
+  const detail = checkout ? 'Order details' : record === section.id ? (record === 'orders' ? 'Order details' : 'Request details') : null;
   const providerName = user?.user_metadata?.full_name ?? user?.user_metadata?.name;
   const name = profile?.display_name?.trim() || (typeof providerName === 'string' ? providerName.trim() : '') || 'there';
 
@@ -61,6 +65,8 @@ export function AccountWorkspace() {
     {section.id === 'account-settings'
       ? <section className={styles.settingsPanel} aria-label="Personal details"><ProfileForm showSignOut={false} /></section>
       : section.id === 'reviews' ? <AccountReviews />
+      : checkout && user ? <CheckoutOrder key={selection.id} id={selection.id} userId={user.id}
+        productId={selection.productId} saved={selection.saved === true} />
       : <AccountOrders section={section.id} onRecordChange={setRecord} />}
   </Workspace>;
 }

@@ -1,8 +1,9 @@
 import { LoadingSkeleton, LoadingIndicator } from './LoadingSkeleton';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { backendRequest, formatMoney, statusLabel, type AccountRecords, type CustomTicket, type GiftPreparation, type OrderSummary, type PaymentSummary } from '../lib/backend';
+import { readPurchasedOrder } from '../lib/purchased-order';
 import { PersonalizationEditor } from './PersonalizationEditor';
 import { isCheckoutTemplate, OrderCheckout } from './OrderCheckout';
 import { InkArrow, OccasionIcon } from './StorefrontArtwork';
@@ -197,7 +198,7 @@ function AccountOrderCard({ order, payment, imageUrl, onChanged }: { order: Orde
   const deliveryState = orderDeliveryState(order, payment?.status === 'captured');
   const closed = isClosedOrder(order);
   const canManageSettings = currentOwner && !order.content_deleted_at && !closed;
-  const hostingStatus = order.content_deleted_at ? 'Content removed' : order.released_at ? order.hosting_active ? 'Active' : 'Ended' : closed ? 'Not active' : 'Not started';
+  const hostingStatus = order.content_deleted_at ? 'Content removed' : order.released_at ? order.hosting_active == null ? 'Status unavailable' : order.hosting_active ? 'Active' : 'Ended' : closed ? 'Not active' : 'Not started';
   const hostingEndDate = displayDate(order.expires_at);
   const hostingPack = order.hosting_hours ? `${order.hosting_hours} ${order.hosting_hours === 1 ? 'hour' : 'hours'}` : order.hosting_months ? `${order.hosting_months} ${order.hosting_months === 1 ? 'month' : 'months'}` : 'Pack unavailable';
   const hostingDescription = hostingStatus === 'Active' && hostingEndDate ? `Active until ${hostingEndDate}` : hostingStatus === 'Not started' ? 'Starts when your gift is ready' : hostingStatus;
@@ -251,6 +252,58 @@ function AccountOrderCard({ order, payment, imageUrl, onChanged }: { order: Orde
     {error && <p className={styles.error} role="alert">{error}</p>}
   </article>;
 }
+// Checkout arrives with one exact order ID. Use the purchaser endpoint even
+// when the order list has not caught up or contains identical gifts.
+export function CheckoutOrder({ id, productId, userId, saved }: {
+  id: string; productId: string; userId: string; saved: boolean;
+}) {
+  const { catalog } = useCatalog();
+  const [record, setRecord] = useState<Awaited<ReturnType<typeof readPurchasedOrder>>>();
+  const [error, setError] = useState('');
+  const request = useRef(0);
+  const loadingOrder = useRef(false);
+  const load = useCallback(async () => {
+    const version = ++request.current;
+    loadingOrder.current = true;
+    try {
+      const result = await readPurchasedOrder(id, productId, userId);
+      if (version !== request.current) return;
+      const { order, payment } = result;
+      if (!(order.paid_at || order.coupon_confirmed_at || payment?.status === 'captured' ||
+        order.kind === 'free' && (order.released_at || order.personalization_locked_at || order.fulfilment_status === 'submitted'))) {
+        throw new Error('Confirmation is still updating. Please check again in a moment.');
+      }
+      setRecord(result);
+      setError('');
+    } catch (failure) {
+      if (version === request.current) setError(failure instanceof Error ? failure.message : 'Could not check this order. Please try again.');
+    } finally {
+      if (version === request.current) loadingOrder.current = false;
+    }
+  }, [id, productId, userId]);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => {
+      if (!loadingOrder.current && document.visibilityState === 'visible') void load();
+    }, 15000);
+    return () => { request.current++; window.clearInterval(timer); };
+  }, [load]);
+
+  const refresh = () => { setError(''); void load(); };
+  const product = catalog?.products.find(item => item.id === productId);
+  return <section className={`${ui.views} ${ui.selected}`} aria-label="Selected order">
+    <Link className={ui.backButton} to="/account#orders" replace><InkArrow /> Back to my orders</Link>
+    {error && <div className={ui.loadError}>
+      <p role="alert">{error}</p><button className={ui.outlineButton} type="button" onClick={refresh}>Try again</button>
+    </div>}
+    {record ? <>
+      {saved && <p className={styles.success} role="status">Saved to My orders</p>}
+      <AccountOrderCard order={record.order} payment={record.payment ?? undefined} imageUrl={product?.image_url} onChanged={refresh} />
+    </> : !error && <LoadingSkeleton variant="list" label="Opening your order…" />}
+  </section>;
+}
+
 type AccountSection = 'orders' | 'custom-requests' | 'payments';
 type OrderFilter = 'all' | 'delivered' | 'draft' | 'delayed';
 const orderFilters: { value: OrderFilter; label: string }[] = [

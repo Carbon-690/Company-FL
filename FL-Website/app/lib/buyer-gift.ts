@@ -26,6 +26,12 @@ const releases: Record<RecipientKey, Gift> = {
   'promises-i-made': { title: 'Promises I made' },
 };
 
+// Display only. A title match never grants access to a gift or QR card.
+export function giftThumbnail(title: string) {
+  const release = Object.entries(releases).find(([, gift]) => gift.title.toLowerCase() === title.trim().toLowerCase());
+  return release && `/assets/store/email-covers/${release[1].art ?? release[0]}.jpg`;
+}
+
 // A fragment is untrusted. Match the entire released base, including the path,
 // before using a link for navigation, copying or generating a QR card.
 export function buyerGift(hash: string) {

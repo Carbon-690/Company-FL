@@ -146,9 +146,8 @@ test('Admin task rechecks the contact before opening a draft and records a separ
   await expect(task).toContainText('+919876543210');
   await expect(task).toContainText('Contact revision');
   await expect(task.getByRole('button', { name: 'Download QR card' })).toHaveCount(0);
-  await task.getByRole('button', { name: 'Copy QR caption' }).click();
-  await expect(task.getByRole('status')).toHaveText('QR caption copied.');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('*Your personalized QR card.*');
+  await expect(task.getByRole('button', { name: 'Copy QR caption' })).toHaveCount(0);
+  await expect(task.getByRole('button', { name: 'Mark as sent' })).toHaveCount(0);
   expect([...new Set(intents)]).toEqual(['review']);
 
   stale = true;
@@ -161,7 +160,15 @@ test('Admin task rechecks the contact before opening a draft and records a separ
   await task.getByRole('button', { name: 'Refresh task' }).click();
   const popup = page.waitForEvent('popup');
   await task.getByRole('button', { name: 'Open WhatsApp draft' }).click();
-  await expect(await popup).toHaveURL(draft);
+  const landing = await popup;
+  await expect(landing).toHaveURL(draft);
+  await landing.close();
+  await task.getByRole('button', { name: 'Confirm link sent' }).click();
+  await task.getByRole('button', { name: 'Copy QR caption' }).click();
+  await expect(task.getByRole('status')).toHaveText('Caption copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('*Your personalized QR card.*');
+  await expect(task.getByRole('button', { name: 'Mark as sent' })).toBeDisabled();
+  await task.getByRole('checkbox').check();
   expect(fixture.calls.some(call => call.action === 'admin.delivery.mark_sent')).toBe(false);
   await task.getByRole('button', { name: 'Mark as sent', exact: true }).click();
   await expect(task).toContainText('Sent manually');
@@ -169,12 +176,54 @@ test('Admin task rechecks the contact before opening a draft and records a separ
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   expect(fixture.errors).toEqual([]);
 });
+
+test('link-only delivery rejects a changed number and supports manual copy when clipboard access is denied', async ({ page, context }) => {
+  const fixture = await setup(page, true, true, true);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  const text = 'Hi Dev,\n\nhttps://gift.example.invalid/#gift=AbCd1234\n\n*Forever Link.*';
+  let mismatch = true, sent = false;
+  await page.route(`${host}/functions/v1/foreverlink-api`, async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const { action, payload } = route.request().postDataJSON();
+    if (action === 'admin.delivery.mark_sent') sent = true;
+    if (action !== 'admin.delivery.whatsapp_task') return route.fallback();
+    const data = payload.intent === 'open'
+      ? { draft_url: `https://wa.me/${mismatch ? '919876543211' : '919876543210'}?text=${encodeURIComponent(text)}` }
+      : { order_reference: '100002', gift_title: 'Hold Me Close', purchaser_first_name: 'Dev', message: 'Hi Dev,',
+        whatsapp_destination: '+919876543210', delivery_revision: 1, status: sent ? 'sent' : 'ready', manual_sent_at: null };
+    return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { data } });
+  });
+  await page.goto(`/admin?deliveryJob=${jobId}#whatsapp`);
+  const task = page.getByRole('region', { name: 'WhatsApp delivery' });
+  const copy = task.getByRole('button', { name: 'Copy message' });
+  await expect(task.getByRole('listitem')).toHaveCount(2);
+  await copy.click();
+  await expect(task.getByRole('alert')).toContainText('could not be verified');
+  await expect(task.getByRole('textbox')).toHaveCount(0);
+  mismatch = false;
+  await task.getByRole('button', { name: 'Refresh task' }).click();
+  await copy.press('Enter');
+  await expect(task.getByRole('textbox', { name: 'Text to copy' })).toHaveValue(text);
+  await expect(task.getByRole('alert')).toContainText('Clipboard unavailable');
+  expect(context.pages()).toHaveLength(1);
+  await task.getByRole('button', { name: 'Continue' }).click();
+  await expect(task.getByRole('textbox')).toHaveCount(0);
+  await expect(task).not.toContainText('Message copied');
+  await expect(task.getByRole('button', { name: 'Mark as sent' })).toBeDisabled();
+  expect(sent).toBe(false);
+  await task.getByRole('checkbox').press('Space');
+  await task.getByRole('button', { name: 'Mark as sent' }).press('Enter');
+  await expect(task).toContainText('Sent manually');
+  expect(fixture.calls.some(call => call.action === 'admin.delivery.link_sent')).toBe(false);
+  expect(fixture.errors).toEqual([]);
+});
+
 test('customer sees mixed channel outcomes and resends to existing contacts',async({page},info)=>{
   const x=await setup(page);await page.goto('/account#orders');
   await page.getByRole('button',{name:/^View order/}).click();
   await page.getByRole('button',{name:'View status',exact:true}).click();
   const delivery=page.getByRole('dialog',{name:'Delivery status',exact:true});
-  await expect(delivery.getByText('Delivery delayed',{exact:true})).toBeVisible();
+  await expect(delivery.getByText('Delivering',{exact:true})).toBeVisible();
   await expect(delivery).toContainText('Email');await expect(delivery).toContainText('Delivered');
   const channels = delivery.getByRole('list', { name: 'Delivery channels' });
   await expect(channels).toContainText('r***@example.invalid');
@@ -259,22 +308,24 @@ test('Our evening operators explicitly download the current QR without marking t
   const { readFile } = await import('node:fs/promises');
   const blank = new URL('../../Digital-Artifacts/Dynamic-Hydrated-Artifacts/Our evening/delivery/qr-e06c7c44098e8600.bin', import.meta.url);
   const card = await renderGiftQr('evening', 'https://gift.example.invalid/v2/#gift=abcdef', async () => new Response(await readFile(blank)));
+  const otherCard = await renderGiftQr('evening', 'https://gift.example.invalid/v2/#gift=ghijkl', async () => new Response(await readFile(blank)));
   let downloads = 0;
   await page.route(`${host}/functions/v1/foreverlink-api`, async route => {
     if (route.request().method() !== 'POST') return route.fallback();
     const { action, payload } = route.request().postDataJSON();
     if (action !== 'admin.delivery.whatsapp_task') return route.fallback();
     const headers = { 'access-control-allow-origin': '*' };
-    expect(payload.job_id).toBe(jobId);
+    expect([jobId, id]).toContain(payload.job_id);
     if (payload.intent === 'qr') {
+      if (payload.job_id === id) return route.fulfill({ headers, json: { data: otherCard } });
       if (++downloads > 1) return route.fulfill({ status: 409, headers, json: { error: { message: 'This request is no longer current.' } } });
       return route.fulfill({ headers, json: { data: card } });
     }
     expect(payload.intent).toBe('review');
     return route.fulfill({ headers, json: { data: {
-      order_reference: '100001', gift_title: 'Our evening', purchaser_first_name: 'Dev',
+      order_reference: payload.job_id === id ? '100002' : '100001', gift_title: 'Our evening', purchaser_first_name: 'Dev',
       whatsapp_destination: '+919876543210', delivery_revision: 1, status: 'ready', manual_sent_at: null,
-      qr_caption: '*Your personalized QR card.*', can_download_qr: true,
+      qr_caption: '*Your personalized QR card.*', can_download_qr: true, link_sent_at: '2026-11-24T10:00:00Z',
     } } });
   });
   await page.goto(`/admin?deliveryJob=${jobId}#operations`);
@@ -285,20 +336,36 @@ test('Our evening operators explicitly download the current QR without marking t
   const event = page.waitForEvent('download');
   await button.click();
   const file = await event;
-  expect(file.suggestedFilename()).toBe(card.filename);
+  expect(file.suggestedFilename()).toBe('100001-' + card.filename);
   const chunks: Buffer[] = [];
   for await (const chunk of await file.createReadStream()) chunks.push(chunk);
   expect(Buffer.concat(chunks).equals(Buffer.from(card.content, 'base64'))).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await task.getByRole('button', { name: 'Back to QR card' }).click();
   await button.click();
   await expect(task.getByRole('alert')).toContainText('no longer current');
   await expect(button).toHaveCount(0);
+  await page.goto(`/admin?deliveryJob=${id}#whatsapp`);
+  const otherDownload = page.waitForEvent('download');
+  await button.click();
+  const otherFile = await otherDownload;
+  expect(otherFile.suggestedFilename()).toBe('100002-' + card.filename);
+  const otherBytes = await readFile(await otherFile.path());
+  expect(otherBytes.equals(Buffer.from(otherCard.content, 'base64'))).toBe(true);
+  expect(otherBytes.equals(Buffer.concat(chunks))).toBe(false);
   expect(fixture.calls.some(call => call.action === 'admin.delivery.mark_sent')).toBe(false);
   expect(fixture.errors).toEqual([]);
 });
 
 test('WhatsApp queue supports alert failure, editable draft, QR-only resume and manual history', async ({ page, context }, info) => {
   const fixture = await setup(page, true, true, true);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { renderWhatsAppDraft } = await import('../supabase/functions/foreverlink-api/whatsapp-message');
+  const { renderGiftQr } = await import('../supabase/functions/foreverlink-api/gift-qr/render');
+  const message = 'Hi Rahul, enjoy your surprise! + 50% 🎁';
+  const giftUrl = 'https://gift.example.invalid/v2/#gift=abcdef';
+  const draft = renderWhatsAppDraft({ purchaserFirstName: 'Rahul', title: 'Constellation Love', giftUrl, destination: '+919876543210', hasQrCard: true, message });
+  const card = await renderGiftQr('cosmic', giftUrl);
   let partial = false, sent = false, unavailable = false;
   const now = '2026-12-19T10:00:00Z';
   const first = { id: jobId, order_reference: '100245', gift_title: 'Constellation Love', purchaser_first_name: 'Rahul', ready_at: '2026-12-19T09:48:00Z' };
@@ -320,10 +387,16 @@ test('WhatsApp queue supports alert failure, editable draft, QR-only resume and 
     if (action === 'admin.delivery.link_sent') { partial = true; return respond({ link_sent: true }); }
     if (action === 'admin.delivery.mark_sent') { sent = true; return route.fallback(); }
     if (action !== 'admin.delivery.whatsapp_task') return route.fallback();
+    if (payload.job_id === id) return respond({ ...first, id, gift_title: 'Melody Secret', order_reference: '100246',
+      whatsapp_destination: '+919876543211', purchaser_first_name: 'Priya', message: 'Hi Priya', status: 'ready', delivery_revision: 1 });
     expect(payload.job_id).toBe(jobId);
+    if (payload.intent === 'qr') {
+      expect(partial).toBe(true);
+      return respond(card);
+    }
     if (payload.intent === 'open') {
-      expect(payload.message).toBe('Hi Rahul, enjoy your surprise!');
-      return respond({ draft_url: 'https://wa.me/919876543210?text=synthetic' });
+      expect(payload.message).toBe(message);
+      return respond({ draft_url: draft });
     }
     return respond({ ...first, status: sent ? 'sent' : 'ready', whatsapp_destination: '+919876543210', delivery_revision: 1,
       message: '*Your gift is ready.*\n\nHi Rahul,\n\nYour personalized digital gift, *Constellation Love*, is ready for its special moment.',
@@ -333,7 +406,7 @@ test('WhatsApp queue supports alert failure, editable draft, QR-only resume and 
   const capture = async (label: string) => {
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    await page.screenshot({ path: `/tmp/fl-wa-${label}-${info.project.name}.png`, fullPage: true, scale: 'css', animations: 'disabled' });
+    await page.screenshot({ path: `/tmp/fl-wa-${label}-${info.project.name}.png`, fullPage: label === 'queue', scale: 'css', animations: 'disabled' });
   };
   await page.goto('/admin');
   await page.getByRole('link', { name: /WhatsApp Delivery/ }).click();
@@ -349,30 +422,85 @@ test('WhatsApp queue supports alert failure, editable draft, QR-only resume and 
   await page.getByRole('button', { name: /Needs attention/ }).click();
   await expect(page.getByText('Melody Secret')).toHaveCount(0);
   await page.getByRole('link', { name: 'Deliver order 100245' }).click();
-  const editor = page.getByRole('textbox', { name: 'WhatsApp message' });
-  await expect(editor).toHaveValue(/Hi Rahul/);
+  const task = page.getByRole('region', { name: 'WhatsApp delivery' });
+  const button = (name: string) => task.getByRole('button', { name, exact: true });
+  await expect(task).toContainText('Hi Rahul');
+  await expect(button('Download QR card')).toHaveCount(0);
   await capture('task');
+  await expect(button('Copy message')).toBeInViewport({ ratio: 0.99 });
+  await expect(button('Open WhatsApp draft')).toBeInViewport({ ratio: 0.99 });
   if (info.project.use.isMobile) {
     for (const width of [320, 900, 901, 390]) {
-      await page.setViewportSize({ width, height: 844 });
+      await page.setViewportSize({ width, height: width === 320 ? 700 : 844 });
+      if (width === 320) {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.reload();
+        await expect(button('Copy message')).toBeInViewport({ ratio: 0.99 });
+        await page.screenshot({ path: '/tmp/fl-wa-narrow.png', scale: 'css' });
+      }
       await capture('task-' + width);
-      expect(await editor.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
     }
   }
+  await button('Edit').click();
+  const editor = task.getByRole('textbox', { name: 'WhatsApp message' });
+  await expect(editor).toHaveValue(/Hi Rahul/);
+  expect(await editor.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   await editor.fill('https://example.invalid');
-  await expect(page.getByRole('button', { name: 'Open WhatsApp draft' })).toBeDisabled();
-  await editor.fill('Hi Rahul, enjoy your surprise!');
-  const popup = page.waitForEvent('popup');
-  await page.getByRole('button', { name: 'Open WhatsApp draft' }).click();
-  await (await popup).close();
+  await expect(button('Open WhatsApp draft')).toBeDisabled();
+  await expect(button('Copy message')).toBeDisabled();
+  await editor.fill(message);
+  await button('Done').click();
+  await button('Copy message').click();
+  await expect(task.getByRole('status')).toHaveText('Message copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(draft).searchParams.get('text'));
+  expect(context.pages()).toHaveLength(1);
   expect(sent || partial).toBe(false);
-  await page.getByRole('button', { name: 'Link sent · QR still pending' }).click();
-  await expect(page.getByText('Link sent · QR pending')).toBeVisible();
+  await button('Back to draft').click();
+  await expect(task).toContainText(message);
+  const popup = page.waitForEvent('popup');
+  await button('Open WhatsApp draft').click();
+  const tab = await popup;
+  await expect(tab).toHaveURL(draft);
+  await tab.close();
+  expect(sent || partial).toBe(false);
+  await capture('link');
+  await button('Confirm link sent').click();
+  await expect(task.getByText('Link sent · QR pending')).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Download QR card' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open WhatsApp draft' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Mark as sent', exact: true }).click();
-  await expect(page.getByText('Sent manually', { exact: true })).toBeVisible();
+  await expect(button('Download QR card')).toBeVisible();
+  await expect(button('Open WhatsApp draft')).toHaveCount(0);
+  await expect(button('Copy message')).toHaveCount(0);
+  await expect(button('Mark as sent')).toHaveCount(0);
+  await capture('qr');
+  await button('Preview').click();
+  await expect(task.getByRole('img', { name: 'Current gift QR card' })).toBeVisible();
+  await capture('preview');
+  await expect(button('Download QR card')).toBeInViewport({ ratio: 0.99 });
+  const download = page.waitForEvent('download');
+  await button('Download QR card').click();
+  expect((await download).suggestedFilename()).toBe('100245-' + card.filename);
+  await expect(button('Copy QR caption')).toBeVisible();
+  await capture('caption');
+  await button('Copy QR caption').click();
+  await expect(task.getByRole('status')).toHaveText('Caption copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('The surprise is yours to plan.');
+  await expect(button('Mark as sent')).toBeDisabled();
+  await task.getByRole('checkbox').check();
+  await button('Back to caption').click();
+  await button('Copy QR caption').click();
+  await expect(button('Mark as sent')).toBeDisabled();
+  await task.getByRole('checkbox').check();
+  await capture('confirm');
+  expect(sent).toBe(false);
+  await button('Mark as sent').click();
+  await expect(task.getByText('Sent manually', { exact: true })).toBeVisible();
+  const next = task.getByRole('link', { name: 'Next delivery' });
+  await expect(next).toBeVisible();
+  await capture('sent');
+  await next.click();
+  await expect(task).toContainText('Hi Priya');
+  await expect(task).not.toContainText('Rahul');
+  await expect(button('Copy message')).toBeEnabled();
   await page.getByRole('link', { name: /All deliveries/ }).click();
   await expect(page.getByRole('button', { name: 'Pending (2)' })).toBeVisible();
   await page.getByRole('button', { name: 'Sent', exact: true }).click();

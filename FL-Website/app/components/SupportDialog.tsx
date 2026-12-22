@@ -109,7 +109,7 @@ function SupportSheet({ action, onClose, userId, email, loading }: Props & { use
       <Link className={styles.primary} to="/account#orders" replace>Open my orders <InkArrow /></Link>
       <div className={styles.guest}>
         <h3>Checked out as a guest?</h3>
-        <p>Reopen the confirmation page in the browser you used at checkout. Choose <strong>View your order</strong> and sign in if prompted.</p>
+        <p>Reopen the confirmation page in the browser you used at checkout. You’ll see delivery updates there. Choose <strong>Save &amp; manage my gift</strong> and sign in to add it to My orders.</p>
         <p>Can’t find it? <Link to="/help#contact-support" replace>Contact support</Link> with your order reference.</p>
       </div>
     </> : loading ? <LoadingSkeleton variant="form" label="Checking your account…" /> : !userId ? <>

@@ -23,7 +23,7 @@ export const questions: Question[] = [
   {
     id: 'tracking', topic: 'orders', featured: true,
     question: 'How can I track my order?',
-    answer: 'Open My orders to check the status of a gift linked to your account. If you checked out as a guest, reopen the confirmation in the same browser and choose “View your order”. Sign in if asked.',
+    answer: 'Open My orders to check the status of a gift linked to your account. If you checked out as a guest, reopen the confirmation in the same browser to check delivery. Choose “Save & manage my gift” and sign in to add it to My orders.',
     keywords: 'tracking where is my order find progress', next: 'orders',
   },
   {

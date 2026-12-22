@@ -26,20 +26,47 @@ let lastVisit: { key: string; category: string; query: string } | undefined;
 // New catalogue covers sit inside the ticket's 3% paper margin.
 const cardImageSizes = '(max-width: 767px) 41vw, (max-width: 1023px) 27vw, min(20vw, 295px)';
 
+// On /gifts, prioritise the first two phone rows and let the browser prepare
+// one more. Native lazy loading alone can fetch most of a long catalogue.
+const priorityCards = 4;
+const initialCards = priorityCards + 2;
+
 function GiftCard({ gift, primary, position }: { gift: ReturnType<typeof storeTicket>; primary: boolean; position: number }) {
   const navigate = useNavigate();
   const location = useLocation();
   const Heading = primary ? 'h2' : 'h3';
+  const artRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  const [nearby, setNearby] = useState(false);
+  const priority = primary && position < priorityCards;
+  const deferred = primary && position >= initialCards && !nearby;
   const [failedImages, setFailedImages] = useState<string[]>([]);
   const illustration = gift.illustration && !failedImages.includes(gift.illustration.src) ? gift.illustration : null;
   const artwork = illustration ?? coverSources(gift.image, gift.cover, cardImageSizes);
-  const src = artwork?.src;
+  const src = deferred ? undefined : artwork?.src;
   const priceId = useId();
   const features = gift.featureBadges?.slice(0, 4);
   const priceIsLabel = gift.catalogLabel === 'Free' && gift.price === 'Free';
   const details = `/gifts/${gift.slug}`;
   const preview = /^https:\/\//i.test(gift.preview);
+
+  useEffect(() => {
+    const frame = artRef.current;
+    if (!deferred || !frame) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearby(true);
+      return;
+    }
+    // The frame reserves the full image size, even before the image mounts.
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        setNearby(true);
+      }
+    }, { rootMargin: '360px 0px' });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [deferred]);
 
   // A prerendered image can fail before React attaches its error listener.
   useEffect(() => {
@@ -49,16 +76,18 @@ function GiftCard({ gift, primary, position }: { gift: ReturnType<typeof storeTi
     }
   }, [src]);
 
+  const image = artwork && !failedImages.includes(artwork.src) ? <img ref={imageRef} crossOrigin="anonymous" {...artwork}
+    alt={illustration?.alt || gift.imageAlt || gift.title} width={686} height={373}
+    decoding="async" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined}
+    onError={() => setFailedImages(previous => [...previous, artwork.src])} />
+    : <span className={styles.artPlaceholder}><PhotoIcon />Artwork coming soon</span>;
+
   return <article className={styles.card} data-gift={gift.id}>
     <div className={styles.ticket}>
       <Link className={styles.gift} to={details} aria-label={`View ${gift.title}`} aria-describedby={priceId}>
         <div className={styles.media}>
-          <div className={styles.art}>
-            {artwork && !failedImages.includes(artwork.src) ? <img ref={imageRef} crossOrigin="anonymous" {...artwork}
-              alt={illustration?.alt || gift.imageAlt || gift.title} width={686} height={373}
-              decoding="async" loading={primary && position < 2 ? 'eager' : 'lazy'} fetchPriority={primary && position === 0 ? 'high' : undefined}
-              onError={() => setFailedImages(previous => [...previous, artwork.src])} />
-              : <span className={styles.artPlaceholder}><PhotoIcon />Artwork coming soon</span>}
+          <div className={styles.art} ref={artRef}>
+            {deferred ? <noscript>{image}</noscript> : image}
           </div>
           {!priceIsLabel && <ProductLabel label={gift.catalogLabel} />}
         </div>

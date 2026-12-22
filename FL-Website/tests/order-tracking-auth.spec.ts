@@ -44,21 +44,31 @@ test('direct tracking restores the authorized order after Google sign-in and den
     return json({ data: { order, payments: [payment] } });
   });
 
+  const downloads: string[] = [];
+  page.on('download', download => downloads.push(download.suggestedFilename()));
   await page.goto(trackingPath(orderId));
   await expect(page.getByRole('heading', { name: 'Sign in to view your order' })).toBeVisible();
   await expect(page.getByText(order.reference)).toHaveCount(0);
   expect(orderLookups).toEqual([]);
   await page.getByRole('button', { name: 'Continue with Google' }).click();
-  await expect(page.getByRole('heading', { name: 'Track your gift.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your gift is confirmed.' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Gift progress' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Play confirmation sound' })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`\\?order=${orderId}#tracking$`));
   await expect(page.getByText(order.reference, { exact: true })).toBeVisible();
   expect(orderLookups).toEqual([orderId]);
 
-  await page.getByRole('button', { name: 'Back to confirmation' }).click();
-  await expect(page).toHaveURL(/#success$/);
+  const details = page.getByRole('button', { name: 'Order details' });
+  await details.click();
+  await expect(page.getByText(order.reference)).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Gift progress' })).toBeVisible();
+  await details.press('Space');
+  await expect(page.getByText(order.reference)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`\\?order=${orderId}#tracking$`));
   await page.reload();
   await expect(page.locator('main header').getByText('Payment confirmed', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: /A little joy/ })).toBeVisible();
+  await expect(page.getByText(order.reference)).toBeVisible();
+  expect(downloads).toEqual([]);
   await expect(page.getByRole('button', { name: 'Download receipt' })).toBeVisible();
 
   await page.goto(trackingPath(deniedId));

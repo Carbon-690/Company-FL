@@ -97,6 +97,22 @@ test('account recovers an existing discounted checkout even while new coupons ar
   expect(state.commands.some(({ action }) => action === 'payments.begin')).toBe(false);
 });
 
+test('account allows a coupon on failed payments and blocks unresolved payments', async ({ page }) => {
+  const coupon = { code: 'GIFT100', discount_bps: 10000, original_amount_minor: 6900, discount_minor: 6900, amount_minor: 0, currency: 'INR' as const };
+  const state = await setup(page, { mode: 'live', orderMode: 'live', couponQuote: coupon, initialPayment: { ...readyPayment('live'), status: 'authorized' } });
+  const card = await state.account();
+  const checkout = card.getByRole('region', { name: 'Review and payment' });
+  await expect(checkout).toBeVisible();
+  await expect(checkout.getByLabel('Coupon code')).toHaveCount(0);
+  state.setPayment({ ...readyPayment('live'), status: 'failed' });
+  await checkout.getByRole('button', { name: 'Refresh payment status' }).click();
+  await checkout.getByLabel('Coupon code').fill(coupon.code);
+  await checkout.getByRole('button', { name: 'Apply coupon' }).click();
+  await checkout.getByRole('button', { name: 'Confirm gift for ₹0' }).click();
+  await expect(checkout.getByText('Gift confirmed for ₹0.', { exact: true })).toBeVisible();
+  expect(state.commands.some(({ action }) => action === 'payments.begin')).toBe(false);
+});
+
 test('account review applies a coupon to a signed-in purchaser’s locked order', async ({ page }) => {
   const coupon = { code: 'GIFT100', discount_bps: 10000, original_amount_minor: 6900, discount_minor: 6900, amount_minor: 0, currency: 'INR' as const };
   const state = await setup(page, { mode: 'live', orderMode: 'live', couponQuote: coupon });

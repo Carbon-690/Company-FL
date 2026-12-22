@@ -185,7 +185,13 @@ export function couponPaymentService({ enabled, selected, providers, rpc, checko
   }
   async function start(actor: string | null, payload: Payload) {
     configure();
-    const result = await call(selected, 'coupons.start', actor, payload);
+    let result = await call(selected, 'coupons.start', actor, payload);
+    if (result?.check_payment) {
+      if (!actor || typeof payload.order_id !== 'string') return invalidLedger();
+      const snapshot = result.check_payment;
+      await providers[selected].checkCouponSwitch(snapshot, payload.order_id, payload.original_amount_minor);
+      result = await call(selected, 'coupons.start', actor, { ...payload, _checked_payment: snapshot });
+    }
     if (!result?.claim_token) return clientResult(result);
     const attempt = attemptFor(result.attempt, payload.order_id);
     if (attempt.provider_mode !== selected || attempt.provider_link_id || !matches(result.claim_token, uuid)) return invalidLedger();
