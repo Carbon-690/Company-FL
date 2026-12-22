@@ -1,10 +1,10 @@
-I’m Sorry — For Him · 4. Local Store verified on 20 December 2026 · [Store](http://127.0.0.1:5175/gifts/im-sorry-for-him) · [Editor](http://127.0.0.1:5175/personalise/im-sorry-for-him) · Next, approval for unpublished hosting at checkpoint 5
+I’m Sorry — For Him · 6. Published on 20 December 2026 · [Store](https://foreverlink.online/gifts/im-sorry-for-him) · [Editor](https://foreverlink.online/personalise/im-sorry-for-him) · [Release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) · Next, owner checks on a physical phone, in a real inbox, by QR scan and in a WhatsApp draft.
 
 # I’m Sorry — For Him
 
 [Store demo](http://127.0.0.1:5175/gift-previews/im-sorry-for-him/) · [Artwork v002](../../Warehouse/gift-visuals/im-sorry-for-him/v002/artwork.md)
 
-The Store slug and version 2 template key are `im-sorry-for-him`. The local listing uses a provisional ₹69 for six months.
+The Store slug and version 2 template key are `im-sorry-for-him`. The Store price is ₹69 for six months of hosting.
 
 A sender apologises to her partner. A ginger kitten offers him a sealed letter. He can choose a feeling first, read the whole letter in private, write back or leave it there.
 
@@ -45,6 +45,6 @@ Checked on 20 December 2026 using the isolated local Store, simulated payment an
 
 [Listing](../../../FL-Website/app/data/story-gifts.json) · [Buyer fields](../Story%20editor/keepsake-fields.js) · [Registration](../../../FL-Website/supabase/migrations/20261220160000_keepsake_gifts.sql) · [SQL tests](../../../FL-Website/supabase/tests/keepsake_gifts.sql) · [Browser tests](../../../FL-Website/tests/personalisation-journey.spec.ts)
 
-## Release boundary
+## Production release
 
-Only the isolated fixtures are enabled. Confirm the provisional price, duration, artwork and host before separately authorising unpublished hosting. Public preview verification, a physical phone, a real inbox, a camera QR scan and an unsent WhatsApp draft remain outstanding. Store publication requires separate approval under the [roadmap](../../Gift-rollout-roadmap.md).
+Production uses the registered [version 2 recipient](https://im-sorry-for-him.foreverlink.online/). The public preview checks passed on both `/` and `/v2/`. See the [release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) for the product and cover IDs, deployment details and rollback procedure.

@@ -17,6 +17,14 @@ Forever Link makes personal digital gifts for meaningful moments. The design sho
 - [Custom and support](../../reference/custom-and-support/) includes the public page and the request/FAQ prototypes. Explain the WhatsApp consultation and saved request clearly.
 - [Messaging](../../reference/messaging/) has the preview artwork and synthetic screenshots. The [email design system](email-design-system.md) covers email-specific fonts, fallback styles, and template sources.
 
+## Website consistency · 21 December 2026 · Local implementation
+
+The owner approved the remaining website updates and excluded a delivery and checkout redesign. Keep the existing screens and order flow. The hosted payment dialog receives the website mark and wine accent. The [receipt](../../reference/messaging/foreverlink-order-receipt-sample.pdf) uses the same typography and scarf colours.
+
+- A Store ticket opens the detail page through **View gift**. Keep **Personalise this gift** for entry into the editor. The Free filter uses price. Show the required photos, dates or music before buyers start. Free gifts require sign-in and reach the buyer by email.
+- The [six form editors](../../app/components/personalisation/DraftPreview.tsx) show a live summary beside the fields. On phones it starts collapsed. **Play gift** uses the actual scene with a local copy of the draft. Keep private links, PINs, contact details and external replies out of playback. Verify [return to editing](../../tests/draft-preview.spec.ts) and [saving unfinished work](../../tests/personalisation-journey.spec.ts) on phones and desktop.
+- Sign-in, account, orders and confirmation retained their existing layouts. Check the mobile forms, expired codes, draft recovery, receipts and delivery progress when changing these screens.
+
 ## Website loading · Owner direction, 18 December 2026
 
 The owner chose **05 — The Bloom** from the supplied loading preview. The [full-screen loader](../../app/components/BloomLoader.tsx) uses the homepage paper, four scarf colours and a quiet wordmark. Keep the 1.8-second breathing cycle and 150ms stagger. Let fast navigation, in-page links and background updates pass without covering the page. [Check](../../tests/bloom-loader.spec.ts) the static reduced-motion mark, longer waits, failed scripts and the return to usable content.

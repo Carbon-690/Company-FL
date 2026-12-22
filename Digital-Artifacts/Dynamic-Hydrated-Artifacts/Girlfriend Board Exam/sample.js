@@ -3,8 +3,8 @@ window.storySample = {
     recipientName: 'Riya',
     senderName: 'Aarav',
     music: 'assets/waltz.mp3',
-    letter: 'You keep saying you know me better than I know myself. So I made you a little exam.\n\nBetween us, I’m hoping you get every single one right. I could use the hugs.',
-    closingNote: 'My favourite thing about us? I still get excited when your name lights up my phone.',
+    letter: 'I made you a little quiz about me. I have a feeling you’ll know some answers before you even see the choices.\n\nYou get a hug for every right answer and a dare for every miss. Ready, love?',
+    closingNote: 'My turn now. If I met you all over again, would I still fall for you?\nEvery single time.',
     questions: [
         {
             question: 'What do I always steal from your plate?',
@@ -69,6 +69,5 @@ window.storyFields = {
     recipient: window.storySample.recipientName,
     sender: window.storySample.senderName,
     message: window.storySample.letter,
-    closing_note: window.storySample.closingNote,
     questions: window.storySample.questions,
 };

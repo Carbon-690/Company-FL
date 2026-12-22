@@ -1,10 +1,10 @@
-Birthday Picnic · 4. Local Store verified on 20 December 2026 · [Store](http://127.0.0.1:5175/gifts/birthday-picnic) · Next, approval for unpublished hosting at checkpoint 5
+Birthday Picnic · 6. Published on 20 December 2026 · [Store](https://foreverlink.online/gifts/birthday-picnic) · [Editor](https://foreverlink.online/personalise/birthday-picnic) · [Release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) · Next, owner checks on a physical phone, in a real inbox, by QR scan and in a WhatsApp draft.
 
 # Birthday Picnic
 
 [Editor](http://127.0.0.1:5175/personalise/birthday-picnic) · [Store demo](http://127.0.0.1:5175/gift-previews/birthday-picnic/) · [Recipient demo](https://localhost/templates/birthday-picnic/) · [Artwork v001](../../Warehouse/gift-visuals/birthday-picnic/v001/artwork.md)
 
-The Store slug and version 2 key are `birthday-picnic`. The local listing uses a provisional ₹69 for six months, based on comparable gifts.
+The Store slug and version 2 key are `birthday-picnic`. The Store price is ₹69 for six months of hosting.
 
 The sender invites their partner to unwrap a birthday picnic, share cake and open a letter. With an album, the recipient can pick a favourite photo for the stamp on their souvenir. They choose a pose for the camera and can turn the print over to discover a date invitation.
 
@@ -38,6 +38,6 @@ Photos stay in buyer order with their text. The editor crops JPEG, PNG or WebP i
 - Both Mailpit messages used this gift’s email cover and clean link. Decoded the attachment and buyer download for each order. All four QR cards matched their own link.
 - The local Pages Worker passed the [preview verifier](../../../FL-Website/scripts/verify-gift-preview.mjs) for `/`, `/v2/`, headers, social metadata and the 1200 × 630 JPEG. Local package identity `27f7413d171ecef404639a6dfe7e6ccad874a63a45fe17dadd467042f6ee3b21`.
 
-## Release boundary
+## Production release
 
-The [migration](../../../FL-Website/supabase/migrations/20261220150000_birthday_year_exams.sql) leaves version 2 disabled with a placeholder origin. Confirm the terms, host, release identity and public artwork URLs before separately authorised hosting. The [roadmap](../../Gift-rollout-roadmap.md) still calls for hosted checks, a physical phone, a real inbox, a camera QR scan and an unsent WhatsApp draft. Store publication requires separate approval.
+The [migration](../../../FL-Website/supabase/migrations/20261220150000_birthday_year_exams.sql) initially creates a disabled template. Production uses the registered [version 2 recipient](https://birthday-picnic.foreverlink.online/). The public preview checks passed on both `/` and `/v2/`. See the [release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) for the product and cover IDs, deployment details and rollback procedure.

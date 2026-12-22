@@ -26,37 +26,22 @@ begin
  return oid;
 end $$;
 do $$
-declare buyer uuid; early uuid; preparing uuid; due uuid; draft uuid; guest uuid; unsafe uuid;
- jid uuid; lease uuid; r jsonb; p jsonb; state text; pid uuid; confirmed timestamptz; run_count bigint; worker_hash text;
+declare buyer uuid; due uuid; draft uuid; guest uuid; unsafe uuid;
+ jid uuid; lease uuid; r jsonb; p jsonb; state text; pid uuid; run_count bigint; worker_hash text;
 begin
  perform pg_temp.assert_flow(exists(select 1 from foreverlink_private.local_environment where singleton and enabled),'isolated local marker');
  select id into buyer from auth.users where email='local.buyer@example.test';
  perform pg_temp.assert_flow(buyer is not null,'local buyer fixture');
- early:=pg_temp.flow_order(buyer,clock_timestamp());
- perform pg_temp.assert_flow(not foreverlink_private.hold_job_ready(early),'paid work is not claimed during the first three minutes');
- r:=public.fl_gift('gifts.prepare',buyer,jsonb_build_object('order_id',early));
- perform pg_temp.assert_flow((r->>'prepared')::boolean and not (r->>'released')::boolean,'old clients can privately prepare but cannot release early');
- perform pg_temp.reject_flow(format('select foreverlink_private.release_order(%L,null,''melody-secret/2'')',early),'direct release cannot bypass preparation');
-
- preparing:=pg_temp.flow_order(buyer,clock_timestamp()-interval '4 minutes');
- perform pg_temp.assert_flow(foreverlink_private.hold_job_ready(preparing),'preparation can release after three minutes');
- r:=public.fl_gift('gifts.prepare',buyer,jsonb_build_object('order_id',preparing));
- perform pg_temp.assert_flow((r->>'released')::boolean,'gift releases during the delivery window');
- select j.id,o.paid_at into jid,confirmed from foreverlink_private.jobs j join foreverlink_private.orders o on o.id=j.order_id
-  where j.order_id=preparing and j.kind='notification.gift_ready' and j.payload->>'channel'='email';
- perform pg_temp.assert_flow((select available_at>=confirmed+interval '5 minutes' from foreverlink_private.jobs where id=jid),'initial email has a durable five-minute not-before time');
- r:=public.fl_production('jobs.claim',null,'{"limit":50,"_notification_channels":["email"]}');
- perform pg_temp.assert_flow(not exists(select 1 from jsonb_array_elements(r->'jobs') item where item->>'id'=jid::text),'early email is not claimed or charged an attempt');
- perform pg_temp.assert_flow((select attempts=0 from foreverlink_private.jobs where id=jid),'waiting does not consume a retry');
- perform pg_temp.reject_flow(format('select public.fl_production(''jobs.prepare'',null,%L::jsonb)',jsonb_build_object('job_id',jid,'lease_token',gen_random_uuid())::text),'direct preparation cannot bypass delivery deadline');
- perform pg_temp.reject_flow(format('select public.fl_production(''jobs.dispatch'',null,%L::jsonb)',jsonb_build_object('job_id',jid,'lease_token',gen_random_uuid())::text),'direct dispatch cannot bypass delivery deadline');
-
- due:=pg_temp.flow_order(buyer,clock_timestamp()-interval '6 minutes');
- perform public.fl_gift('gifts.prepare',buyer,jsonb_build_object('order_id',due));
+ due:=pg_temp.flow_order(buyer,clock_timestamp());
+ perform pg_temp.assert_flow(foreverlink_private.hold_job_ready(due),'confirmed work is immediately eligible');
+ r:=public.fl_gift('gifts.prepare',buyer,jsonb_build_object('order_id',due));
+ perform pg_temp.assert_flow((r->>'released')::boolean,'verified payment releases without an artificial wait');
  select id into jid from foreverlink_private.jobs where order_id=due and kind='notification.gift_ready' and payload->>'channel'='email';
  r:=public.fl_production('jobs.claim',null,'{"limit":50,"_notification_channels":["email"]}');
  select (item->>'lease_token')::uuid into lease from jsonb_array_elements(r->'jobs') item where item->>'id'=jid::text;
- perform pg_temp.assert_flow(lease is not null,'due email can be claimed');
+ perform pg_temp.assert_flow(lease is not null,'freshly released email is claimable on the first pass');
+ perform pg_temp.reject_flow(format('select public.fl_production(''jobs.prepare'',null,%L::jsonb)',jsonb_build_object('job_id',jid,'lease_token',gen_random_uuid())::text),'an invalid lease cannot prepare email');
+ perform pg_temp.reject_flow(format('select public.fl_production(''jobs.dispatch'',null,%L::jsonb)',jsonb_build_object('job_id',jid,'lease_token',gen_random_uuid())::text),'an invalid lease cannot dispatch email');
  p:=jsonb_build_object('job_id',jid,'lease_token',lease);
  r:=public.fl_production('jobs.prepare',null,p||'{"_message_template":{"version":"gift-link-v1"}}');
  perform pg_temp.assert_flow(r->'delivery'->>'channel'='email','due email gets the existing versioned provider preparation');
@@ -67,6 +52,8 @@ begin
  perform pg_temp.assert_flow((select delivered_at is not null and fulfilment_status='delivered' from foreverlink_private.orders where id=due),'verified receipt establishes delivery');
 
  draft:=pg_temp.flow_order(buyer);
+ perform pg_temp.assert_flow(not foreverlink_private.gift_flow_due(draft,'preparation') and not foreverlink_private.gift_flow_due(draft,'delivery'),'unpaid orders remain blocked');
+ perform pg_temp.reject_flow(format('select foreverlink_private.release_order(%L,null,''melody-secret/2'')',draft),'unpaid direct release denied');
  perform public.fl_production('orders.cancel',buyer,jsonb_build_object('order_id',draft));
  perform public.fl_production('orders.cancel',buyer,jsonb_build_object('order_id',draft));
  r:=public.fl_production('orders.list',buyer,'{}');

@@ -4,6 +4,10 @@ The [homepage references](../../reference/homepage/) hold the approved compositi
 
 The local homepage now uses [Story of Two](../../app/components/StoryOfTwo.tsx) and its [responsive styles](../../app/components/StoryOfTwo.module.css). The earlier Section 2 notes below document the previous composition.
 
+## Website icons and link preview · 21 December 2026 · Local implementation
+
+The owner supplied the favicon set in `favicon_io (1).zip`. The [manifest](../../public/site.webmanifest) uses the Forever Link name. The [default share card](../../public/images/forever-link-share.jpg) reuses the illustrated couple and scarf colours. Keep the wordmark and headline inside the centre square. Rebuild the [1200 × 630 composition](../../reference/messaging/brand-share/index.html) with `node scripts/render-brand-share.mjs` and check wide and square crops. Preserve each gift’s own preview art.
+
 ## Profile pictures · 17 December 2026 · Local implementation
 
 The owner approved [30 illustrated portraits](../../reference/profile-pictures/) based on their supplied illustration references. Each WebP sheet holds ten pictures in five columns and two rows. Number them left to right across the first row, then across the second row, starting with the first number in the filename. These numbers are stored in customer profiles and must stay stable.

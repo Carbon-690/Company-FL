@@ -2,18 +2,18 @@
 // wine and peach-to-blush colors. The shared header supplies the plum and coral.
 export const site = 'https://foreverlink.online';
 export const colors = {
-  canvas: '#f9f8f4',
-  paper: '#fffaf4',
-  header: '#fff9f6',
-  ink: '#382735',
-  muted: '#684e5d',
-  wine: '#591c29',
-  action: '#8a1531',
-  coral: '#f33e59',
-  peach: '#fff2dd',
-  blush: '#fbefec',
-  rose: '#f7e6e4',
-  rule: '#e7d2c5',
+  canvas: '#ede6da',
+  paper: '#fffdf8',
+  header: '#f6f2e9',
+  ink: '#2c241f',
+  muted: '#624f49',
+  wine: '#65243c',
+  action: '#8c3050',
+  coral: '#ac3053',
+  peach: '#fff8eb',
+  blush: '#f9f2e7',
+  rose: '#f5e3df',
+  rule: '#e3d6c7',
 } as const;
 
 export const serif = "'DM Serif Display',Georgia,'Times New Roman',serif";

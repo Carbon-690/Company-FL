@@ -16,7 +16,7 @@ test('guest personalization stays editable and requires sign-in when guest check
   await page.goto('/gifts/melody-secret');
   await expect(page.getByRole('region', { name: 'Melody Secret preview', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save Melody Secret', exact: true })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Personalize this gift', exact: true }).click();
+  await page.getByRole('link', { name: 'Personalise this gift', exact: true }).click();
   await page.getByLabel('Their name', { exact: true }).fill('Alex');
   await page.getByLabel('Proposal message', { exact: true }).fill('A memory to keep.');
   await page.getByRole('button', { name: 'Continue to delivery' }).click();

@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
+import stories from './story-artifacts.json' with { type: 'json' };
 
 // Usage: npm run package:website -- [OUTPUT_DIRECTORY] [--skip-build]
 // Only the generated public client is copied. Source, server code, local-gifts,
@@ -16,8 +17,15 @@ const positional = args.filter(value => value !== '--skip-build');
 if (positional.length > 1 || positional.some(value => value.startsWith('--'))) throw new Error('Usage: npm run package:website -- [OUTPUT_DIRECTORY] [--skip-build]');
 const output = resolve(positional[0] || '/tmp/foreverlink-website-pages');
 const zip = `${output}.zip`, manifest = `${output}.manifest.json`;
-const publicExtensions = new Set(['.data', '.xml', '.html', '.js', '.css', '.json', '.svg', '.ico', '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.mp4', '.webm', '.wasm']);
+const publicExtensions = new Set(['.webmanifest', '.data', '.xml', '.html', '.js', '.css', '.json', '.svg', '.ico', '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.mp3', '.m4a', '.mp4', '.webm', '.wasm']);
 const publicFilesWithProtectedNames = new Set(['assets/store/email-covers/melody-secret.jpg', 'assets/store/tickets/melody-secret.webp']);
+// These public scene adapters are shared by the editor and the sample preview.
+for (const [key, story] of Object.entries(stories)) {
+  if (!story.entrypoints.includes('story-config.js')) continue;
+  for (const directory of ['gift-editors', 'gift-previews']) {
+    publicFilesWithProtectedNames.add(`${directory}/${key}/story-config.js`);
+  }
+}
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const run = (command, argv, options = {}) => new Promise((resolveRun, reject) => {
   const child = spawn(command, argv, { cwd: root, stdio: 'inherit', ...options });

@@ -1,4 +1,4 @@
-Missing You O’Clock · 4. Local Store verified on 20 December 2026 · [Store](http://127.0.0.1:5175/gifts/missing-you-oclock) · Next, owner approval for unpublished hosting at checkpoint 5
+Missing You O’Clock · 6. Published on 20 December 2026 · [Store](https://foreverlink.online/gifts/missing-you-oclock) · [Editor](https://foreverlink.online/personalise/missing-you-oclock) · [Release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) · Next, owner checks on a physical phone, in a real inbox, by QR scan and in a WhatsApp draft.
 
 # Missing You O’Clock
 
@@ -28,8 +28,6 @@ The [music uploader](../../../FL-Website/app/lib/music-preparation.ts) accepts M
 - Local Pages verification passed for `/`, `/v2/` and the dedicated 1,200 × 630 WhatsApp image. Verified package identity `222ced5b05d004185d1855c002a0831ec227116fd39471bb6f46b39b885fc15a`.
 - Checked website build, frontend and backend types, backend, local transport and packaging tests, and [personalisation journeys](../../../FL-Website/tests/personalisation-journey.spec.ts).
 
-## Release boundary
+## Production release
 
-The [migration](../../../FL-Website/supabase/migrations/20261220140000_story_gifts.sql) leaves version 2 disabled with a placeholder origin. Only the isolated seed enables it. No production changes or Store publication have been made.
-
-Resume at [checkpoint 5](../../Gift-rollout-roadmap.md) after approval. Confirm the proposed `missing-you-oclock.foreverlink.online` host, allowed origins, cover ID and QR artwork URL. Rebuild and register the actual release identity. Verify both public routes and existing links. Obtain owner sign-off on a physical phone, real inbox, QR scan and WhatsApp draft before a separately approved Store launch.
+The [migration](../../../FL-Website/supabase/migrations/20261220140000_story_gifts.sql) initially creates a disabled template. Production uses the registered [version 2 recipient](https://missing-you-oclock.foreverlink.online/). The public preview checks passed on both `/` and `/v2/`. See the [release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) for the product and cover IDs, deployment details and rollback procedure.

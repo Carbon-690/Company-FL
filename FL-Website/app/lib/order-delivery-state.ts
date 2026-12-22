@@ -12,7 +12,7 @@ export const deliveryLabels: Record<string, string> = {
 export type OrderDeliveryStage = 'draft' | 'payment' | 'preparing' | 'delivering' | 'delivered' | 'delayed' | 'closed' | 'test';
 export type OrderDeliveryState = { stage: OrderDeliveryStage; label: string; helper: string; tone: 'draft' | 'progress' | 'ready' | 'archived' | 'delayed' };
 
-export function orderDeliveryState(order: OrderSummary, now = Date.now(), paymentCaptured = false): OrderDeliveryState {
+export function orderDeliveryState(order: OrderSummary, paymentCaptured = false): OrderDeliveryState {
   const lifecycle = `${order.status} ${order.fulfilment_status || ''}`.toLowerCase();
   if (/cancel|refund/.test(lifecycle)) return { stage: 'closed', label: /refund/.test(lifecycle) ? 'Refunded' : 'Cancelled', helper: 'Open your order for details.', tone: 'archived' };
   const captured = Boolean(order.paid_at || paymentCaptured);
@@ -36,9 +36,11 @@ export function orderDeliveryState(order: OrderSummary, now = Date.now(), paymen
   }
   const delayed = { stage: 'delayed', label: 'Delivery delayed', helper: 'Delivery is delayed due to a technical problem on our side.', tone: 'delayed' } as const;
   if (channels.some(item => ['failed', 'uncertain', 'blocked', 'awaiting_configuration'].includes(item.status))) return delayed;
-  const start = Date.parse(order.paid_at || order.coupon_confirmed_at || order.released_at || order.personalization_locked_at || order.created_at);
-  const elapsed = Number.isFinite(start) ? Math.max(0, now - start) : 0;
-  if (elapsed < 180000) return { stage: 'preparing', label: 'Preparing', helper: 'We’re preparing your gift for delivery.', tone: 'progress' };
-  if (elapsed < 300000) return { stage: 'delivering', label: 'Delivering', helper: `Your gift is scheduled for delivery five minutes after ${couponConfirmed ? 'order' : 'payment'} confirmation.`, tone: 'progress' };
-  return delayed;
+  if (channels.some(item => item.status === 'awaiting_manual_delivery')) {
+    return { stage: 'delivering', label: 'WhatsApp pending', helper: 'Your gift is ready and waiting to be sent on WhatsApp.', tone: 'progress' };
+  }
+  if (order.released_at || order.ready_at || channels.some(item => item.job_id || ['prepared', 'running', 'sending', 'accepted', 'delivered', 'manually_sent'].includes(item.status))) {
+    return { stage: 'delivering', label: 'Delivering', helper: 'Your gift is ready. Check delivery status for updates.', tone: 'progress' };
+  }
+  return { stage: 'preparing', label: 'Preparing', helper: 'We’re preparing your gift for delivery.', tone: 'progress' };
 }

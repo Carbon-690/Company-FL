@@ -62,6 +62,11 @@ const drawings = {
     <path fill="#ffdfb4" d="M3 10 28 9 29 15 3 16Z" />
     <path fill="#de7280" d="M14 10Q1 4 9 3Q13 2 16 10Q20-1 24 4Q27 8 18 10L19 28H14Z" />
   </>,
+  free: <>
+    <path fill="#aaceaf" d="M3 15 15 3l12 1 1 12L15 29Z" />
+    <circle cx="22" cy="9" r="2" fill="#fff5df" />
+    <path fill="#fff5df" d="M16 22Q5 18 10 14Q12 13 14 15Q18 10 19 15Q19 18 16 22Z" />
+  </>,
   love: <>
     <path fill="#ec9099" d="M16 28C11 23 1 18 2 10Q4 0 15 10C23-4 35 6 28 17Q25 22 16 28Z" />
     <path stroke="#fff4d9" d="M6 13Q5 8 9 8" />

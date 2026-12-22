@@ -284,8 +284,8 @@ test('buying the same gift from the store after a ₹0 confirmation starts a fre
   await expect(page.getByRole('heading', { name: 'Your gift is confirmed for ₹0.' })).toBeVisible();
   await expectSingleDelivery(page, 'Email');
   await page.getByRole('link', { name: 'Explore more gifts' }).click();
-  await page.getByRole('link', { name: 'Personalize Melody Secret' }).click();
-  await page.getByRole('link', { name: 'Personalize this gift' }).click();
+  await page.getByRole('link', { name: 'View gift details for Melody Secret' }).click();
+  await page.getByRole('link', { name: 'Personalise this gift' }).click();
   await expect(page.getByLabel('Their name', { exact: true })).toHaveValue('');
   await expect(page.getByLabel('Proposal message', { exact: true })).toHaveValue('');
   await openDeliveryStep(page);
@@ -1263,7 +1263,7 @@ test('the product personalisation button opens the production journey route', as
   await setup(page);
   await page.getByRole('button', { name: 'Back to gift', exact: true }).click();
   await expect(page).toHaveURL(/\/gifts\/melody-secret$/);
-  await page.getByRole('link', { name: 'Personalize this gift', exact: true }).click();
+  await page.getByRole('link', { name: 'Personalise this gift', exact: true }).click();
   await expect(page).toHaveURL(/\/personalise\/melody-secret$/);
   await expect(page.getByRole('heading', { name: 'Make it personal.', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -1341,6 +1341,24 @@ test('a dismissed checkout can check the existing payment then retry instead of 
   expect(commands.filter(command => command.action === 'payments.status')).toHaveLength(1);
   expect(commands.filter(command => command.action === 'payments.verify')).toHaveLength(1);
 });
+
+for (const template of ['our-evening', 'miles-apart', 'birthday-book'] as const) {
+  test(`${template} saves unfinished edits before leaving the editor`, async ({ page }, info) => {
+    const { commands } = await setup(page, { template });
+    const editor = page.frameLocator('iframe[title^="Personalise "]');
+    const name = editor.locator('[name=to]');
+    await name.fill('Anika');
+    const exit = editor.getByRole('button', { name: 'Save & exit' });
+    await exit.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath('save-exit.png') });
+    await exit.click();
+    await expect(page).toHaveURL(/#drafts$/);
+    await page.reload();
+    await page.getByRole('button', { name: 'Continue my gift' }).click();
+    await expect(name).toHaveValue('Anika');
+    expect(commands.filter(command => command.action === 'checkout.create')).toHaveLength(0);
+  });
+}
 
 test('Our evening keeps the first photos in picker order and reports extras', async ({ page }) => {
   await setup(page, { template: 'our-evening' });
@@ -1723,7 +1741,7 @@ test('Our evening keeps the three photo slots with their text through a guest dr
   expect(commands.some(c => c.action === 'personalizations.lock')).toBe(true);
 
   await page.goto('/gifts/our-evening');
-  await page.getByRole('link', { name: 'Personalize this gift', exact: true }).click();
+  await page.getByRole('link', { name: 'Personalise this gift', exact: true }).click();
   await expect(editor.locator('[name=to]')).toHaveValue('');
   await expect(editor.locator('[name=from]')).toHaveValue('');
   await tab('photos');
@@ -1790,6 +1808,56 @@ test('Miles Apart restores a mixed album, keeps the first five and previews the 
   await expect(page.getByRole('group', { name: 'Delivery methods' })).toBeVisible();
 });
 
+test('Birthday Book guides the buyer back to unfinished captions and notes without losing edits', async ({ page }) => {
+  await setup(page, { template: 'birthday-book' });
+  const editor = page.frameLocator('iframe[title="Personalise Birthday Book"]');
+  const next = editor.locator('#next');
+  const live = editor.frameLocator('#book-stage iframe');
+  const samples = editor.locator('.page:visible .sample-option input');
+  const photos = Array.from({ length: 8 }, (_, i) => ({
+    name: 'photo-' + i + '.png', mimeType: 'image/png', buffer: tinyPng(i * 29, 35, 90, 80, 40),
+  }));
+  await samples.check();
+  const cover = page.waitForEvent('filechooser');
+  await live.locator('.collage .first').click();
+  await (await cover).setFiles(photos.slice(0, 2));
+  await expect(editor.locator('#covers img')).toHaveCount(2);
+  await next.click();
+  await samples.check();
+  await next.click();
+  const album = page.waitForEvent('filechooser');
+  await next.click();
+  await (await album).setFiles(photos.slice(2));
+  await editor.locator('[name=title0]').fill('Our first trip');
+  await next.click();
+  await expect(editor.locator('[name=title1]')).toBeFocused();
+  await editor.locator('#preview').click();
+  await expect(editor.locator('#continue')).toHaveText('Finish editing');
+  await editor.locator('#continue').click();
+  await expect(editor.locator('[name=title1]')).toHaveAttribute('aria-invalid', 'true');
+  await expect(live.locator('.card').first()).toContainText('[Caption 2]');
+  await samples.check();
+  await next.click();
+  await editor.locator('[name=note0]').fill('Your smile');
+  await next.click();
+  await expect(editor.locator('[name=note1]')).toBeFocused();
+  await editor.locator('#previous').click();
+  await expect(live.locator('.reason')).toHaveText('Your smile');
+  await editor.locator('[data-go=secure]').click();
+  await next.click();
+  await expect(editor.locator('[name=note1]')).toHaveAttribute('aria-invalid', 'true');
+  await expect(live.locator('.env').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await samples.check();
+  await next.click();
+  await samples.check();
+  await editor.locator('#preview').click();
+  await expect(editor.locator('#draft-label')).toBeHidden();
+  await expect(editor.locator('#continue')).toHaveText('Secure your gift');
+  await editor.locator('#edit-again').click();
+  await editor.locator('[data-go=photos]').click();
+  await expect(editor.locator('[name=title0]')).toHaveValue('Our first trip');
+});
+
 for (const template of ['birthday-book', 'make-some-wishes', 'missing-you-oclock'] as const) {
   test(storyTitles[template] + ' keeps its own fields, media order and private draft', async ({ page, isMobile }) => {
     await setup(page, { template });
@@ -1817,25 +1885,46 @@ for (const template of ['birthday-book', 'make-some-wishes', 'missing-you-oclock
       await expect(editor.locator('#song-name')).toHaveText('Original music');
     } else await expect(editor.locator('#pick-song')).toBeHidden();
     await next.click();
+    const live = editor.frameLocator('#book-stage iframe');
+    const chapter = editor.frameLocator('#review iframe');
     if (book) {
-      await editor.locator('[name=opening]').fill('For your birthday');
-      await editor.locator('[name=note5]').fill('Envelope six');
-      await samples.check();
-      await next.click();
-      await next.click();
       await expect(editor.locator('#field-error')).toContainText('cover');
+      await expect(live.locator('.name')).toContainText('Ira');
       await editor.locator('#cover-file').setInputFiles(images.slice(0, 3));
       await expect(editor.locator('#cover-status')).toContainText('Skipped 1');
-      await expect(editor.locator('.cover-bear')).toBeVisible();
+      await expect(live.locator('.teddy')).toBeVisible();
+      const before = await live.locator('.first img').getAttribute('src');
+      await editor.locator('#crop-cover').click();
+      await editor.locator('#crop input').fill('1.5');
+      await editor.locator('#crop canvas').press('ArrowLeft');
+      await editor.locator('#crop .main').click();
+      await expect(live.locator('.first img')).not.toHaveAttribute('src', before!);
+      await editor.locator('#see-present').click();
+      await expect(live.locator('.package-photo')).toContainText('That smile. My favourite.');
+      await next.click();
+      await editor.locator('[name=opening]').fill('For your birthday');
+      await expect(live.locator('.note')).toContainText('For your birthday');
+      await next.click();
+      await expect(editor.locator('#album-count')).toContainText('0 of 6');
     }
     if (!clock) {
-      await next.click();
-      await expect(editor.locator('#field-error')).toContainText(book ? '6 album' : 'at least 3');
+      if (!book) {
+        await next.click();
+        await expect(editor.locator('#field-error')).toContainText('at least 3');
+      }
       const size = book ? 6 : 5;
       await editor.locator('#photo-file').setInputFiles(images.slice(0, size + 1));
       await expect(editor.locator('#photo-status')).toContainText('Skipped 1');
       await expect(editor.locator('#album button')).toHaveCount(size);
       await editor.locator('#album button').first().click();
+      if (book) {
+        await editor.locator('#inspect').click();
+        await expect(editor.locator('#draft-label')).toBeVisible();
+        await expect(chapter.locator('.card').first()).toContainText('[Caption 1]');
+        await editor.locator('#edit-again').click();
+        await next.click();
+        await expect(editor.locator('#field-error')).toContainText('caption');
+      }
       await editor.locator('[name=title0]').fill('First memory');
       if (book) await samples.check();
       await expect.poll(async () => (await savedDraft(page, template))?.photos.length).toBe(book ? 8 : 5);
@@ -1846,7 +1935,26 @@ for (const template of ['birthday-book', 'make-some-wishes', 'missing-you-oclock
       expected.splice(offset, 2, original[offset + 1], original[offset]);
       await expect.poll(async () => (await savedDraft(page, template))!.photos).toEqual(expected);
       await next.click();
-      await samples.check();
+      if (book) {
+        await editor.locator('#choices button').nth(2).click();
+        await editor.locator('[name=note2]').fill('Window seat');
+        await expect(live.locator('.reason')).toContainText('Window seat');
+        await live.locator('.env').nth(5).click();
+        await expect(editor.locator('[name=note5]')).toBeFocused();
+        await editor.locator('[name=note5]').fill('Envelope six');
+        await expect(live.locator('.reason')).toContainText('Envelope six');
+        await editor.locator('#inspect').click();
+        await expect(chapter.locator('.reason')).toContainText('Envelope six');
+        await editor.locator('#edit-again').click();
+        await expect(editor.locator('[name=note5]')).toBeVisible();
+        await samples.check();
+        await next.click();
+        await editor.locator('[name=letter]').fill('My birthday letter');
+        await expect(live.locator('.letter div')).toHaveText('My birthday letter');
+        await editor.locator('#inspect').click();
+        await expect(chapter.locator('.letter div')).toHaveText('My birthday letter');
+        await editor.locator('#edit-again').click();
+      } else await samples.check();
       await next.click();
     }
     await editor.locator('.pin-keys [value="4"]').click();
@@ -1861,6 +1969,7 @@ for (const template of ['birthday-book', 'make-some-wishes', 'missing-you-oclock
     expect(gift.recipientName || gift.recipient).toBe('Ira');
     if (!clock) expect(gift.memories[1].caption).toBe('First memory');
     if (book) {
+      expect(gift.reasons[2]).toBe('Window seat');
       expect(gift.reasons[5]).toBe('Envelope six');
       expect(gift.note).toBe('For your birthday');
       expect(gift.portrait).not.toEqual(gift.memories[0].photo);
@@ -1873,7 +1982,140 @@ for (const template of ['birthday-book', 'make-some-wishes', 'missing-you-oclock
   });
 }
 
-for (const template of ['birthday-airmail', 'birthday-picnic', 'a-year-together', 'girlfriend-board-exam', 'boyfriend-board-exam'] as const) {
+for (const template of ['boyfriend-board-exam', 'girlfriend-board-exam'] as const) {
+  const girlfriend = template === 'girlfriend-board-exam';
+  const recipient = girlfriend ? 'Maya' : 'Dev';
+  const sender = girlfriend ? 'Dev' : 'Maya';
+  const closing = girlfriend
+    ? 'My turn now. If I met you all over again, would I still fall for you?\nEvery single time.'
+    : 'My turn now. Who would I choose all over again?\nYou. Every single time.';
+
+  test(storyTitles[template] + ' makes a five-question gift with only two typed names', async ({page, isMobile}) => {
+    await setup(page, { template });
+    const editor = page.frameLocator('iframe[title="Personalise ' + storyTitles[template] + '"]');
+    const next = editor.locator('#next');
+    await editor.locator('[name=to]').fill(recipient);
+    await editor.locator('[name=from]').fill(sender);
+    await expect(editor.locator('[data-page=names]')).toContainText(girlfriend ? 'Her name' : 'His name');
+    await editor.getByRole('button', { name: 'Background music', exact: true }).click();
+    await expect(editor.locator('#pick-song')).toBeVisible();
+    await editor.getByRole('button', { name: 'Done', exact: true }).click();
+    await next.click();
+    await next.click();
+    await expect(editor.locator('#field-error')).toContainText(girlfriend ? 'she should pick' : 'he should pick');
+    await expect(editor.locator('.cue')).toContainText(recipient);
+    await expect(editor.locator('#question')).toContainText(girlfriend ? 'make you laugh' : 'smile the fastest');
+    const layout = await editor.locator('[data-mode=play]').evaluate(card => {
+      const {height, width} = card.getBoundingClientRect();
+      const intro = card.querySelector('.intro')!.getBoundingClientRect();
+      const answers = card.querySelector('.answers')!.getBoundingClientRect();
+      return {portrait: height > width, stacked: answers.top >= intro.bottom};
+    });
+    expect(layout).toEqual({portrait: true, stacked: true});
+    const picks = [2, 1, 3, 0, 1];
+    const expected = [];
+    for (const i of picks) {
+      const option = editor.locator('.option').nth(i);
+      const text = await option.evaluate(el => el.childNodes[1].textContent);
+      if (isMobile) await option.tap();
+      else await option.click();
+      await expect(option).toHaveAttribute('aria-pressed', 'true');
+      expected.push({ question: await editor.locator('#question').innerText(), text });
+      await next.click();
+    }
+    await expect(editor.locator('.selected li')).toHaveCount(5);
+    await next.click();
+    await expect(editor.locator('[name=closing_note], [data-go=letter]')).toHaveCount(0);
+    await editor.locator('.pin-keys [value="7"]').click();
+    await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+    await expect.poll(async () => (await savedDraft(page, template))?.pin).toBe('');
+    await page.reload();
+    await expect(editor.locator('[name=to]')).toHaveValue(recipient);
+    await editor.locator('#preview').click();
+    const frame = editor.locator('#review iframe');
+    const gift = frame.contentFrame();
+    const data = await frame.evaluate(el => (el as any).storyData);
+    expect(data.senderName).toBe(sender);
+    expect(data.letter).toContain('hug');
+    expect(data.questions).toHaveLength(5);
+    expect(new Set(data.questions.map((q: any) => q.dare)).size).toBe(5);
+    await gift.locator('#open').click();
+    await gift.locator('#start').click();
+    for (const [i, pick] of picks.entries()) {
+      const q = data.questions[i];
+      expect(q.question).toBe(expected[i].question);
+      expect(q.choices[pick]).toBe(expected[i].text);
+      expect(q.answer).toBe('ABCD'[pick]);
+      await gift.locator('#answers button').nth(i ? pick : 0).click();
+      await expect(gift.locator('#reply')).toHaveText(i ? q.reaction : q.dare);
+      await gift.locator('#next').click();
+    }
+    await expect(gift.locator('#score')).toHaveText('4/5');
+    await expect(gift.locator('#closing')).toHaveText(closing);
+    await editor.locator('#continue').click();
+    await expect(next).toHaveText('Skip to delivery');
+    await next.click();
+    await expect(page.getByRole('group', { name: 'Delivery methods' })).toBeVisible();
+  });
+
+  test(storyTitles[template] + ' swaps whole questions and restores an inside joke with a stable answer', async ({page}) => {
+    await setup(page, { template });
+    const editor = page.frameLocator('iframe[title="Personalise ' + storyTitles[template] + '"]');
+    const next = editor.locator('#next');
+    await editor.locator('[name=to]').fill(recipient);
+    await editor.locator('[name=from]').fill(sender);
+    await next.click();
+    const prompt = editor.locator('#question');
+    const first = await prompt.innerText();
+    await editor.locator('.option').first().click();
+    await expect(editor.locator('.reveal label').first()).toContainText(girlfriend ? 'If she gets it right' : 'If he gets it right');
+    const original = await editor.locator('[name=reaction]').inputValue();
+    await editor.locator('.option').last().click();
+    await expect(editor.locator('[name=reaction]')).not.toHaveValue(original);
+    await editor.getByText('Swap question').click();
+    await expect(prompt).not.toHaveText(first);
+    await expect(editor.locator('.option[aria-pressed=true]')).toHaveCount(0);
+    await editor.getByText('Undo swap').click();
+    await expect(prompt).toHaveText(first);
+    await expect(editor.locator('.option').last()).toHaveAttribute('aria-pressed', 'true');
+    await editor.locator('.ready').click();
+    await editor.locator('.add button').last().click();
+    await editor.locator('[name=prompt]').fill('Where did we get lost?');
+    await editor.locator('[name=right]').fill('The library');
+    await editor.locator('[name=guess0]').fill('the library');
+    await next.click();
+    await expect(editor.locator('#field-error')).toContainText('different');
+    await editor.locator('[name=guess0]').fill('The park');
+    await editor.locator('.more').click();
+    await editor.locator('[name=guess1]').fill('The supermarket');
+    await editor.locator('.reveal summary').click();
+    await editor.locator('[name=reaction]').fill('We took the long way home.');
+    await editor.locator('[name=dare]').fill('Draw me a map.');
+    await next.click();
+    await editor.locator('.remove').first().click();
+    await editor.locator('.undo').click();
+    await expect(editor.locator('.selected li')).toHaveCount(2);
+    await editor.locator('nav [data-go=names]').click();
+    await expect(editor.locator('[name=letter], [data-page=names] summary')).toHaveCount(0);
+    await editor.locator('#preview').click();
+    const frame = editor.locator('#review iframe');
+    const before = await frame.evaluate(el => (el as any).storyData);
+    const q = before.questions[1];
+    expect(q.choices).toHaveLength(3);
+    expect(q.choices['ABC'.indexOf(q.answer)]).toBe('The library');
+    expect(q).toMatchObject({ question: 'Where did we get lost?', reaction: 'We took the long way home.', dare: 'Draw me a map.' });
+    expect(before.letter).toContain(girlfriend ? 'I made you a little quiz about me.' : 'I have a little challenge for you.');
+    expect(before.closingNote).toBe(closing);
+    await editor.locator('#edit-again').click();
+    await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+    await page.reload();
+    await expect(editor.locator('[name=from]')).toHaveValue(sender);
+    await editor.locator('#preview').click();
+    expect(await frame.evaluate(el => (el as any).storyData)).toEqual(before);
+  });
+}
+
+for (const template of ['birthday-airmail', 'birthday-picnic', 'a-year-together'] as const) {
   test(storyTitles[template] + ' restores writing and previews the actual recipient scene', async ({ page, isMobile }) => {
     await setup(page, { template });
     const editor = page.frameLocator('iframe[title="Personalise ' + storyTitles[template] + '"]');
@@ -1881,8 +2123,7 @@ for (const template of ['birthday-airmail', 'birthday-picnic', 'a-year-together'
     const samples = editor.locator('.page:visible .sample-option input');
     const picnic = template === 'birthday-picnic';
     const year = template === 'a-year-together';
-    const exam = template.endsWith('-exam');
-    const photos = year ? 6 : picnic || exam ? 0 : 8;
+    const photos = year ? 6 : picnic ? 0 : 8;
     const name = editor.locator('[name=to]');
     await name.fill('Ada');
     await samples.check();
@@ -1900,21 +2141,7 @@ for (const template of ['birthday-airmail', 'birthday-picnic', 'a-year-together'
     }
     await next.click();
     if (!picnic) {
-      if (exam) {
-        await editor.locator('[name=q0_question]').fill('Where did we meet?');
-        await editor.locator('[name=q0_answer]').selectOption('D');
-        await editor.getByRole('button', { name: 'Remove last choice' }).click();
-        await expect(editor.locator('[name=q0_answer]')).toHaveValue('');
-        await editor.locator('[name=q0_answer]').selectOption('B');
-      }
       await samples.check();
-      if (exam) {
-        await expect(editor.locator('[name=q0_question]')).toHaveValue('Where did we meet?');
-        await editor.locator('[name=q0_reaction]').fill('');
-        await expect(editor.locator('#moment')).toContainText('I owe you a hug!');
-        await editor.locator('#add-question').click();
-        await editor.locator('#remove-question').click();
-      }
       await next.click();
     }
     if (photos) {
@@ -1948,14 +2175,10 @@ for (const template of ['birthday-airmail', 'birthday-picnic', 'a-year-together'
     await expect(name).toHaveValue('Ada');
     await editor.locator('#preview').click();
     const frame = editor.locator('#review iframe');
-    await expect(frame.contentFrame().locator(exam ? '#open' : picnic ? '#start' : '#parcel')).toBeVisible();
+    await expect(frame.contentFrame().locator(picnic ? '#start' : '#parcel')).toBeVisible();
     const scene = await frame.evaluate(el => (el as any).storyData);
     expect(scene.to || scene.recipientName).toBe('Ada');
-    if (exam) {
-      expect(scene.questions).toHaveLength(1);
-      expect(scene.questions[0]).toMatchObject({ question: 'Where did we meet?', reaction: '', answer: 'B' });
-      expect(scene.questions[0].choices).toHaveLength(3);
-    } else if (year) {
+    if (year) {
       expect(scene.days).toBe(366);
       expect(scene.memories[1].slice(1)).toEqual(['January', 'My first memory']);
       expect(scene.photos).toHaveLength(6);

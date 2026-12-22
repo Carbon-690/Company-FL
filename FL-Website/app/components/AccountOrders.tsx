@@ -185,7 +185,7 @@ function GiftManagementControls({ order, locked, onChanged }: { order: OrderSumm
     </form>{error && <p role="alert" className={styles.error}>{error}</p>}{notice && <p role="status" className={styles.success}>{notice}</p>}</OrderSettingsDialog></>}
   </>;
 }
-function AccountOrderCard({ order, payment, imageUrl, now, onChanged }: { order: OrderSummary; payment?: PaymentSummary; imageUrl?: string; now: number; onChanged: () => void }) {
+function AccountOrderCard({ order, payment, imageUrl, onChanged }: { order: OrderSummary; payment?: PaymentSummary; imageUrl?: string; onChanged: () => void }) {
   const [editing, setEditing] = useState(false), [pending, setPending] = useState(false), [error, setError] = useState('');
   const [canceling, setCanceling] = useState(false);
   const [hostingOpen, setHostingOpen] = useState(false);
@@ -194,7 +194,7 @@ function AccountOrderCard({ order, payment, imageUrl, now, onChanged }: { order:
   const [contentLocked, setContentLocked] = useState(Boolean(order.personalization_locked_at));
   const integratedV2 = order.template_version === 2 && isCheckoutTemplate(order.template_key);
   const progress = order.fulfilment_status || order.status;
-  const deliveryState = orderDeliveryState(order, now, payment?.status === 'captured');
+  const deliveryState = orderDeliveryState(order, payment?.status === 'captured');
   const closed = isClosedOrder(order);
   const canManageSettings = currentOwner && !order.content_deleted_at && !closed;
   const hostingStatus = order.content_deleted_at ? 'Content removed' : order.released_at ? order.hosting_active ? 'Active' : 'Ended' : closed ? 'Not active' : 'Not started';
@@ -337,7 +337,6 @@ export function AccountOrders({ section = 'orders', onRecordChange }: { section?
   const [claiming, setClaiming] = useState(false);
   const [localDrafts, setLocalDrafts] = useState<SavedJourneyDraft[]>([]);
   const [draftError, setDraftError] = useState('');
-  const [now, setNow] = useState(Date.now());
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   const userId = user?.id;
   const data = userId && records?.userId === userId ? records.data : null;
@@ -362,12 +361,10 @@ export function AccountOrders({ section = 'orders', onRecordChange }: { section?
   useEffect(() => {
     if (section !== 'orders' || !userId) return;
     let active = true;
-    let ticks = 0;
     const timer = window.setInterval(() => {
-      setNow(Date.now());
-      if (++ticks % 15 === 0 && document.visibilityState === 'visible') void backendRequest<AccountRecords>('orders.list')
+      if (document.visibilityState === 'visible') void backendRequest<AccountRecords>('orders.list')
         .then(result => { if (active) setRecords({ userId, data: result }); }).catch(() => {});
-    }, 1000);
+    }, 15000);
     return () => { active = false; window.clearInterval(timer); };
   }, [section, userId]);
   const selectedOrder = section === 'orders' && selection?.section === 'orders' ? data?.orders.find(order => order.id === selection.id) : undefined;
@@ -378,7 +375,7 @@ export function AccountOrders({ section = 'orders', onRecordChange }: { section?
     return () => onRecordChange?.(null);
   }, [onRecordChange, detail]);
   if (!user) return null;
-  const presentation = (order: OrderSummary) => orderDeliveryState(order, now, data?.payments.some(payment => payment.order_id === order.id && payment.purpose === 'purchase' && payment.status === 'captured'));
+  const presentation = (order: OrderSummary) => orderDeliveryState(order, data?.payments.some(payment => payment.order_id === order.id && payment.purpose === 'purchase' && payment.status === 'captured'));
   const currentOrders = data?.orders.filter(order =>
     order.paid_at || order.coupon_confirmed_at || !/cancel/i.test(`${order.status} ${order.fulfilment_status || ''}`)
   ) ?? [];
@@ -409,7 +406,7 @@ export function AccountOrders({ section = 'orders', onRecordChange }: { section?
     {section === 'orders' && draftError && <p role="alert" className={ui.draftError}>{draftError}</p>}
     {data && section === 'orders' && (selectedOrder ? <section className={ui.selected} aria-label="Selected order">
       <button type="button" className={ui.backButton} onClick={() => navigate(-1)}><InkArrow /> {selection.from === '#payments' ? 'Back to payments' : selection.from === '#custom-requests' ? 'Back to my custom requests' : 'Back to my orders'}</button>
-      <AccountOrderCard key={selectedOrder.id} order={selectedOrder} payment={data.payments.find(payment => payment.order_id === selectedOrder.id && payment.purpose === 'purchase')} imageUrl={catalog?.products.find(product => product.id === selectedOrder.product_id || product.template_key === selectedOrder.template_key)?.image_url} now={now} onChanged={refresh} />
+      <AccountOrderCard key={selectedOrder.id} order={selectedOrder} payment={data.payments.find(payment => payment.order_id === selectedOrder.id && payment.purpose === 'purchase')} imageUrl={catalog?.products.find(product => product.id === selectedOrder.product_id || product.template_key === selectedOrder.template_key)?.image_url} onChanged={refresh} />
     </section> : <section aria-label="Your orders">
       {hasOrders && <div className={ui.toolbar}>
         <div className={ui.filters} role="group" aria-label="Filter orders">

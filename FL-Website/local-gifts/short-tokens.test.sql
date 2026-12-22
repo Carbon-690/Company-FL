@@ -12,6 +12,11 @@ select pg_temp.assert_short_token(
 select pg_temp.assert_short_token((select not short_gift_tokens_enabled from foreverlink_private.settings where singleton),
  'issuance starts disabled for a compatible reader rollout');
 
+-- Keep prior workbench visits out of this transaction's quota assertions.
+-- Rollback restores the original subjects and their counters.
+update foreverlink_private.gift_attempts set subject='fixture-saved:'||subject
+where subject like 'short:recipient-open:%';
+
 insert into auth.users(id,instance_id,aud,role,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,is_anonymous,created_at,updated_at)
 values ('f4960000-0000-4000-8000-000000000007','00000000-0000-0000-0000-000000000000','authenticated','authenticated',
  'short-token-buyer@example.invalid',now(),'{"provider":"email"}','{}',false,now(),now());
@@ -50,8 +55,6 @@ begin
   perform public.fl_production('personalizations.lock',buyer,jsonb_build_object('order_id',oid));
   if fixture.paid then
    perform public.fl_local_capture('payment.confirm',buyer,jsonb_build_object('order_id',oid,'request_key',fixture.label||'-short-token-payment'));
-   -- Advance this synthetic order past the paid preparation and delivery windows.
-   update foreverlink_private.orders set paid_at=clock_timestamp()-interval '10 minutes' where id=oid;
   end if;
   result:=public.fl_gift('gifts.prepare_internal',null,jsonb_build_object('order_id',oid));
   perform pg_temp.assert_short_token(result->>'viewable'='true',fixture.label||' releases normally');

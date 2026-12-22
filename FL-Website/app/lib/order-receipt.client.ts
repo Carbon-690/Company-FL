@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import type { OrderSummary, PaymentSummary } from './backend';
 
-const colours = { paper: '#FAF8F5', wine: '#6B2D43', ink: '#392D35', muted: '#817078', line: '#E2D9D4', blush: '#F5E7E7' };
+const colours = { paper: '#FFFCF6', wine: '#8C3050', ink: '#2C241F', muted: '#66554E', line: '#DECEC0', blush: '#F7E7E2' };
 
 async function loadFont(font: string) {
   const response = await fetch(`/assets/fonts/${font}.ttf`);
@@ -53,15 +53,19 @@ export async function createOrderReceipt(order: OrderSummary, payment: PaymentSu
   pdf.setFillColor(colours.paper).rect(0, 0, width, height, 'F');
   pdf.setFillColor(colours.wine).rect(0, 0, width, 5, 'F');
   if (isTest) text('TEST RECEIPT - No money collected', left, 27, 8, colours.wine);
-  text('F O R E V E R   L I N K', left, 64, 18, colours.wine, 'Receipt Serif');
+  text('Forever Link', left, 64, 25, colours.ink, 'Receipt Serif');
+  pdf.setFillColor(colours.wine).circle(left + pdf.getTextWidth('Forever Link') + 4, 62, 2.4, 'F');
   text('foreverlink.online', left, 83, 9, colours.muted);
   pdf.setDrawColor(colours.wine).setLineWidth(1).circle(right - 115, 60, 8);
   pdf.line(right - 119, 60, right - 116, 63).line(right - 116, 63, right - 111, 57);
   text(isTest ? 'Test payment' : 'Payment received', right, 64, 10, colours.wine, 'Receipt Sans', 'normal', 'right');
 
-  text('A little love,', left, 140, 39, colours.wine, 'Receipt Serif', 'italic');
-  text('beautifully gifted.', left, 186, 39, colours.wine, 'Receipt Serif', 'italic');
-  text('Your order receipt', left + 1, 215, 17, colours.muted, 'Receipt Serif', 'italic');
+  ['#d46368', '#6b9075', '#dd913a', '#9f6b90'].forEach((color, index) => {
+    pdf.setFillColor(color).lines([[5, 5], [-5, 5], [-5, -5]], left + 5 + index * 13, 119, [1, 1], 'F', true);
+  });
+  text('Your order', left, 177, 42, colours.ink, 'Receipt Serif');
+  text('receipt.', left + pdf.getTextWidth('Your order') + 9, 177, 42, colours.wine, 'Receipt Serif', 'italic');
+  text('Keep this copy for your records.', left + 1, 207, 12, colours.muted);
   rule(240);
   field('Order reference', order.reference, left, 261, 238);
   field('Receipt number', payment.receipt_reference || payment.id, 317, 261, right - 317);
@@ -82,7 +86,7 @@ export async function createOrderReceipt(order: OrderSummary, payment: PaymentSu
     titleLines = pdf.splitTextToSize(order.product_title, 293) as string[];
   }
   text(titleLines.join('\n'), left, 415, titleSize, colours.ink, 'Receipt Serif');
-  text('Personalised digital gift', left, 420 + titleLines.length * titleSize * 1.15, 11, colours.muted, 'Receipt Serif', 'italic');
+  text('Personalised digital gift', left, 433 + (titleLines.length - 1) * titleSize * 1.15, 11, colours.muted, 'Receipt Serif', 'italic');
   text('1', 375, 420, 12, colours.ink, 'Receipt Serif', 'normal', 'center');
   text(money, right, 420, 15, colours.ink, 'Receipt Serif', 'normal', 'right');
   rule(465);

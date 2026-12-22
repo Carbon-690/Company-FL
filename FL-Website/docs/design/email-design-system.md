@@ -1,6 +1,8 @@
 # Forever Link email design system
 
-The email layout borrows the storefront’s warm ivory, porcelain, peach and blush surfaces, the gift pages’ wine and the shared header’s plum wordmark and coral period. Headings use DM Serif Display and supporting text uses DM Sans. Georgia and Arial are the email-safe fallbacks.
+The email layout uses the storefront’s warm paper, dark ink, wine buttons and four scarf diamonds. Headings use DM Serif Display and supporting text uses DM Sans. Georgia and Arial are the email-safe fallbacks.
+
+**21 December 2026 · Local implementation.** The [desktop](../../reference/messaging/gift-delivery-qr-desktop.png) and [mobile](../../reference/messaging/gift-delivery-qr-mobile.png) examples use synthetic orders. The shared heading and action styles also apply to sign-in codes and payment confirmations. Keep the order reference, gift details, action and support contact readable with images blocked.
 
 The 584px layout uses presentation tables, inline styles and solid background colors. Responsive and dark-mode styles progressively enhance that baseline. Statuses have text labels, product titles are rendered independently of their artwork, and primary actions stay available with images blocked.
 
@@ -20,7 +22,7 @@ The 584px layout uses presentation tables, inline styles and solid background co
 | Auth password reset | `supabase/templates/email-recovery.html` |
 | Auth reauthentication | `supabase/templates/email-reauthentication.html` |
 
-The shared components and Resend templates live under `supabase/functions/foreverlink-api/email/`. Product thumbnails are JPEG derivatives of the six storefront covers and live under `public/assets/store/email-covers/`. Update a cover and its title mapping together when a catalog title changes. Unrecognized titles use a text-only card.
+The shared components and Resend templates live under `supabase/functions/foreverlink-api/email/`. Product thumbnails live under `public/assets/store/email-covers/`. Update a cover and its title mapping together when a catalog title changes. Unrecognized titles use a text-only card.
 
 Gift emails and WhatsApp drafts hand the finished gift to the purchaser, who chooses when to share the link or QR card. The gallery generator uses the earlier WhatsApp template and shows its draft alongside the operator email. The protected Admin handoff is covered by the [delivery worker tests](../../tests/gift-delivery-worker.test.ts).
 

@@ -16,13 +16,13 @@
   fieldError.id = 'field-error';
   fieldError.setAttribute('role', 'alert');
   let invalidField;
-  let scene = 'names', index = 0, noteIndex = -1;
+  let scene = 'names', index = 0;
   const fold = $('#fold'), liveGift = $('#live-gift');
   let keyboardField = null;
   const field = name => form.elements.namedItem(name);
   const value = name => field(name).value;
   const small = matchMedia('(max-width: 820px)');
-  const textPreview = () => ['messages', 'letter'].includes(scene);
+  const textPreview = () => ['opening', 'messages', 'letter'].includes(scene);
   const moment = $('#moment');
   const sampleFields = new Set();
   const examples = {
@@ -43,12 +43,13 @@
     b.onclick = click;
     return b;
   };
-  const story = window.createStoryForm?.({key, $, all, put, action, field, changed, sampleFields});
+  const story = window.createStoryForm?.({key, $, all, put, action, field, changed, sampleFields, report, clearFieldError});
   if (story) {
     const { recipient, sender, message } = window.storyFields;
     Object.assign(examples, {to:recipient, from:sender, letter:message});
     if (story.personal) Object.assign(stepLabels, { messages: story.nextMessage, letter: story.nextLetter });
     if (story.exam) stepLabels.messages = 'Write questions';
+    if (story.guided) stepLabels.messages = 'Pick answers';
     if (story.annual) stepLabels.messages = 'Write highlights';
   }
   const limit = story?.limit ?? (book ? 6 : 5);
@@ -69,7 +70,6 @@
       $('[data-go=' + name + ']').remove();
     }
   }
-  const pages = all('[data-page]').map(page => page.dataset.page);
   if (book) sample.reasons.forEach((line, i) => {
     const input = put(put($('#envelopes'), 'label', 'Envelope ' + (i + 1)), 'textarea');
     input.name = 'note' + i;
@@ -78,6 +78,16 @@
     input.maxLength = 120;
     examples[input.name] = line;
   });
+  const bookEditor = book && window.createBookEditor({
+    $, all, field, stepLabels, sampleFields, select, render, clearFieldError, report, show,
+    replaceCrop(card, photo) {
+      discard(card);
+      Object.assign(card, photo);
+      album();
+      changed();
+    },
+  });
+  const pages = all('[data-page]').map(page => page.dataset.page);
   for (const input of all('[name]', form)) if (examples[input.name]) input.placeholder = examples[input.name];
   const fields = page => all('[data-page="' + page + '"] [name]:not(:disabled)');
   const group = page => $('[data-page="' + page + '"] .sample-option input');
@@ -108,7 +118,12 @@
   }
 
   function render() {
+    if (story?.guided) return;
     if (!clock) $('#count').textContent = field('letter').value.length + ' / ' + field('letter').maxLength.toLocaleString('en-US');
+    if (book) {
+      bookEditor.render({scene, cards, covers, index});
+      return;
+    }
     const scroll = moment.scrollTop;
     moment.replaceChildren();
     if (scene === 'names') {
@@ -119,37 +134,19 @@
       put(moment, 'p', story?.annual ? value('year') || window.storyFields.year : 'From ' + preview('from'), 'dedication');
     } else if (scene === 'messages' && story) {
       story.live(moment, document.activeElement.closest('[data-page=messages] [name]'));
-    } else if (scene === 'messages') {
-      const opening = noteIndex < 0;
-      put(moment, 'p', opening ? 'Opening note' : 'Envelope ' + (noteIndex + 1), 'dedication');
-      put(moment, 'article', opening ? 'Hey ' + preview('to') + ',\n\n' + preview('opening') +
-        '\n\nLove, ' + preview('from') : preview('note' + noteIndex), 'letter');
     } else if (scene === 'photos') {
-      if (index < 0) {
-        const stack = put(moment, 'div', '', 'covers');
-        for (const [i, src] of [sample.portrait, sample.memories[0].photo].entries()) {
-          const img = put(stack, 'img', '', covers[i]?.url ? '' : 'ghost');
-          img.alt = 'Cover photo ' + (i+1);
-          img.src = covers[i]?.url || src;
-        }
-        const bear = put(stack, 'img', '', 'cover-bear');
-        bear.alt = '';
-        bear.src = 'assets/teddy.webp';
-        put(moment, 'p', preview('to') + '’s Birthday Book', 'dedication');
-      } else {
-        const card = put(moment, 'div', '', 'memory');
-        const image = put(card, 'img', '', 'image' + (cards[index] ? '' : ' ghost'));
-        image.alt = cards[index] ? 'Album photo ' + (index+1) : 'Sample photo';
-        image.src = cards[index]?.url || window.storyFields?.photos?.[0] || sample.memories[0].photo;
-        put(card, 'span', cards[index] ? (story?.annual && index === 5 ? 'Inside the letter' : cards[index].title) : 'Your photo here');
-      }
+      const card = put(moment, 'div', '', 'memory');
+      const image = put(card, 'img', '', 'image' + (cards[index] ? '' : ' ghost'));
+      image.alt = cards[index] ? 'Album photo ' + (index+1) : 'Sample photo';
+      image.src = cards[index]?.url || window.storyFields?.photos?.[0] || sample.memories[0].photo;
+      put(card, 'span', cards[index] ? (story?.annual && index === 5 ? 'Inside the letter' : cards[index].title) : 'Your photo here');
     } else if (scene === 'letter') {
       const active = document.activeElement;
       const closing = story?.album ? value('sign').trim() || 'Love,'
         : story?.bundle ? value('sign').trim() || 'With love,'
         : story?.annual ? value('closing').trim() || 'With love,'
         : story?.air ? value('sign').trim() || 'Happy birthday!'
-        : story?.picnic ? value('sign').trim() : book ? 'Yours,' : story?.exam ? '' : 'With love,';
+        : story?.picnic ? value('sign').trim() : story?.exam ? '' : 'With love,';
       const personal = active.matches('.story-group [name]') && active.name !== 'sign' && !(story?.annual && active.name === 'closing');
       if (story && personal && active.value.trim()) {
         put(moment, 'article', active.value, 'letter');
@@ -195,12 +192,13 @@
     if (book) covers.forEach((card,i) => {
       const b = action($('#covers'), card ? '' : '+ Cover ' + (i+1), () => {
         if (pending) return;
+        if (bookEditor.pickCover(i, card)) return;
         select(-i-1);
         coverIndex = i;
         coverPicker.multiple = i === 0 && !card && !covers[1];
         coverPicker.click();
       }, 'photo-thumb' + (card ? ' custom' : ''));
-      b.setAttribute('aria-label', (card ? 'Replace' : 'Choose') + ' cover photo ' + (i+1));
+      b.setAttribute('aria-label', (card ? 'Select' : 'Choose') + ' cover photo ' + (i+1));
       if (card?.url) {
         const img = put(b, 'img');
         img.alt = '';
@@ -276,6 +274,7 @@
     for (const [slot,file] of selected.slice(0,capacity).entries()) {
       try {
         const photo = await preparePhoto(file);
+        if (book) { photo.source = file; photo.crop = null; }
         if (cover) {
           const pos = slot ? 1 - coverIndex : coverIndex;
           discard(covers[pos]);
@@ -293,8 +292,11 @@
     status.toggleAttribute('data-warning', !!warnings.length);
     pending = false;
     if (!cover) $('#cover-status').textContent = '';
-    if (cover) index = -coverIndex-1;
-    else if (!replacing) index = Math.max(0,cards.length-1);
+    if (book && scene !== (cover ? 'names' : 'photos')) {
+      // A buyer may switch chapters while large photos are decoding.
+      index = scene === 'names' ? -1 : Math.max(0,index);
+    } else if (cover) index = -coverIndex-1;
+    else if (!replacing) index = book ? Math.max(0, cards.findIndex(card => !card.title.trim())) : Math.max(0,cards.length-1);
     album();
     changed();
   };
@@ -409,6 +411,7 @@
   function songReady() {
     if (!preparingSong && (!song || song.url)) return true;
     if (scene !== (voice ? 'letter' : 'names')) show(voice ? 'letter' : 'names');
+    story?.openMusic?.();
     songError.textContent = preparingSong ? 'Wait for the audio to finish preparing.' : 'The audio hasn’t loaded. Try again or choose another file.';
     songError.scrollIntoView({ block: 'nearest' });
     return false;
@@ -503,6 +506,7 @@
   // A long text field, a zoomed page and the software keyboard keep their
   // native gestures. The handle still works while the keyboard is open.
   function canPull(target) {
+    if (book && !fold.contains(target)) return false;
     if (previewPane.hidden || !small.matches || (viewport?.scale || 1) !== 1) return false;
     return fold.contains(target) || !document.body.classList.contains('keyboard');
   }
@@ -632,6 +636,7 @@
         keyboardField = null;
       }
       if (!small.matches || !input?.matches('form input[name], form textarea')) return;
+      if (book && keyboardChanged) render();
       followLine(input);
       fitWritingField(input);
     });
@@ -650,10 +655,10 @@
     invalidField = null;
     fieldError.remove();
   }
-  const review = $('#review'), frame = $('iframe');
+  const review = $('#review'), frame = $('#review iframe');
   function updatePreviewLabel() { foldLabel.textContent = wideLabel.textContent; }
   function followLine(input) {
-    if (input.name === 'letter') {
+    if (!book && input.name === 'letter') {
       const pos = input.selectionStart / Math.max(1,input.value.length);
       const panel = small.matches ? moment : previewPane;
       panel.scrollTop = pos * (panel.scrollHeight - panel.clientHeight);
@@ -681,24 +686,21 @@
     sampleFields.delete(e.target.name);
     changed();
   };
-  form.onfocusin = e => {
+  if (book) form.addEventListener('focusin', e => {
+    if (!e.target.name) return;
+    bookEditor.onFocus(e.target);
+    scheduleFit();
+  });
+  else form.onfocusin = e => {
     if (story && scene === 'letter') render();
-    if (e.target.name) {
-      if (scene === 'messages') {
-        noteIndex = e.target.name === 'opening' ? -1 : Number(e.target.name.slice(-1));
-        render();
-        moment.scrollTop = previewPane.scrollTop = 0;
-      }
-      scheduleFit();
-    }
+    if (e.target.name) scheduleFit();
   };
   function show(page) {
-    if (page === 'messages') noteIndex = -1;
-    if (musicEnabled && !voice) $(page === 'names' ? '.soundtrack' : '.preview-actions').prepend(listen);
+    if (musicEnabled && !voice && !story?.guided) $(page === 'names' ? '.soundtrack' : '.preview-actions').prepend(listen);
     clearFieldError();
     if (scene === 'secure') revealPin(false);
     scene = page;
-    previewPane.hidden = scene === 'secure';
+    previewPane.hidden = scene === 'secure' || !!story?.guided;
     keyboardField = null;
     setFolded(false,false);
     document.body.dataset.scene = page;
@@ -712,7 +714,9 @@
     $('#form-error').textContent = '';
     updateNextLabel();
     syncSamples(page);
-    if (page === 'photos') select(book ? -1 : index);
+    story?.enter?.(page);
+    if (book) bookEditor.enter(page);
+    else if (page === 'photos') select(index);
     else render();
     form.scrollTop = moment.scrollTop = previewPane.scrollTop = 0;
     window.scrollTo(0,0);
@@ -722,7 +726,10 @@
     scheduleFit();
   }
   for (const b of all('[data-go]')) b.onclick = () => show(b.dataset.go);
-  $('#previous').onclick = () => show(pages[pages.indexOf(scene)-1]);
+  $('#previous').onclick = () => {
+    if (scene === 'messages' && story?.previous?.()) return;
+    if (!book || !bookEditor.previous()) show(pages[pages.indexOf(scene)-1]);
+  };
   function report(input, text) {
     clearFieldError();
     const details = input.closest('details');
@@ -739,14 +746,15 @@
   function valid(page) {
     if (pending) { $('#form-error').textContent = 'Wait for your files to finish loading.'; return false; }
     if (!songReady()) return false;
-    if (book && page === 'photos' && covers.some(c => !c)) {
-      show(page);
+    if (book && page === 'names' && covers.some(c => !c) && value('to').trim() && value('from').trim()) {
+      if (scene !== page) show(page);
       const i = covers.findIndex(c => !c);
       select(-i-1);
       return report(all('#covers button')[i], 'Choose both cover photos.');
     }
-    if (page === 'photos' && cards.length < minimum) {
+    if (page === 'photos' && cards.length < minimum && (!book || cards.every(card => card.title.trim()))) {
       show(page);
+      if (book && !cards.length) return report($('#next'), 'Add all 6 album photos.');
       return report($('#pick'),minimum === 1 ? 'Add at least one photo.' : story?.annual ? 'Add all five memories.' : book ? 'Add all 6 album photos.' : 'Choose at least 3 photos.');
     }
     const error = story?.check(page);
@@ -758,6 +766,8 @@
     if (missing) {
       if (page !== scene) show(page);
       if (page === 'photos') select(Number(missing.name.match(/\d+$/)?.[0]));
+      if (book) return bookEditor.missing(missing);
+      if (story?.guided) return report(missing, 'Enter a name or nickname.');
       return report(missing, 'Fill this in or use the sample.');
     }
     if (page === 'secure' && pin && pin.length !== 4) {
@@ -768,6 +778,8 @@
   }
   form.onsubmit = event => {
     event.preventDefault();
+    if (book && !pending && bookEditor.advance()) return;
+    if (scene === 'messages' && story?.advance?.()) return;
     if (!valid(scene)) return;
     if (scene === 'secure') {
       if (!pages.every(valid)) return;
@@ -776,18 +788,17 @@
     } else show(nextPage());
   };
   function giftData() {
+    if (book) return bookEditor.data(song);
     if (story) return story.preview(cards, song, preview);
     const music = song?.url || sample.music;
     if (clock) return { ...sample, recipient: preview('to'), sender: preview('from'), music };
     return {
       ...sample, recipientName: preview('to'), senderName: preview('from'), music, letter: preview('letter'),
-      memories: cards.length ? cards.map((card, i) => ({ photo: card.url,
-        caption: book && !card.title.trim() ? fallback(i) : card.title })) : sample.memories,
-      ...(book && { portrait: covers[0]?.url || sample.portrait, secondCover: covers[1]?.url || sample.memories[0].photo,
-        note: preview('opening'), reasons: sample.reasons.map((_, i) => preview('note'+i)) }),
+      memories: cards.length ? cards.map(card => ({ photo: card.url, caption: card.title })) : sample.memories,
     };
   }
   $('#preview').onclick = () => {
+    if (story?.guided && !pages.filter(page => page !== 'secure').every(valid)) return;
     if (!songReady()) return;
     if (pending || [...cards,...covers].some(c => c && !c.url)) {
       $('#form-error').textContent = 'Your files are still loading. Try preview again in a moment.';
@@ -798,6 +809,7 @@
     frame.storyData = giftData();
     frame.src = 'scene.html';
     $('#continue').textContent = scene === 'secure' ? 'Continue to delivery' : 'Secure your gift';
+    if (book) bookEditor.review(frame);
     review.showModal();
   };
   $('#edit-again').onclick = () => review.close();
@@ -818,7 +830,7 @@
       }
     }
     onUpdate({
-      recipient:field('to').value, sender:field('from').value, message:clock ? '' : field('letter').value,
+      recipient:field('to').value, sender:field('from').value, message:clock ? '' : story?.fixedLetter ?? field('letter').value,
       ...(story && {writing:story.save(cards)}),
       messages:book ? [field('opening').value] : [],
       notes:book ? sample.reasons.map((_,i) => field('note'+i).value) : [],
@@ -851,7 +863,16 @@
     show('names');
   }
   window.eveningEditor = {
-    open(draft,local,urls,update,next,tools) {
+    open(draft,local,urls,update,next,tools, exit) {
+      const leave = $('#save-exit');
+      leave.hidden = !exit;
+      leave.onclick = () => {
+        if (pending || preparingSong) {
+          $('#form-error').textContent = 'Wait for your files to finish loading, then save again.';
+          return;
+        }
+        exit();
+      };
       onUpdate = update;
       onContinue = next;
       musicTools = tools;

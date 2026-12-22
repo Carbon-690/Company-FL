@@ -2,7 +2,7 @@ import type { MetaDescriptor } from 'react-router';
 import type { BackendProduct } from './backend';
 
 export const SITE_ORIGIN = 'https://foreverlink.online';
-const DEFAULT_IMAGE = '/images/hero-atmosphere-v2.webp';
+const DEFAULT_IMAGE = '/images/forever-link-share.jpg';
 type StructuredData = Record<string, unknown>;
 
 /** Search URLs omit tracking/filter queries and use one consistent slash policy. */
@@ -18,7 +18,7 @@ function imageUrl(image: string) {
   } catch { return undefined; }
 }
 
-export function seoMeta({ title, description, path, image = DEFAULT_IMAGE, imageAlt = 'Forever Link personalized digital gifts', type = 'website', noindex = false, structuredData = [] }: {
+export function seoMeta({ title, description, path, image = DEFAULT_IMAGE, imageAlt = 'Forever Link. Make a moment last forever. An illustrated couple sharing a smile.', type = 'website', noindex = false, structuredData = [] }: {
   title: string;
   description: string;
   path: string;
@@ -43,6 +43,11 @@ export function seoMeta({ title, description, path, image = DEFAULT_IMAGE, image
     { property: 'og:type', content: type },
     { property: 'og:image', content: socialImage },
     { property: 'og:image:alt', content: imageAlt },
+    ...(socialImage === imageUrl(DEFAULT_IMAGE) ? [
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
+      { property: 'og:image:type', content: 'image/jpeg' },
+    ] : []),
     { name: 'twitter:card', content: 'summary_large_image' },
     { name: 'twitter:title', content: title },
     { name: 'twitter:description', content: description },
@@ -65,7 +70,7 @@ export function breadcrumbs(items: { name: string; path: string }[]): Structured
 
 export function organizationWebsiteData(): StructuredData[] {
   return [
-    { '@context': 'https://schema.org', '@type': 'Organization', '@id': `${SITE_ORIGIN}/#organization`, name: 'Forever Link', url: `${SITE_ORIGIN}/` },
+    { '@context': 'https://schema.org', '@type': 'Organization', '@id': `${SITE_ORIGIN}/#organization`, name: 'Forever Link', url: `${SITE_ORIGIN}/`, logo: `${SITE_ORIGIN}/android-chrome-512x512.png` },
     { '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${SITE_ORIGIN}/#website`, name: 'Forever Link', url: `${SITE_ORIGIN}/`, inLanguage: 'en', publisher: { '@id': `${SITE_ORIGIN}/#organization` } },
   ];
 }

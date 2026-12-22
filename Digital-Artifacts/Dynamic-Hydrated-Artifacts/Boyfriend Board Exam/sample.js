@@ -4,7 +4,7 @@ window.storySample = {
     senderName: 'Riya',
     music: 'assets/waltz.mp3',
     letter: 'You said you could ace an exam about us without studying. Obviously, I had to write one.\n\nI’m hoping you do well. I’ve been saving up those hugs.',
-    closingNote: 'Next time it rains, let’s get two ginger chais and take another blurry photo. Whatever the marks say, I’d pick you again.',
+    closingNote: 'My turn now. Who would I choose all over again?\nYou. Every single time.',
     questions: [
         {
             question: 'When I say “I’m not hungry”, what do you order?',
@@ -69,6 +69,5 @@ window.storyFields = {
     recipient: window.storySample.recipientName,
     sender: window.storySample.senderName,
     message: window.storySample.letter,
-    closing_note: window.storySample.closingNote,
     questions: window.storySample.questions,
 };

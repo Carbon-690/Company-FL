@@ -1,0 +1,467 @@
+{
+  "date": "2026-12-20",
+  "checkpoint": 6,
+  "status": "published",
+  "store": "https://foreverlink.online/gifts",
+  "published_before": 7,
+  "new_listings": 14,
+  "published_after": 21,
+  "website": {
+    "pages_project": "foreverlink",
+    "environment": "production",
+    "branch": "main",
+    "deployment_id": "817f9043-828b-4002-a1fa-6c4a757e4fa2",
+    "deployment_url": "https://817f9043.forever-dot-link.pages.dev",
+    "deployed_at": "2026-12-20T14:10:50.605777Z",
+    "production_domain": "foreverlink.online",
+    "files": 1894,
+    "release_identity": "1d9bdec4d75aa94b9ec92df0ce25e4e253390f1ff41cc5238e51fa86cd397811",
+    "zip_sha256": "0516a5ff80d72fb90cca979777aa779aa38913c61dfe35d82b0e908dd3d34446",
+    "source": {
+      "base_commit": "8d89a407cd56e14a441878112eea311f920c871b",
+      "github": "https://github.com/Carbon-690/Company-FL/commit/8d89a407cd56e14a441878112eea311f920c871b",
+      "packaging": "The local scripts/package-website.mjs change allows the 20 public story-config.js paths declared in scripts/story-artifacts.json. The client uses the pushed source and the refreshed live catalogue."
+    }
+  },
+  "backend": {
+    "project": "wbmymigalgpaictdhxhq",
+    "api": "foreverlink-api",
+    "version": 56,
+    "prior_migration": "20261220132520",
+    "change": "Appended the 14 listings from app/data/miles-apart.json and app/data/story-gifts.json. Each product was drafted, linked to a ready website cover, then published in one transaction. No schema, API, payment or delivery settings changed during publication."
+  },
+  "products": [
+    {
+      "title": "Miles Apart",
+      "id": "gift_miles_apart",
+      "slug": "miles-apart",
+      "position": 9,
+      "published_at": "2026-12-20 14:09:27.273263+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "love",
+        "anniversary"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "72ee6d64-7954-4bc5-857a-92cf93c7a5c7",
+        "url": "/assets/store/miles-apart.webp",
+        "alt": "A couple embracing beside a suitcase at the airport"
+      },
+      "store": "https://foreverlink.online/gifts/miles-apart",
+      "editor": "https://foreverlink.online/personalise/miles-apart",
+      "demo": "https://foreverlink.online/gift-previews/miles-apart/",
+      "recipient": {
+        "url": "https://miles-apart.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://miles-apart.foreverlink.online/v2/",
+        "release_identity": "aa0fa1612f7226805daf08e43722d82e41e0e0295aafcb388e9819eb4aec2708",
+        "cloudflare_deployment_id": "95f03b9d-7440-4793-b665-2bc239451b4f"
+      }
+    },
+    {
+      "title": "Missing You O’Clock",
+      "id": "gift_missing_you_oclock",
+      "slug": "missing-you-oclock",
+      "position": 10,
+      "published_at": "2026-12-20 14:09:27.2749+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "love"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "3140439b-6614-46c2-b00b-4e8a816df5da",
+        "url": "/assets/store/missing-you-oclock.webp",
+        "alt": "A bear pours tea into a second cup at breakfast"
+      },
+      "store": "https://foreverlink.online/gifts/missing-you-oclock",
+      "editor": "https://foreverlink.online/personalise/missing-you-oclock",
+      "demo": "https://foreverlink.online/gift-previews/missing-you-oclock/",
+      "recipient": {
+        "url": "https://missing-you-oclock.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://missing-you-oclock.foreverlink.online/v2/",
+        "release_identity": "222ced5b05d004185d1855c002a0831ec227116fd39471bb6f46b39b885fc15a",
+        "cloudflare_deployment_id": "321b9f15-5215-4ff4-bda1-ef448f7bc689"
+      }
+    },
+    {
+      "title": "Make Some Wishes",
+      "id": "gift_make_some_wishes",
+      "slug": "make-some-wishes",
+      "position": 11,
+      "published_at": "2026-12-20 14:09:27.274996+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "birthday",
+        "party"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "d9fd2838-296e-4704-bea1-fec89ce49ef7",
+        "url": "/assets/store/make-some-wishes.webp",
+        "alt": "Four candles glow on a pink cake with icing roses and raspberries"
+      },
+      "store": "https://foreverlink.online/gifts/make-some-wishes",
+      "editor": "https://foreverlink.online/personalise/make-some-wishes",
+      "demo": "https://foreverlink.online/gift-previews/make-some-wishes/",
+      "recipient": {
+        "url": "https://make-some-wishes.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://make-some-wishes.foreverlink.online/v2/",
+        "release_identity": "df471c14e90994c7808d3108a53fce46375a3e0b33fad30567b3d10e2d326d1d",
+        "cloudflare_deployment_id": "a6b365b2-aa9d-4ce8-8aef-15d3e8964e34"
+      }
+    },
+    {
+      "title": "Birthday Book",
+      "id": "gift_birthday_book",
+      "slug": "birthday-book",
+      "position": 12,
+      "published_at": "2026-12-20 14:09:27.275066+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "birthday"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "a62719ca-ff5b-48c0-8d07-88600cb296bd",
+        "url": "/assets/store/birthday-book.webp",
+        "alt": "A birthday scrapbook with a party-hat teddy and two photographs"
+      },
+      "store": "https://foreverlink.online/gifts/birthday-book",
+      "editor": "https://foreverlink.online/personalise/birthday-book",
+      "demo": "https://foreverlink.online/gift-previews/birthday-book/",
+      "recipient": {
+        "url": "https://birthday-book.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://birthday-book.foreverlink.online/v2/",
+        "release_identity": "d4d5d71b82b32614172a059e1739c74a5386017f8c8538cd1f0cfc750010ba09",
+        "cloudflare_deployment_id": "827e2c38-58b0-4c51-844f-1daa7d3bbf68"
+      }
+    },
+    {
+      "title": "Birthday Airmail",
+      "id": "gift_birthday_airmail",
+      "slug": "birthday-airmail",
+      "position": 13,
+      "published_at": "2026-12-20 14:09:27.275127+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "birthday"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "059c0172-02d9-53ce-8aee-3648e1db5d3b",
+        "url": "/assets/store/birthday-airmail.webp",
+        "alt": "A waving kitten in a pink plane delivers a heart-sealed birthday letter on two gold cords"
+      },
+      "store": "https://foreverlink.online/gifts/birthday-airmail",
+      "editor": "https://foreverlink.online/personalise/birthday-airmail",
+      "demo": "https://foreverlink.online/gift-previews/birthday-airmail/",
+      "recipient": {
+        "url": "https://birthday-airmail.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://birthday-airmail.foreverlink.online/v2/",
+        "release_identity": "dd328c8c46683b1990b54a1f319fde2fa9358144bc1d6660e47f8df079ee3f95",
+        "cloudflare_deployment_id": "4a8373b0-7c84-4ff2-8850-f6fdbd6fdb78"
+      }
+    },
+    {
+      "title": "Birthday Picnic",
+      "id": "gift_birthday_picnic",
+      "slug": "birthday-picnic",
+      "position": 14,
+      "published_at": "2026-12-20 14:09:27.275183+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "birthday",
+        "love"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "e08b516c-5930-538f-b6f9-2178e5e66f15",
+        "url": "/assets/store/birthday-picnic.webp",
+        "alt": "A couple exchange smiles over a red gift, wildflowers and a birthday cake on a checkered picnic blanket"
+      },
+      "store": "https://foreverlink.online/gifts/birthday-picnic",
+      "editor": "https://foreverlink.online/personalise/birthday-picnic",
+      "demo": "https://foreverlink.online/gift-previews/birthday-picnic/",
+      "recipient": {
+        "url": "https://birthday-picnic.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://birthday-picnic.foreverlink.online/v2/",
+        "release_identity": "27f7413d171ecef404639a6dfe7e6ccad874a63a45fe17dadd467042f6ee3b21",
+        "cloudflare_deployment_id": "89e13fba-72e8-4cb1-8417-8c234cd541d5"
+      }
+    },
+    {
+      "title": "A Year Together",
+      "id": "gift_a_year_together",
+      "slug": "a-year-together",
+      "position": 15,
+      "published_at": "2026-12-20 14:09:27.27524+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "love",
+        "anniversary"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "ef5fae4f-abec-58f7-9963-ac76f0b12e42",
+        "url": "/assets/store/a-year-together.webp",
+        "alt": "A pink instant camera prints a laughing couple’s beach selfie beside a calendar marked with hearts"
+      },
+      "store": "https://foreverlink.online/gifts/a-year-together",
+      "editor": "https://foreverlink.online/personalise/a-year-together",
+      "demo": "https://foreverlink.online/gift-previews/a-year-together/",
+      "recipient": {
+        "url": "https://a-year-together.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://a-year-together.foreverlink.online/v2/",
+        "release_identity": "394db6f47b3a1b1d1f286a91e1a33a32b8ff2326e7942617352f2452d341f74b",
+        "cloudflare_deployment_id": "0da7e525-d50c-4dcb-a235-a1fc2d7854f1"
+      }
+    },
+    {
+      "title": "Girlfriend Board Exam",
+      "id": "gift_girlfriend_board_exam",
+      "slug": "girlfriend-board-exam",
+      "position": 16,
+      "published_at": "2026-12-20 14:09:27.275297+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "love"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "739b3679-3af9-58d3-b2b3-163de56ff667",
+        "url": "/assets/store/girlfriend-board-exam.webp",
+        "alt": "A kitten in a pink bow pauses over her answer sheet while a tabby in glasses watches"
+      },
+      "store": "https://foreverlink.online/gifts/girlfriend-board-exam",
+      "editor": "https://foreverlink.online/personalise/girlfriend-board-exam",
+      "demo": "https://foreverlink.online/gift-previews/girlfriend-board-exam/",
+      "recipient": {
+        "url": "https://girlfriend-board-exam.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://girlfriend-board-exam.foreverlink.online/v2/",
+        "release_identity": "2b92a5d8ba3e82c33813bfdb9cdd50681bb4c3be545eba3192c6ec2c619b8605",
+        "cloudflare_deployment_id": "d3a12f2f-a7b4-4ef3-9245-1999aee881f0"
+      }
+    },
+    {
+      "title": "Boyfriend Board Exam",
+      "id": "gift_boyfriend_board_exam",
+      "slug": "boyfriend-board-exam",
+      "position": 17,
+      "published_at": "2026-12-20 14:09:27.275347+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "love"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "77d75b03-d4d2-5a3e-ab8f-99cac3d64507",
+        "url": "/assets/store/boyfriend-board-exam.webp",
+        "alt": "An orange tabby pauses over his exam book while the cream kitten watches with a knowing smile"
+      },
+      "store": "https://foreverlink.online/gifts/boyfriend-board-exam",
+      "editor": "https://foreverlink.online/personalise/boyfriend-board-exam",
+      "demo": "https://foreverlink.online/gift-previews/boyfriend-board-exam/",
+      "recipient": {
+        "url": "https://boyfriend-board-exam.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://boyfriend-board-exam.foreverlink.online/v2/",
+        "release_identity": "819651519dd603fe021a75b657905463d8bc0cce0cf9fc570c80e12669ca89c3",
+        "cloudflare_deployment_id": "8f30da0a-88d4-4b26-961c-a669a583a922"
+      }
+    },
+    {
+      "title": "All Our Sundays",
+      "id": "gift_all_our_sundays",
+      "slug": "all-our-sundays",
+      "position": 18,
+      "published_at": "2026-12-20 14:09:27.276027+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "love",
+        "anniversary"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "683ce9d3-0dcd-5f99-b6af-cb85f0f4081c",
+        "url": "/assets/store/all-our-sundays.webp",
+        "alt": "All Our Sundays, a green cloth album with a laughing couple’s portrait framed by gold daisies"
+      },
+      "store": "https://foreverlink.online/gifts/all-our-sundays",
+      "editor": "https://foreverlink.online/personalise/all-our-sundays",
+      "demo": "https://foreverlink.online/gift-previews/all-our-sundays/",
+      "recipient": {
+        "url": "https://all-our-sundays.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://all-our-sundays.foreverlink.online/v2/",
+        "release_identity": "622fcb2782c5359c48493b4d0e4d8b4e6ebeba6e7dad85b28eecacd1ef6b05a3",
+        "cloudflare_deployment_id": "98530463-c975-4781-9fda-1dbc7e703814"
+      }
+    },
+    {
+      "title": "For Those Days",
+      "id": "gift_for_those_days",
+      "slug": "for-those-days",
+      "position": 19,
+      "published_at": "2026-12-20 14:09:27.276103+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "love"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "ffc3240a-d7e1-5eba-b594-f881646a48f0",
+        "url": "/assets/store/for-those-days.webp",
+        "alt": "A red cord ties a bundle of lotus-painted letters on a seaside desk overlooking Mount Fuji"
+      },
+      "store": "https://foreverlink.online/gifts/for-those-days",
+      "editor": "https://foreverlink.online/personalise/for-those-days",
+      "demo": "https://foreverlink.online/gift-previews/for-those-days/",
+      "recipient": {
+        "url": "https://for-those-days.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://for-those-days.foreverlink.online/v2/",
+        "release_identity": "81c22bd7f517815ddef930dd4b9aa5cfc0308e919307a1020bdb2b21bb2b9b8a",
+        "cloudflare_deployment_id": "6f0b0a71-0acc-4926-bbf1-3d6c1be340a3"
+      }
+    },
+    {
+      "title": "The Rose I Kept",
+      "id": "gift_the_rose_i_kept",
+      "slug": "the-rose-i-kept",
+      "position": 20,
+      "published_at": "2026-12-20 14:09:27.276158+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "love",
+        "anniversary"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "5098da87-bbe5-5643-81c8-48ed287bf577",
+        "url": "/assets/store/the-rose-i-kept.webp",
+        "alt": "A pressed red rose taped to an ivory card slips out of a pink envelope"
+      },
+      "store": "https://foreverlink.online/gifts/the-rose-i-kept",
+      "editor": "https://foreverlink.online/personalise/the-rose-i-kept",
+      "demo": "https://foreverlink.online/gift-previews/the-rose-i-kept/",
+      "recipient": {
+        "url": "https://the-rose-i-kept.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://the-rose-i-kept.foreverlink.online/v2/",
+        "release_identity": "5f727253ae77e2d1d54b5e6ecc2120c3a1dbad424ff6b9c73491e19e8f98862e",
+        "cloudflare_deployment_id": "d30b7580-af52-4462-a5f1-5028b1d3c2a0"
+      }
+    },
+    {
+      "title": "I’m Sorry — For Her",
+      "id": "gift_im_sorry_for_her",
+      "slug": "im-sorry-for-her",
+      "position": 21,
+      "published_at": "2026-12-20 14:09:27.276213+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "sorry",
+        "love"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "370a7448-1d29-50ec-b971-f78359067837",
+        "url": "/assets/store/im-sorry-for-her.webp",
+        "alt": "A grey kitten in a blue jumper sews a red felt heart together with gold thread"
+      },
+      "store": "https://foreverlink.online/gifts/im-sorry-for-her",
+      "editor": "https://foreverlink.online/personalise/im-sorry-for-her",
+      "demo": "https://foreverlink.online/gift-previews/im-sorry-for-her/",
+      "recipient": {
+        "url": "https://im-sorry-for-her.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://im-sorry-for-her.foreverlink.online/v2/",
+        "release_identity": "fb1c8cfcea7b60ba05b8395753f0f35884d88678a1e6d0c733b6b34710db97b0",
+        "cloudflare_deployment_id": "24fcfb42-d811-4610-b369-d64fe3544b2e"
+      }
+    },
+    {
+      "title": "I’m Sorry — For Him",
+      "id": "gift_im_sorry_for_him",
+      "slug": "im-sorry-for-him",
+      "position": 22,
+      "published_at": "2026-12-20 14:09:27.27627+00",
+      "price_minor": 6900,
+      "currency": "INR",
+      "hosting_months": 6,
+      "categories": [
+        "sorry",
+        "love"
+      ],
+      "catalog_label": "New",
+      "cover": {
+        "id": "51332b06-6883-56f1-b73d-ae285c3a1ecb",
+        "url": "/assets/store/im-sorry-for-him.webp",
+        "alt": "A tearful ginger kitten offers a letter sealed with a red felt heart"
+      },
+      "store": "https://foreverlink.online/gifts/im-sorry-for-him",
+      "editor": "https://foreverlink.online/personalise/im-sorry-for-him",
+      "demo": "https://foreverlink.online/gift-previews/im-sorry-for-him/",
+      "recipient": {
+        "url": "https://im-sorry-for-him.foreverlink.online/",
+        "version": 2,
+        "registered_base_url": "https://im-sorry-for-him.foreverlink.online/v2/",
+        "release_identity": "d5a23af4689016a27165ba0a52dace531553c733d3001e5ead409d39fffbbe1e",
+        "cloudflare_deployment_id": "df5f8fe4-d27f-4eca-9141-54b579a4db1b"
+      }
+    }
+  ],
+  "verification": {
+    "database": "Rehearsed the publication in a rolled-back transaction. After publication, verified that all eight prior product records and their media, including the removed item, retained their digests. All 21 template registrations were unchanged.",
+    "catalogue": "The production catalog.list endpoint returned all 21 products in order. The prior seven public products and capabilities were unchanged. Each new entry matched the listing preset, template version, cover ID and URL.",
+    "pages": "Each of the 14 new pages and its .data file matched the release after accounting for the injected Cloudflare analytics beacon in HTML. Verified metadata, price, demo and editor links, plus all 21 Store links, sitemap entries and cover IDs.",
+    "seo_and_http_tests_passed": 21,
+    "recipients": "Verified all 14 production recipient deployments, root and /v2/ Open Graph previews and headers, 1200 × 630 WhatsApp images, QR artwork, gift loader, runtime configuration and recipient entry scripts.",
+    "browser": "All 28 read-only live Chromium checks passed at 1366 px desktop width and 390 px mobile emulation. For every gift, verified Store search, ticket, cover, price, hosting period, public demo, editor, sample fill and a personalised preview with the typed name. Retried timeouts with fewer tabs and normal browser caching.",
+    "static_files": "All 70 public SHA-256 checks passed for the 14 covers, tickets, email images, social images and editor scripts. Retried stalled transfers over individual HTTPS connections."
+  },
+  "limits": [
+    "No live orders or payments were made and no messages were sent. Physical phone, real inbox, camera QR scan and WhatsApp draft checks remain open.",
+    "The source artwork notes for For Those Days record that commercial rights for five supplied prints have not been independently verified."
+  ],
+  "recovery": {
+    "previous_deployment_id": "aef9b089-1cf0-4c54-be7d-ef533c4f0aa2",
+    "archive": ".cache/releases/8d89a40-launch/",
+    "instructions": "Unpublish only affected product IDs in Admin and verify the public catalogue. Rebuild Pages from the corrected catalogue. For a full rollback with no intervening changes, the previous website deployment matches the seven original listings. Preserve orders, media, registered recipient versions, domains, links and delivery assets."
+  }
+}

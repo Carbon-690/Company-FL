@@ -1,6 +1,6 @@
 import type { BackendProduct } from '../lib/backend';
-import { hasGiftEditor, isPersonalizationTemplate } from '../lib/personalization';
-import demos from './store-demos.json';
+import { hasGiftEditor, isPersonalizationTemplate, type PersonalizationTemplate } from '../lib/personalization';
+import demos from './store-demos.json' with { type: 'json' };
 import { giftFromProduct } from './gifts';
 
 // Each illustration belongs to one published cover. Replacing the cover or
@@ -55,25 +55,35 @@ const tickets = new Map<string, { art: string; alt: string; tagline?: string; ca
   }],
 ]);
 
+const requirements: Partial<Record<PersonalizationTemplate, string>> = {
+  'hold-me-close': 'You’ll need 3 photos and a letter',
+  'warm-of-kiss': 'You’ll need 5 photos',
+  'promises-i-made': 'You’ll need 5 promises, each with a photo',
+  'valentine-edition': 'You’ll need 5 photos, 3 dates and a letter',
+  'night-sky-love': 'You’ll need your story and 1–8 photos',
+  'melody-secret': 'Write a message and keep the music or add 1–2 songs',
+  'all-our-sundays': 'You’ll need 1–12 photos',
+  'the-rose-i-kept': 'You’ll need 1–4 photos with titles and captions',
+  'birthday-airmail': 'You’ll need 1–8 photos with captions',
+  'birthday-picnic': 'You can add up to 8 photos',
+  'a-year-together': 'You’ll need 5 photos, plus an optional sixth',
+  'birthday-book': 'You’ll need 2 cover photos and 6 album photos',
+  'make-some-wishes': 'You’ll need 3–5 photos of your own',
+  'miles-apart': 'Choose 3–5 photos or use the gift illustrations',
+  'our-evening': 'You’ll need 3 photos of your own',
+};
+
 export function storeTicket(product: BackendProduct) {
   const gift = giftFromProduct(product);
   const ticket = gift.cover && tickets.get(gift.cover.id);
-  const personalizable = product.template_version === 2 && isPersonalizationTemplate(product.template_key);
+  const template = product.template_key;
+  const personalizable = product.template_version === 2 && isPersonalizationTemplate(template);
   const demoPath = personalizable && product.template_key in demos && demos[product.template_key as keyof typeof demos] === gift.preview
     ? `/gift-previews/${product.template_key}/` : null;
   return {
     ...gift,
     slug: product.slug,
-    photoRequirement: personalizable && product.template_key === 'all-our-sundays' ? 'You’ll need 1–12 photos'
-      : personalizable && product.template_key === 'the-rose-i-kept' ? 'You’ll need 1–4 photos with titles and captions'
-      : personalizable && product.template_key === 'birthday-airmail' ? 'You’ll need 1–8 photos with captions'
-      : personalizable && product.template_key === 'birthday-picnic' ? 'You can add up to 8 photos'
-      : personalizable && product.template_key === 'a-year-together' ? 'You’ll need 5 photos, plus an optional sixth'
-      : personalizable && product.template_key === 'birthday-book' ? 'You’ll need 2 cover photos and 6 album photos'
-      : personalizable && product.template_key === 'make-some-wishes' ? 'You’ll need 3–5 photos of your own'
-      : product.template_key === 'miles-apart' && product.template_version === 2
-      ? 'Choose 3–5 photos or use the gift illustrations' : product.template_key === 'our-evening' && product.template_version === 2
-      ? 'You’ll need 3 photos of your own' : null,
+    photoRequirement: personalizable ? requirements[template] ?? null : null,
     demoPath,
     directPreview: hasGiftEditor(product.template_key) && demoPath ? demoPath : gift.preview,
     personalizable,

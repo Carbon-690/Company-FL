@@ -4,6 +4,8 @@ Forever Link delivers the finished gift to the purchaser, who chooses when and h
 
 ## Release and links
 
+A verified live payment or confirmed full discount makes a standard gift eligible for preparation on the next worker pass. Release queues the selected channels immediately. Generation, worker availability and provider processing still take time. The dashboard uses saved release and channel status. A pending manual WhatsApp task stays pending until the operator sends it. Retry backoff and resend limits still apply.
+
 The worker prepares the eligible order using its frozen personalisation and registered renderer. Authorized release starts hosting and makes the gift available. The database retains the version, registered URL and release identity bound to the order. The [recipient link helper](../../supabase/functions/foreverlink-api/recipient-links.ts) maps only the seven approved v2 addresses to the same host’s root. Email, WhatsApp, QR cards, retries and `gifts.link` use that public address with the original case-sensitive `#gift=` fragment. Both token formats, expiry and optional PIN checks still apply.
 
 ### Releasing clean links

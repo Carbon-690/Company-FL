@@ -37,9 +37,9 @@ loadRecipientGift({ mountDemo() {
   for (const path of ['access.css', 'scene.html', 'recipient-entry.js', 'sample.js']) files.delete(path);
 }
 
-export async function* storeDemoFiles() {
+export async function* storeDemoFiles(keys = Object.keys(demos)) {
   const loader = await readFile(new URL('./store-demo-loader.js', import.meta.url));
-  for (const key of Object.keys(demos)) {
+  for (const key of keys) {
     const { files } = await readProductFiles(key);
     files.delete('_headers');
     files.delete('runtime-config.js');
@@ -78,13 +78,60 @@ export const editorHeaders = {
 };
 
 export async function* eveningEditorFiles() {
+  // Use the same reviewed scene files, with a separate in-memory loader and
+  // editor CSP. Never pass buyer content into the Store's demo iframe.
+  const classics = ['hold-me-close', 'warm-of-kiss', 'promises-i-made', 'melody-secret', 'valentine-edition', 'night-sky-love'];
+  const loader = await readFile(new URL('./draft-preview-loader.js', import.meta.url));
+  for await (const [name, data] of storeDemoFiles(classics)) {
+    if (name.endsWith('/gift-loader.js')) yield [name, loader];
+    else if (name.endsWith('/index.html')) {
+      yield [name, data.toString().replace(/<link\b[^>]*https:\/\/[^>]*>/gi, '').replace('<title>Gift preview</title>', '<title>Your gift preview</title>')];
+    } else if (name === 'valentine-edition/style.css') {
+      // The private preview doesn't contact third-party icon or font servers.
+      yield [name, data + `
+.fas { font: normal 1em/1 system-ui, sans-serif; }
+.fa-music::before { content: '♫'; }
+.fa-pause::before { content: 'Ⅱ'; }
+.fa-times::before { content: '×'; }
+.fa-chevron-down::before { content: '⌄'; }
+.fa-heart::before, .gallery-front::after { content: '♥'; font-family: serif; }
+.gallery-front::before { content: '☞'; font-family: serif; }
+.bucket-item.done .checkbox::after { content: '✓'; font-family: sans-serif; }
+.letter-card::before { content: '“'; font-family: serif; }
+`];
+    } else yield [name, data];
+  }
+
   const miles = await readProductFiles('miles-apart');
   for (const key of Object.keys(stories)) {
     const { source, files } = await readProductFiles(key);
     const shared = join(source, '..', 'Story editor');
     const html = (await readFile(join(shared, 'index.html'), 'utf8'))
       .replaceAll('{{title}}', stories[key].title).replaceAll('{{key}}', key);
-    if (files.has('story-config.js')) {
+    if (key === 'birthday-book') {
+      // Both views share the recipient's real page builders, fonts and art.
+      // Only the editor package gets selection controls and chapter shortcuts.
+      const scene = files.get('scene.html').toString();
+      const scripts = '<script src="sounds.js"></script>';
+      if (!scene.includes(scripts)) throw Error('Birthday Book scene entry changed');
+      yield [key + '/index.html', html
+        .replace('</head>', '<link rel="stylesheet" href="book.css"></head>')
+        .replace('<script src="editor.js">', '<script src="book.js"></script><script src="editor.js">')];
+      yield [key + '/live.html', scene.slice(0, scene.indexOf(scripts))
+        .replace('</head>', '<link rel="stylesheet" href="live.css"></head>')
+        + '<script src="live.js"></script></body></html>'];
+      files.set('scene.html', scene.replace('</body>', '<script src="chapter.js"></script></body>'));
+      for (const name of ['book.js', 'book.css', 'live.js', 'live.css', 'chapter.js'])
+        yield [key + '/' + name, await readFile(join(shared, 'birthday-book', name))];
+    } else if (key === 'boyfriend-board-exam' || key === 'girlfriend-board-exam') {
+      for (const name of ['quiz.js', 'quiz.css'])
+        yield [key + '/' + name, await readFile(join(shared, 'board-exam', name))];
+      yield [key + '/questions.js', await readFile(join(shared, key, 'questions.js'))];
+      yield [key + '/index.html', html
+        .replace('</head>', '<link rel="stylesheet" href="quiz.css"></head>')
+        .replace('<script src="editor.js"></script>',
+          '<script type="module" src="quiz.js"></script><script type="module" src="editor.js"></script>')];
+    } else if (files.has('story-config.js')) {
       yield [key + '/keepsake-fields.js', await readFile(join(shared, 'keepsake-fields.js'))];
       yield [key + '/story-fields.js', await readFile(join(shared, 'story-fields.js'))];
       yield [key + '/index.html', html.replace('<script src="editor.js"></script>',

@@ -1,10 +1,10 @@
-For Those Days · 4. Local Store verified on 20 December 2026 · [Store](http://127.0.0.1:5175/gifts/for-those-days) · [Editor](http://127.0.0.1:5175/personalise/for-those-days) · Next, approval for unpublished hosting at checkpoint 5
+For Those Days · 6. Published on 20 December 2026 · [Store](https://foreverlink.online/gifts/for-those-days) · [Editor](https://foreverlink.online/personalise/for-those-days) · [Release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) · Next, owner checks on a physical phone, in a real inbox, by QR scan and in a WhatsApp draft.
 
 # For Those Days
 
 [Store demo](http://127.0.0.1:5175/gift-previews/for-those-days/) · [Artwork v002](../../Warehouse/gift-visuals/for-those-days/v002/artwork.md)
 
-The Store slug and version 2 key are `for-those-days`. The local price of ₹69 for six months is provisional.
+The Store slug and version 2 key are `for-those-days`. The Store price is ₹69 for six months of hosting.
 
 A sender leaves five letters for the days their partner needs company. The reader unties the bundle by the sea, picks the occasion, breaks its seal and can turn over the print for a private P.S. Folding the last available letter reveals a final note over two cups of tea.
 
@@ -31,7 +31,7 @@ Dates are a reading cue. The authorised browser receives all five letters togeth
 
 Rebuilding the creative source in a disposable copy reproduced both portable HTML files byte for byte. Checked the original and rollout in Chromium phone emulation, the labelled demo at 390 × 844 and 1366 × 768, and synthetic previews at 320 × 568 and 390 × 844. Exercised all five seals, cancellation, mute and unmute, P.S. flips, blank options, long names and messages, a future seal, the last note, postcard image selection, PNG download and replay. Checked invalid dates, incomplete lists and invalid URL fragments. No physical phone or speaker test.
 
-The [source artwork notes](../../../Artifacts%20creation/For%20Those%20Days/ARTWORK.md) identify five supplied prints whose commercial rights have yet to be verified. Confirm those rights before release.
+The [source artwork notes](../../../Artifacts%20creation/For%20Those%20Days/ARTWORK.md) identify five supplied prints whose commercial rights have yet to be verified. Commercial use still needs confirmation.
 
 ## Store and delivery checks
 
@@ -46,6 +46,6 @@ Checked on 20 December 2026 using the isolated local Store, simulated payment an
 
 [Listing](../../../FL-Website/app/data/story-gifts.json) · [Buyer fields](../Story%20editor/keepsake-fields.js) · [Registration](../../../FL-Website/supabase/migrations/20261220160000_keepsake_gifts.sql) · [SQL tests](../../../FL-Website/supabase/tests/keepsake_gifts.sql) · [Browser tests](../../../FL-Website/tests/personalisation-journey.spec.ts)
 
-## Release boundary
+## Production release
 
-Only the isolated fixtures are enabled. Confirm the provisional price, duration, artwork and host before separately authorising unpublished hosting. Public preview verification, a physical phone, a real inbox, a camera QR scan and an unsent WhatsApp draft remain outstanding. Store publication requires separate approval under the [roadmap](../../Gift-rollout-roadmap.md).
+Production uses the registered [version 2 recipient](https://for-those-days.foreverlink.online/). The public preview checks passed on both `/` and `/v2/`. See the [release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) for the product and cover IDs, deployment details and rollback procedure.

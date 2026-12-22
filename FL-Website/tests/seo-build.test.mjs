@@ -289,6 +289,32 @@ test('legacy Valentine edge rule scopes its permanent redirect to exact source U
   });
 });
 
+test('website icons, share image and manifest ship together', async () => {
+  const html = await htmlFor('/');
+  const links = tags(html, 'link');
+  const manifest = JSON.parse(await read('site.webmanifest'));
+  assert.equal(manifest.name, 'Forever Link');
+  assert.equal(links.find(link => link.rel === 'manifest')?.href, '/site.webmanifest');
+  const icons = links.filter(link => ['icon', 'apple-touch-icon'].includes(link.rel)).map(link => link.href);
+  assert.deepEqual(icons.sort(), ['/apple-touch-icon.png', '/favicon-16x16.png', '/favicon-32x32.png', '/favicon.ico']);
+  assert.deepEqual(meta(html, 'og:image'), [origin + '/images/forever-link-share.jpg']);
+  for (const file of [...icons, ...manifest.icons.map(icon => icon.src), '/images/forever-link-share.jpg']) {
+    const contents = await readFile(join(build, file));
+    assert.ok(contents.length > 0);
+    if (process.env.SEO_PACKAGE_DIR) assert.deepEqual(await readFile(join(process.env.SEO_PACKAGE_DIR, file)), contents);
+  }
+});
+
+test('private draft playback does not reuse a public or recipient loader', async () => {
+  const loader = await readFile(new URL('../scripts/draft-preview-loader.js', import.meta.url), 'utf8');
+  for (const key of ['hold-me-close', 'melody-secret', 'night-sky-love', 'valentine-edition', 'promises-i-made', 'warm-of-kiss']) {
+    const dir = 'gift-editors/' + key;
+    assert.equal(await read(dir + '/gift-loader.js'), loader);
+    assert.doesNotMatch(await read(dir + '/index.html'), /pin-form|access-screen|gift-pin|<link[^>]*https:\/\//);
+    assert.ok(!(await readdir(join(build, dir))).includes('runtime-config.js'));
+  }
+});
+
 test('Store demo bundles contain only sample entry screens and no recipient loader', async () => {
   const demos = JSON.parse(await readFile(new URL('../app/data/store-demos.json', import.meta.url), 'utf8'));
   const headers = await read('_headers');

@@ -91,7 +91,7 @@ export function Hero() {
           <path fill="#dd913a" d="m32 8 7-7 7 7-7 8-6-6Z" />
           <path fill="#9f6b90" d="m48 8 7-8 8 8-7 7-2-1Z" />
         </svg>
-        Personalized digital gifts
+        Personalised digital gifts
       </p>
       <h1 className={styles.title} id="hero-title">
         <span>Make a moment</span>{' '}

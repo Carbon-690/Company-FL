@@ -20,12 +20,14 @@ import { FormSectionNavigation, PersonalisationStep } from '../components/person
 import { DeliveryStep, PaymentStep } from '../components/personalisation/JourneySteps';
 import { localGiftCheckoutEnabled, LocalGiftCheckout } from '../components/LocalGiftCheckout';
 import { OurEveningEditor } from '../components/personalisation/OurEveningEditor';
+import { DraftPreview } from '../components/personalisation/DraftPreview';
 import { ProductSummary } from '../components/personalisation/ProductSummary';
 import { Icon } from '../components/personalisation/icons';
 import { gifts, fromPersonalizationData, toPersonalizationData, usesExistingSongs, validateDelivery, validatePersonalisation, type Draft } from '../components/personalisation/model';
 import { archivedOrderKey, loadJourneySession, newJourneySession, preserveJourneySession, saveJourneySession, type JourneySession } from '../components/personalisation/draft-store';
 import '../components/personalisation/styles.css';
 import '../components/personalisation/payment-checkout.css';
+import '../components/personalisation/draft-preview.css';
 
 export const meta = () => [{ title: 'Make it personal — Forever Link' }, { name: 'robots', content: 'noindex, nofollow' }, { name: 'referrer', content: 'no-referrer' }];
 type Step = JourneySession['step'];
@@ -64,6 +66,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   const [saveState, setSaveState] = useState('saving'), [error, setError] = useState(''), [busy, setBusy] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
+  const [previewIndex, setPreviewIndex] = useState(0);
   const [loginOpen, setLoginOpen] = useState(false), [helpOpen, setHelpOpen] = useState(false);
   const [couponLoginOpen, setCouponLoginOpen] = useState(false);
   const paymentActionRef = useRef<HTMLButtonElement>(null);
@@ -281,21 +284,18 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     if (session.order && session.step === 'personalisation') void Promise.allSettled(ids.map(async id => {
       try {
         const result = await request<{ signed_url: string }>('uploads.read', { upload_id: id }, session);
-        let url = result.signed_url;
-        if (evening) {
-          // Signed reads last one minute. Keep a preview in memory until the
-          // editor closes so reordering or a later preview never reuses an expired URL.
-          const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: AbortSignal.timeout(30000) });
-          if (!response.ok) throw new Error('Media unavailable');
-          const media = await response.blob();
-          if (!active) return;
-          url = URL.createObjectURL(media);
-          owned.push(url);
-        }
-        if (active) setMediaUrls(previous => ({ ...previous, [id]: url }));
+        // Signed reads last one minute. Keep a preview in memory until the
+        // editor closes so reordering or a later preview never reuses an expired URL.
+        const response = await fetch(result.signed_url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: AbortSignal.timeout(30000) });
+        if (!response.ok) throw new Error('Media unavailable');
+        const media = await response.blob();
+        if (!active) return;
+        const url = URL.createObjectURL(media);
+        owned.push(url);
+        setMediaUrls(previous => ({ ...previous, [id]: url }));
       } catch {
-        if (active && evening) setError(session.draft.musicIds.includes(id)
-          ? 'Couldn’t load your song. Reload the draft or change the music under Names.'
+        if (active) setError(session.draft.musicIds.includes(id)
+          ? 'Couldn’t load your song. Reload the draft or choose another song.'
           : 'Couldn’t load a saved photo. Reload the draft or choose a new photo.');
       }
     }));
@@ -373,6 +373,18 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
     finally { inFlight.current = false; setBusy(''); }
   }
 
+  async function saveAndExit() {
+    if (!latest.current || inFlight.current) return;
+    const current = latest.current;
+    const next = { ...current, step: 'drafts' as const };
+    try {
+      await persist(next);
+      if (!alive.current || latest.current !== current) return;
+      change(next);
+      setErrors({});
+      navigate({ search: location.search, hash: '#drafts' });
+    } catch (failure) { setError(message(failure)); }
+  }
   async function go(step: Step) {
     if (inFlight.current) return;
     try { const next = change(current => ({ ...current, step })); await persist(next); setErrors({}); if (location.hash !== `#${step}`) navigate({ search: location.search, hash: `#${step}` }); }
@@ -423,6 +435,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       const next = { ...current, draft, files: Object.fromEntries(Object.entries({ ...current.files, [id]: prepared }).filter(([key]) => selected.has(key))) };
       // Commit only once the actual bytes have been saved on this device.
       await persist(next); refreshFieldErrors(change(next));
+      if (!music) setPreviewIndex(draft.photos.indexOf(id));
     } finally { inFlight.current = false; setBusy(''); }
   }
   function nextStep() {
@@ -701,7 +714,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   }
   if (step === 'personalisation' && embeddedEditor(d) && !isLocked) {
     return <OurEveningEditor key={session.requestKey} draft={d} files={session.files} mediaUrls={mediaUrls}
-      saveState={saveState} error={error || Object.values(errors)[0] || ''}
+      saveState={saveState} onExit={() => void saveAndExit()} error={error || Object.values(errors)[0] || ''}
       onEdit={(patch, added) => {
         if (inFlight.current || !latest.current || locked(latest.current)) return;
         const next = change(current => {
@@ -731,6 +744,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   const stepIndex = stages.indexOf(step);
   const lastLabel = d.kind === 'free' ? 'Confirm gift' : 'Payment';
   const couponNeedsSignIn = !user && Boolean(coupon.quote) && !coupon.reserved;
+  const editing = step === 'personalisation' && !embeddedEditor(d);
   const holdPersonalisation = step === 'personalisation' && d.giftKey === 'hold-me-close';
   const valentinePersonalisation = step === 'personalisation' && d.giftKey === 'valentine-edition';
   const noPayment = d.kind === 'free' || coupon.quote?.amount_minor === 0;
@@ -761,11 +775,11 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
   const description = step === 'personalisation'
     ? (valentinePersonalisation ? 'Add the names, dates and memories they’ll see in Valentine Edition.' : holdPersonalisation ? 'Add the names, photos and words they’ll see in their gift.' : 'Your words, your memories. Something only you could give.')
     : noPayment || couponNeedsSignIn ? 'We’ll prepare your gift after confirmation.' : 'We’ll prepare your gift after payment.';
-  return <div className={`personalisation-journey${step === 'payment' ? ' payment-stage' : ''}`}>
+  return <div className={`personalisation-journey${editing ? ' editing' : ''}${step === 'payment' ? ' payment-stage' : ''}`}>
     <header className="brand-header">
       <Link className="brand" to="/">Forever Link<span>.</span></Link>
       {step !== 'payment' && <span className="header-gift">{product.title}</span>}
-      <div className="header-actions"><button type="button" className="help-button" aria-label="Help with your gift" onClick={() => setHelpOpen(!helpOpen)}><Icon name="help" size={19} /></button>{isJourney && <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => void go('drafts')}>Save & exit</button>}</div>
+      <div className="header-actions"><button type="button" className="help-button" aria-label="Help with your gift" onClick={() => setHelpOpen(!helpOpen)}><Icon name="help" size={19} /></button>{isJourney && <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => void saveAndExit()}>Save & exit</button>}</div>
     </header>
     {helpOpen && <aside className="help-panel"><strong>A little help</strong><p>Your draft is saved in this browser, including your selected files. Use your own delivery contacts; you’ll share the surprise when it’s ready.</p><p>Paid gifts support guest checkout. Free gifts need a verified account to check your allowance.</p><Link to="/help">Get help with your gift</Link><button type="button" className="text-button" onClick={() => setHelpOpen(false)}>Got it<Icon name="check" size={15} /></button></aside>}
     {isJourney && <nav className="stepper" aria-label="Your gift journey"><ol>{['Personalisation', 'Delivery', lastLabel].map((label, index) => <li key={label} className={`${stepIndex === index ? 'active' : ''} ${stepIndex > index ? 'done' : ''}`}><button type="button" disabled={Boolean(busy) || index > 0 && Object.keys(validatePersonalisation(d)).length > 0 || index > 1 && Object.keys(validateDelivery(d, availability)).length > 0} aria-current={stepIndex === index ? 'step' : undefined} onClick={() => void go(stages[index])}><span className="step-circle">{stepIndex > index ? <Icon name="check" size={17} /> : index + 1}</span><span>{label}</span></button>{index < 2 && <span className="step-line" />}</li>)}</ol></nav>}
@@ -775,7 +789,7 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       {d.kind === 'free' && capabilities.free_claims_enabled === false && <p className="notice" role="status">Free gifts are temporarily unavailable. Your draft can still be saved.</p>}
       {step === 'payment' && saveState === 'error' && <p className="notice error-notice" role="status">Couldn’t save on this device. Keep this page open while you complete your order.</p>}
       <form id="journey-form" noValidate onSubmit={event => { event.preventDefault(); if (step !== 'payment') nextStep(); }}>
-        {step === 'personalisation' ? <PersonalisationStep draft={d} onChange={patchDraft} errors={errors} locked={isLocked} onPhoto={(file, index) => chooseFile(file, index, false)} onMusic={(file, index) => chooseFile(file, index, true)} photoUrls={mediaUrls} musicUrls={mediaUrls} busyMedia={Boolean(busy)} /> : step === 'delivery' ? <DeliveryStep draft={d} onChange={patchDraft} errors={errors} locked={isLocked || Boolean(busy)} availability={availability} /> : <PaymentStep draft={d} product={{ ...product, price_minor: session.order?.amount_minor ?? product.price_minor, hosting_months: session.order?.hosting_months ?? product.hosting_months }} locked={isLocked} paymentState={pending && !coupon.reserved ? 'pending' : session.payment?.status === 'failed' ? 'failed' : 'idle'} action={primaryAction}
+        {step === 'personalisation' ? <PersonalisationStep draft={d} onChange={patchDraft} onPreviewPhoto={setPreviewIndex} errors={errors} locked={isLocked} onPhoto={(file, index) => chooseFile(file, index, false)} onMusic={(file, index) => chooseFile(file, index, true)} photoUrls={mediaUrls} musicUrls={mediaUrls} busyMedia={Boolean(busy)} /> : step === 'delivery' ? <DeliveryStep draft={d} onChange={patchDraft} errors={errors} locked={isLocked || Boolean(busy)} availability={availability} /> : <PaymentStep draft={d} product={{ ...product, price_minor: session.order?.amount_minor ?? product.price_minor, hosting_months: session.order?.hosting_months ?? product.hosting_months }} locked={isLocked} paymentState={pending && !coupon.reserved ? 'pending' : session.payment?.status === 'failed' ? 'failed' : 'idle'} action={primaryAction}
           coupon={coupon.quote} couponNeedsSignIn={couponNeedsSignIn} couponControls={<CouponControls compact checkout={coupon}
             enabled={couponAvailable && !authLoading} orderId={session.order?.id} disabled={Boolean(busy)}
             previewNotice={couponNeedsSignIn ? saveState === 'saved' ? 'Sign in to redeem. Your gift draft is saved.' : 'Sign in to redeem.' : undefined} />} />}
@@ -783,7 +797,13 @@ function Journey({ product, capabilities }: { product: BackendProduct; capabilit
       {step === 'payment' && couponLoginOpen && !user
         && <AccountDialog couponSignIn triggerRef={paymentActionRef} onClose={() => setCouponLoginOpen(false)} />}
       {loginOpen && !user && <section className="journey-login"><h2 id="journey-sign-in-heading" tabIndex={-1}>{d.kind === 'free' ? 'Sign in to confirm your free gift' : 'Sign in to continue'}</h2><p>{d.kind === 'free' ? 'Your details are saved. We’ll check your free-gift allowance after verification.' : 'Your draft stays here while you sign in.'}</p><SignInForm /></section>}
-      </div>{step !== 'payment' && <aside className="product-column"><ProductSummary product={product} />{(holdPersonalisation || valentinePersonalisation) && <FormSectionNavigation valentine={valentinePersonalisation} />}</aside>}</div>
+      </div>{step !== 'payment' && <aside className="product-column">
+        {editing ? <>
+          <DraftPreview draft={d} product={product} urls={mediaUrls} busy={Boolean(busy)}
+            index={previewIndex} onSelect={setPreviewIndex} onMissing={showFieldErrors} />
+          <FormSectionNavigation giftKey={d.giftKey} />
+        </> : <ProductSummary product={product} />}
+      </aside>}</div>
       {step !== 'payment' && <footer className="action-footer"><div className="action-footer-inner"><div className={`save-status ${saveState}`} role="status"><span className="saved-icon">{saveState !== 'saving' && <Icon name={saveState === 'error' ? 'help' : 'check'} size={15} />}</span><span>{saveState === 'saving' ? <LoadingIndicator>Saving your little details…</LoadingIndicator> : saveState === 'error' ? 'Couldn’t save on this device' : 'Draft saved on this device'}<small>{isLocked ? 'Your personalisation is finalised.' : (holdPersonalisation || valentinePersonalisation) ? 'Fields marked * are required.' : 'You can edit it before placing your order.'}</small></span></div>{primaryAction}</div></footer>}
     </> : step === 'drafts' ? <div className="landing-page"><div className="landing-copy"><h1 id="screen-heading" tabIndex={-1}>Good things<br /><em>take a little time.</em></h1><p>Your draft is saved on this device. Come back when the words feel right.</p><button type="button" className="primary-button" onClick={() => void go(isLocked ? 'payment' : 'personalisation')}>Continue my gift<Icon name="arrow" /></button><Link className="back-link" to={`/gifts/${product.slug}`}>Back to gift</Link></div><ProductSummary product={product} /></div> : null}
   </div>;

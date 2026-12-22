@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-22",
+  "status": "production",
+  "scope": "Remove fixed waits for standard gift preparation and delivery and show recorded progress on the dashboard.",
+  "database": {
+    "project": "wbmymigalgpaictdhxhq",
+    "migration": {
+      "version": "20261222061116",
+      "name": "immediate_gift_delivery"
+    },
+    "source": "supabase/migrations/20261222061116_immediate_gift_delivery.sql",
+    "sha256": "ea52412c1bda925c556753eb5d927d4a92837e1b85d76a3f7c567f38df81ae62",
+    "previous_version": "20261222054959",
+    "notes": "Eligible orders can be prepared on the next worker pass. Release queues the selected channels immediately. Settlement rules, retry backoff, explicit scheduling, manual WhatsApp completion and receipt requirements remain in place. No existing job, order or payment rows were rewritten."
+  },
+  "website": {
+    "project": "foreverlink",
+    "deployment_id": "e8ab4d19-80b1-47b1-92e4-6baa1c19155a",
+    "url": "https://e8ab4d19.forever-dot-link.pages.dev",
+    "production": "https://foreverlink.online/account#orders",
+    "previous_deployment": "1dd4b101-a3dd-4ee3-8b3f-7752f3b55a54",
+    "release_identity": "a7acfead76f483ed43af5324de1428068e881e6f9802900217f75d2ec74b168d",
+    "zip_sha256": "e59071701577a15335d946a3434d9854c9d0bcc1d19ac1815a03d8b4d6b35bac",
+    "source": "Isolated build from 8d89a40 plus AccountOrders.tsx and order-delivery-state.ts. Reused existing gift editors, previews and cover manifest. Of 1906 files, 1869 were byte-identical. Changes outside the account and model chunks were asset references only."
+  },
+  "verification": {
+    "local": "181 backend tests, frontend typecheck, nine rollback-only SQL suites, 10 Chromium checks and two packaged dashboard checks passed. Synthetic Birthday Book check prepared two gifts, one buyer email and two operator alerts without artificial aging or duplicate claims.",
+    "hosted": "The production dashboard passed desktop and mobile Chromium emulation with simulated records. Manifest, account and model script hashes matched. Verified all five database functions, unchanged ownership and grants, a successful scheduler tick, confirmed coupon eligibility and no unconfirmed orders eligible. No new advisor findings.",
+    "limits": "No new live purchase or provider delivery was initiated. End-to-end elapsed time depends on the worker, message provider and manual WhatsApp send."
+  },
+  "recovery": "Use the previous Pages deployment if needed. Restore the prior confirmation-based three- and five-minute rules only via a reviewed follow-up migration that keeps coupon support. Preserve issued gifts, pending tasks and receipts."
+}

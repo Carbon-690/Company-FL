@@ -247,7 +247,7 @@ test('closed free admission explains availability before draft creation',async({
     return route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({data:{products:[{id:'xxx3',slug:'hold-me-close',title:'Hold Me Close',published:true,kind:'free',template_key:'hold-me-close',template_version:2,price_minor:0,currency:'INR'}],capabilities:{payments_enabled:false,artifacts_enabled:true,free_claims_enabled:false,delivery_channels:{email:true,whatsapp:false}}}})});
   });
   await page.goto('/gifts/hold-me-close');
-  await page.getByRole('link',{name:'Personalize this gift',exact:true}).click();
+  await page.getByRole('link',{name:'Personalise this gift',exact:true}).click();
   await expect(page).toHaveURL(/\/personalise\/hold-me-close$/);
   await expect(page.getByText('Free gifts are temporarily unavailable. Your draft can still be saved.',{exact:true})).toBeVisible();
   expect(x.calls.some(c=>c.action==='orders.draft')).toBe(false);expect(x.errors).toEqual([]);

@@ -78,6 +78,7 @@ async function boundary(page: Page, { loseFirstUploadResponse = false, hideBefor
       return json({ error: { code: 'DOMAIN_ERROR', message: 'The cover image change could not be saved. Please try again.' } }, 409);
     }
     if (action === 'reviews.list') return data({ reviews: [] });
+    if (action === 'admin.delivery.whatsapp_queue') return data({ pending: [], sent: [], sent_today: 0, paid_today: 0, pending_count: 0, server_now: now });
     if (action === 'admin.status') return data({ is_admin: true });
     if (action === 'catalog.list') return data({ products: state.products.filter(item => item.published), capabilities: { payments_enabled: false, guest_checkout_enabled: false, free_claims_enabled: true, artifacts_enabled: true, delivery_channels: { email, whatsapp } } });
     if (action === 'admin.overview') return data({ products: state.products, orders: [], tickets: [], support_requests: [], jobs: [], payments: [], settings: { busy_period: false } });
@@ -275,7 +276,7 @@ test('storefront keeps one cover and a buyer can check the gift details without 
   const cover = preview.getByRole('img', { name: 'Valentine cover' });
   await expect(cover).toHaveAttribute('src', imageUrl('valentine-cover'));
   const summary = page.getByRole('region', { name: 'Valentine Edition', exact: true });
-  const personalize = summary.getByRole('link', { name: 'Personalize this gift', exact: true });
+  const personalize = summary.getByRole('link', { name: 'Personalise this gift', exact: true });
   await expect(personalize).toHaveAttribute('href', '/personalise/valentine-edition');
   const demo = summary.getByRole('link', { name: /Open live preview/ });
   await expect(demo).toHaveAttribute('href', 'https://valentine-edition.foreverlink.online/');
@@ -343,7 +344,7 @@ test('the description uses a 100-character limit even without sentence breaks', 
   gift.sub_description = excerpt + ' accompanied by a handwritten note and your favourite photos';
   await page.goto('/gifts/melody-secret');
   const summary = page.getByRole('region', { name: gift.title, exact: true });
-  const description = summary.locator('p').first();
+  const description = summary.locator('p').filter({ has: page.locator('#description-tail') });
   const more = description.getByRole('button', { name: 'Read more' });
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await expect(description).toHaveText(excerpt + ' Read more', { useInnerText: true });
@@ -372,7 +373,7 @@ test('small phones show the price and both actions before a long description', a
   await expect(summary.getByText('Gift link and QR code via WhatsApp', { exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await expect(summary.getByText('₹69', { exact: true })).toBeInViewport({ ratio: 1 });
-  const primary = summary.getByRole('link', { name: 'Personalize this gift' });
+  const primary = summary.getByRole('link', { name: 'Personalise this gift' });
   const preview = summary.getByRole('link', { name: /Open live preview/ });
   await expect(primary).toBeInViewport({ ratio: 1 });
   await expect(preview).toBeInViewport({ ratio: 1 });
@@ -392,7 +393,7 @@ test('small phones show the price and both actions before a long description', a
 });
 
 test('free gifts use only the available channel and omit missing preview options', async ({ page }) => {
-  const state = await boundary(page, { whatsapp: false });
+  const state = await boundary(page, { whatsapp: true });
   Object.assign(state.products[2], {
     kind: 'free', price_minor: 0, demo_url: '', personalization_description: '',
   });
@@ -406,7 +407,7 @@ test('free gifts use only the available channel and omit missing preview options
   await expect(summary.getByRole('link', { name: /Open live preview/ })).toHaveCount(0);
   await expect(summary.getByText('Live preview coming soon')).toBeVisible();
   await expect(summary.getByText('What you can add')).toHaveCount(0);
-  await expect(summary.getByRole('link', { name: 'Personalize this gift' })).toHaveAttribute('href', '/personalise/hold-me-close');
+  await expect(summary.getByRole('link', { name: 'Personalise this gift' })).toHaveAttribute('href', '/personalise/hold-me-close');
   await expect(page.getByText('Artwork coming soon', { exact: true })).toBeVisible();
 });
 
@@ -438,7 +439,7 @@ test('a product reload keeps the server cover until the updated catalogue is rea
       .querySelector('section[aria-label="Melody Secret preview"] img')?.getAttribute('src'), await response!.text());
     expect(initialSrc).toBeTruthy();
     await expect(preview.locator('img')).toHaveAttribute('src', initialSrc!);
-    await expect(page.getByRole('link', { name: 'Personalize this gift' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Personalise this gift' })).toBeVisible();
   } finally {
     releaseCatalog();
   }
@@ -487,13 +488,13 @@ test('Our evening shows the required photos, plays the public sample and honours
   await expect(frame.locator('#texts')).toBeVisible();
   await page.getByRole('button', { name: 'Close preview' }).click();
   await expect(page.locator('#store-search')).toHaveValue('long-distance');
-  await card.getByRole('link', { name: 'Personalize Our evening' }).click();
+  await card.getByRole('link', { name: 'View gift details for Our evening' }).click();
   await expect(page).toHaveURL('/gifts/our-evening');
   await expect(page.getByAltText('A hug')).toHaveAttribute('src', cover.url);
   for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
     await expect(page.locator(selector)).toHaveAttribute('content', 'https://foreverlink.online/assets/store/social/our-evening.png');
   }
-  const start = page.getByRole('link', { name: 'Personalize this gift' });
+  const start = page.getByRole('link', { name: 'Personalise this gift' });
   await expect(start).toHaveAttribute('href', '/personalise/our-evening');
   await expect(start).toHaveAccessibleDescription(/3 photos of your own/);
   await expect(page.getByText('6 months of hosting included')).toBeVisible();

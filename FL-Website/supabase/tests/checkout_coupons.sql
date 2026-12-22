@@ -188,6 +188,10 @@ begin
   perform pg_temp.assert_coupon(public.fl_coupon_preview('coupons.preview',null,preview_args||'{"code":"FREEGIFT","_mode":"test"}')
     ->>'state'='unavailable','guest preview respects the no-payment Test Mode gate');
   zero:=pg_temp.coupon_order(buyer,'coupon-zero-draft');
+  if to_regprocedure('foreverlink_private.gift_flow_due(uuid,text)') is not null then
+    perform pg_temp.assert_coupon(not foreverlink_private.gift_flow_due(zero,'preparation')
+      and not foreverlink_private.gift_flow_due(zero,'delivery'),'unsettled checkout opens neither window');
+  end if;
   args:=binding||jsonb_build_object('order_id',zero,'code','FREEGIFT','original_amount_minor',6900,'amount_minor',0);
   result:=public.fl_coupon('coupons.start',buyer,args);
   perform pg_temp.assert_coupon(result->>'state'='confirmed','100 percent coupon confirms with no provider');
@@ -199,20 +203,18 @@ begin
   result:=public.fl_production('checkout.resume',buyer,jsonb_build_object('order_id',zero));
   perform pg_temp.assert_coupon(result#>>'{order,coupon_confirmed_at}' is not null and result#>>'{order,hosting_months}'='6' and
     result#>>'{order,coupon,amount_minor}'='0','checkout projection shows zero confirmation and normal hosting');
-  if to_regprocedure('foreverlink_private.gift_flow_due(uuid,text)') is not null then
-    perform pg_temp.assert_coupon(not foreverlink_private.hold_job_ready(zero),'zero coupon observes the configured preparation window');
-    update foreverlink_private.orders set coupon_confirmed_at=clock_timestamp()-interval '4 minutes' where id=zero;
-    update foreverlink_private.coupon_attempts set redeemed_at=(select coupon_confirmed_at from foreverlink_private.orders where id=zero) where order_id=zero;
-  end if;
-  perform pg_temp.assert_coupon(foreverlink_private.hold_job_ready(zero),'zero coupon becomes ready after the preparation window');
+  perform pg_temp.assert_coupon(foreverlink_private.hold_job_ready(zero)
+    and foreverlink_private.gift_flow_due(zero,'delivery'),'confirmed full coupon is eligible without a wait');
+  update foreverlink_private.coupon_attempts set redeemed_at=redeemed_at-interval '1 second' where order_id=zero;
+  perform pg_temp.assert_coupon(not foreverlink_private.hold_job_ready(zero),'a timestamp without matching redemption cannot release a gift');
+  update foreverlink_private.coupon_attempts set redeemed_at=(select coupon_confirmed_at from foreverlink_private.orders where id=zero) where order_id=zero;
   result:=public.fl_gift('gifts.prepare_internal',null,jsonb_build_object('order_id',zero));
   perform pg_temp.assert_coupon(result->>'released'='true' and (select expires_at=released_at+interval '6 months'
     from foreverlink_private.orders where id=zero),'100 percent coupon releases a gift with normal paid-product hosting');
-  perform pg_temp.assert_coupon(exists(select 1 from foreverlink_private.jobs j join foreverlink_private.orders o on o.id=j.order_id
-    where o.id=zero and j.kind='notification.gift_ready' and
-      (to_regprocedure('foreverlink_private.gift_flow_due(uuid,text)') is null or j.available_at>=o.coupon_confirmed_at+interval '5 minutes')),
-    '100 percent coupon queues the regular gift-ready delivery using the configured timing');
-  update foreverlink_private.orders set paid_at=clock_timestamp()-interval '6 minutes' where id=other_oid;
+  perform pg_temp.assert_coupon((select count(*)=1 and bool_and(available_at<=clock_timestamp())
+    from foreverlink_private.jobs where order_id=zero and kind='notification.gift_ready'),
+    'a full coupon queues one immediately available gift notification');
+  perform pg_temp.assert_coupon(foreverlink_private.hold_job_ready(other_oid),'discounted capture needs no wait');
   result:=public.fl_gift('gifts.prepare_internal',null,jsonb_build_object('order_id',other_oid));
   perform pg_temp.assert_coupon(result->>'released'='true','discounted nonzero capture also releases the gift');
   perform pg_temp.assert_coupon(not has_function_privilege('authenticated','public.fl_coupon(text,uuid,jsonb)','EXECUTE'),

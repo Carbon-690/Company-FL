@@ -16,7 +16,7 @@ test('FAQ follows Final Invitation and precedes Footer, with the first answer op
   await expect(questions).toHaveCount(1);
   await expect(questions).toHaveText('Do I need an account to create a gift?');
   await expect(faq.getByRole('button', { expanded: false })).toHaveCount(4);
-  await expect(faq.getByText(/Not for a regular digital gift\./)).toBeVisible();
+  await expect(faq.getByText(/Sign in to claim a free gift/)).toBeVisible();
 });
 
 test('FAQ allows one answer at a time and closing the selected answer', async ({ page }) => {

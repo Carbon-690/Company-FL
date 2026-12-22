@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { backendRequest, type BackendProduct } from '../lib/backend';
 import miles from '../data/miles-apart.json';
 import evening from '../data/our-evening.json';
-import demos from '../data/store-demos.json';
+import demos from '../data/store-demos.json' with { type: 'json' };
 import { invalidateCatalog } from '../lib/useCatalog';
 import styles from '../styles/backend.module.css';
 import ui from './AdminWorkspace.module.css';

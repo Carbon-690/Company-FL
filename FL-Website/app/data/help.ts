@@ -59,7 +59,7 @@ export const questions: Question[] = [
   {
     id: 'sharing', topic: 'orders',
     question: 'How do I share my gift?',
-    answer: 'Send the gift link or QR code to your recipient when you’re ready. If you set a PIN, share it privately. They can open the gift without creating an account.',
+    answer: 'Share your gift link when you’re ready. For a paid gift, you can also send the QR code. If you set a PIN, share it privately. They can open the gift without creating an account.',
   },
   {
     id: 'payment', topic: 'payments',

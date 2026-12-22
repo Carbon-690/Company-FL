@@ -48,7 +48,8 @@ function deliveryFor(product: BackendProduct, capabilities: Catalog['capabilitie
   const unit = months === 1 ? 'month' : 'months';
   const duration = paid ? `${months} ${unit}` : '24 hours';
   const period = paid ? `${months} calendar ${unit}` : duration;
-  const { email, whatsapp } = capabilities.delivery_channels ?? {};
+  const email = capabilities.delivery_channels?.email;
+  const whatsapp = paid && capabilities.delivery_channels?.whatsapp;
   const channel = [whatsapp && 'WhatsApp', email && 'email'].filter(Boolean).join(' or ');
   const contact = whatsapp && email ? 'Choose WhatsApp or email for delivery'
     : whatsapp ? 'Enter your WhatsApp number' : 'Enter your email address';
@@ -61,7 +62,7 @@ type Delivery = ReturnType<typeof deliveryFor>;
 
 function DeliverySteps({ info }: { info: Delivery }) {
   const items = [
-    'Personalize your gift',
+    'Personalise your gift',
     info.contact,
     info.paid ? 'Get your link and QR code after payment' : 'Get your link after confirmation',
     'Share your link. It stays active for ' + info.duration + '.',
@@ -113,7 +114,7 @@ function Questions({ info }: { info: Delivery }) {
       <details open>
         <summary>How will I receive my gift?<span aria-hidden="true" /></summary>
         <p>{info.enabled ? <>
-          {info.paid ? 'We’ll send your gift link and QR code' : 'We’ll send your gift link'} by {info.channel} using the contact you choose at checkout.
+          {info.paid ? 'We’ll send your gift link and QR code' : 'We’ll send your gift link'} by {info.channel} to the {info.paid ? 'contact you choose' : 'address you enter'} at checkout.
           {' '}You can then share the gift link with your recipient whenever you’re ready.
         </> : 'Gift delivery is currently unavailable.'}</p>
       </details>
@@ -123,7 +124,7 @@ function Questions({ info }: { info: Delivery }) {
       </details>
       <details>
         <summary>Can I edit my gift after ordering?<span aria-hidden="true" /></summary>
-        <p>You can edit your gift while it’s a draft. Your personalization is finalized when you {info.paid ? 'submit your order for payment' : 'confirm your free gift'}.</p>
+        <p>You can edit your gift while it’s a draft. Your personalisation is finalised when you {info.paid ? 'submit your order for payment' : 'confirm your free gift'}.</p>
       </details>
     </div>
   </section>;
@@ -190,10 +191,10 @@ export function GiftDetail({ product, error, capabilities }: GiftDetailProps) {
             {info.paid && <span>One-time payment</span>}
           </div>
           <div className={styles.actions}>
-            {error ? <button type="button" className={styles.primary} disabled>Personalize this gift <InkArrow /></button>
-              : <Link className={styles.primary} aria-describedby={gift.photoRequirement ? 'gift-requirement' : undefined} to={`/personalise/${product.slug}`} prefetch={ready ? 'viewport' : 'intent'}>Personalize this gift <InkArrow /></Link>}
+            {error ? <button type="button" className={styles.primary} disabled>Personalise this gift <InkArrow /></button>
+              : <Link className={styles.primary} aria-describedby={gift.photoRequirement ? 'gift-requirement' : undefined} to={`/personalise/${product.slug}`} prefetch={ready ? 'viewport' : 'intent'}>Personalise this gift <InkArrow /></Link>}
             <PreviewLink gift={gift} />
-            {gift.photoRequirement && <p className={styles.requirement} id="gift-requirement"><PhotoIcon />{gift.photoRequirement}</p>}
+            {gift.photoRequirement && <p className={styles.requirement} id="gift-requirement">{product.template_key === 'melody-secret' ? <OccasionIcon name="custom" /> : <PhotoIcon />}{gift.photoRequirement}</p>}
           </div>
           {error && <p className={styles.error} role="status">We couldn’t refresh this gift. Reload the page to try again.</p>}
           <Description text={productDescription(product)} />

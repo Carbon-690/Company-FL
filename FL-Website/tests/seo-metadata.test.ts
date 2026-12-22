@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canonicalUrl, productStructuredData, seoMeta } from '../app/lib/seo.ts';
+import { canonicalUrl, organizationWebsiteData, productStructuredData, seoMeta } from '../app/lib/seo.ts';
 import type { BackendProduct } from '../app/lib/backend.ts';
 
 const product: BackendProduct = {
@@ -27,6 +27,17 @@ test('product offers use actual minor-unit prices, including free gifts, without
   for (const invalid of [{ price_minor: null }, { price_minor: -1 }, { currency: null }, { price_minor: 12.5 }, { published: false }]) {
     assert.equal(productStructuredData({ ...product, ...invalid })[0].offers, undefined);
   }
+});
+
+test('the default share card and organization mark leave product artwork intact', () => {
+  const page = { title: 'Forever Link', description: 'Digital gifts', path: '/' };
+  const tags = seoMeta(page);
+  assert.equal(organizationWebsiteData()[0].logo, 'https://foreverlink.online/android-chrome-512x512.png');
+  assert.ok(tags.some(tag => 'property' in tag && tag.property === 'og:image' && tag.content === 'https://foreverlink.online/images/forever-link-share.jpg'));
+  assert.ok(tags.some(tag => 'property' in tag && tag.property === 'og:image:width' && tag.content === '1200'));
+  const detail = seoMeta({ ...page, path: '/gifts/' + product.slug, image: product.image_url!, imageAlt: product.title });
+  assert.ok(detail.some(tag => 'property' in tag && tag.property === 'og:image' && tag.content === product.image_url));
+  assert.ok(!detail.some(tag => 'property' in tag && tag.property === 'og:image:width'));
 });
 
 test('private metadata emits no public canonical or structured data', () => {

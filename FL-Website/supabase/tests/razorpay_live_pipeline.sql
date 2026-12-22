@@ -74,8 +74,6 @@ begin
  perform pg_temp.assert_ok((select status='captured' and provider_payment_id='pay_livefixture' and paid_at=captured_at from foreverlink_private.payments where id=pay) and (select paid_at=captured_at from foreverlink_private.orders where id=oid),'late facts preserve canonical capture and first paid timestamp');
  perform pg_temp.assert_ok((select count(*)=1 from foreverlink_private.jobs where order_id=oid and kind='notification.payment_confirmed'),'capture replay and late failure create no duplicate confirmation');
  perform pg_temp.assert_ok((select count(*)=1 from foreverlink_private.paid_order_numbers where order_id=oid and order_day=(captured_at at time zone 'Asia/Kolkata')::date),'email-only capture counted once after replay');
- -- Advance only this synthetic order beyond the preparation window.
- update foreverlink_private.orders set paid_at=paid_at-interval '6 minutes' where id=oid;
  r:=public.fl_gift('gifts.prepare_internal',null,jsonb_build_object('order_id',oid));
  perform pg_temp.assert_ok((r->>'released')::boolean and (r->>'viewable')::boolean and (select token_secret_id=token_id from foreverlink_private.artifacts where order_id=oid),'existing worker can release live gift with its stable prepared capability');
  perform pg_temp.assert_ok((select count(*)=1 from foreverlink_private.jobs where order_id=oid and kind='notification.gift_ready' and status='pending' and delivery_binding->>'destination'='live-payment-recipient@example.invalid'),'live release queues recipient gift email separately');

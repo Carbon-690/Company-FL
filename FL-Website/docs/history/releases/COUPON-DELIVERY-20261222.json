@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-22",
+  "status": "applied",
+  "scope": "Production database only. The existing worker processed the pending orders.",
+  "project": "wbmymigalgpaictdhxhq",
+  "migration": {
+    "version": "20261222054959",
+    "name": "restore_coupon_delivery_windows",
+    "source": "supabase/migrations/20261222054959_restore_coupon_delivery_windows.sql",
+    "sha256": "91ff37389c4d0213b6d0f87d82e7c0a78182933dd8ca33005337599279a2f312",
+    "previous_version": "20261220132520"
+  },
+  "cause": "The hosted delivery windows were installed after the coupon migration. Timing required a payment timestamp even for confirmed zero-charge purchases.",
+  "change": "Use the payment or coupon confirmation timestamp for the three-minute preparation and five-minute delivery windows. Existing settlement checks still apply. No payment, contact, order or job records were edited by the migration.",
+  "verification": {
+    "local": "Reproduced the failure with the two original hosted functions on isolated PostgreSQL. Verified recovery of two synthetic Birthday Book orders through worker claims, preparation, release and notification preparation. Repeated migration and existing coupon-aware definitions passed. Coupon, delivery controls, daily numbering, QR and story SQL fixtures passed, as did 181 backend tests.",
+    "hosted": "Both function definitions matched the intended changes with unchanged ownership and permissions. No new advisor findings. Both outstanding gifts were released once with six months of hosting and passed the database viewability check. No payment or daily number was created.",
+    "delivery": "The provider confirmed one buyer email and two internal WhatsApp alerts. All five worker jobs succeeded on their first attempt. No overdue automated gift jobs remained.",
+    "remaining": "Two manual WhatsApp tasks with Birthday Book cards were ready at verification. The operator must send the links and QR cards and record completion in Admin."
+  },
+  "recovery": "If timing needs correction, change only the two timing functions after checking current definitions. The previous payment-only logic would strand full discounts. Preserve issued gifts and provider receipts. Do not requeue accepted or delivered messages."
+}

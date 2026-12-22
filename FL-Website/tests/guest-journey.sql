@@ -54,9 +54,6 @@ begin
  perform pg_temp.assert_ok((r->>'prepared')::boolean and not (r->>'released')::boolean,'guest private preparation confers no payment entitlement');
  perform pg_temp.expect_domain(format('select public.fl_gift(''gifts.link'',null,%L::jsonb)',(access||jsonb_build_object('order_id',oid))::text),'unpaid guest gets no recipient gift link');
  perform public.fl_payment('payment.event',null,binding||jsonb_build_object('provider_order_id','order_GuestJourneyFixture','provider_payment_id','pay_GuestJourneyFixture','provider_event_id','verify:pay_GuestJourneyFixture:captured','amount_minor',6900,'currency','INR','status','captured'));
- -- Advance this synthetic capture past the preparation and delivery windows;
- -- time boundaries are exercised separately by dashboard-order-flow.sql.
- update foreverlink_private.orders set paid_at=paid_at-interval '6 minutes' where id=oid;
  r:=public.fl_gift('gifts.prepare',null,access||jsonb_build_object('order_id',oid));
  perform pg_temp.assert_ok((r->>'released')::boolean and (r->>'viewable')::boolean,'verified live ledger facts release guest gift through existing renderer');
  r:=public.fl_gift('gifts.link',null,access||jsonb_build_object('order_id',oid));

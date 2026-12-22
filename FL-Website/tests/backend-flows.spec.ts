@@ -115,7 +115,7 @@ test('admin access is denied to a signed-in customer without the server role', a
 test('disabled payments leave a reviewed gift in My orders as a resumable device draft', async ({ page }) => {
   const actions = await setup(page, { signedIn: true });
   await page.goto('/gifts/melody-secret');
-  await page.getByRole('link', { name: 'Personalize this gift', exact: true }).click();
+  await page.getByRole('link', { name: 'Personalise this gift', exact: true }).click();
   await page.getByLabel('Their name', { exact: true }).fill('Alex');
   await page.getByLabel('Proposal message', { exact: true }).fill('A little memory to keep.');
   await page.getByRole('button', { name: 'Continue to delivery', exact: true }).click();

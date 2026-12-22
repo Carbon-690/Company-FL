@@ -104,6 +104,30 @@ test('the storefront page uses the approved catalogue and filters', async ({ pag
   expect(errors).toEqual([]);
 });
 
+test('Free filters by price and search handles punctuation in gift names', async ({ page }, info) => {
+  const sorry = { ...gifts[0], id: 'sorry', slug: 'im-sorry-for-her', title: 'I’m Sorry — For Her' };
+  await mockStoreCatalogue(page, { items: [...gifts, sorry] });
+  await page.goto('/gifts');
+  const store = page.locator('#store');
+  const cards = store.getByRole('article');
+  const search = store.getByRole('searchbox');
+  await expect(cards).toHaveCount(gifts.length + 1);
+  await store.getByRole('button', { name: 'Free', exact: true }).click();
+  await expect(cards).toHaveCount(3);
+  await expect(cards.filter({ hasText: 'Free' })).toHaveCount(3);
+  await expect(store.getByRole('button', { name: 'Sorry', exact: true })).toBeInViewport({ ratio: 0.99 });
+  await page.screenshot({ path: info.outputPath('filtered.png'), animations: 'disabled' });
+  await search.fill('hold-me-close');
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('Hold Me Close');
+  await store.getByRole('button', { name: 'All', exact: true }).click();
+  for (const term of ["I'm sorry", 'im-sorry-for-her', 'I’m Sorry']) {
+    await search.fill(term);
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText(sorry.title);
+  }
+});
+
 test('an empty category keeps the filters and empty message in view', async ({ page }) => {
   await mockStoreCatalogue(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -242,7 +266,7 @@ test('ticket cards preview in place and open the product page before personaliza
   await expect(page.locator('#store article')).toHaveCount(gifts.length);
   const card = page.locator('[data-gift="xxx2"]');
   const preview = card.getByRole('button', { name: /Preview Melody Secret/ });
-  const personalize = card.getByRole('link', { name: 'Personalize Melody Secret' });
+  const personalize = card.getByRole('link', { name: 'View gift details for Melody Secret' });
   await expect(card.locator('img')).toHaveAttribute('src', '/assets/store/tickets/melody-secret.webp');
   await expect(card).toContainText('Send a song only they’ll understand.');
   await expect(personalize).toHaveAccessibleDescription('₹69');
@@ -259,7 +283,7 @@ test('ticket cards preview in place and open the product page before personaliza
   await expect(page).toHaveURL('/gifts');
   await personalize.click();
   await expect(page).toHaveURL('/gifts/melody-secret');
-  await page.getByRole('link', { name: 'Personalize this gift' }).click();
+  await page.getByRole('link', { name: 'Personalise this gift' }).click();
   await expect(page).toHaveURL('/personalise/melody-secret');
   await expect(page.locator('#recipient')).toBeEditable();
 });
@@ -269,7 +293,7 @@ test('narrow tickets keep both actions accessible without overlapping', async ({
   await page.goto('/gifts');
   const card = page.locator('[data-gift="xxx1"]');
   const preview = card.getByRole('button', { name: /Preview Valentine Edition/ });
-  const personalize = card.getByRole('link', { name: 'Personalize Valentine Edition' });
+  const personalize = card.getByRole('link', { name: 'View gift details for Valentine Edition' });
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const icons = card.locator('[role="img"]');
@@ -294,7 +318,7 @@ test('a missing demo and unavailable ticket art still leave a usable gift', asyn
   await expect(card.locator('img')).toHaveAttribute('src', '/assets/store/gift-2-ivory-v2.webp');
   await expect(card.getByRole('button', { name: /Preview/ })).toHaveCount(0);
   await expect(card.getByRole('link', { name: 'View Melody Secret', exact: true })).toHaveAttribute('href', '/gifts/melody-secret');
-  await expect(card.getByRole('link', { name: 'Personalize Melody Secret' })).toHaveAttribute('href', '/gifts/melody-secret');
+  await expect(card.getByRole('link', { name: 'View gift details for Melody Secret' })).toHaveAttribute('href', '/gifts/melody-secret');
 });
 
 test('preview keeps playback, search and scroll position across resizing and dismissal', async ({ page, isMobile }) => {

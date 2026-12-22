@@ -8,7 +8,7 @@ export const faqs: readonly FaqItem[] = [
   {
     id: 'account',
     question: 'Do I need an account to create a gift?',
-    answer: 'Not for a regular digital gift. You can choose, personalize, and purchase without signing up. Custom orders require an account so you can follow their progress.',
+    answer: 'You can buy a standard paid gift as a guest. Sign in to claim a free gift or request a custom one.',
   },
   {
     id: 'ready',
@@ -18,7 +18,7 @@ export const faqs: readonly FaqItem[] = [
   {
     id: 'sharing',
     question: 'How do I share the gift with someone?',
-    answer: "Standard gifts are sent to your chosen email or WhatsApp contact; custom gifts become available in your dashboard when released. You can share the unique link or QR code whenever you're ready.",
+    answer: "We email you the link for a free gift. For a standard paid gift, you can get the link and QR code by email, WhatsApp or both. Custom gifts appear in your dashboard when released. You choose when to share.",
   },
   {
     id: 'hosting',
@@ -28,6 +28,6 @@ export const faqs: readonly FaqItem[] = [
   {
     id: 'delivery',
     question: "What if my gift doesn't arrive?",
-    answer: 'For paid gifts, you can check the status using your order-tracking link. If delivery fails or you need help accessing your gift, ForeverLink support can help via WhatsApp.',
+    answer: 'For paid gifts, you can check the status using your order-tracking link. If delivery fails or you need help accessing your gift, Forever Link support can help via WhatsApp.',
   },
 ];

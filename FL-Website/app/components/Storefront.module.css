@@ -514,7 +514,8 @@
   .header p { font-size: .59rem; letter-spacing: .125em; }
   .header :is(h1, h2) { font-size: clamp(1.67rem, 8.4vw, 2.65rem); }
   .header em { font-size: 1.42em; }
-  .filters button { flex-direction: column; gap: 3px; padding: 4px 2px 10px; font-size: .79rem; }
+  .filters { gap: 3px; }
+  .filters button { flex-direction: column; gap: 3px; min-width: clamp(36px, 10vw, 44px); padding: 4px 1px 10px; font-size: .79rem; }
   .filters svg { width: 25px; }
   .custom svg { width: 21px; }
   .results { padding-top: 21px; }
@@ -524,11 +525,11 @@
   .customDialog h2 em { margin-top: .18em; }
 }
 @media (max-width: 374px) {
-  .filters { gap: 6px; }
+  .filters { gap: 2px; }
   .controls { gap: 4px 10px; }
   .custom { font-size: .8125rem; gap: 3px; }
   .header p { font-size: .55rem; }
-  .filters button { font-size: .75rem; min-width: 35px; padding-inline: 1px; }
+  .filters button { font-size: .75rem; min-width: 32px; padding-inline: 1px; }
   .grid { column-gap: 11px; }
 }
 /* Leave space to type when text is enlarged on a phone. */

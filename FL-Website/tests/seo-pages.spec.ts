@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, type Page } from '@playwright/test';
 import type { BackendProduct, Catalog } from '../app/lib/backend';
+import demos from '../app/data/store-demos.json' with { type: 'json' };
+import { hasGiftEditor } from '../app/lib/personalization';
 
 const origin = 'https://foreverlink.online';
 let catalog: Catalog;
@@ -73,8 +75,13 @@ test('public Pages routes contain useful content and metadata with JavaScript di
         const item = catalog.products.find(candidate => path === `/gifts/${candidate.slug}`)!;
         await expect(page.locator('h1')).toHaveText(item.title);
         expect((await productSchema(page)).name).toBe(item.title);
-        await expect(page.getByRole('link', { name: 'Personalize this gift' })).toHaveAttribute('href', `/personalise/${item.slug}`);
-        if (item.demo_url) await expect(page.getByRole('link', { name: /Open live preview/ })).toHaveAttribute('href', item.demo_url);
+        await expect(page.getByRole('link', { name: 'Personalise this gift' })).toHaveAttribute('href', `/personalise/${item.slug}`);
+        if (item.demo_url) {
+          const published = demos[item.template_key as keyof typeof demos];
+          const known = item.template_version === 2 && published && [published, published + 'v2/'].includes(item.demo_url);
+          const expected = known ? (hasGiftEditor(item.template_key) ? `/gift-previews/${item.template_key}/` : published) : item.demo_url;
+          await expect(page.getByRole('link', { name: /Open live preview/ })).toHaveAttribute('href', expected);
+        }
       }
     }
   } finally { await context.close(); }
@@ -89,7 +96,7 @@ test('hydrated catalogue navigation reaches product and private personalisation 
   await expect(page.locator('h1')).toHaveText(product.title);
   await expect(page).toHaveTitle(new RegExp(product.title));
   await expectCanonical(page, `/gifts/${product.slug}`);
-  await page.getByRole('link', { name: /Personalize this gift/i }).click();
+  await page.getByRole('link', { name: /Personalise this gift/i }).click();
   await expect(page).toHaveURL(new RegExp(`/personalise/${product.slug}/?$`));
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
@@ -140,7 +147,7 @@ test('a temporary API outage retains readable prerendered product content and me
   await expect(page).toHaveTitle(new RegExp(product.title));
   await expectCanonical(page, `/gifts/${product.slug}`);
   expect((await productSchema(page)).name).toBe(product.title);
-  await expect(page.getByRole('button', { name: /Personalize this gift/i })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Personalise this gift/i })).toBeDisabled();
   expect(boundary.failures).toEqual([]);
 });
 

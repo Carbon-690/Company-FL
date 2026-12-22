@@ -3,6 +3,7 @@ import { backendRequest, type BackendRequestOptions, type PaymentSummary } from 
 type RazorpayResult = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 type CheckoutOptions = {
   key: string; order_id: string; amount: number; currency: string; name: string;
+  image: string; theme: { color: string };
   description: string; prefill: { email?: string }; handler: (result: RazorpayResult) => void;
   modal: { ondismiss: () => void };
 };
@@ -64,6 +65,8 @@ export async function payForOrder(orderId: string, mode: PaymentMode, descriptio
     const checkout = new window.Razorpay!({
       key: key_id, order_id: payment.provider_order_id!, amount: payment.amount_minor,
       currency: payment.currency, name: checkout_name || 'Forever Link', description, prefill: { email },
+      image: new URL('/android-chrome-192x192.png', window.location.origin).href,
+      theme: { color: '#8c3050' },
       handler: result => {
         if (confirming) return;
         confirming = true; onStage?.('confirming');

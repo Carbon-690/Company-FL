@@ -1,10 +1,10 @@
-A Year Together · 4. Local Store verified on 20 December 2026 · [Store](http://127.0.0.1:5175/gifts/a-year-together) · Next, approval for unpublished hosting at checkpoint 5
+A Year Together · 6. Published on 20 December 2026 · [Store](https://foreverlink.online/gifts/a-year-together) · [Editor](https://foreverlink.online/personalise/a-year-together) · [Release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) · Next, owner checks on a physical phone, in a real inbox, by QR scan and in a WhatsApp draft.
 
 # A Year Together
 
 A partner unwraps a year of shared memories, chooses a favourite camera print, plays a record, seals four promises with hearts and finds a personal letter. They can write their own reply and save a card.
 
-The Store slug and version 2 gift key are `a-year-together`. Use the [local stack](../../../FL-Website/docs/engineering/local-gift-development.md) for the [editor](http://127.0.0.1:5175/personalise/a-year-together), [Store demo](http://127.0.0.1:5175/gift-previews/a-year-together/) and [recipient demo](https://localhost/templates/a-year-together/). The [listing](../../../FL-Website/app/data/story-gifts.json) uses a provisional ₹69 for six months, matching the comparable local stories. The [v001 artwork](../../Warehouse/gift-visuals/a-year-together/v001/artwork.md) supplies the product, ticket, favicon, QR blank, email illustration and social preview.
+The Store slug and version 2 gift key are `a-year-together`. Use the [local stack](../../../FL-Website/docs/engineering/local-gift-development.md) for the [editor](http://127.0.0.1:5175/personalise/a-year-together), [Store demo](http://127.0.0.1:5175/gift-previews/a-year-together/) and [recipient demo](https://localhost/templates/a-year-together/). The [listing](../../../FL-Website/app/data/story-gifts.json) uses ₹69 for six months of hosting. The [v001 artwork](../../Warehouse/gift-visuals/a-year-together/v001/artwork.md) supplies the product, ticket, favicon, QR blank, email illustration and social preview.
 
 ## Buyer fields
 
@@ -41,6 +41,6 @@ The recipient can change the colour, choose a different print and write a reply.
 - Both Mailpit messages used this gift’s email cover and clean link. Decoded the attachment and buyer download for each order. All four QR cards matched their own link.
 - The local Pages Worker passed the [preview verifier](../../../FL-Website/scripts/verify-gift-preview.mjs) for `/`, `/v2/`, headers, social metadata and the 1200 × 630 JPEG. Local package identity `394db6f47b3a1b1d1f286a91e1a33a32b8ff2326e7942617352f2452d341f74b`.
 
-## Release boundary
+## Production release
 
-The [migration](../../../FL-Website/supabase/migrations/20261220150000_birthday_year_exams.sql) leaves version 2 disabled with a placeholder origin. Confirm the terms, host, release identity and public artwork URLs before separately authorised hosting. The [roadmap](../../Gift-rollout-roadmap.md) still calls for hosted checks, a physical phone, a real inbox, a camera QR scan and an unsent WhatsApp draft. Store publication requires separate approval.
+The [migration](../../../FL-Website/supabase/migrations/20261220150000_birthday_year_exams.sql) initially creates a disabled template. Production uses the registered [version 2 recipient](https://a-year-together.foreverlink.online/). The public preview checks passed on both `/` and `/v2/`. See the [release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) for the product and cover IDs, deployment details and rollback procedure.

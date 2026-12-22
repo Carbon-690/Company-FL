@@ -308,7 +308,11 @@ test('live checkout confirms capture separately from gift preparation and email 
   await expect(checkout).toContainText('Your gift is being prepared');
   await expect(checkout).toContainText('Gift release and email delivery have separate statuses');
   await expect(checkout.getByRole('button', { name: 'Pay securely', exact: true })).toHaveCount(0);
-  expect(await page.evaluate(() => (window as unknown as { checkoutOptions: { key: string } }).checkoutOptions.key)).toBe('rzp_live_fixture');
+  const branding = await page.evaluate(() => {
+    const { key, image, theme } = (window as unknown as { checkoutOptions: { key: string; image: string; theme: { color: string } } }).checkoutOptions;
+    return { key, image, theme };
+  });
+  expect(branding).toEqual({ key: 'rzp_live_fixture', image: new URL('/android-chrome-192x192.png', page.url()).href, theme: { color: '#8c3050' } });
   expect(state.commands.filter(command => command.action === 'payments.verify')).toHaveLength(1);
   expect(state.commands.some(command => command.action === 'gifts.prepare')).toBe(false);
   expect(state.errors).toEqual([]);

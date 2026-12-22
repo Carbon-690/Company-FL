@@ -1,10 +1,10 @@
-All Our Sundays · 4. Local Store verified on 20 December 2026 · [Store](http://127.0.0.1:5175/gifts/all-our-sundays) · [Editor](http://127.0.0.1:5175/personalise/all-our-sundays) · Next, approval for unpublished hosting at checkpoint 5
+All Our Sundays · 6. Published on 20 December 2026 · [Store](https://foreverlink.online/gifts/all-our-sundays) · [Editor](https://foreverlink.online/personalise/all-our-sundays) · [Release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) · Next, owner checks on a physical phone, in a real inbox, by QR scan and in a WhatsApp draft.
 
 # All Our Sundays
 
 [Store demo](http://127.0.0.1:5175/gift-previews/all-our-sundays/) · [Recipient demo](https://localhost/templates/all-our-sundays/) · [Artwork v002](../../Warehouse/gift-visuals/all-our-sundays/v002/artwork.md)
 
-Store slug and version 2 template key `all-our-sundays`. The local listing uses a provisional ₹69 for six months, based on comparable gifts.
+Store slug and version 2 template key `all-our-sundays`. The Store price is ₹69 for six months of hosting.
 
 A sender turns shared photos into a clothbound album for a partner. The recipient can lift prints, choose a favourite to keep on a date invitation, open the daisy envelope and turn the last page to find a rose.
 
@@ -45,6 +45,6 @@ Checked on 20 December 2026 using the isolated local Store, simulated payment an
 
 [Listing](../../../FL-Website/app/data/story-gifts.json) · [Buyer fields](../Story%20editor/keepsake-fields.js) · [Registration](../../../FL-Website/supabase/migrations/20261220160000_keepsake_gifts.sql) · [SQL tests](../../../FL-Website/supabase/tests/keepsake_gifts.sql) · [Browser tests](../../../FL-Website/tests/personalisation-journey.spec.ts)
 
-## Release boundary
+## Production release
 
-Only the isolated fixtures are enabled. Confirm the provisional price, duration, artwork and host before separately authorising unpublished hosting. Public preview verification, a physical phone, a real inbox, a camera QR scan and an unsent WhatsApp draft remain outstanding. Store publication requires separate approval under the [roadmap](../../Gift-rollout-roadmap.md).
+Production uses the registered [version 2 recipient](https://all-our-sundays.foreverlink.online/). The public preview checks passed on both `/` and `/v2/`. See the [release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) for the product and cover IDs, deployment details and rollback procedure.

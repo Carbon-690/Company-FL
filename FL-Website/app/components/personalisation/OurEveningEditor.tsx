@@ -15,9 +15,10 @@ type Props = {
   error: string;
   onEdit: (patch: EveningDraft, added: { id: string; blob: Blob }[]) => void;
   onContinue: () => void;
+  onExit: () => void;
 };
 type Editor = {
-  open: (draft: EveningDraft, local: Props['files'], urls: Props['mediaUrls'], update: Props['onEdit'], next: Props['onContinue'], music: { accept: string; hint: string; prepare: typeof prepareMusicFile }) => void;
+  open: (draft: EveningDraft, local: Props['files'], urls: Props['mediaUrls'], update: Props['onEdit'], next: Props['onContinue'], music: { accept: string; hint: string; prepare: typeof prepareMusicFile }, exit: Props['onExit']) => void;
   sync: (urls: Props['mediaUrls'], status: string, error: string) => void;
 };
 
@@ -51,7 +52,7 @@ export function OurEveningEditor(props: Props) {
         ...(isStoryGift(key) && { writing: props.draft.writing }),
         ...(miles && { heading, daysUntil, daysTogether, attachment, attachmentName, attachmentType }) },
         props.files, props.mediaUrls, (patch, added) => latest.current.onEdit(patch, added), () => latest.current.onContinue(),
-        { accept: musicFileAccept, hint: musicFileHint, prepare: prepareMusicFile });
+        { accept: musicFileAccept, hint: musicFileHint, prepare: prepareMusicFile }, () => latest.current.onExit());
       editor.current.sync(props.mediaUrls, status, props.error);
     }} />;
 }

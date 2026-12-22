@@ -13,7 +13,11 @@ import { useDesktopMotion } from './desktop-motion';
 import { ProductLabel } from './ProductLabel';
 import { LoadingSkeleton } from './LoadingSkeleton';
 
-const filters = [ ['all', 'All'], ['love', 'Love'], ['birthday', 'Birthday'], ['anniversary', 'Anniversary'], ['party', 'Party'], ['sorry', 'Sorry'] ] as const;
+const filters = [ ['all', 'All'], ['free', 'Free'], ['love', 'Love'], ['birthday', 'Birthday'], ['anniversary', 'Anniversary'], ['party', 'Party'], ['sorry', 'Sorry'] ] as const;
+
+function searchText(text: string) {
+  return text.normalize('NFKC').toLowerCase().replace(/['’‘ʼ]/g, '').replace(/[–—-]/g, ' ');
+}
 
 // Restore the last selection only when returning to the same history entry.
 // Gift searches stay in this tab's memory, out of links and persistent storage.
@@ -83,7 +87,7 @@ function GiftCard({ gift, primary, position }: { gift: ReturnType<typeof storeTi
           <span>Preview</span>
         </button>}
         {gift.personalizable
-          ? <Link className={styles.personalize} to={details} aria-label={`Personalize ${gift.title}`} aria-describedby={priceId}>Personalize <ArrowIcon /></Link>
+          ? <Link className={styles.personalize} to={details} aria-label={`View gift details for ${gift.title}`} aria-describedby={priceId}>View gift <ArrowIcon /></Link>
           : <Link className={styles.personalize} to={details} aria-label={`Details for ${gift.title}`}>Details <ArrowIcon /></Link>}
       </div>
     </div>
@@ -197,11 +201,14 @@ export function Storefront({ standalone = false, entrance = false, children }: {
       clear();
     };
   }, [desktopMotion]);
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const words = searchText(query).trim().split(/\s+/).filter(Boolean);
   const visible = availableGifts.filter(gift => {
-    if (category !== 'all' && !gift.categories.includes(category)) return false;
-    const searchable = [gift.title, gift.caption, gift.description, gift.search, gift.price, ...gift.features, ...gift.categories].join(' ').toLowerCase();
-    return words.every(word => searchable.includes(word));
+    if (category === 'free' ? gift.price !== 'Free' : category !== 'all' && !gift.categories.includes(category)) return false;
+    if (!words.length) return true;
+    const searchable = searchText([gift.title, gift.caption, gift.description, gift.search, gift.price, ...gift.features, ...gift.categories].join(' '));
+    // In a phrase, match short words like “I’m” on their own, not inside “time”.
+    const terms = searchable.split(/[^\p{L}\p{N}]+/u);
+    return words.every(word => words.length > 1 && word.length <= 2 ? terms.includes(word) : searchable.includes(word));
   });
   useCardDissolve(controlsRef, cardLineRef, visible.map(gift => gift.id).join(','));
 

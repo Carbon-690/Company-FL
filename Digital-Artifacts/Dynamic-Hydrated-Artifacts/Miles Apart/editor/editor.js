@@ -844,7 +844,16 @@
     show('names');
   }
   window.eveningEditor = {
-    open(draft,local,urls,update,next,tools) {
+    open(draft,local,urls,update,next,tools, exit) {
+      const leave = $('#save-exit');
+      leave.hidden = !exit;
+      leave.onclick = () => {
+        if (pending || preparingSong) {
+          $('#form-error').textContent = 'Wait for your files to finish loading, then save again.';
+          return;
+        }
+        exit();
+      };
       onUpdate = update;
       onContinue = next;
       musicTools = tools;

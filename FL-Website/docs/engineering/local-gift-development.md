@@ -34,7 +34,7 @@ Payment evidence is marked `LOCAL-SIMULATED`. Production payment, real provider 
 
 ## Our evening delivery
 
-Use [Our evening](http://127.0.0.1:5175/gifts/our-evening) with three different images. Reorder one and check its caption and back note in the unlocked gift. For the ₹69 simulation allow at least three minutes for release and five minutes from payment for the first gift-ready messages. The inbox displays the local email cover and stores the PNG attachment. The workbench lists only its filename. The local manual WhatsApp template links to the protected Admin task on the development website.
+Use [Our evening](http://127.0.0.1:5175/gifts/our-evening) with three different images. Reorder one and check its caption and back note in the unlocked gift. The ₹69 simulation makes preparation eligible on capture. The worker can claim the first messages as soon as it releases the gift. The inbox displays the local email cover and stores the PNG attachment. The workbench lists only its filename. The local manual WhatsApp template links to the protected Admin task on the development website.
 
 Compare the QR download and the buyer attachment. A resend reuses the gift link and hosting expiry. Operator receipts, manual completion and buyer email receipts are independent. Use only synthetic contacts and keep WhatsApp closed. See [the delivery guide](../operations/gift-delivery.md#our-evening).
 

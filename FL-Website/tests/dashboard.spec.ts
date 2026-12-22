@@ -679,17 +679,20 @@ test('resuming an account order preserves another device draft for the same prod
   await expect(page.getByLabel('Their name', { exact: true })).toHaveValue('Keep my other draft');
 });
 
-test('delivery status follows the three-minute and five-minute boundaries and real receipts', async ({ page }) => {
+test('delivery status follows release and receipts without timed transitions', async ({ page }) => {
   const confirmedAt = new Date('2026-11-15T08:00:00Z');
   await page.clock.install({ time: confirmedAt });
   const records: AccountRecords = { orders: [order({ paid_at: confirmedAt.toISOString(), fulfilment_status: 'submitted' })], tickets: [], payments: [] };
   const state = await setupDashboard(page, { records });
   await page.goto('/account#orders');
   await expect(page.getByText('Preparing', { exact: true })).toBeVisible();
-  await page.clock.fastForward(180000);
+  Object.assign(state.records.orders[0], { released_at: confirmedAt.toISOString(), hosting_active: true, fulfilment_status: 'released' });
+  await page.clock.fastForward(15000);
   await expect(page.getByText('Delivering', { exact: true })).toBeVisible();
-  await page.clock.fastForward(120000);
-  await expect(page.getByText('Delivery delayed', { exact: true })).toBeVisible();
+  state.records.orders[0].delivery_status = [{ channel: 'whatsapp', status: 'awaiting_manual_delivery' }];
+  await page.clock.fastForward(360000);
+  await expect(page.getByText('WhatsApp pending', { exact: true })).toBeVisible();
+  await expect(page.getByText('Delivery delayed', { exact: true })).toHaveCount(0);
   state.records.orders[0].delivery_status = [{ channel: 'email', status: 'delivered' }];
   await page.reload();
   await expect(page.getByText('Delivered', { exact: true }).filter({ visible: true })).toHaveCount(2);

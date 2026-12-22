@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 import { gifts, giftSlug } from '../../app/data/gifts';
 
-export async function mockStoreCatalogue(page: Page, { demos = true } = {}) {
+export async function mockStoreCatalogue(page: Page, { demos = true, items = gifts } = {}) {
   await page.route('**/functions/v1/foreverlink-api', async route => {
     if (route.request().method() !== 'POST' || route.request().postDataJSON().action !== 'catalog.list') return route.continue();
     await route.fulfill({ json: { data: {
-      products: gifts.map(gift => ({
+      products: items.map(gift => ({
         id: gift.id, title: gift.title, slug: giftSlug(gift), published: true,
         kind: gift.price === 'Free' ? 'free' : 'paid', price_minor: gift.price === 'Free' ? 0 : 6900,
         currency: 'INR', template_key: giftSlug(gift), template_version: 2, tagline: gift.description, search_keywords: gift.search,

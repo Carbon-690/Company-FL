@@ -1147,7 +1147,16 @@
   }
   all('svg').forEach(icon => icon.setAttribute('aria-hidden', 'true'));
   window.eveningEditor = {
-    open(draft, local, urls, change, next, music) {
+    open(draft, local, urls, change, next, music, exit) {
+      const leave = $('#save-exit');
+      leave.hidden = !exit;
+      leave.onclick = () => {
+        if (loadingPhoto || preparingSong) {
+          $('#form-error').textContent = 'Wait for your files to finish loading, then save again.';
+          return;
+        }
+        exit();
+      };
       musicTools = music;
       songPicker.accept = music.accept;
       $('#song-types').textContent = music.hint;

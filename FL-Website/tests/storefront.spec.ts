@@ -54,7 +54,7 @@ test('store controls support keyboard focus and navigate to the selected gift', 
   await expect(page).toHaveURL(/\/gifts\/valentine-edition$/);
   await expect(page.getByRole('heading', { name: 'Valentine Edition' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Valentine Edition preview' }).getByRole('img')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Personalize this gift' })).toHaveAttribute('href', '/personalise/valentine-edition');
+  await expect(page.getByRole('link', { name: 'Personalise this gift' })).toHaveAttribute('href', '/personalise/valentine-edition');
   await page.goBack();
   await expect(search).toHaveValue('soulmate');
   await expect(store.getByRole('article')).toHaveCount(1);
@@ -76,7 +76,7 @@ test('single covers keep the price visible on focus and controls dock below the 
   await page.keyboard.press('Tab');
   await expect(card.getByRole('button', { name: /Preview Melody Secret/ })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(card.getByRole('link', { name: 'Personalize Melody Secret' })).toBeFocused();
+  await expect(card.getByRole('link', { name: 'View gift details for Melody Secret' })).toBeFocused();
   await expect(store.getByRole('button', { name: /^(Save|Unsave) / })).toHaveCount(0);
   const columns = await store.locator('article').first().evaluate(el => getComputedStyle(el.parentElement!).gridTemplateColumns.split(' ').length);
   expect(columns).toBe(isMobile ? 2 : 4);

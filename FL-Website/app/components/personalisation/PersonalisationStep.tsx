@@ -9,7 +9,7 @@ import { OptionalValentineFields } from '../OptionalValentineFields';
 import { Icon } from './icons';
 
 
-export type PersonalisationStepProps = { draft: Draft; onChange: (draft: Draft) => void; errors: Record<string, string>; locked: boolean; onPhoto: (file: File, index: number) => Promise<void>; onMusic: (file: File, index: number) => Promise<void>; photoUrls: Record<string, string>; musicUrls?: Record<string, string>; busyMedia: boolean };
+export type PersonalisationStepProps = { draft: Draft; onChange: (draft: Draft) => void; errors: Record<string, string>; locked: boolean; onPhoto: (file: File, index: number) => Promise<void>; onMusic: (file: File, index: number) => Promise<void>; photoUrls: Record<string, string>; musicUrls?: Record<string, string>; busyMedia: boolean; onPreviewPhoto?: (index: number) => void };
 export function ErrorText({ field, message }: { field: string; message?: string }) {
   return message ? <span id={`error-${field}`} className="field-error" role="alert">{message}</span> : null;
 }
@@ -63,12 +63,24 @@ function sectionAttributes({ id, title }: { id: string; title: string }) {
   return { id, tabIndex: -1, 'aria-label': title };
 }
 
-export function FormSectionNavigation({ valentine }: { valentine: boolean }) {
-  const sections = valentine ? valentineFormSections : holdFormSections;
+const extraSections = {
+  story: { id: 'sky-story', title: 'Your story' },
+  dates: { id: 'sky-dates', title: 'Special dates' },
+  music: { id: 'melody-music', title: 'Music' },
+};
+
+export function FormSectionNavigation({ giftKey }: Pick<Draft, 'giftKey'>) {
+  const { names, photos, words, finishing } = holdFormSections;
+  const sections = giftKey === 'valentine-edition' ? Object.values(valentineFormSections)
+    : giftKey === 'melody-secret' ? [names, words, extraSections.music, finishing]
+    : giftKey === 'warm-of-kiss' ? [photos, finishing]
+    : giftKey === 'night-sky-love' ? [names, extraSections.story, photos, extraSections.dates, finishing]
+    : giftKey === 'promises-i-made' ? [names, { ...photos, title: 'Promises and photos' }, finishing]
+    : Object.values(holdFormSections);
   return <nav className="form-section-navigation" aria-label="On this page">
     <h2>On this page</h2>
     <ul>
-      {Object.values(sections).map(({ id, title }) => <li key={id}>
+      {sections.map(({ id, title }) => <li key={id}>
         <a href={`#${id}`} onClick={event => {
           const section = document.getElementById(id);
           if (!section) return;
@@ -80,7 +92,7 @@ export function FormSectionNavigation({ valentine }: { valentine: boolean }) {
     </ul>
   </nav>;
 }
-export function PersonalisationStep({ draft, onChange, errors, locked, onPhoto, onMusic, photoUrls, musicUrls = {}, busyMedia }: PersonalisationStepProps) {
+export function PersonalisationStep({ draft, onChange, errors, locked, onPhoto, onMusic, photoUrls, musicUrls = {}, busyMedia, onPreviewPhoto }: PersonalisationStepProps) {
   const gift = gifts.find(g => g.key === draft.giftKey)!;
   const valentine = draft.giftKey === 'valentine-edition';
   const hold = draft.giftKey === 'hold-me-close';
@@ -110,6 +122,7 @@ export function PersonalisationStep({ draft, onChange, errors, locked, onPhoto, 
     const photos = Array.from({ length: gift.photoCount }, (_, i) => draft.photos[i] || '');
     [photos[index], photos[index + delta]] = [photos[index + delta], photos[index]];
     patch('photos', photos);
+    onPreviewPhoto?.(index + delta);
   }
   async function chooseMusic(event: ChangeEvent<HTMLInputElement>, index: number) {
     const file = event.target.files?.[0]; event.target.value = ''; if (!file || locked || busyMedia) return;
@@ -171,21 +184,21 @@ export function PersonalisationStep({ draft, onChange, errors, locked, onPhoto, 
 
   return <div className={`personalisation-fields${valentine ? ' valentine-fields' : ''}${hold ? ' hold-fields' : ''}`}>
     {locked && <div className="notice"><Icon name="lock" /><p>Your personalisation is finalised for this order. You can review it here while you complete payment.</p></div>}
-    {draft.giftKey !== 'warm-of-kiss' && <section className="form-section" {...(sections && sectionAttributes(sections.names))}>
+    {draft.giftKey !== 'warm-of-kiss' && <section className="form-section" {...sectionAttributes((sections ?? holdFormSections).names)}>
       <h2>{sections?.names.title ?? (gift.hasSender ? 'The two of you' : 'The person it’s for')}</h2>
       {(valentine || hold) && <p className="section-description">{hold ? holdFormCopy.namesHint : 'These appear together on the opening screen.'}</p>}
       <div className={gift.hasSender ? 'field-pair' : ''}>
         {valentine || hold ? <>{sender}{recipient}</> : <>{recipient}{sender}</>}
       </div>
     </section>}
-    {nightSky && <section className="form-section">
+    {nightSky && <section className="form-section" {...sectionAttributes(extraSections.story)}>
       <Field label="Our Story" name="story" errors={errors}>
         <textarea id="story" rows={7} aria-required="true" value={draft.story || ''} disabled={locked}
           onChange={e => patch('story', limitNightSkyStory(e.target.value))} {...invalid('story')} />
       </Field>
       <p className="field-hint">{Array.from(draft.story || '').length.toLocaleString()} / {nightSkyLimits.story.toLocaleString()}</p>
     </section>}
-    {gift.hasLetter && !valentine && !hold && <section className="form-section letter-section">
+    {gift.hasLetter && !valentine && !hold && <section className="form-section letter-section" {...sectionAttributes(holdFormSections.words)}>
       <h2>A little love, in your words</h2>
       {letter}
       <div className="field-meta"><span>It doesn’t have to be perfect. It just has to be yours.</span><span>{draft.message.length.toLocaleString()} / {messageLimit.toLocaleString()}</span></div>
@@ -211,7 +224,7 @@ export function PersonalisationStep({ draft, onChange, errors, locked, onPhoto, 
       </div>
       <p className="field-hint">Each note appears below its date. If you skip one, the gift uses the template description.</p>
     </section>}
-    {gift.photoCount > 0 && <section className="form-section photo-section" {...(sections ? sectionAttributes(sections.photos) : { id: 'photos-section' })}>
+    {gift.photoCount > 0 && <section className="form-section photo-section" {...(sections ? sectionAttributes(sections.photos) : sectionAttributes(holdFormSections.photos))}>
       <div className="section-title-line">
         <h2>{sections?.photos.title ?? (promises ? 'Promises and photos' : nightSky ? 'Memory photos' : 'Your photo memories')}{sections && <span className="required-mark" aria-hidden="true"> *</span>}</h2>
         <span role={sections || promises ? 'status' : undefined}>{promises ? `${photoCount} of ${gift.photoCount} photos added` : sections ? `${photoCount} of ${gift.photoCount} added` : `${photoCount} / ${gift.photoCount}`}</span>
@@ -223,7 +236,7 @@ export function PersonalisationStep({ draft, onChange, errors, locked, onPhoto, 
           const field = `promises.${index}`;
           return <div key={index} className="promise-photo-pair" role="group" aria-label={`Promise and photo ${index + 1}`}>
             <Field label={`Promise ${index + 1}`} name={field} errors={errors}>
-              <textarea rows={3} maxLength={1000} disabled={locked} value={draft.promises[index] || ''} placeholder="I promise…"
+              <textarea rows={3} maxLength={1000} disabled={locked} onFocus={() => onPreviewPhoto?.(index)} value={draft.promises[index] || ''} placeholder="I promise…"
                 onChange={e => patch('promises', Array.from({ length: photoSlots }, (_, i) => i === index ? e.target.value : draft.promises[i] || ''))} {...invalid(field)} />
             </Field>
             {renderPhotoSlot(index)}
@@ -260,7 +273,7 @@ export function PersonalisationStep({ draft, onChange, errors, locked, onPhoto, 
         </OptionalValentineFields>
       </fieldset>
     </section>}
-    {nightSky && <section className="form-section">
+    {nightSky && <section className="form-section" {...sectionAttributes(extraSections.dates)}>
       <h2>Special dates <span className="optional">Optional</span></h2>
       <p className="section-description">Add up to twelve dates in the order you want them to appear.</p>
       <div className="special-dates" role="group" aria-label="Special dates" tabIndex={errors.specialDates ? -1 : undefined} {...invalid('specialDates')}>
@@ -269,7 +282,7 @@ export function PersonalisationStep({ draft, onChange, errors, locked, onPhoto, 
         <ErrorText field="specialDates" message={errors.specialDates} />
       </div>
     </section>}
-    {gift.musicCount > 0 && <section className="form-section">
+    {gift.musicCount > 0 && <section className="form-section" {...sectionAttributes(extraSections.music)}>
       <h2>A song that feels like you <span className="optional">Optional</span></h2>
       <p className="section-description">Add up to two songs in play order. {musicFileHint}</p>
       {Array.from({ length: gift.musicCount }, (_, index) => <div className="music-slot" key={index}>
@@ -310,7 +323,7 @@ export function PersonalisationStep({ draft, onChange, errors, locked, onPhoto, 
       {existingSongs && draft.musicIds.some(Boolean) &&
         <p className="field-hint">Your custom songs are saved in this draft. Uncheck this option to use them.</p>}
     </section>}
-    <section className="form-section optional-fields" {...(sections && sectionAttributes(sections.finishing))}>
+    <section className="form-section optional-fields" {...sectionAttributes((sections ?? holdFormSections).finishing)}>
       {sections && <h2>{sections.finishing.title}</h2>}
       {(hold || valentine) && <Field label={hold ? holdFormCopy.hugMessageLabel : 'Message after they tap Yes'} name="finalMessage" errors={errors} optional hint={hold ? holdFormCopy.hugMessageHint : 'This appears below the celebration heading. Leave it blank to use the default message.'}>
         <textarea rows={2} maxLength={1000} value={draft.finalMessage} disabled={locked} onChange={e => patch('finalMessage', e.target.value)} {...invalid('finalMessage')} />
