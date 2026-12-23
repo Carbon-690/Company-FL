@@ -1,10 +1,10 @@
 // Crossfade the background and the record independently of the gesture cues.
 const sound = (() => {
   let ctx, out, hush, backgroundGain, recordGain;
-  let on=true, started=false, recordPlaying=false, ending=false, stopping=false;
+  let on=true, started=false, recordSelected=false, resumeRecord=false;
   let mix=0, fadeFrame=0;
   const backgroundLevel=.28, recordLevel=.63;
-  const startFade=900, endFade=1200, pauseFade=320;
+  const startFade=900;
   const background = new Audio();
   background.preload='none';
   background.loop=true;
@@ -12,6 +12,7 @@ const sound = (() => {
   background.src=window.ASSETS?.background||'assets/background.mp3';
   const music = new Audio();
   music.preload='metadata';
+  music.loop=true;
   music.volume=0;
 
   function connectTrack(track,level){
@@ -49,49 +50,37 @@ const sound = (() => {
   }
   function syncBackground(){
     if(!started||!on||document.hidden){background.pause();return}
-    if(recordPlaying&&!ending&&!stopping&&mix===1)return;
-    if(background.paused)background.play().catch(()=>{});
+    // Gesture cues also call start(). They must never restart the opening track.
+    if(!recordSelected && background.paused)background.play().catch(()=>{});
   }
-  function fadeIntoRecord(){
-    ending=false;
-    fadeTo(1,startFade,()=>background.pause());
+  function playRecord(){
+    recordSelected=true;
+    return music.play();
   }
-  function fadeIntoBackground(duration,done){
-    syncBackground();
-    fadeTo(0,duration,done);
+  function finishHandoff(){
+    if(!recordSelected)return;
+    cancelAnimationFrame(fadeFrame);
+    background.pause();
+    setMix(1);
   }
   music.addEventListener('playing',()=>{
-    if(music.paused||recordPlaying)return;
-    recordPlaying=true;
-    fadeIntoRecord();
+    if(!recordSelected||music.paused||mix===1)return;
+    if(background.paused)finishHandoff();
+    else fadeTo(1,startFade,finishHandoff);
   });
-  function checkRecordEnd(){
-    if(!recordPlaying||music.paused||stopping)return;
-    const remaining=(music.duration-music.currentTime)/music.playbackRate*1000;
-    if(remaining<=endFade){
-      if(ending)return;
-      ending=true;
-      fadeIntoBackground(Math.max(1,remaining));
-    }else if(ending)fadeIntoRecord();
-  }
-  music.addEventListener('timeupdate',checkRecordEnd);
-  music.addEventListener('seeked',checkRecordEnd);
   function stopRecord(){
-    if(music.paused||stopping)return;
-    if(!recordPlaying||!on||document.hidden){music.pause();return}
-    stopping=true;
-    fadeIntoBackground(pauseFade,()=>{if(stopping)music.pause()});
+    resumeRecord=false;
+    music.pause();
+    finishHandoff();
   }
-  function recordStopped(){
-    if(!recordPlaying)return;
-    const wasFadingBack=ending||stopping;
-    recordPlaying=ending=stopping=false;
-    if(wasFadingBack)syncBackground();
-    else fadeIntoBackground(pauseFade);
+  function resetRecord(){
+    if(!recordSelected)return;
+    stopRecord();
+    recordSelected=false;
+    music.currentTime=0;
+    setMix(0);
+    syncBackground();
   }
-  music.addEventListener('pause',recordStopped);
-  music.addEventListener('ended',recordStopped);
-  music.addEventListener('error',recordStopped);
   const soft = () => {
     background.muted=music.muted=!on||document.hidden;
     if(ctx)out.gain.setTargetAtTime(on&&!document.hidden ? .67 : 0,ctx.currentTime,.021);
@@ -153,8 +142,15 @@ const sound = (() => {
   }
   function toggle(){on=!on;soft();if(on)cue('pop');return on}
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden)music.pause();soft();
+    if(document.hidden){
+      resumeRecord=!music.paused;
+      music.pause();
+    }else if(resumeRecord){
+      resumeRecord=false;
+      music.play().catch(()=>{});
+    }
+    soft();
     if(!document.hidden&&started&&on&&ctx?.state==='suspended')ctx.resume().catch(()=>{});
   });
-  return {cue,start,toggle,stopRecord,music,get enabled(){return on}};
+  return {cue,start,toggle,playRecord,stopRecord,finishHandoff,resetRecord,music,get enabled(){return on}};
 })();

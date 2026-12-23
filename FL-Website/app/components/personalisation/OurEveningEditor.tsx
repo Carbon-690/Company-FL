@@ -6,7 +6,7 @@ import type { Draft } from './model';
 
 type EveningDraft = Pick<Draft, 'writing' | 'recipient' | 'sender' | 'message' | 'messages' | 'captions' | 'notes' |
   'promises' | 'finalMessage' | 'photos' | 'musicIds' | 'musicNames' | 'pin' | 'sampleFields' | 'sampleOrder' |
-  'heading' | 'daysUntil' | 'daysTogether' | 'attachment' | 'attachmentName' | 'attachmentType'>;
+  'plansEdited' | 'heading' | 'daysUntil' | 'daysTogether' | 'attachment' | 'attachmentName' | 'attachmentType'>;
 type Props = {
   draft: Draft;
   files: Record<string, File>;
@@ -46,11 +46,11 @@ export function OurEveningEditor(props: Props) {
       const win = event.currentTarget.contentWindow as (Window & { eveningEditor?: Editor }) | null;
       if (!win?.eveningEditor) { setFailed(true); return; }
       const { recipient, sender, message, messages, captions, notes, promises, finalMessage, photos, musicIds, musicNames, pin, sampleFields, sampleOrder,
-        heading, daysUntil, daysTogether, attachment, attachmentName, attachmentType } = props.draft;
+        plansEdited, heading, daysUntil, daysTogether, attachment, attachmentName, attachmentType } = props.draft;
       editor.current = win.eveningEditor;
       editor.current.open({ recipient, sender, message, messages, captions, notes, promises, finalMessage, photos, musicIds, musicNames, pin, sampleFields, sampleOrder,
         ...(isStoryGift(key) && { writing: props.draft.writing }),
-        ...(miles && { heading, daysUntil, daysTogether, attachment, attachmentName, attachmentType }) },
+        ...(miles && { plansEdited, heading, daysUntil, daysTogether, attachment, attachmentName, attachmentType }) },
         props.files, props.mediaUrls, (patch, added) => latest.current.onEdit(patch, added), () => latest.current.onContinue(),
         { accept: musicFileAccept, hint: musicFileHint, prepare: prepareMusicFile }, () => latest.current.onExit());
       editor.current.sync(props.mediaUrls, status, props.error);

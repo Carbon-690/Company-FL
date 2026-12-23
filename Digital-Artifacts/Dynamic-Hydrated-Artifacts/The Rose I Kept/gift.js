@@ -387,14 +387,13 @@ function renderPhotos(){
  for(let k=Math.min(n,3)-1;k>=0;k--){
    const j=(photo+k)%n,m=memories[j];
    const p=document.createElement(k?'div':'button');
-   p.className='print paper'+(k?'':' front')+(m.title.length>22?' long':'');
+   p.className='print paper'+(k?'':' front');
    p.style.setProperty('--turn',[-2,4,-6][k]+'deg');
    const img=new Image();img.alt=m.alt;img.src=m.picture;
-   const title=document.createElement('strong');title.textContent=m.title;
-   p.append(img,title);
+   p.append(img);
    if(k)p.ariaHidden='true';
    else{
-     p.setAttribute('aria-label','Enlarge photo · '+m.title);
+     p.setAttribute('aria-label','Enlarge photo '+(j+1)+' of '+n);
      const magnify=document.createElement('span');magnify.className='zoomHint';
      magnify.innerHTML='<svg class="ico" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.5"/><path d="M16 16l5 5 M7 10h6 M10 7v6"/></svg>';
      p.append(magnify);
@@ -408,10 +407,9 @@ function renderPhotos(){
  textAt('#previous',photo===0?'First note':'Previous');
 }
 function zoomPhoto(){
- const m=memories[photo];$('#full').src=m.picture;$('#full').alt=m.alt;textAt('#zoomTitle',m.title);sound('tap');$('#zoom').showModal();
+ const m=memories[photo];$('#full').src=m.picture;$('#full').alt=m.alt;sound('tap');$('#zoom').showModal();
 }
-$('#closeZoom').onclick=()=>$('#zoom').close();
-$('#zoom').onclick=e=>{if(e.target!==$('#zoomTitle'))$('#zoom').close()};
+$('#zoom').onclick=()=>$('#zoom').close();
 async function turnPrint(direction){
  if(busy||page!==2)return;
  busy=true;

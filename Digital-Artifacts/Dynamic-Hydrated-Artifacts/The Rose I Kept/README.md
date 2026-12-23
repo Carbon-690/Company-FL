@@ -19,8 +19,7 @@ The [sample](sample.js) keeps the fictional anniversary separate from the [adapt
 | First line `opening` | Required text, 52 characters | The pulled-out card and the first heading. Sample “I kept our rose.” |
 | How it began `beginning` | Required text, 560 characters | The first note beside the rose. The demo remembers a rainy day and a flower pressed in a book. |
 | Photos `photos` | 1–4 required private images | The first image peeks out of the opening note. All prints can be enlarged. The demo uses four illustrations. |
-| Memory titles `titles` | One required title per photo, 35 characters | Shown under each print and in its enlarged view. The first sample is “Room for two”. Private image descriptions use the position and title. |
-| Memory notes `captions` | One required note per photo, 250 characters | The first sample remembers sharing an umbrella. The note and title move with their photo in buyer order. |
+| Memory notes `captions` | One required note per photo, 250 characters | The first sample remembers sharing an umbrella. The note appears below the print and moves with the photo when reordered. |
 | Five petals `reasons` | Five required notes, 195 characters each | One per petal in fixed order. The reader can pick and revisit them in any order. The first demo note reads “You can tell from my voice when I’ve had a bad day.” |
 | Your letter `message` | Required text, 3,000 characters | Inside the folded letter. The sample opens with sharing good news. The greeting and signature use the names above. |
 | Date invitation title `closing` | Required text, 75 characters | Final heading, for example “A chai date with me?” |
@@ -28,6 +27,16 @@ The [sample](sample.js) keeps the fictional anniversary separate from the [adapt
 | Bookmark inscription `inscription` | Required text, 52 characters | “Five more minutes with you.” in the demo. Appears on the bookmark and in its 900 × 1980 PNG. |
 
 The anniversary heading, rose artwork, five-petal interaction, wax seal, greeting and sign-off stay fixed. The generated piano softens as the letter opens. The paper and petal sounds stay synchronised with their gestures. There is no separate song upload. The optional four-digit PIN belongs to the access screen.
+
+## Store editor · Local review, 23 December 2026
+
+The form asks for one caption per photo. The print has a narrow paper border, and tapping it opens the image on its own. The [checkout adapter](../../../FL-Website/app/components/personalisation/model.ts) supplies numbered photo labels for the version 2 API and database. The gift ignores legacy `titles` entries, including custom titles from earlier orders.
+
+The [buyer form](../Story%20editor/anniversary/anniversary.js) keeps the five reasons in gift order. A numbered petal selector lets a buyer revisit one reason with its own example. Writing directly on the flower would crowd longer notes and make keyboard access harder. The [scene adapter](../Story%20editor/anniversary/rose.js) distinguishes the envelope insert, pressed rose, first glimpse of photo 1, prints, petals, folded and open letter, invitation and bookmark. The date remains optional.
+
+Local simulation 101026 matched the preview after moving and replacing a photo, including all four decoded images, the five reasons, letter and invitation. The saved bookmark was 900 × 1980.
+
+**Play here** inspects the selected moment. **Play gift** starts at the beginning. The [editor packager](../../../FL-Website/scripts/store-demos.mjs) keeps both shortcuts out of public samples and private links. [Browser tests](../../../FL-Website/tests/personalisation-journey.spec.ts) cover returning to a middle item, missing-field recovery, draft reload and delivery handoff. Phone checks used Chromium emulation. The production release below predates these local editor changes.
 
 ## Local scene checks
 

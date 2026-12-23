@@ -138,22 +138,67 @@ h1 i, .brand i { font-family:Hand,cursive; font-style:normal; font-size:1.09em; 
 .upload {display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#faeee5;padding:14px;border-radius:14px}
 .upload span {flex:1 1 110px;overflow-wrap:anywhere}
 .upload button {color:var(--wine)}
-#art-picks,.picks {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
-#art-picks {grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:22px}
-#art-picks button {aspect-ratio:1.09; border-radius:10px; box-shadow:0 0 0 1px var(--hairline)}
-#art-picks button::after {content:'+';position:absolute;bottom:2px;right:2px;color:white;background:var(--wine);border-radius:50%;width:23px;line-height:23px}
-#art-picks button:disabled::after {content:'✓'}
-#art-picks button:disabled {cursor:default}
-#art-picks button:disabled:not(.chosen)::after {content:'';display:none}
-.picks .photo-thumb {position:relative; cursor:pointer}
+.photo-actions {justify-content:flex-start;gap:10px;margin:16px 0}
+.photo-actions button {padding:0 14px;border:1px solid var(--border);border-radius:28px;color:var(--wine);font-weight:550}
+.photo-actions svg {width:18px;height:18px}
+.photo-actions #pick {border-color:#b7837a;background:transparent;color:var(--wine)}
+.photo-actions button:disabled {cursor:default}
+@media(hover:hover) {
+  .photo-actions #pick:enabled:hover,
+  #pick-art:enabled:hover {background:#faeee5;text-decoration:none}
+  #art-picks button:enabled:hover .illustration {box-shadow:0 0 0 2px var(--wine)}
+}
+.album-heading {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;margin:8px 0 12px}
+.album-heading strong,#order-tip {font-size:.92rem;font-weight:600;color:var(--ink)}
+#photo-count {text-wrap:balance;font-size:clamp(.875rem,3.85vw,1rem);color:var(--sub)}
+.picks {grid-template-columns:repeat(var(--slots),minmax(0,1fr));gap:clamp(10px,4%,18px)}
+.picks > button {width:100%;aspect-ratio:1.19;max-height:120px;border-radius:10px;cursor:pointer}
+.picks .empty-photo {display:grid;place-items:center;background:#f7eee6;border:1px dashed #c5a89c}
+.empty-photo::after {
+  content:'';width:31px;height:31px;border:2px solid var(--paper);border-radius:50%;
+  background:linear-gradient(white,white) center/15px 2px no-repeat,
+    linear-gradient(white,white) center/2px 15px no-repeat var(--wine);
+}
+.empty-photo:focus,.empty-photo:active {outline:2px solid var(--wine);outline-offset:3px}
+@media(hover:hover) {
+  .empty-photo:enabled:hover {outline:2px solid var(--wine);outline-offset:3px}
+}
+.picks:has(>:nth-child(4)) {gap:12px}
+.picks:has(>:nth-child(4)) > button {aspect-ratio:1.09}
+#art-dialog {padding:18px 22px 24px;width:min(94vw,420px);border-radius:20px;color:var(--ink);overscroll-behavior:contain}
+.art-heading {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:14px}
+#art-title {font-size:clamp(24px,6.8vw,34px);line-height:1.1;text-align:left}
+#close-art {width:44px;flex:none;border-radius:50%;color:var(--wine);background:#faeee5}
+#art-picks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+#art-picks button {align-self:start;display:grid;gap:6px;font-size:.875rem;line-height:1.3;border-radius:12px}
+#art-picks .illustration {position:relative;aspect-ratio:1.09;border-radius:12px;box-shadow:0 0 0 1px var(--hairline)}
+#art-picks .illustration::after {content:'+';position:absolute;bottom:7px;right:7px;color:white;background:var(--wine);border-radius:50%;width:26px;line-height:26px;font-size:1.15rem}
+#art-picks .chosen .illustration::after {content:'✓';font-size:.95rem}
+#art-picks button:disabled {opacity:.6;cursor:default}
 .illustration {background:url('assets/memories.webp') 100% 92.5% /201% auto}
 .car {background-position:0 4%}.last {background-position:0 95%}.goodbye {background-position:100% 4%}
-#photo-count {margin:6px 0 12px;font-size:.9rem}
 #photo-status:not(:empty) {margin-block:10px}
-.photo-actions {margin-bottom:5px}
-#photo-fields {margin-top:8px}
-#photo-tools {margin:14px 0}
-.ending-note {gap:4px 14px;flex-wrap:wrap}
+#photo-tools {gap:14px;margin:8px 0 12px;border-bottom:1px solid var(--hairline);padding-bottom:4px}
+#photo-tools button {min-height:44px;margin:0;font-size:.875rem}
+#photo-tools .photo-order {margin-right:auto}
+#order-tip {margin-right:4px}
+#photo-fields textarea, #vows textarea {overflow-y:auto}
+#photo-tools button:disabled, .upload button:disabled {opacity:.55;cursor:default}
+@media(max-width:380px),(min-width:821px) and (max-width:990px) {
+  .photo-actions {gap:8px}
+  .photo-actions button,.photo-actions #pick {gap:6px;padding:0 11px;font-size:.875rem}
+  #photo-tools {gap:10px}
+  #photo-tools button,#order-tip {font-size:.8125rem}
+  .photo-order button {width:38px}
+  .picks,.picks:has(>:nth-child(4)) {gap:10px}
+}
+#vows > div {display:grid;grid-template-columns:1fr auto;align-items:center}
+#vows textarea {grid-column:1/-1;margin:0;field-sizing:content;min-height:50px;max-height:8em}
+#vows button {color:var(--wine);font-size:.875rem;padding-inline:8px}
+#vows #field-error {grid-column:1/-1}
+#add-plan {margin-top:14px;color:var(--wine)}
+[data-page=plans] .tip {margin-bottom:6px}
+@media(min-width:821px) {nav {gap:clamp(12px,1.65vw,32px)}}
 #photo-status {overflow-wrap:anywhere}
 @media(max-width:380px) {
   .mast .brand {font-size:21px}
@@ -199,13 +244,17 @@ body[data-scene] .scene {background:radial-gradient(ellipse at 48% 44%,#fff5e9,#
   .memory.back {font-size:16px;transform:none}
   .letter,.plans,.chat {width:100%;transform:none}
   .letter {font-size:21px;padding:15px}
-  .plans p,.chat .file {padding:7px;margin:6px 0}
+  .chat .file {padding:7px;margin:6px 0}
+  [data-scene=plans] #moment {padding-block:4px 10px;gap:0}
+  .plans p {padding:5px 9px;margin:4px 0;gap:9px;font-size:.875rem;line-height:1.3;border-radius:10px}
+  .plans p:before {font-size:1.15rem;line-height:1}
+  @media(max-height:740px) { [data-scene=plans] #moment h2 {display:none} }
   .chat {padding:12px 18px}
   .chat img {max-height:10vh}
   .keyboard #moment {max-height:108px}
   .keyboard .portrait {display:none}
   .keyboard[data-scene=names] #moment {display:flex}
   .keyboard .memory {width:100%;aspect-ratio:auto;transform:none}
-  .keyboard .image {display:none}
+  .keyboard .memory .image {display:none}
 }
 @media(prefers-reduced-motion:reduce){ * {animation:none!important;transition:none!important} }

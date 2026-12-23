@@ -1,0 +1,618 @@
+{
+  "date": "2026-12-23",
+  "scope": "Forever Link public website. Related gifts, gift-specific FAQs, Product data, occasion guides and internal links. No backend, database or recipient gift changes.",
+  "origin": "https://foreverlink.online",
+  "cloudflare": {
+    "project": "foreverlink",
+    "branch": "main",
+    "production_deployment": "03c510fb-9948-4c77-998c-1b6bd080fd5c",
+    "completed_at": "2026-12-23T06:56:23.619964Z",
+    "status": "success",
+    "rollback_deployment": "f9e3c56b-4ada-468e-8511-1aca84a7e1f8"
+  },
+  "source": {
+    "base_commit": "e9840aeaa7a4a19ce29e174a45e5a2b2ee3903f3",
+    "previous_release_identity": "feadffa6c7725f561281abd31b4d499afa349ba779f3b62bc583842560b5ac27",
+    "release_identity": "164762a30e4f334ae9ce1288575449d95ff4291aeaa95ecc93da10e2027b9829",
+    "files": 2042,
+    "changes": "Applied selected website SEO files to an isolated copy of the gift metadata release. Gift editor assets and sample files matched the previous production package. Excluded unrelated personalisation work. No Git commit or push.",
+    "content": "Birthday Picnic and Make Some Wishes guidance uses features present in the live editor. Miles Apart describes the five plans in the live editor.",
+    "local_evidence": ".cache/releases/seo-collections-20261223-FTTxqpMF/",
+    "source_files": [
+      "app/components/CuratedOccasion.tsx",
+      "app/components/Footer.tsx",
+      "app/components/GiftDetail.module.css",
+      "app/components/GiftDetail.tsx",
+      "app/components/Occasion.module.css",
+      "app/components/OccasionCard.tsx",
+      "app/components/Storefront.module.css",
+      "app/components/Storefront.tsx",
+      "app/data/anniversary-gifts.ts",
+      "app/data/gift-faqs.ts",
+      "app/data/long-distance-gifts.ts",
+      "app/data/occasion-collections.ts",
+      "app/data/related-gifts.ts",
+      "app/data/valentine-gifts.ts",
+      "app/lib/cover-sources.ts",
+      "app/lib/gift-delivery-info.ts",
+      "app/lib/seo.ts",
+      "app/root.tsx",
+      "app/routes.ts",
+      "app/routes/anniversary.tsx",
+      "app/routes/birthday.tsx",
+      "app/routes/gift-detail.tsx",
+      "app/routes/long-distance.tsx",
+      "app/routes/valentines-day.tsx",
+      "scripts/build-pages.mjs",
+      "tests/seo-build.test.mjs",
+      "tests/seo-catalog.test.mjs",
+      "tests/seo-metadata.test.ts",
+      "tests/seo-pages.spec.ts"
+    ]
+  },
+  "local_tests": {
+    "typecheck": true,
+    "seo": 44,
+    "browser": 46
+  },
+  "live_verification": {
+    "checked_at": "2026-12-23T06:57:52.018186+00:00",
+    "public": 33,
+    "gifts": [
+      {
+        "url": "https://foreverlink.online/gifts/miles-apart",
+        "name": "Miles Apart",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/our-evening",
+          "/gifts/missing-you-oclock"
+        ],
+        "guide_links": [
+          "/occasions/anniversary",
+          "/occasions/long-distance"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/make-some-wishes",
+        "name": "Make Some Wishes",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/birthday-picnic",
+          "/gifts/birthday-airmail"
+        ],
+        "guide_links": [
+          "/occasions/birthday"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/our-evening",
+        "name": "Our evening",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/miles-apart",
+          "/gifts/constellation-love"
+        ],
+        "guide_links": [],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/constellation-love",
+        "name": "Constellation Love",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/a-year-together",
+          "/gifts/valentine-edition"
+        ],
+        "guide_links": [],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/birthday-book",
+        "name": "Birthday Book",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/birthday-picnic",
+          "/gifts/make-some-wishes"
+        ],
+        "guide_links": [
+          "/occasions/birthday"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/im-sorry-for-her",
+        "name": "I’m Sorry — For Her",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/im-sorry-for-him",
+          "/gifts/for-those-days"
+        ],
+        "guide_links": [],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/im-sorry-for-him",
+        "name": "I’m Sorry — For Him",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/im-sorry-for-her",
+          "/gifts/for-those-days"
+        ],
+        "guide_links": [],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/birthday-picnic",
+        "name": "Birthday Picnic",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/birthday-airmail",
+          "/gifts/birthday-book"
+        ],
+        "guide_links": [
+          "/occasions/birthday"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/girlfriend-board-exam",
+        "name": "Girlfriend Board Exam",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/boyfriend-board-exam",
+          "/gifts/promises-i-made"
+        ],
+        "guide_links": [],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/boyfriend-board-exam",
+        "name": "Boyfriend Board Exam",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/girlfriend-board-exam",
+          "/gifts/promises-i-made"
+        ],
+        "guide_links": [],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/a-year-together",
+        "name": "A Year Together",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/all-our-sundays",
+          "/gifts/constellation-love"
+        ],
+        "guide_links": [
+          "/occasions/anniversary"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/all-our-sundays",
+        "name": "All Our Sundays",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/a-year-together",
+          "/gifts/the-rose-i-kept"
+        ],
+        "guide_links": [
+          "/occasions/anniversary"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/for-those-days",
+        "name": "For Those Days",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/missing-you-oclock",
+          "/gifts/hold-me-close"
+        ],
+        "guide_links": [
+          "/occasions/long-distance"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/the-rose-i-kept",
+        "name": "The Rose I Kept",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/all-our-sundays",
+          "/gifts/melody-secret"
+        ],
+        "guide_links": [
+          "/occasions/valentines-day"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/valentine-edition",
+        "name": "Valentine Edition",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/the-rose-i-kept",
+          "/gifts/melody-secret"
+        ],
+        "guide_links": [
+          "/occasions/valentines-day"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/missing-you-oclock",
+        "name": "Missing You O’Clock",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/for-those-days",
+          "/gifts/miles-apart"
+        ],
+        "guide_links": [
+          "/occasions/long-distance"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/melody-secret",
+        "name": "Melody Secret",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/valentine-edition",
+          "/gifts/constellation-love"
+        ],
+        "guide_links": [
+          "/occasions/valentines-day"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/warm-of-kiss",
+        "name": "Warm of Kiss",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/hold-me-close",
+          "/gifts/melody-secret"
+        ],
+        "guide_links": [
+          "/occasions/valentines-day"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/promises-i-made",
+        "name": "Promises I made",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/warm-of-kiss",
+          "/gifts/the-rose-i-kept"
+        ],
+        "guide_links": [
+          "/occasions/anniversary"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/hold-me-close",
+        "name": "Hold Me Close",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/warm-of-kiss",
+          "/gifts/our-evening"
+        ],
+        "guide_links": [
+          "/occasions/long-distance"
+        ],
+        "after_live_catalogue_refresh": true
+      },
+      {
+        "url": "https://foreverlink.online/gifts/birthday-airmail",
+        "name": "Birthday Airmail",
+        "http": 200,
+        "html_matches_package": true,
+        "product_schema": true,
+        "gift_specific_faqs": 3,
+        "related_gifts": [
+          "/gifts/make-some-wishes",
+          "/gifts/birthday-book"
+        ],
+        "guide_links": [
+          "/occasions/birthday"
+        ],
+        "after_live_catalogue_refresh": true
+      }
+    ],
+    "guides": 4,
+    "extra": 29,
+    "extras_total": 29,
+    "faq_count": 63,
+    "related_count": 42,
+    "guide_links": 20,
+    "membership": true,
+    "html_byte_matches": 30,
+    "cloudflare_email_protection_only": [
+      "/privacy-policy.html",
+      "/terms-and-conditions.html",
+      "/refund-policy.html"
+    ],
+    "mobile_chromium": "All 26 pages passed after a live catalogue refresh with images, fonts and media blocked. Verified gift questions, related links, Product data, guide links, headings, canonical URLs, descriptions and opening FAQs. Emulated mobile viewport.",
+    "desktop_chromium": "From the Store, opened every guide, loaded all 16 cover images, opened a sample for each guide, checked the gift details and personalisation link, then returned using Back. No order placed.",
+    "collections": [
+      {
+        "url": "https://foreverlink.online/occasions/birthday",
+        "title": "Personalised Digital Birthday Gifts to Send by Link | Forever Link",
+        "gifts": [
+          "/gifts/birthday-picnic",
+          "/gifts/birthday-airmail",
+          "/gifts/make-some-wishes",
+          "/gifts/birthday-book"
+        ],
+        "desktop": {
+          "covers": 4,
+          "opened_preview": "/gifts/birthday-picnic",
+          "details": true,
+          "back": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/occasions/valentines-day",
+        "title": "Personalised Digital Valentine’s Day Gifts | Forever Link",
+        "gifts": [
+          "/gifts/valentine-edition",
+          "/gifts/melody-secret",
+          "/gifts/the-rose-i-kept",
+          "/gifts/warm-of-kiss"
+        ],
+        "desktop": {
+          "covers": 4,
+          "opened_preview": "/gifts/valentine-edition",
+          "details": true,
+          "back": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/occasions/anniversary",
+        "title": "Personalised Digital Anniversary Gifts for Couples | Forever Link",
+        "gifts": [
+          "/gifts/a-year-together",
+          "/gifts/all-our-sundays",
+          "/gifts/miles-apart",
+          "/gifts/promises-i-made"
+        ],
+        "desktop": {
+          "covers": 4,
+          "opened_preview": "/gifts/a-year-together",
+          "details": true,
+          "back": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/occasions/long-distance",
+        "title": "Long-Distance Relationship Gifts to Send by Link | Forever Link",
+        "gifts": [
+          "/gifts/miles-apart",
+          "/gifts/missing-you-oclock",
+          "/gifts/for-those-days",
+          "/gifts/hold-me-close"
+        ],
+        "desktop": {
+          "covers": 4,
+          "opened_preview": "/gifts/miles-apart",
+          "details": true,
+          "back": true
+        }
+      }
+    ],
+    "other_checks": [
+      {
+        "path": "/robots.txt",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/sitemap.xml",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/auth/callback",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/account",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/admin",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/personalise/miles-apart",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/gifts/nonexistent-seo-verification",
+        "http": 404,
+        "passed": true
+      },
+      {
+        "path": "/occasions/birthday/",
+        "http": 301,
+        "passed": true
+      },
+      {
+        "path": "/occasions/valentines-day/",
+        "http": 301,
+        "passed": true
+      },
+      {
+        "path": "/occasions/anniversary/",
+        "http": 301,
+        "passed": true
+      },
+      {
+        "path": "/occasions/long-distance/",
+        "http": 301,
+        "passed": true
+      },
+      {
+        "path": "/gifts/miles-apart/",
+        "http": 301,
+        "passed": true
+      },
+      {
+        "path": "/gifts/",
+        "http": 301,
+        "passed": true
+      },
+      {
+        "path": "/assets/CuratedOccasion-0p_XZbXR.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/gift-detail-in0roKWL.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/anniversary-DGDQe2T5.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/anniversary-gifts-DOhhoBB5.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/root-D-zuVcCW.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/long-distance-gifts-BVuwkV-e.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/entry.client-BKX-YdpO.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/birthday-CftVAq79.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/OccasionCard-OX6T69do.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/Storefront-CLHqwDrH.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/valentines-day-CDSchP2V.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/manifest-e5fc60df.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/long-distance-C4N1yZzw.js",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/gift-detail-pQuK8eZe.css",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/Storefront-DGzSMQcN.css",
+        "http": 200,
+        "passed": true
+      },
+      {
+        "path": "/assets/OccasionCard-BPZdN9to.css",
+        "http": 200,
+        "passed": true
+      }
+    ]
+  },
+  "search_console": "No indexing request or sitemap submission. Indexing and rankings have not been verified."
+}

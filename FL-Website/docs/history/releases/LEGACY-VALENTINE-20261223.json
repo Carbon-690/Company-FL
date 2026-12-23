@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-23",
+  "scope": "Cloudflare Single Redirects on foreverlink.online",
+  "source": "docs/operations/legacy-valentine-redirect.json",
+  "applied_utc": "2026-12-23T03:38:12Z",
+  "phase": "http_request_dynamic_redirect",
+  "ruleset": "d37b26265f97448e88a4995de0fa7dec",
+  "rule": "16c9414a09c14a44901663cc63ad4ab1",
+  "verification": {
+    "previously_404_now_301": ["/product?id=003_valentineday", "/product.html?id=003_valentineday"],
+    "destination_200": "https://foreverlink.online/gifts/valentine-edition",
+    "unchanged_404": ["/product", "/product?id=xxx1", "/product.html?id=003_valentineday&id=other", "/product?id=003_valentineday&ref=abc"],
+    "unchanged_200": "/gifts"
+  },
+  "recovery": "Disable only the listed rule in Single Redirects. The zone had no redirect rules in this phase before the change."
+}

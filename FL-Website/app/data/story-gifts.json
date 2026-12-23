@@ -34,7 +34,7 @@
     "hosting_months": 6,
     "tagline": "A birthday wish, a slice of cake and your favourite photos.",
     "sub_description": "Open the invitation, switch on the lights and blow out the candles. After a slice of cake, your photos and letter lead to fireworks by the sea.",
-    "personalization_description": "Add both names, 3–5 photos with optional captions and a birthday letter. The music and closing line stay the same. You can set a four-digit PIN.",
+    "personalization_description": "Add both names, 3–5 photos and a birthday letter. You can add their age and a caption for each photo. You can set a four-digit PIN.",
     "catalog_label": "New",
     "categories": [
       "birthday",
@@ -127,13 +127,13 @@
     "hosting_months": 6,
     "tagline": "A birthday picnic with room for two.",
     "sub_description": "Untie the ribbon, blow out the candles and share a slice of cake. A letter and a little photo surprise are waiting on the blanket.",
-    "personalization_description": "Add both names and your letter. You can include their age, up to 8 photos with notes, a voice message and an invitation. You can set a four-digit PIN.",
+    "personalization_description": "Add both names, their age and your letter. You can include up to 8 photos with notes and a voice message. Pick up to 4 photos or illustrations for the camera. You can set a four-digit PIN.",
     "catalog_label": "New",
     "categories": [
       "birthday",
       "love"
     ],
-    "search_keywords": "birthday cake picnic outdoors couple voice message candles photos date invitation",
+    "search_keywords": "birthday cake picnic outdoors couple voice message candles photos camera poses",
     "feature_badges": [
       {
         "label": "Birthday cake",
@@ -269,8 +269,8 @@
     "price_minor": 6900,
     "hosting_months": 6,
     "tagline": "Five letters to open when they need you.",
-    "sub_description": "Untie the red cord and pick a letter for today. Turn over the painted prints for little notes and write a postcard back.",
-    "personalization_description": "Add both names, an introduction, five occasions and letters, and a final note. You can add a P.S. and an opening date to each letter. The reader’s device controls the dates. No photos needed. You can set a four-digit PIN.",
+    "sub_description": "Untie the red cord and pick a letter for today. Break the seal, read the illustrated letter and write a postcard back.",
+    "personalization_description": "Add both names, five “Open when…” letters and a final note. Each letter can open right away or on a date you choose, based on the reader’s device. No photos needed. You can set a four-digit PIN.",
     "catalog_label": "New",
     "categories": [
       "love"
@@ -294,7 +294,7 @@
     "hosting_months": 6,
     "tagline": "A pressed rose, your favourite memories and a question.",
     "sub_description": "Lift the seal and turn the pages of your story. Each petal holds a reason you love them. A letter and a date invitation follow.",
-    "personalization_description": "Add both names, an opening note and story, 1–4 photos with titles and captions, five reasons, a letter, a date invitation and a bookmark inscription. A keepsake date is optional. You can set a four-digit PIN.",
+    "personalization_description": "Add both names, an opening note and story, 1–4 photos with captions, five reasons, a letter, a date invitation and a bookmark inscription. A keepsake date is optional. You can set a four-digit PIN.",
     "catalog_label": "New",
     "categories": [
       "love",

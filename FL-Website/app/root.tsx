@@ -3,6 +3,7 @@ import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, 
 import type { Route } from './+types/root';
 import type { ShouldRevalidateFunction } from 'react-router';
 import type { Catalog } from './lib/backend';
+import { occasionCollections } from './data/occasion-collections';
 import { serverCatalog } from './lib/catalog.server';
 import { cachedCatalog, requestCatalog } from './lib/useCatalog';
 import { policyFor } from './legal/policies';
@@ -17,7 +18,8 @@ import global from './styles/global.css?url';
 import loading from './styles/loading.css?url';
 import './styles/page-error.css';
 
-const catalogPage = (pathname: string) => pathname === '/' || pathname === '/gifts' || pathname.startsWith('/gifts/');
+const catalogPage = (pathname: string) => pathname === '/' || pathname === '/gifts' || pathname.startsWith('/gifts/') ||
+  occasionCollections.some(collection => collection.path === pathname);
 function catalogData(catalog: Catalog | null, pathname: string) {
   const slug = /^\/gifts\/([^/]+)\/?$/.exec(pathname)?.[1];
   if (catalog && slug) {
@@ -143,7 +145,7 @@ export default function App() {
   }, [key, hash, navigationType]);
   // The private email link needs neither a sign-in session nor storefront navigation.
   if (pathname === '/view-gift' || pathname === '/view-gift/') return <main id="main-content"><Outlet /></main>;
-  const showAura = !personalising && !pathname.startsWith('/gifts/') && !policyFor(pathname) && !['/custom', '/help', '/account', '/admin', '/auth/callback'].includes(pathname);
+  const showAura = !personalising && !pathname.startsWith('/gifts/') && !pathname.startsWith('/occasions/') && !policyFor(pathname) && !['/custom', '/help', '/account', '/admin', '/auth/callback'].includes(pathname);
   return <AuthProvider>
     <BloomLoader state={bloom} label={bloom === 'startup' ? 'Loading Forever Link…' : 'Loading page…'} />
     <div className="site-content" inert={bloom === 'navigation'}>

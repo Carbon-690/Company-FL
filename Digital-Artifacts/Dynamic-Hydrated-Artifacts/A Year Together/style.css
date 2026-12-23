@@ -255,7 +255,6 @@ html,body{overflow-x:clip}
 .polaroid{position:absolute;left:28%;top:1%;width:44%;border-radius:5px;display:block;padding:2.1% 2.1% 2.9%;background:#fffdf8;color:#532c3f;box-shadow:0 12px 26px #763e5530,inset 0 0 2px #fff;transform-origin:top center;animation:develop 1.15s cubic-bezier(.32,.73,.31,.99) both;pointer-events:auto}
 .polaroid img{width:100%;aspect-ratio:1;object-fit:cover;animation:chemical 2.15s both}
 .polaroid span{display:block;font:var(--hand);font-size:clamp(1.18rem,min(5.55vw,2.85svh),1.74rem);margin:.4em auto .13em;line-height:1.1}
-.polaroid small{display:block;font-size:.79rem;color:#80566a}
 .polaroid.out{animation:eject .52s ease-in both;pointer-events:none}
 #camera+.slot{z-index:3}
 @keyframes develop{0%,12%{transform:translateY(-100%) scale(.86)}57%{transform:translateY(-26%) scale(.91)}85%{transform:translateY(2%) rotate(-5deg)}100%{transform:rotate(-3deg)}}
@@ -461,7 +460,6 @@ dialog .charm{width:min(143px,24svh);margin:auto auto 12px;filter:drop-shadow(0 
 .yearArt .b1{top:2%}
 .polaroid{width:38%;left:31%;padding:1.8% 1.8% 2.5%}
 .slot{inset:35.8% -25% -14%}
-.polaroid small{line-height:1.2}
 .polaroid span{font-size:clamp(1.07rem,min(5.35vw,2.66svh),1.74rem);display:block;line-height:1.05}
 .polaroid .readIcon{position:absolute;top:8%;right:6%;color:white;background:#57223b80;width:32px;height:32px;border-radius:50%;padding:6px}
 .p4 .printControls{position:relative}
@@ -559,7 +557,6 @@ dialog.zoom h2{font:var(--hand);font-size:1.9rem}
  .p9 .summary{width:min(82vw,35svh)}
  .endActions{gap:8px}
  .endActions button{min-height:42px;padding-block:9px}
- .polaroid small{font-size:.75rem}
  .stats{margin:11px 0}
  .p4 .polaroid span{font-size:.98rem}
 }

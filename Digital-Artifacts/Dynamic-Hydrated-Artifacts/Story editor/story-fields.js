@@ -42,22 +42,41 @@ window.createStoryForm = function ({ key, $, all, put, action, field, changed, s
     scalar.push(name);
     return entry(parent, name, label, max, sample[name], optional);
   }
-  const numeric = (name, label, max, pattern, optional) => {
-    const el = add(names, name, label, max, optional);
+  const numeric = (parent, name, label, max, pattern, optional) => {
+    const el = add(parent, name, label, max, optional);
     el.inputMode = 'numeric';
     el.pattern = pattern;
   };
   field('to').maxLength = field('from').maxLength = exam ? 32 : air ? 25 : 24;
   field('letter').maxLength = exam ? 600 : annual ? 2400 : 3000;
   optionLabel(names, exam ? 'Use sample names' : 'Use sample details');
-  if (air || picnic) numeric('age', 'Age on their birthday', 3, '[1-9][0-9]{0,2}', picnic);
+  if (air || picnic) numeric(names, 'age', picnic ? 'Age on their birthday (required)' : 'Age on their birthday', 3, '[1-9][0-9]{0,2}');
   if (annual) {
-    numeric('year', 'Year together', 4, '[1-9][0-9]{3}');
-    numeric('days', 'Days spent together', 3, '0|[1-9][0-9]{0,2}');
-    add(names, 'track', 'Record title', 36);
-    numeric('plays', 'Times you played it', 6, '0|[1-9][0-9]{0,5}');
-    add(names, 'artist', 'Line beneath the title', 55, true);
+    numeric(names, 'year', 'Year together', 4, '[1-9][0-9]{3}');
+    numeric(names, 'days', 'Days spent together', 3, '0|[1-9][0-9]{0,2}');
+
+    const songTab = put($('nav'), 'button', 'Song');
+    songTab.dataset.go = 'song';
+    const note = $('.music-note').cloneNode(true);
+    note.removeAttribute('class');
+    note.setAttribute('aria-hidden', 'true');
+    songTab.prepend(note);
+    $('[data-go=letter]').before(songTab);
+
+    const song = put($('form'), 'section', '', 'page');
+    song.dataset.page = 'song';
+    song.hidden = true;
+    letter.before(song);
+    put(put(song, 'h1', 'Our '), 'i', 'song');
+    song.append($('.soundtrack'), $('#track-tip'));
     $('.track-info span').textContent = 'Your record';
+    $('.soundtrack').setAttribute('aria-label', 'Record player music');
+    $('#song-file').setAttribute('aria-label', 'Upload a song for the record player');
+    add(song, 'track', 'Record title', 36);
+    numeric(song, 'plays', 'Times you played it', 6, '0|[1-9][0-9]{0,5}');
+    add(song, 'artist', 'Line beneath the title', 55, true);
+    song.append($('.sample-option', names).cloneNode(true));
+    optionLabel(song, 'Fill blank song details with examples');
   }
   if (picnic) {
     $('.track-info span').textContent = 'Voice note (optional)';
@@ -66,17 +85,10 @@ window.createStoryForm = function ({ key, $, all, put, action, field, changed, s
     $('.soundtrack').setAttribute('aria-label', 'Voice note');
     $('.writing', letter).before($('.soundtrack'));
   }
-  const advanced = group(letter, 'More personal touches (optional)');
-  if (air || picnic) add(advanced, 'sign', 'Sign-off', air ? 100 : 80, true);
+  const advanced = picnic ? null : group(letter, 'More personal touches (optional)');
+  if (air) add(advanced, 'sign', 'Sign-off', 100, true);
   if (air) add(advanced, 'goodbye', 'Last wish', 68, true);
-  if (picnic) {
-    add(advanced, 'ps', 'P.S.', 270, true);
-    add(advanced, 'caption', 'Instant photo caption', 52, true);
-    add(advanced, 'ticket_title', 'Invitation title', 35, true);
-    add(advanced, 'ticket_note', 'Invitation details', 110, true);
-  }
   if (annual) {
-    add(advanced, 'closing', 'Sign-off', 30, true);
     add(advanced, 'postscript', 'Note on the sixth photo', 29, true);
   }
   if (exam) {
@@ -104,16 +116,13 @@ window.createStoryForm = function ({ key, $, all, put, action, field, changed, s
     });
   }
   if (annual) {
-    add(groups, 'intro', 'Opening note', 180);
-    add(groups, 'day_note', 'Calendar note', 145);
-    put(groups, 'p', 'Use {rest} to show how many days you spent apart.', 'hint');
+    const counts = put(groups, 'div', '', 'year-counts');
     count(6, i => {
-      const panel = group(groups, 'Highlight ' + (i+1), !i);
-      line(panel, 'stat_values', 'Number', i, 8);
-      line(panel, 'stat_labels', 'What you counted', i, 30);
-      line(panel, 'stat_notes', 'The story behind it', i, 210);
+      line(counts, 'stat_values', sample.stat_labels[i], i, 8);
+      lists.stat_values[i].inputMode = 'numeric';
     });
-    const vows = group(groups, 'Four promises');
+    const vows = put(groups, 'div', '', 'year-promises');
+    put(vows, 'h2', 'Promises for next year');
     count(4, i => line(vows, 'promises', 'Promise ' + (i+1), i, 88));
   }
 
@@ -190,9 +199,47 @@ window.createStoryForm = function ({ key, $, all, put, action, field, changed, s
     put(messages, 'p', '', 'hint').id = 'question-count';
   }
   const val = (input, preview) => input.value.trim() ? input.value : preview && input.required ? input.dataset.example : '';
+  // Keep earlier buyers' endings intact without adding them to new letters.
+  let legacyEnding = {}, restoredPoses;
+  const poses = Array(4).fill(null);
+  function syncPhotos(cards) {
+    if (!picnic) return;
+    poses.forEach((card, i) => {
+      if (restoredPoses) {
+        const slot = restoredPoses[i];
+        poses[i] = slot === '0' ? 'art:'+i : /^art:[0-3]$/.test(slot) ? slot : cards[Number(slot)-1] || null;
+      } else if (typeof card !== 'string' && !cards.includes(card)) poses[i] = null;
+    });
+    restoredPoses = null;
+  }
+  function cameraPhotos(cards) {
+    if (!picnic || !poses.some(Boolean)) return {};
+    // A blank is skipped. Old drafts used zero for the original illustration.
+    return { pose_photos: poses.map(card => !card ? '' : typeof card === 'string' ? card : String(cards.indexOf(card)+1)) };
+  }
+  // Fixed copy still travels in the original gift payload. Keep any wording
+  // the buyer wrote before these fields were retired, including custom units.
+  let yearCopy;
+  function setYearCopy(d) {
+    const keep = (value, fallback) => value?.trim() ? value : fallback;
+    const lines = key => sample[key].map((text, i) => keep(d[key]?.[i], text));
+    yearCopy = {
+      intro: keep(d.intro, sample.intro),
+      day_note: keep(d.day_note, sample.day_note),
+      closing: keep(d.closing, sample.closing),
+      stat_labels: lines('stat_labels'),
+      stat_notes: lines('stat_notes'),
+    };
+    lists.stat_values.forEach((input, i) => {
+      const unit = yearCopy.stat_labels[i];
+      input.parentElement.firstChild.textContent = unit[0].toUpperCase() + unit.slice(1);
+    });
+  }
+  if (annual) setYearCopy({});
   function writing(preview = false) {
     const d = Object.fromEntries(scalar.map(k => [k, field(k).disabled ? '' : val(field(k), preview)]));
     for (const [k, items] of Object.entries(lists)) d[k] = items.map(el => val(el, preview));
+    if (annual) Object.assign(d, yearCopy);
     if (air && preview) d.notes = d.notes.filter(Boolean);
     if (exam) d.questions = questions().map((panel,i) => {
       const read = k => val(field('q'+i+'_'+k), preview);
@@ -204,7 +251,12 @@ window.createStoryForm = function ({ key, $, all, put, action, field, changed, s
   function restore(d) {
     scalar.forEach(k => field(k).value = d[k] || '');
     for (const [k, items] of Object.entries(lists)) items.forEach((el, i) => el.value = d[k]?.[i] || '');
-    advanced.open = false;
+    if (advanced) advanced.open = false;
+    if (annual) setYearCopy(d);
+    if (picnic) {
+      legacyEnding = Object.fromEntries(['sign', 'ps'].filter(k => d[k]?.trim()).map(k => [k,d[k]]));
+      restoredPoses = d.pose_photos || [];
+    }
     if (exam) {
       groups.replaceChildren();
       (d.questions?.length ? d.questions : [null]).forEach(q => question(q));
@@ -213,19 +265,18 @@ window.createStoryForm = function ({ key, $, all, put, action, field, changed, s
   }
 
   function photo(slot, card, i) {
-    if (annual && i === 5) {
-      put(slot, 'p', 'The sixth photo is a surprise inside the letter. Add a note under Letter.', 'hint');
+    const position = card.slot ?? i;
+    if (annual && position === 5) {
+      put(slot, 'p', 'They’ll uncover this photo inside your letter. It also appears on the card with photo 1.', 'hint');
       return;
     }
     if (annual) {
-      const title = entry(slot, 'memory'+i, 'Memory title', 29, sample.titles[i]);
-      title.value = card.memory || '';
-      const month = entry(slot, 'month'+i, 'Month', 9, sample.months[i], false, months);
+      const month = entry(slot, 'month'+i, 'Month', 9, sample.months[position], false, months);
       month.value = card.month || '';
-      for (const el of [title, month]) if (card.samples?.includes(el.name.replace(/\d+$/, ''))) sampleFields.add(el.name);
+      if (card.samples?.includes('month')) sampleFields.add(month.name);
     }
-    const caption = entry(slot, 'title'+i, (air ? 'Caption' : 'Photo note') + ' · ' + (i+1),
-      annual ? 150 : air ? 62 : 110, sample.captions[i % sample.captions.length], picnic);
+    const caption = entry(slot, 'title'+i, (air ? 'Caption' : 'Photo note') + ' · ' + (position+1),
+      annual ? 150 : air ? 62 : 110, sample.captions[position % sample.captions.length], picnic);
     caption.value = card.title;
     if (card.titleSample) sampleFields.add(caption.name);
   }
@@ -235,23 +286,22 @@ window.createStoryForm = function ({ key, $, all, put, action, field, changed, s
     const memoryCount = annual ? Math.min(countPhotos, 5) : countPhotos;
     const gather = (key, attr) => count(memoryCount, i => cards[i]?.[attr]?.trim() ? cards[i][attr]
       : preview && !picnic ? sample[key][i % sample[key].length] : '');
-    return { photos, captions: gather('captions', 'title'), ...(annual && { titles: gather('titles', 'memory'), months: gather('months', 'month') }) };
+    return { photos, captions: gather('captions', 'title'), ...(annual && { months: gather('months', 'month') }) };
   }
   function save(cards) {
-    const d = writing();
+    const d = { ...writing(), ...legacyEnding, ...cameraPhotos(cards) };
     if (annual) {
-      const { titles, months } = photoWriting(cards);
-      Object.assign(d, { titles, months });
+      d.months = photoWriting(cards).months;
+      d.photoSlots = cards.map(card => card.slot).join('');
     }
     return d;
   }
   function preview(cards, song, read) {
-    const d = { ...writing(true), recipient: read('to'), sender: read('from'), message: read('letter') };
+    const d = { ...writing(true), ...legacyEnding, ...cameraPhotos(cards), recipient: read('to'), sender: read('from'), message: read('letter') };
     if (!exam) Object.assign(d, photoWriting(cards, true));
     if (song) d[picnic ? 'voice' : 'music'] = [song.url];
-    if (picnic && d.ticket_note && !d.ticket_title.trim()) d.ticket_title = sample.ticket_title;
     if (air || picnic) {
-      if (d.age && !field('age').validity.valid) d.age = sample.age;
+      if (!field('age').validity.valid) d.age = picnic ? '' : sample.age;
     }
     if (annual) {
       for (const k of ['year','plays','days']) if (!field(k).validity.valid) d[k] = sample[k];
@@ -263,16 +313,16 @@ window.createStoryForm = function ({ key, $, all, put, action, field, changed, s
   const maxDays = y => new Date(Number(y), 1, 29).getMonth() === 1 ? 366 : 365;
   function check(name) {
     if (name === 'names') {
+      if (picnic && (!field('to').value.trim() || !field('from').value.trim())) return;
       if ((air || picnic) && !field('age').validity.valid) return [field('age'), 'Enter an age from 1 to 999.'];
       if (annual) {
         if (!field('year').validity.valid || Number(field('year').value) > 9998) return [field('year'), 'Enter a year from 1000 to 9998.'];
         const days = maxDays(field('year').value);
         if (!field('days').validity.valid || Number(field('days').value) > days) return [field('days'), 'Enter 0 to ' + days + ' days.'];
-        if (!field('plays').validity.valid) return [field('plays'), 'Enter a play count from 0 to 999999.'];
       }
     }
-    if (picnic && name === 'letter' && field('ticket_note').value.trim() && !field('ticket_title').value.trim())
-      return [field('ticket_title'), 'Add a title for this invitation.'];
+    if (annual && name === 'song' && field('track').value.trim() && !field('plays').validity.valid)
+      return [field('plays'), 'Enter a play count from 0 to 999999.'];
   }
   function live(parent, el) {
     const panel = el?.closest('details');
@@ -301,10 +351,10 @@ window.createStoryForm = function ({ key, $, all, put, action, field, changed, s
   return {
     minimum, limit: annual ? 6 : 8, annual, picnic, exam, air,
     track: annual ? 'assets/song.mp3' : window.storySample.music,
-    photoHint: annual ? 'Add five memories with a title, month and note. An optional sixth photo goes inside the letter.'
+    photoHint: annual ? 'Choose a month and write a note for each of your five photos. An optional sixth photo goes inside the letter.'
       : picnic ? 'Add up to 8 photos or skip this step. Each photo can have a note.' : 'Add 1–8 photos with a caption for each.',
-    tip: annual ? 'Choose the song for your record. The background score stays the same.'
+    tip: annual ? 'Keep the original song or upload yours. The title and play count also appear on the saved card.'
       : exam ? 'Keep the original waltz or add a song of your own.' : '',
-    restore, save, photo, preview, live, check,
+    restore, save, photo, preview, live, check, ...(picnic && { poses, syncPhotos }),
   };
 };

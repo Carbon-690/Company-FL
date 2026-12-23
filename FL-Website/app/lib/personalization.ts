@@ -61,7 +61,9 @@ export function milesTextComplete(data: PersonalizationData) {
     && data.album!.filter(s => s === 'upload').length === data.photos?.length
     && text(data.recipient, 32) && text(data.sender, 32) && text(data.heading, 32)
     && [data.days_until, data.days_together].every(s => /^(0|[1-9][0-9]{0,4})$/.test(s || ''))
-    && list(data.captions, n, 32) && list(data.notes, n, 140) && list(data.promises, 5, 100)
+    && list(data.captions, n, 32) && list(data.notes, n, 140)
+    && Array.isArray(data.promises) && data.promises.length >= 1 && data.promises.length <= 5
+    && data.promises.every(plan => text(plan, 100))
     && text(data.message, 3000) && text(data.final_message, 240);
 }
 

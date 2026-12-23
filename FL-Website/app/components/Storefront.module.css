@@ -253,6 +253,53 @@
 
 /* Gift tickets */
 .results { padding-top: clamp(26px, 2.35vw, 38px); }
+.results:has(> .collections) { padding-top: .55rem; }
+.collections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 clamp(1.25rem, 2.8vw, 3rem);
+  margin-bottom: clamp(1rem, 1.6vw, 1.5rem);
+  color: var(--store-muted);
+  font-size: .94rem;
+  line-height: 1.35;
+}
+.collections > span { font: 400 1.2rem/1.2 var(--hero-heading-font); }
+.collections a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  min-height: 44px;
+  color: var(--cover-rose);
+  font-weight: 600;
+  text-underline-offset: .2em;
+  scroll-margin-block-start: calc(var(--store-header-offset, 0px) + 150px);
+}
+.collections a:is(:hover, :focus-visible) { text-decoration: underline; }
+.collections svg { flex: none; width: 1.2em; }
+@container collection (max-width: 46rem) {
+  .collections { column-gap: 1.25rem; margin-bottom: .65rem; }
+  .collections > span { flex-basis: 100%; text-align: center; font-size: 1.05rem; }
+  .collections a { font-size: .875rem; text-decoration: underline; }
+  .collections svg { display: none; }
+}
+@container collection (max-width: 24rem) {
+  .collections { justify-content: space-evenly; gap: .2rem .65rem; }
+  .collections a { text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+  .collections:has(a:nth-of-type(3)) a { flex: 1 1 0; max-width: 5.5rem; }
+}
+@container collection (17rem < width <= 34rem) {
+  .collections:has(a:nth-of-type(4)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 .6rem; }
+  .collections:has(a:nth-of-type(4)) > span { grid-column: 1 / -1; }
+  .collections:has(a:nth-of-type(4)) a { max-width: none; text-align: center; text-wrap: balance; }
+}
+@container collection (max-width: 17rem) {
+  .collections { flex-direction: column; }
+  .collections > span { flex-basis: auto; }
+  .collections:has(a:nth-of-type(3)) a { flex: none; max-width: 100%; padding-block: .25em; }
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

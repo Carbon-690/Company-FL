@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHandler } from '../supabase/functions/foreverlink-api/handler.ts';
+import { storyComplete } from '../supabase/functions/foreverlink-api/story-gifts.ts';
 const id='11111111-1111-4111-8111-111111111111', token='a'.repeat(64);
 const photos=Array.from({length:5},(_,i)=>({id:`${i+1}1111111-1111-4111-8111-111111111111`}));
 const examples:Record<string,any>={
@@ -108,6 +109,12 @@ test('Miles Apart keeps illustration slots separate from authorised photos, the 
   assert.equal(response.status, 200);
   const { data } = await response.json();
   assert.deepEqual(data.payload.album, payload.album);
+  for (const promises of [['One'], ['First', 'Last'], payload.promises]) {
+    assert.deepEqual((await (await open({ promises })).json()).data.payload.promises, promises);
+  }
+  for (const promises of [[], [' '], ['a'.repeat(101)], Array(6).fill('a'), null]) {
+    assert.equal((await open({ promises })).status, 502);
+  }
   assert.equal(data.payload.photos[0].id, photos[1].id);
   assert.equal(data.payload.attachment.pdf, true);
   assert.equal(data.payload.music[0].id, photos[2].id);
@@ -203,6 +210,12 @@ async function rejectStory(key: string, input: StoryFixture, patches: Record<str
   }
 }
 
+test('Make Some Wishes preserves optional age and separate captions', async () => {
+  const gift = { ...names, age: '21', photos: storyPhotos.slice(0, 3), captions: ['', 'A special day', ''] };
+  await checkStory('make-some-wishes', gift);
+  await rejectStory('make-some-wishes', gift, [{ age:'0' }, { age:'01' }, { age:'9999' }, { age:21 }]);
+});
+
 test('Birthday Airmail keeps each plan and memory paired and requires a scratchable age', async () => {
   const key = 'birthday-airmail';
   const card = {
@@ -225,13 +238,20 @@ test('Birthday Airmail keeps each plan and memory paired and requires a scratcha
 test('Birthday Picnic supports no photos, an optional ticket and a private voice note', async () => {
   const key = 'birthday-picnic';
   const basket = { ...names, photos: [], captions: [] };
-  await checkStory(key, basket);
+  assert.equal(storyComplete(key, basket), false);
+  assert.equal(storyComplete(key, { ...basket, age: '' }), false);
+  assert.equal(storyComplete(key, { ...basket, age: '23' }), true);
+  await checkStory(key, basket); // Issued gifts without an age still open.
   await checkStory(key, {
     ...names, photos: storyPhotos.slice(0, 8), captions: ['', ...lines(7, 'Note ')], age: '23',
-    sign: 'Always', ps: 'Smile!', caption: 'A picnic to remember', ticket_title: 'Sunset', ticket_note: 'At five',
+    pose_photos: ['8', 'art:2', '', '6'], sign: 'Always', ps: 'Smile!', caption: 'A picnic to remember', ticket_title: 'Sunset', ticket_note: 'At five',
     music: storyAudio,
   });
+  await checkStory(key, { ...basket, age:'24', pose_photos:['art:3','','',''] });
   await rejectStory(key, basket, [
+    { pose_photos:['art:4','','',''] },
+    { pose_photos: ['1','0','0','0'] }, { pose_photos: ['0','0','0'] }, { pose_photos: [0,0,0,0] },
+    { pose_photos: ['0','0','0','https://example.com/photo'] },
     { age: '04' }, { age: '-2' }, { ticket_note: 'Missing the title' }, { ticket_title: 'T'.repeat(36) },
     { photos: storyPhotos, captions: lines(9, 'Photo ') }, { photos: [storyPhotos[0]] },
     { photos: [storyPhotos[0]], captions: ['X'.repeat(111)] }, { voice: storyAudio }, { music: [...storyAudio, ...storyAudio] },

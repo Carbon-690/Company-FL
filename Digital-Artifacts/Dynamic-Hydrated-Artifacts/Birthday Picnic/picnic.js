@@ -651,11 +651,6 @@ function birthdayCake(){
       ['You get the strawberry','A letter for you','']
     ][cake]
     h.textContent=words[0]
-    if(cake===0&&ageDigits){
-      h.textContent='Hello, '
-      const age=document.createElement('em')
-      age.textContent=ageDigits+'!';h.append(age)
-    }
     $('#sub').textContent=words[2]
     $('#sub').hidden=!words[2]
     board.setAttribute('aria-label',words[1])
@@ -893,12 +888,25 @@ function letter(unfold=false){
   title()
 }
 
-const pictures=[
+const illustrations=[
   ['Cake fight','assets/pose-0.webp','Both of us laughing with frosting on our noses.'],
   ['Slow dance','assets/pose-1.webp','Dancing under the string lights.'],
   ['Cheek kiss','assets/pose-2.webp','A little kiss on the cheek.'],
   ['Stargazing','assets/pose-3.webp','Our shoulders touching under the stars.']
 ]
+function cameraPictures(){
+  const choices=[]
+  illustrations.forEach((art,i)=>{
+    const choice=gift.poses?.[i]
+    if(choice==='')return
+    const memory=memories[Number(choice)-1]
+    if(memory)choices.push(['Photo '+(choices.length+1),memory.src,memory.alt])
+    else if(choice?.startsWith('art:'))choices.push(illustrations[Number(choice.slice(4))])
+    else choices.push(art)
+  })
+  return choices.length?choices:illustrations
+}
+let pictures=cameraPictures()
 function poses(){
   mode('poses','night')
   stage.innerHTML=`<section class="scene poseScene">
@@ -910,6 +918,11 @@ function poses(){
     </button>
     <div class="bottom" id="choices" role="group" aria-label="Pick a pose"></div>
   </section>`
+  $('#choices').style.setProperty('--poses',pictures.length)
+  if(pictures.length===1){
+    $('.poseScene .title p').textContent='Tap the camera to take your photo'
+    $('#choices').setAttribute('aria-label','Your photo')
+  }
   const camera=$('#take'), lens=$('#lens img')
   function select(i,click=true){
     if(busy)return
@@ -1008,11 +1021,14 @@ function end(printing=false){
   $('#initials').textContent=gift.from+'  +  '+gift.to
   if(gift.caption.length>32||gift.from.length+gift.to.length>24)$('#souvenir').classList.add('extra')
   const photo=$('#souvenir img')
+  // Like the stamp, a personal pose is read back into the saved PNG.
+  photo.crossOrigin='anonymous'
   photo.alt=alt;photo.src=src
   $('#souvenir').onclick=()=>zoom(src,alt,gift.caption)
   makeStamp($('#souvenir'))
   const ticketReady=prepareTicket()
   $('#save').onclick=async()=>{if(!busy){await ticketReady;if(scene==='end')savePhoto()}}
+  if(pictures.length===1)$('#retake').textContent='Retake photo'
   $('#retake').onclick=poses
   $('#replay').onclick=reset
   if(printing&&!reduced.matches){

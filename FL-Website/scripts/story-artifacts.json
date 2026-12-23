@@ -598,6 +598,7 @@
     "entrypoints": [
       "access.css",
       "art.js",
+      "assets/beside-you.webp",
       "assets/coast-tall.webp",
       "assets/coast.webp",
       "assets/fonts/cormorant-garamond-OFL.txt",

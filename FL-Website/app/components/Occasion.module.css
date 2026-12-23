@@ -1,0 +1,193 @@
+@import '../styles/hero-foundation.css';
+
+.page {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: var(--cover-paper);
+  color: var(--cover-ink);
+  font: 400 1rem/1.5 var(--hero-interface-font);
+  padding: 0 var(--cover-gutter) 3rem;
+  overflow-wrap: anywhere;
+}
+.page::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  opacity: .045;
+  background: url('/assets/story/mesh-grain.svg');
+  mix-blend-mode: multiply;
+}
+.page :is(a, summary) { scroll-margin-block: calc(var(--cover-header) + 20px) 16px; }
+.page :is(a, summary):focus-visible { outline: 2px solid var(--cover-rose); outline-offset: 4px; }
+.heading {
+  padding: clamp(1.4rem, 2.6vw, 2.8rem) 0 clamp(2rem, 3.4vw, 3.6rem);
+  text-align: center;
+}
+.garland {
+  position: absolute;
+  top: 0;
+  left: -2%;
+  width: min(25vw, 420px);
+  z-index: -1;
+}
+.garland + .garland { left: auto; right: -2%; transform: scaleX(-1); }
+.heading > svg:last-of-type { display: block; width: 2.4rem; height: auto; margin: auto; }
+.heading h1, .name h2, .questions h2 {
+  font: 400 clamp(2.2rem, 4.65vw, 4.8rem)/1.1 var(--hero-heading-font);
+  letter-spacing: -.038em;
+  margin: 0;
+  text-wrap: balance;
+}
+.heading h1 { margin: .45rem auto 1.2rem; }
+.heading em { margin-right: .12em; }
+.page em {
+  font: 500 1.22em/.94 'Forever Link Hand', cursive;
+  color: var(--cover-rose);
+  letter-spacing: -.04em;
+}
+.heading p { margin: auto; font-size: clamp(1rem, 1.28vw, 1.22rem); color: #59483f; text-wrap: balance; }
+.shortcuts { display: none; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(16px, 1.6vw, 26px);
+  max-width: 1344px;
+  margin: auto;
+}
+.card {
+  scroll-margin-block-start: calc(var(--cover-header) + 12px);
+  display: flex;
+  flex-direction: column;
+  background: #fffbf2;
+  padding: 9px;
+  border: 1px solid #dbcdbb;
+  box-shadow: 0 3px 4px #4b2b1808, 0 10px 24px -15px #4b2b183b;
+  container-type: inline-size;
+}
+.cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 686 / 373;
+  background: #f4e8dc;
+}
+.cover img { width: 100%; height: 100%; object-fit: contain; }
+.body { flex: 1; display: flex; flex-direction: column; padding: 1.1rem 3cqw .25rem; }
+.name { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.name h2 { font-size: clamp(1.34rem, 9cqw, 1.76rem); }
+.name strong { font: 400 1.28rem/1.2 var(--hero-heading-font); letter-spacing: -.03em; color: var(--cover-rose); }
+.photos {
+  margin: .85rem 0 .55rem;
+  font-size: .9rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  color: var(--cover-rose);
+}
+.photos svg { width: 1rem; height: 1rem; flex: none; }
+.story { margin: 0 0 1.1rem; color: #59483f; font-size: .96rem; text-wrap: pretty; }
+.terms { margin: -.45rem 0 1rem; font-size: .86rem; font-weight: 600; color: var(--cover-rose); }
+.actions {
+  margin-top: auto;
+  border-top: 1px dashed #cfb6a5;
+  padding-top: .85rem;
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.actions a, .more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: .5rem;
+  font-weight: 600;
+  font-size: .94rem;
+  gap: .38rem;
+  color: var(--cover-rose);
+}
+.preview { flex: 1 1 max-content; }
+.actions .view { flex: 1.45 1 max-content; background: var(--cover-rose); border-radius: 4px; color: #fffaf4; }
+.actions svg { width: 1.18rem; flex: none; }
+.questions {
+  display: grid;
+  grid-template-columns: 1fr 1.8fr;
+  gap: 3rem;
+  margin: clamp(3rem, 5vw, 5rem) auto 0;
+  max-width: 990px;
+}
+.questions h2 { font-size: clamp(2rem, 3.2vw, 3.4rem); max-width: 10ch; }
+.questions em { display: block; }
+.questions details { border-bottom: 1px solid var(--cover-rule); }
+.questions details:first-child { border-top: 1px solid var(--cover-rule); }
+.questions summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 60px;
+  padding-block: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.questions summary::-webkit-details-marker { display: none; }
+.questions summary::after {
+  content: '';
+  width: .56rem;
+  height: .56rem;
+  margin-right: .4rem;
+  flex: none;
+  border: solid var(--cover-rose);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.questions [open] summary::after { transform: rotate(225deg); }
+.questions p { color: #59483f; margin: 0 1.6rem 1.1rem 0; }
+.questions a, .notice a { color: var(--cover-rose); text-decoration: underline; }
+.more { margin: 2.2rem auto 0; width: fit-content; font-size: 1rem; gap: .6rem; }
+.notice { text-align: center; }
+@media (hover: hover) {
+  .view:hover { background: var(--wine); }
+  .preview:hover, .more:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .questions summary:hover { color: var(--cover-rose); }
+}
+@media (max-width: 78rem) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 840px; }
+  .questions { max-width: 840px; }
+  .shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 clamp(1rem, 5vw, 2rem);
+    justify-content: center;
+    color: var(--cover-rose);
+    font-size: .94rem;
+    font-weight: 600;
+  }
+  .shortcuts a { display: grid; align-items: center; min-height: 44px; padding-block: .6rem; text-decoration: underline; text-underline-offset: .2em; }
+  .card:target { outline: 2px solid var(--cover-rose); outline-offset: 3px; }
+}
+@media (max-width: 48rem) {
+  .questions { display: block; }
+  .questions h2 { text-align: center; max-width: none; margin-bottom: 1.5rem; }
+  .questions em { display: inline; }
+  .garland { width: 29vw; }
+}
+@media (max-width: 38rem) {
+  .grid { grid-template-columns: minmax(0, 1fr); max-width: 410px; gap: 1.65rem; }
+  .heading h1 { font-size: clamp(1.8rem, 8.6vw, 2.75rem); margin: .85rem auto; }
+  .heading p { max-width: 30ch; }
+  .heading { padding: 1.1rem 0 1.55rem; }
+  .heading > svg:last-of-type { width: 2rem; }
+  .garland { width: 36vw; }
+  .page { padding-bottom: 2rem; }
+}
+@media (max-width: 22rem) {
+  .shortcuts:has(> a:nth-child(3)) { column-gap: .625rem; font-size: .875rem; }
+}
+@container (max-width: 16rem) {
+  .body { padding-inline: .25rem; }
+  .name { flex-wrap: wrap; }
+}

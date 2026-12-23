@@ -7,9 +7,8 @@ function text(value, max, optional = false) {
 }
 
 export function storyConfig(p, resolveMedia) {
-  const { photos, titles, captions, reasons } = p;
+  const { photos, captions, reasons } = p;
   if (!Array.isArray(photos) || photos.length < 1 || photos.length > 4 ||
-      !Array.isArray(titles) || titles.length !== photos.length ||
       !Array.isArray(captions) || captions.length !== photos.length ||
       !Array.isArray(reasons) || reasons.length !== 5)
     throw new Error('Invalid memories or petals');
@@ -22,8 +21,7 @@ export function storyConfig(p, resolveMedia) {
     memories: photos.map((photo, i) => {
       const picture = resolveMedia(photo);
       if (typeof picture !== 'string' || !picture) throw new Error('Missing anniversary photo');
-      const title = text(titles[i], 35);
-      return { picture, title, alt: 'Memory ' + (i + 1) + ' · ' + title, note: text(captions[i], 250) };
+      return { picture, alt: 'Photo ' + (i + 1) + ' of ' + photos.length, note: text(captions[i], 250) };
     }),
     reasons: reasons.map(note => text(note, 195)),
     letter: text(p.message, 3000),

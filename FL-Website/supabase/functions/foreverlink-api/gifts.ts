@@ -51,7 +51,8 @@ function projection(result:any,session:string,api:URL) {
   if(key==='warm-of-kiss')payload={photos:photos()};
   else if (isStoryGift(key)) {
     const { pin_hash: _pin, owner_email: _owner, ...content } = p;
-    if (!storyComplete(key, content)) return bad();
+    // Some earlier Birthday Picnic gifts have no age.
+    if (!storyComplete(key, content, true)) return bad();
     const writing = storyWriting(key, content);
     if (writing.questions) {
       // The SQL contract allows whitespace for optional text. Keep the same
@@ -88,7 +89,8 @@ function projection(result:any,session:string,api:URL) {
       if(!s||!/^(0|[1-9][0-9]{0,4})$/.test(s))return bad();
       return s;
     };
-    if(!Array.isArray(p.album)||p.album.length<3||p.album.length>5||
+    if(!Array.isArray(p.promises)||p.promises.length<1||p.promises.length>5||
+       !Array.isArray(p.album)||p.album.length<3||p.album.length>5||
        p.album.some(s=>!['upload','date','car','goodbye','last'].includes(s))||
        !Array.isArray(p.photos)||p.photos.length!==p.album.filter(s=>s==='upload').length||
        (p.music!==undefined&&(!Array.isArray(p.music)||p.music.length>1)))return bad();
@@ -106,7 +108,7 @@ function projection(result:any,session:string,api:URL) {
       photos:p.photos.map(f=>file(f?.id,images)),captions:list('captions',p.album.length,32),notes:list('notes',p.album.length,140),
       ...(attachment?{attachment:{...attachment,pdf:result.uploads.find((f:any)=>f.id===attachment.id).content_type==='application/pdf'}}:{}),
       ...(Array.isArray(p.music)&&p.music.length?{music:p.music.map(f=>file(f?.id,['audio/mpeg']))}:{}),
-      final_message:text('final_message',240),promises:list('promises',5,100),message:text('message',3000)};
+      final_message:text('final_message',240),promises:list('promises',p.promises.length,100),message:text('message',3000)};
   }
   else if(key==='our-evening') {
     const list=(name:string,count:number,limit:number)=>{

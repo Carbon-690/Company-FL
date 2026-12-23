@@ -6,7 +6,7 @@ For Those Days · 6. Published on 20 December 2026 · [Store](https://foreverlin
 
 The Store slug and version 2 key are `for-those-days`. The Store price is ₹69 for six months of hosting.
 
-A sender leaves five letters for the days their partner needs company. The reader unties the bundle by the sea, picks the occasion, breaks its seal and can turn over the print for a private P.S. Folding the last available letter reveals a final note over two cups of tea.
+A sender leaves five letters for the days their partner needs company. The reader unties the bundle by the sea, picks the occasion, breaks its seal and reads an illustrated letter. Folding the last available letter reveals a final note under two swallows perched together above the sea.
 
 ## Buyer fields
 
@@ -15,15 +15,12 @@ The [sample](sample.js) contains fictional examples. The [adapter](story-config.
 | Buyer label and key | Type and limit | Placement, sample and blank behaviour |
 | --- | --- | --- |
 | Their name `recipient` and your name `sender` | Two required text fields, 24 characters each | Aditi and Arnav in the demo. Reused on the bundle, greeting, signatures, last note and reply postcard. The return postcard addresses the sender and is signed by the recipient. |
-| Opening note `intro` | Required text, 200 characters | Appears above the envelopes. The sample starts “I wrote these for the times I can’t be there with you.” |
 | Open when `occasions` | Five required text labels, 46 characters each | The sleeve, unbroken seal and open letter all use the same label. Examples include “you miss me” and “you can’t sleep”. |
 | Your letters `letters` | Five required messages, 2,400 characters each | One per sheet. The first sample asks about the reader’s day. The closing note can return to that question. |
-| P.S. `postscripts` | Five optional text slots, 130 characters each | Blank disables the turn-over control for that print. The pond example reads “You get to pick which fish you are. Good night.” |
-| Opens on `dates` | Five optional calendar dates, YYYY-MM-DD | The demo leaves all blank so the letters are available immediately. A future date shows a locked seal until midnight on the reader’s local calendar. |
-| Sign-off `sign` | Optional text, 40 characters | Appears above the sender’s name on all five sheets and the closing note. Both the sample and blank fallback use “With love,”. |
-| Closing note `message` | Required text, 1,600 characters | Appears after the available letters. The sample starts “So, how was your day?” |
+| Keep sealed until `dates` | Five optional calendar dates, YYYY-MM-DD | The demo leaves all blank so the letters are available immediately. A future date shows a locked seal until midnight on the reader’s local calendar. |
+| Closing note `message` | Required text, 1,600 characters | Appears after the available letters. The sample asks about the two birds and the reader’s day. |
 
-The four lists share the same fixed order of prints, starting with the window and continuing with the sea, pond, Mount Fuji and lotus. Keep blank optional slots as empty strings to maintain the pairing. The drawings, generated surf and strings, paper cues and seal animations stay fixed. There are no personal uploads. The optional four-digit PIN is an access setting outside the story.
+The opening note and “With love,” are fixed for new gifts. Earlier drafts keep their own wording, with any previous postscripts shown as plain text below the letter. The three editable lists share the same fixed order of prints, starting with the window and continuing with the sea, pond, Mount Fuji and lotus. Keep blank optional slots as empty strings to maintain the pairing. The drawings, generated surf and strings, paper cues and seal animations stay fixed. There are no personal uploads. The optional four-digit PIN is an access setting outside the story.
 
 Dates are a reading cue. The authorised browser receives all five letters together. Choose dates that fall within the hosting period. The browser can remember first opening dates and sound preferences. Demo, editor preview and recipient postmarks stay separate. Replay restores the seals for the current visit. The reader’s reply stays on their device and can be saved as a 1080 × 1350 PNG.
 
@@ -49,3 +46,11 @@ Checked on 20 December 2026 using the isolated local Store, simulated payment an
 ## Production release
 
 Production uses the registered [version 2 recipient](https://for-those-days.foreverlink.online/). The public preview checks passed on both `/` and `/v2/`. See the [release record](../../../FL-Website/docs/history/releases/GIFTS-LAUNCH-20261220.json) for the product and cover IDs, deployment details and rollback procedure.
+
+## Store editor · 23 December 2026 · Local review
+
+The [numbered buttons](../Story%20editor/for-those-days/bundle.js) select a letter. The occasion, body and date focus the envelope, sheet and seal. **Use example** fills only the current letter’s blank occasion and body. The checkbox fills those blanks across all five letters. Prints stay face up. The [closing artwork](assets/beside-you.webp) is an original AI-generated illustration inspired by the supplied blue bird print.
+
+**Play here** opens the selected scene, including an early look at a dated sheet. **Play gift** starts at the tied bundle with the dates in effect. The [Store packager](../../../FL-Website/scripts/store-demos.mjs) adds these shortcuts only to the editor copy. Its postmarks stay in memory.
+
+In the [local editor](http://127.0.0.1:5175/personalise/for-those-days), schedule letter 3 for next week, inspect it, return, change letter 5, then reload and check both. Open the last note to see the swallows.

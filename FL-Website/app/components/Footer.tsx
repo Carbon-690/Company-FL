@@ -17,6 +17,10 @@ export function Footer() {
             <div className={styles.group}>
               <h2>Explore</h2>
               <Link to="/gifts">All Gifts</Link>
+              <Link to="/occasions/birthday">Birthday Gifts</Link>
+              <Link to="/occasions/valentines-day">Valentine’s Day Gifts</Link>
+              <Link to="/occasions/anniversary">Anniversary Gifts</Link>
+              <Link to="/occasions/long-distance">Long-Distance Gifts</Link>
               <Link to="/custom">Custom Gifts</Link>
               <Link to="/#discover">How It Works</Link>
             </div>

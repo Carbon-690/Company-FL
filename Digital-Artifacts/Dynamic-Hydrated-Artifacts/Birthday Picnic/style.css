@@ -529,7 +529,7 @@ h1 .red-ink{transform:rotate(-3deg);color:var(--red);letter-spacing:-.025em;font
 #lens:after{content:"";border-radius:50%;box-shadow:inset 0 0 0 .9cqw #251c20a6,inset 0 1.3cqw 3cqw 1.2cqw #130e235e;background:radial-gradient(ellipse at 21% 15%,#ffffff80,transparent 27%)}
 .shooting #lens img{opacity:.2}
 #count{color:#ffefc8;display:grid;place-items:center;font:800 21cqw Story;text-shadow:0 1px 12px #fb9f2c}
-#choices{width:min(92vw,70dvh,600px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:min(1.7vw,20px);padding:1dvh 0 0}
+#choices{width:min(92vw,70dvh,600px);display:grid;justify-content:center;grid-template-columns:repeat(var(--poses,4),minmax(0,23%));gap:min(1.7vw,20px);padding:1dvh 0 0}
 #choices .choice{flex-direction:column;align-self:start;padding:0;gap:.48rem;box-shadow:none;letter-spacing:-.03em;background:transparent;color:#fffbf0;font-size:clamp(.875rem,min(3.6vw,1.85dvh),1.1rem);text-shadow:0 1px 4px #111845;border-radius:8px}
 .choice span{white-space:nowrap}
 .choice img{width:90%;max-width:12dvh;aspect-ratio:1;object-fit:cover;border-radius:12%;border:3px solid #fffbeb80;transition:transform .24s,border .24s,opacity .24s;opacity:.8}

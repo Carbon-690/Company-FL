@@ -1,0 +1,10 @@
+#crop {padding:22px;margin:auto;max-height:96dvh}
+#crop h2 {font-size:32px}
+#crop canvas {width:min(100%,46dvh);aspect-ratio:1;cursor:grab;display:block;margin:auto;touch-action:none;border-radius:6px}
+#crop canvas:active {cursor:grabbing}
+#crop label {display:flex;align-items:center;gap:12px;margin:12px auto 16px}
+#crop input {padding:0;margin:0;accent-color:var(--wine);height:36px}
+#crop .main {min-height:44px;padding:10px 22px}
+#crop label {white-space:nowrap}
+#crop input {flex:1;width:auto}
+@media(max-width:420px) { #crop {padding:16px} }

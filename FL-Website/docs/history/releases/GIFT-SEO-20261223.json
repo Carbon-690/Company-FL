@@ -1,0 +1,526 @@
+{
+  "date": "2026-12-23",
+  "scope": "Website gift page SEO and social metadata only. No backend or recipient gift release.",
+  "cloudflare": {
+    "project": "foreverlink",
+    "branch": "main",
+    "production_deployment": "f9e3c56b-4ada-468e-8511-1aca84a7e1f8",
+    "completed_at": "2026-12-23T04:31:27.395893Z",
+    "rollback_deployment": "9392718c-ed6a-4c2c-a1ef-7a316a1f8379"
+  },
+  "source": {
+    "base_commit": "e9840aeaa7a4a19ce29e174a45e5a2b2ee3903f3",
+    "changes": "Isolated birthday release source plus app/lib/gift-seo.ts and app/routes/gift-detail.tsx. No new Git commit or push.",
+    "release_identity": "feadffa6c7725f561281abd31b4d499afa349ba779f3b62bc583842560b5ac27",
+    "files": 2028
+  },
+  "local_tests": {
+    "typecheck": true,
+    "package_seo": 29,
+    "package_browser": 22
+  },
+  "live_verification": {
+    "html_checked_at": "2026-12-23T04:32:13.456487+00:00",
+    "matched": 21,
+    "observations": "Earlier responses during propagation contained prior HTML. All clean URLs subsequently matched the package byte for byte. Chromium mobile emulation verified page metadata after the public catalogue refresh with images, fonts and media blocked.",
+    "additional_checks": {
+      "/sitemap.xml": true,
+      "sitemap_includes_all_gifts": true,
+      "/": true,
+      "/gifts": true,
+      "/occasions/birthday": true,
+      "/robots.txt": true,
+      "/assets/gift-detail-i1OkUcs5.js": true,
+      "/assets/manifest-0b64c27f.js": true,
+      "private_noindex": true,
+      "missing_gift_404": true,
+      "slash_redirect": true
+    },
+    "pages": [
+      {
+        "url": "https://foreverlink.online/gifts/a-year-together",
+        "http": 200,
+        "title": "A Year Together – Anniversary Photo Gift | Forever Link",
+        "description": "Celebrate your anniversary with a year of photos, six highlights and a song that takes you back. Add four promises and a letter for the year ahead.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/all-our-sundays",
+        "http": 200,
+        "title": "All Our Sundays – Photo Album for Couples | Forever Link",
+        "description": "Make a digital photo album for your partner with up to 12 photos. The picture they pick becomes part of a date invitation they can save.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/birthday-airmail",
+        "http": 200,
+        "title": "Birthday Airmail – Digital Scratch Card | Forever Link",
+        "description": "Let a kitten fly in with your birthday letter. They can scratch a ticket to reveal their age, pop balloons for notes and choose a birthday plan.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/birthday-book",
+        "http": 200,
+        "title": "Birthday Book – Personalised Photo Album | Forever Link",
+        "description": "Turn eight photos into a digital birthday book. Tuck six little notes inside, add a song and hide your birthday letter behind heart balloons.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/birthday-picnic",
+        "http": 200,
+        "title": "Birthday Picnic – Virtual Cake & Voice Note | Forever Link",
+        "description": "Send a birthday picnic by link with a cake and a letter in your own words. Add a voice note for them to play as they read. Photos are optional.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/boyfriend-board-exam",
+        "http": 200,
+        "title": "Boyfriend Board Exam – Relationship Quiz | Forever Link",
+        "description": "Make a quiz for your boyfriend with up to 20 questions and your own dares. A kitten marks his answers, and he gets a certificate to save.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/constellation-love",
+        "http": 200,
+        "title": "Constellation Love – Your Story in the Stars | Forever Link",
+        "description": "Turn your photos and special dates into an interactive night sky. Your partner can open the stars one by one to read the story you wrote.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/for-those-days",
+        "http": 200,
+        "title": "For Those Days – Digital Open When Letters | Forever Link",
+        "description": "Write five “open when” letters for days they miss you, need a laugh or have news to share. They can choose a letter and write a postcard back.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/girlfriend-board-exam",
+        "http": 200,
+        "title": "Girlfriend Board Exam – Custom Love Quiz | Forever Link",
+        "description": "How well does your girlfriend know you? Turn your inside jokes into a quiz. She gets a hug for every right answer and a dare for every miss.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/hold-me-close",
+        "http": 200,
+        "title": "Hold Me Close – Free Virtual Hug with Photos | Forever Link",
+        "description": "Send a virtual hug to someone you miss. When the two bears hug, your message appears. They can then open your letter and look through three photos.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/im-sorry-for-her",
+        "http": 200,
+        "title": "I’m Sorry — For Her | Personal Apology Letter | Forever Link",
+        "description": "Write an apology letter to your girlfriend in your own words. A kitten brings her flowers and your note, with space to reply or ask for time.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/im-sorry-for-him",
+        "http": 200,
+        "title": "I’m Sorry — For Him | Personal Apology Letter | Forever Link",
+        "description": "Send your boyfriend an apology letter that says what you regret and what you’ll change. He can share how he feels or read it in his own time.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/make-some-wishes",
+        "http": 200,
+        "title": "Make Some Wishes – Interactive Birthday Gift | Forever Link",
+        "description": "Send a virtual birthday cake with 3–5 photos and a letter. They can blow out the candles, cut a slice and watch fireworks by the sea.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/melody-secret",
+        "http": 200,
+        "title": "Melody Secret – A Love Confession with Music | Forever Link",
+        "description": "Choose up to two songs and write a message for someone you love. They’ll read it as the music plays, just before a surprise “I love you” reveal.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/miles-apart",
+        "http": 200,
+        "title": "Miles Apart – Long-Distance Relationship Gift | Forever Link",
+        "description": "Give your long-distance partner something to look forward to. Share photo memories, a virtual hug and a list of dates to try when you meet again.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/missing-you-oclock",
+        "http": 200,
+        "title": "Missing You O’Clock – An “I Miss You” Gift | Forever Link",
+        "description": "Say “I miss you” with a little bear who saves them a seat at sunset. Add your names and a favourite song for the journey to a midnight letter.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/our-evening",
+        "http": 200,
+        "title": "Our evening – Digital Love Letter with Photos | Forever Link",
+        "description": "Spend an evening together from afar. Hide a note behind each of three photos, send a virtual hug and leave a love letter under the same sky.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/promises-i-made",
+        "http": 200,
+        "title": "Promises I made – Free Digital Promise Cards | Forever Link",
+        "description": "Pair five promises with five photos to make a set of cards for your partner. First they’ll have to catch a cheeky cat to unlock the deck.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/the-rose-i-kept",
+        "http": 200,
+        "title": "The Rose I Kept – Digital Rose & Love Letter | Forever Link",
+        "description": "Hide five reasons you love them in the petals of a pressed rose. Add photos, a love letter and an invitation to your next date.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/valentine-edition",
+        "http": 200,
+        "title": "Valentine Edition – Will You Be My Valentine? | Forever Link",
+        "description": "Ask “Will you be my Valentine?” with a timeline of three special dates, five photos and a love letter. Hide a promise for them to scratch and reveal.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      },
+      {
+        "url": "https://foreverlink.online/gifts/warm-of-kiss",
+        "http": 200,
+        "title": "Warm of Kiss – Free Virtual Kiss with Photos | Forever Link",
+        "description": "Send a virtual kiss with five of your favourite photos. They tap the heart to open a sealed envelope and find a teddy bear ready to blow a kiss.",
+        "html_checks": {
+          "http": true,
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "indexable": true,
+          "social": true,
+          "product_schema": true,
+          "matches_release": true
+        },
+        "after_catalogue_refresh": {
+          "title": true,
+          "description": true,
+          "canonical": true,
+          "visibleHeading": true,
+          "social": true
+        }
+      }
+    ]
+  },
+  "search_console": "No submissions. Google indexing and displayed snippets unverified."
+}

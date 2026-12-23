@@ -32,7 +32,6 @@ export function storyConfig(p, resolveMedia, sample) {
   const values = list(p.stat_values, 6, 8);
   const labels = list(p.stat_labels, 6, 30);
   const notes = list(p.stat_notes, 6, 210);
-  const titles = list(p.titles, 5, 29);
   const dates = list(p.months, 5, 9);
   requireValue(dates.every(month => months.includes(month)));
   const captions = list(p.captions, 5, 150);
@@ -55,7 +54,7 @@ export function storyConfig(p, resolveMedia, sample) {
       labels[i] === sample.stats[i][1] ? sample.stats[i][3] : icons[i],
     ]),
     photos,
-    memories: titles.map((title, i) => [title, dates[i], captions[i]]),
+    memories: dates.map((month, i) => [month, captions[i]]),
     track: text(p.track, 36),
     artist: text(p.artist, 55, ''),
     plays: number(p.plays, 0, 999999),

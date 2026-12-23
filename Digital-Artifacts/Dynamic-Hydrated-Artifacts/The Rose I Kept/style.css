@@ -129,12 +129,10 @@ section{min-height:100vh;min-height:100svh;padding:clamp(100px,13vh,140px) max(6
 .miniPrint img{aspect-ratio:1;object-fit:cover}
 .smallTitle{font-size:clamp(3rem,min(7vw,8svh),5.75rem)}
 #memories{gap:clamp(20px,4.6svh,50px);--side:min(42svh,55vw,460px)}
-#stack{width:var(--side);aspect-ratio:1/1.14;position:relative;touch-action:pan-y;isolation:isolate}
-.print{position:absolute;inset:0;display:flex;flex-direction:column;padding:4% 4% 0;justify-content:space-between;gap:0;background:#fffdf6;box-shadow:0 1px 2px #924c383b,0 3px 7px #6a25151a,0 14px 24px -7px #5e38283a;transform:rotate(var(--turn));border-radius:1px;touch-action:pan-y}
+#stack{width:var(--side);aspect-ratio:1;position:relative;touch-action:pan-y;isolation:isolate}
+.print{position:absolute;inset:0;display:block;padding:4%;background:#fffdf6;box-shadow:0 1px 2px #924c383b,0 3px 7px #6a25151a,0 14px 24px -7px #5e38283a;transform:rotate(var(--turn));border-radius:1px;touch-action:pan-y}
 .print:not(.front){pointer-events:none;transition:transform .45s}
 .print img{width:100%;aspect-ratio:1;display:block;object-fit:cover;background:#f7eddf}
-.print strong{font:500 max(1.08rem,calc(var(--side)*.081))/1 var(--hand);flex:auto;align-content:center;display:block;overflow-wrap:anywhere;color:#572d2c;max-width:100%}
-.print.long strong{font-size:max(.96rem,calc(var(--side)*.066))}
 .print .zoomHint{position:absolute;right:6%;top:6%;background:#fffaf1e8;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
 .zoomHint .ico{font-size:.86rem}
 #memoryText{font-size:clamp(1.3rem,2.5svh,1.55rem);max-width:24em}
@@ -143,8 +141,7 @@ section{min-height:100vh;min-height:100svh;padding:clamp(100px,13vh,140px) max(6
 dialog{border:0;box-shadow:var(--shade);color:var(--ink)}
 dialog::backdrop{background:#33121cc2;backdrop-filter:blur(7px)}
 #zoom{background:var(--paper);padding:12px;max-width:94vw;max-height:93svh;overflow:auto}
-#full{width:auto;max-width:calc(94vw - 24px);max-height:74svh;display:block;margin:auto;object-fit:contain}
-#zoomTitle{font:500 clamp(1.4rem,3vw,2.2rem) var(--hand);padding:10px 4px;text-align:center}
+#full{width:auto;max-width:calc(94vw - 24px);max-height:calc(93svh - 24px);display:block;margin:auto;object-fit:contain}
 #closeZoom{position:absolute;top:20px;right:20px}
 /* A wild rose, built one petal at a time */
 #petals{--diam:min(37svh,65vw,390px)}
@@ -336,4 +333,3 @@ body:has(dialog[open]){overflow:hidden}
 /* Long anniversary dates need a reserved area clear of the pressed rose. */
 #bookmark.long{--markWidth:max(155px,min(39vw,24svh,245px))}
 .markDate{position:absolute;inset:10% 10% 78%;display:grid;place-items:center}
-#zoomTitle{overflow-wrap:anywhere}

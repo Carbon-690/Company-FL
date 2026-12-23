@@ -78,6 +78,7 @@ const nullableString = (value: unknown) => value === null || typeof value === 's
 function validWriting(value: unknown) {
   if (!object(value)) return false;
   return Object.entries(value).every(([key, v]) => {
+    if (key === 'pose_photos') return strings(v, 4) && Array.isArray(v) && v.length === 4;
     if (key === 'questions') return Array.isArray(v) && v.length <= 20 && v.every(q =>
       object(q) && strings(q.choices, 6) && ['question', 'answer', 'dare'].every(k => typeof q[k] === 'string')
       && (q.reaction === undefined || typeof q.reaction === 'string'));

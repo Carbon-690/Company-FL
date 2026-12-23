@@ -46,24 +46,20 @@ export function keepsakeForm({ key, $, all, put, field, entry, group, sampleFiel
     original.chapters.forEach(({ name }, i) => line(extra, 'dates', i, name, 32, true));
   }
   if (bundle) {
-    add(messages, 'intro', 'Opening note', 200);
-    put(messages, 'p', 'Leave dates blank to open the letters right away. A dated letter opens at midnight on their device. Anyone with access to the gift can still read the stored text.', 'hint');
     const until = new Date();
     const day = until.getDate();
     until.setMonth(until.getMonth() + 7, 0);
     until.setDate(Math.min(day, until.getDate()));
     const limit = [until.getFullYear(), until.getMonth() + 1, until.getDate()].map(n => String(n).padStart(2, '0')).join('-');
-    ['Window', 'Seaside', 'Pond', 'Mount Fuji', 'Lotus'].forEach((art, i) => {
-      const panel = group(messages, (i + 1) + ' · ' + art, !i);
+    original.letters.forEach((_, i) => {
+      const panel = group(messages, 'Letter ' + (i + 1), !i);
       line(panel, 'occasions', i, 'Open when…', 46);
       line(panel, 'letters', i, 'Letter ' + (i + 1), 2400).rows = 8;
-      line(panel, 'postscripts', i, 'P.S. on the print', 130, true);
-      const date = line(panel, 'dates', i, 'Opening date', 10, true);
+      const date = line(panel, 'dates', i, 'Keep sealed until', 10, true);
       date.type = 'date';
       date.max = limit;
       date.min = '0001-01-01';
     });
-    add(group(letter, 'Sign-off (optional)'), 'sign', 'Sign-off for all five letters', 40, true);
   }
   if (rose) {
     add(names, 'date', 'Date to remember', 35, true);
@@ -75,7 +71,6 @@ export function keepsakeForm({ key, $, all, put, field, entry, group, sampleFiel
     add(closing, 'closing', 'Ask them on a date', 75);
     add(closing, 'invitation', 'Your invitation', 320);
     add(closing, 'inscription', 'Bookmark inscription', 52);
-    optionLabel($('[data-page=photos]'), 'Use sample titles and captions');
   }
   if (sorry) {
     add(messages, 'apology', 'What are you sorry for?', 320);
@@ -92,11 +87,7 @@ export function keepsakeForm({ key, $, all, put, field, entry, group, sampleFiel
       .forEach((label, i) => line(replies, 'answers', i, label, 220, true));
   }
   function photo(slot, card, i, total) {
-    if (rose) {
-      const title = entry(slot, 'memory' + i, 'Memory title', 35, sample.titles[i]);
-      title.value = card.memory || '';
-      if (card.samples?.includes('memory')) sampleFields.add(title.name);
-    } else {
+    if (album) {
       let end = 0;
       const chapter = original.chapters.find((_, j) => {
         end += Math.floor(total / 4) + Number(j < total % 4);
@@ -104,7 +95,7 @@ export function keepsakeForm({ key, $, all, put, field, entry, group, sampleFiel
       });
       put(slot, 'p', chapter.name + (i === 0 ? ' · Album cover' : ''), 'hint');
     }
-    const caption = entry(slot, 'title' + i, 'Caption · ' + (i + 1), album ? 55 : 250, sample.captions[i], album);
+    const caption = entry(slot, 'title' + i, 'Caption · ' + ((card.slot ?? i) + 1), album ? 55 : 250, sample.captions[card.slot ?? i], album);
     caption.value = card.title;
     if (card.titleSample) sampleFields.add(caption.name);
   }
@@ -117,25 +108,34 @@ export function keepsakeForm({ key, $, all, put, field, entry, group, sampleFiel
       }
     });
   }
+  // Keep the existing order format and any words saved before these fields were retired.
+  let fixed = {};
   function restore(data) {
+    if (bundle) {
+      // Refresh only untouched examples from the previous editor.
+      if (sampleFields.has('letter')) field('letter').value = original.closing;
+      fixed = {
+        intro: sampleFields.delete('intro') || !data.intro?.trim() ? original.opening : data.intro,
+        sign: sampleFields.delete('sign') ? '' : data.sign || '',
+        postscripts: original.letters.map((_, i) => sampleFields.delete('postscripts' + i) ? '' : data.postscripts?.[i] || ''),
+      };
+    }
     for (const [k, input] of Object.entries(scalars)) input.value = data[k] || '';
     for (const [k, inputs] of Object.entries(lists)) inputs.forEach((el, i) => el.value = data[k]?.[i] || '');
   }
-  function writing(cards, preview = false) {
+  function writing(preview = false) {
     const read = el => el.value.trim() ? el.value : preview && el.required ? el.dataset.example : '';
-    const data = {};
+    const data = { ...fixed };
     for (const [k, el] of Object.entries(scalars)) data[k] = read(el);
     for (const [k, inputs] of Object.entries(lists)) data[k] = inputs.map(read);
-    if (rose) data.titles = cards.map((c, i) => c.memory?.trim() ? c.memory : preview ? sample.titles[i] : '');
     return data;
   }
   function preview(cards, song, read) {
-    const data = { ...writing(cards, true), recipient: read('to'), sender: read('from'), message: read('letter') };
+    const data = { ...writing(true), recipient: read('to'), sender: read('from'), message: read('letter') };
     if (song) data.music = [song.url];
     if (album || rose) {
       data.photos = cards.length ? cards.map(c => c.url) : [sample.photos[0]];
-      data.captions = data.photos.map((_, i) => cards[i]?.title.trim() ? cards[i].title : rose ? sample.captions[i] : '');
-      if (rose && !cards.length) data.titles = [sample.titles[0]];
+      data.captions = data.photos.map((_, i) => cards[i]?.title.trim() ? cards[i].title : rose ? sample.captions[cards[i]?.slot ?? i] : '');
     }
     if (bundle) data.dates = data.dates.map((v, i) => lists.dates[i].validity.valid ? v : '');
     return storyConfig(data, url => url, original);
@@ -161,7 +161,9 @@ export function keepsakeForm({ key, $, all, put, field, entry, group, sampleFiel
     nextLetter: album ? 'Write dedication' : bundle ? 'Write last note' : sorry ? 'Write reflection' : 'Write a letter',
     tip: album ? 'Keep the original waltz or choose a song for the album.' : 'Keep the original music or choose your own song.',
     photoHint: album ? 'Add 1–12 photos in reading order. The first becomes the cover. Photos are split across up to four chapters.'
-      : 'Add 1–4 memories. Each one needs a title and a caption.',
-    restore, save: writing, photo, syncPhotos, preview, live, check,
+      : 'Add 1–4 photos and a caption for each.',
+    // Only the local draft remembers gaps. Checkout sends the occupied photos in order.
+    restore, save: cards => rose ? { ...writing(), photoSlots: cards.map(c => c.slot).join('') } : writing(),
+    photo, syncPhotos, preview, live, check,
   };
 }

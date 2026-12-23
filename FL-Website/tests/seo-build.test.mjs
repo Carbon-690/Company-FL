@@ -2,12 +2,23 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { test } from 'node:test';
+import { giftFaqs } from '../app/data/gift-faqs.ts';
+import { relatedGifts } from '../app/data/related-gifts.ts';
+import { valentineGifts, valentinePath } from '../app/data/valentine-gifts.ts';
+import { anniversaryGifts, anniversaryPath } from '../app/data/anniversary-gifts.ts';
+import { longDistanceGifts, longDistancePath } from '../app/data/long-distance-gifts.ts';
+import { giftSeo } from '../app/lib/gift-seo.ts';
 
 // Run after `npm run build:pages`; point SEO_PACKAGE_DIR at the directory
 // produced by `package:website` to verify the exact upload payload as well.
 const build = resolve(process.env.SEO_BUILD_DIR || 'build/client');
 const origin = 'https://foreverlink.online';
 const staticPaths = ['/', '/gifts', '/custom', '/about', '/help', '/privacy-policy.html', '/terms-and-conditions.html', '/refund-policy.html'];
+const birthdayPath = '/occasions/birthday';
+const curatedGifts = new Map([
+  [valentinePath, valentineGifts], [anniversaryPath, anniversaryGifts], [longDistancePath, longDistanceGifts],
+]);
+const collectionPaths = [birthdayPath, ...curatedGifts.keys()];
 const privatePaths = ['/account', '/admin', '/auth/callback', '/personalise/melody-secret'];
 const read = (path, directory = build) => readFile(join(directory, path), 'utf8');
 const decode = value => value.replace(/&#(x[\da-f]+|\d+);/gi, (_, code) => String.fromCodePoint(code[0].toLowerCase() === 'x' ? parseInt(code.slice(1), 16) : Number(code)))
@@ -62,12 +73,80 @@ test('sitemap and robots expose only canonical public routes', async () => {
   const paths = await sitemapPaths();
   for (const path of staticPaths) assert.ok(paths.includes(path), `missing sitemap route: ${path}`);
   assert.ok(paths.some(path => /^\/gifts\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path)), 'published product URLs must be included');
-  for (const path of paths) assert.ok(staticPaths.includes(path) || /^\/gifts\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path), `unexpected indexable route: ${path}`);
+  for (const path of paths) assert.ok(staticPaths.includes(path) || collectionPaths.includes(path) || /^\/gifts\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path), `unexpected indexable route: ${path}`);
   assert.ok(!paths.includes('/how-it-works'), 'redirect aliases must not be in the sitemap');
   const robots = await read('robots.txt');
   assert.match(robots, /^User-agent:\s*\*\s*$/im);
   assert.match(robots, /^Sitemap:\s*https:\/\/foreverlink\.online\/sitemap\.xml\s*$/im);
   assert.doesNotMatch(robots, /^Disallow:\s*\/\s*$/im, 'public crawling must remain allowed');
+});
+
+for (const path of collectionPaths) test(`${path} links, prices and structured list match the catalogue without JavaScript`, async () => {
+  const html = await htmlFor(path);
+  const { catalog } = JSON.parse(await readFile('.cache/seo-catalog.json', 'utf8'));
+  const gifts = path === birthdayPath ? catalog.products.filter(item => item.categories.includes('birthday'))
+    : curatedGifts.get(path)(catalog.products).map(choice => choice.product);
+  const cards = [...html.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/g)].map(match => match[0]);
+  assert.equal(cards.length, gifts.length);
+  assert.equal((await sitemapPaths()).includes(path), gifts.length > 0);
+  if (!gifts.length) {
+    assert.match(meta(html, 'robots')[0], /noindex/);
+    assert.equal(jsonLd(html).some(item => item['@type'] === 'ItemList'), false);
+    return;
+  }
+  const crumbs = jsonLd(html).find(item => item['@type'] === 'BreadcrumbList');
+  assert.deepEqual(crumbs.itemListElement.map(crumb => crumb.item), [origin + '/', origin + '/gifts', origin + path]);
+  const list = jsonLd(html).find(item => item['@type'] === 'ItemList');
+  assert.equal(list.itemListElement.length, gifts.length);
+  assert.doesNotMatch(html, /<iframe\b/i);
+  for (const source of ['/gifts', ...gifts.map(gift => '/gifts/' + gift.slug)]) {
+    assert.ok(tags(await htmlFor(source), 'a').some(tag => tag.href === path), source);
+  }
+  for (const gift of gifts) {
+    const link = '/gifts/' + gift.slug;
+    const i = cards.findIndex(card => tags(card, 'a').some(tag => tag.href === link));
+    assert.ok(i >= 0, link);
+    if (path !== birthdayPath) {
+      assert.equal(i, gifts.indexOf(gift));
+      if (gift.kind === 'free' && catalog.capabilities.free_claims_enabled && catalog.capabilities.artifacts_enabled && catalog.capabilities.delivery_channels?.email) {
+        assert.match(text(cards[i]), /Free.*Sign in to claim.*24 hours from release/i);
+      }
+    }
+    assert.deepEqual(list.itemListElement[i], { '@type': 'ListItem', position: i + 1, name: gift.title, url: origin + link });
+    assert.ok(text(cards[i]).includes(gift.title));
+    if (gift.price_minor && gift.currency === 'INR') {
+      assert.ok(text(cards[i]).includes('₹' + (gift.price_minor / 100).toLocaleString('en-IN', { minimumFractionDigits: gift.price_minor % 100 ? 2 : 0 })));
+    }
+  }
+});
+
+test('Store and product content link directly to the collections featuring those gifts', async () => {
+  const paths = await sitemapPaths();
+  const listed = collectionPaths.filter(path => paths.includes(path));
+  const members = new Map();
+  for (const path of listed) {
+    const html = await htmlFor(path);
+    const list = jsonLd(html).find(item => item['@type'] === 'ItemList');
+    members.set(path, list.itemListElement.map(item => new URL(item.url).pathname));
+  }
+  const names = new Map([
+    [birthdayPath, 'Birthday gifts'], [valentinePath, 'Valentine’s Day gifts'],
+    [anniversaryPath, 'Anniversary gifts'], [longDistancePath, 'Long-distance gifts'],
+  ]);
+  for (const source of ['/gifts', ...paths.filter(path => path.startsWith('/gifts/'))]) {
+    // A footer-only link cannot pass this check.
+    const main = (await htmlFor(source)).match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1];
+    assert.ok(main, source);
+    const links = [...main.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)]
+      .map(([, tag, label]) => ({ ...attrs(tag), label: text(label) }))
+      .filter(link => link.href?.startsWith('/occasions/'));
+    const expected = listed.filter(path => source === '/gifts' || members.get(path).includes(source));
+    assert.deepEqual(links.map(link => link.href), expected, source);
+    for (const link of links) {
+      assert.doesNotMatch(link.rel || '', /nofollow/i);
+      assert.ok(link.label.toLowerCase().includes(names.get(link.href).toLowerCase()), source);
+    }
+  }
 });
 
 test('the live cover manifest is non-cacheable and describes prerendered covers', async () => {
@@ -153,7 +232,10 @@ test('each published gift shows delivery details and omits separate personalizat
       assert.match(offer, /delivery is temporarily unavailable/i, path);
     }
     const schema = jsonLd(html).find(entry => entry['@type'] === 'Product');
-    assert.deepEqual(meta(html, 'description'), [schema.description], path);
+    const search = giftSeo(item);
+    assert.equal(text(html.match(/<title>(.*?)<\/title>/i)?.[1] || ''), search.title, path);
+    assert.deepEqual(meta(html, 'description'), [search.description], path);
+    if (item.sub_description?.trim()) assert.equal(schema.description, item.sub_description.trim(), path);
     if (item.template_key === 'our-evening' && item.template_version === 2 && item.slug === 'our-evening') {
       assert.deepEqual(meta(html, 'og:image'), [origin + '/assets/store/social/our-evening.png']);
       assert.deepEqual(schema.image, [new URL(item.image_url, origin).href]);
@@ -167,10 +249,49 @@ test('each published gift shows delivery details and omits separate personalizat
   }
 });
 
+test('initial gift HTML includes the matching answers and retains the shared order questions', async () => {
+  const { catalog } = JSON.parse(await readFile('.cache/seo-catalog.json', 'utf8'));
+  for (const item of catalog.products) {
+    const html = await htmlFor('/gifts/' + item.slug);
+    const section = html.match(/<section\b[^>]*aria-labelledby="gift-faq-title"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    assert.ok(section, item.slug);
+    const rows = [...section.matchAll(/<details\b[^>]*><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)]
+      .map(([, question, answer]) => ({ question: text(question), answer: text(answer) }));
+    assert.deepEqual(rows.slice(0, -3), giftFaqs(item), item.slug);
+    assert.deepEqual(rows.slice(-3).map(row => row.question), [
+      'How will I receive my gift?', 'How long does the gift stay available?', 'Can I edit my gift after ordering?',
+    ], item.slug);
+  }
+});
+
+test('related gifts are descriptive, crawlable links to other published products in the initial HTML', async () => {
+  const { catalog } = JSON.parse(await readFile('.cache/seo-catalog.json', 'utf8'));
+  const paths = await sitemapPaths();
+  for (const item of catalog.products) {
+    const html = await htmlFor('/gifts/' + item.slug);
+    const nav = html.match(/<nav\b[^>]*aria-labelledby="related-gifts"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    const expected = relatedGifts(item, catalog.products);
+    assert.equal(Boolean(nav), expected.length > 0, item.slug);
+    const links = [...(nav || '').matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)];
+    assert.equal(links.length, expected.length, item.slug);
+    for (const [i, { gift, reason }] of expected.entries()) {
+      const [, attributes, label] = links[i];
+      const { href, rel } = attrs(attributes);
+      assert.equal(href, '/gifts/' + gift.slug);
+      assert.ok(paths.includes(href) && item.slug !== gift.slug, href);
+      assert.doesNotMatch(rel || '', /nofollow/i);
+      assert.equal(text(label), gift.title + ' ' + reason, href);
+    }
+  }
+});
+
 test('structured data describes the real public products and visible prices', async () => {
   const paths = await sitemapPaths();
+  const { catalog } = JSON.parse(await readFile('.cache/seo-catalog.json', 'utf8'));
+  const identifiers = new Set();
   const home = jsonLd(await htmlFor('/'));
-  assert.ok(home.some(value => value['@type'] === 'Organization'));
+  const organization = home.find(value => value['@type'] === 'Organization');
+  assert.ok(organization);
   assert.ok(home.some(value => value['@type'] === 'WebSite'));
   for (const path of paths) {
     const html = await htmlFor(path);
@@ -180,15 +301,46 @@ test('structured data describes the real public products and visible prices', as
     const products = values.filter(value => value['@type'] === 'Product');
     assert.equal(products.length, 1, `${path}: single Product`);
     const product = products[0];
+    const item = catalog.products.find(entry => path === '/gifts/' + entry.slug);
+    assert.ok(item, path);
+    assert.equal(product['@id'], origin + path + '#product');
+    assert.equal(product.mainEntityOfPage, canonical(html)[0]);
+    assert.equal(product.url, origin + path);
+    assert.deepEqual(product.brand, { '@type': 'Brand', name: organization.name });
+    assert.equal(product.category, 'Digital Gifts');
+    assert.equal(product.sku, item.id);
+    assert.ok(!identifiers.has(product.sku), path);
+    identifiers.add(product.sku);
+    const hosting = product.additionalProperty;
+    assert.equal(hosting['@type'], 'PropertyValue');
+    assert.equal(hosting.name, 'Hosting included');
+    assert.ok(text(html).includes(hosting.value + ' of hosting included'), path);
     assert.ok(product.name && product.description && product.image, `${path}: real product details`);
     const h1 = text(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || '');
     assert.equal(h1, product.name, `${path}: schema title matches visible product`);
     assert.ok(text(html).includes(text(product.description)), `${path}: schema description must be visible`);
     assert.ok(!product.aggregateRating && !product.review, `${path}: no unverified rating claims`);
-    for (const image of [product.image].flat()) assert.equal(new URL(typeof image === 'string' ? image : image.url).protocol, 'https:');
+    const cover = tags(html, 'img').find(tag => tag.fetchpriority === 'high');
+    const full = cover.srcset?.split(',').at(-1).trim().split(/\s+/)[0] || cover.src;
+    assert.deepEqual(product.image, [new URL(full, origin).href], path);
+    const image = new URL(product.image[0]);
+    assert.equal(image.protocol, 'https:');
+    if (image.origin === origin) assert.ok((await readFile(join(build, image.pathname))).length, path);
+    if (item.price_minor != null && item.currency) assert.ok(product.offers, path);
     if (!product.offers) continue; // A missing/undetermined price must not become a false offer.
     for (const offer of [product.offers].flat()) {
       assert.equal(offer['@type'], 'Offer');
+      assert.equal(offer['@id'], origin + path + '#offer');
+      assert.equal(offer.seller['@id'], organization['@id']);
+      assert.equal(offer.seller.name, organization.name);
+      const { artifacts_enabled, payments_enabled, payments_mode, free_claims_enabled, delivery_channels } = catalog.capabilities;
+      const available = artifacts_enabled && (item.kind === 'free'
+        ? free_claims_enabled && delivery_channels?.email
+        : payments_enabled && payments_mode === 'live' && (delivery_channels?.email || delivery_channels?.whatsapp));
+      assert.equal(offer.availability, available ? 'https://schema.org/OnlineOnly' : undefined, path);
+      assert.equal(offer.shippingDetails, undefined, path);
+      assert.equal(offer.price, (item.price_minor / 100).toFixed(2), path);
+      assert.equal(offer.priceCurrency, item.currency);
       assert.equal(offer.url, `${origin}${path}`);
       assert.match(offer.priceCurrency, /^[A-Z]{3}$/);
       assert.ok(Number.isFinite(Number(offer.price)) && Number(offer.price) >= 0, `${path}: valid nonnegative price`);
@@ -246,7 +398,8 @@ test('website upload package retains all public SEO HTML, data, routing, and res
 
 test('Pages HTTP responses serve public HTML, scoped private routes, and genuine unknown-product 404s', { skip: !process.env.SEO_BASE_URL && 'Set SEO_BASE_URL to a local Pages preview of the packaged build.' }, async () => {
   const base = process.env.SEO_BASE_URL;
-  for (const path of [...staticPaths, ...(await sitemapPaths()).filter(path => path.startsWith('/gifts/')).slice(0, 1)]) {
+  const paths = await sitemapPaths();
+  for (const path of [...paths.filter(path => !path.startsWith('/gifts/')), ...paths.filter(path => path.startsWith('/gifts/')).slice(0, 1)]) {
     const response = await fetch(new URL(path, base), { redirect: 'manual' });
     assert.equal(response.status, 200, path);
     assert.equal(new URL(response.url).pathname, path, `${path}: internal rewrite must preserve the requested URL`);

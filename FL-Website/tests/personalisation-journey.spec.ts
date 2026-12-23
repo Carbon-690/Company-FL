@@ -2081,7 +2081,7 @@ test('Our evening keeps the three photo slots with their text through a guest dr
 });
 
 test('Miles Apart restores a mixed album, keeps the first five and previews the selected music and words', async ({ page, isMobile }) => {
-  await setup(page, { template: 'miles-apart' });
+  const { commands, uploadedFiles } = await setup(page, { template: 'miles-apart' });
   const editor = page.frameLocator('iframe[title="Personalise Miles Apart"]');
   const next = editor.locator('#next');
   const samples = editor.locator('.page:visible .sample-option input');
@@ -2089,8 +2089,21 @@ test('Miles Apart restores a mixed album, keeps the first five and previews the 
   await samples.check();
   await editor.locator('[name=daysUntil]').fill('0');
   await expect(editor.locator('.counter')).toContainText('Today');
-  await editor.locator('#song-file').setInputFiles({ name: 'tune.wav', mimeType: 'audio/wav', buffer: await musicTone('wav') });
+  const listen = editor.locator('#listen');
+  const tone = await musicTone('wav');
+  for (const name of ['tune.wav', 'replacement.wav']) {
+    const picker = page.waitForEvent('filechooser');
+    await editor.locator('#pick-song').click();
+    await (await picker).setFiles({ name, mimeType: 'audio/wav', buffer: tone });
+    await expect(editor.locator('#song-name')).toHaveText(name.replace('.wav', '.mp3'));
+    await expect(listen).toHaveAccessibleName('Pause background music');
+  }
+  await listen.click();
+  await expect(listen).toHaveAccessibleName('Play background music');
+  await listen.click();
+  await expect(listen).toHaveAccessibleName('Pause background music');
   await editor.locator('#original-song').click();
+  await expect(listen).toHaveAccessibleName('Play background music');
   await expect(editor.locator('#song-name')).toHaveText('Original piano');
   if (isMobile) {
     await editor.locator('#fold').click();
@@ -2098,12 +2111,14 @@ test('Miles Apart restores a mixed album, keeps the first five and previews the 
     await editor.locator('#fold').click();
   }
   await next.click();
-  await editor.locator('[name=finalMessage]').fill('See you at the gate');
+  await expect(editor.locator('[name=heading], [name=finalMessage], [data-go=advanced]')).toHaveCount(0);
+  await expect(editor.locator('.chat .line')).toHaveText('One day closer to that very long hug. ♡');
   await editor.locator('#attachment-file').setInputFiles({ name: 'surprise.png', mimeType: 'image/png', buffer: tinyPng() });
   await expect(editor.locator('#attachment-name')).toHaveText('surprise.png');
   await next.click();
   await next.click();
   await expect(editor.locator('#field-error')).toContainText('at least 3');
+  await editor.getByRole('button', { name: 'Add illustration', exact: true }).click();
   await editor.locator('#art-picks button').first().click();
   await editor.locator('[name=title0]').fill('Our day');
   await editor.locator('[name=note0]').fill('The very first time');
@@ -2115,10 +2130,23 @@ test('Miles Apart restores a mixed album, keeps the first five and previews the 
   await editor.locator('.photo-thumb').first().click();
   await editor.locator('#move-right').click();
   await next.click();
-  await samples.check();
-  await editor.locator('[data-page=letter] [data-go=advanced]').click();
-  await editor.locator('[name=plan2]').fill('Dance in the rain');
+  await expect(editor.locator('nav [data-go=plans]')).toHaveAttribute('aria-current', 'step');
+  const plans = editor.locator('#vows textarea');
+  await expect(plans).toHaveCount(5);
+  const defaults = await plans.evaluateAll(inputs => inputs.map(input => (input as HTMLTextAreaElement).value));
+  expect(defaults.every(line => line.trim())).toBeTruthy();
+  await expect(editor.locator('#add-plan')).toBeHidden();
+  await plans.nth(2).fill('Dance in the rain');
+  await editor.getByRole('button', { name: 'Remove plan 2' }).click();
+  await expect(plans.nth(1)).toHaveValue('Dance in the rain');
+  await editor.locator('#add-plan').click();
+  await expect(plans.nth(4)).toBeFocused();
   await next.click();
+  await expect(plans.nth(4)).toHaveAttribute('aria-invalid', 'true');
+  await plans.nth(4).fill('Walk home');
+  await editor.getByRole('button', { name: 'Remove plan 3' }).click();
+  await next.click();
+  await samples.check();
   await expect.poll(async () => (await savedDraft(page, 'miles-apart'))?.photos[1]).toBe('art:date');
   await expect(editor.locator('#saved')).toHaveText('Saved on this device');
   await page.reload();
@@ -2129,14 +2157,175 @@ test('Miles Apart restores a mixed album, keeps the first five and previews the 
   const gift = await scene.locator('h1').evaluate(() => (window as any).gift);
   expect(gift.memories).toHaveLength(5);
   expect(gift.memories[1]).toMatchObject({ title: 'Our day', note: 'The very first time', scene: 'date' });
-  expect(gift.promises[2]).toBe('Dance in the rain');
-  expect(gift.lastBubble).toBe('See you at the gate');
+  expect(gift.promises).toEqual([defaults[0], 'Dance in the rain', defaults[4], 'Walk home']);
+  expect(gift.lastBubble).toBe('One day closer to that very long hug. ♡');
   expect(gift.ticket).toMatch(/^blob:/);
   expect(gift.music).toBe('');
+  await editor.locator('#edit-again').click();
+  await editor.locator('[data-go=plans]').click();
+  await expect(plans).toHaveCount(4);
+  for (let i = 4; i >= 2; i--) await editor.getByRole('button', { name: 'Remove plan ' + i }).click();
+  await expect(editor.locator('#vows button:visible')).toHaveCount(0);
+  await editor.locator('#preview').click();
+  await expect(scene.locator('h1')).toHaveText('I Miss You');
+  expect(await scene.locator('h1').evaluate(() => (window as any).gift.promises)).toEqual([defaults[0]]);
   await editor.locator('#continue').click();
   await expect(editor.locator('#gift-lock')).toBeVisible();
   await next.click();
   await expect(page.getByRole('group', { name: 'Delivery methods' })).toBeVisible();
+  await page.getByRole('checkbox', { name: /^Email/ }).check();
+  await page.getByLabel('Your delivery email', { exact: true }).fill('buyer@example.com');
+  await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
+  await page.getByRole('button', { name: /Pay ₹69 securely/ }).click();
+  await expect(paymentConfirmed(page)).toBeVisible();
+  const data = commands.find(c => c.action === 'personalizations.update')!.payload.data;
+  expect(data.promises).toEqual([defaults[0]]);
+  expect(data.heading).toBe(gift.heading);
+  expect(data.final_message).toBe(gift.lastBubble);
+  expect(data.album).toEqual(['upload', 'date', 'upload', 'upload', 'upload']);
+  expect(data.captions[1]).toBe('Our day');
+  expect(data.photos).toHaveLength(4);
+  expect(uploadedFiles.map(file => file.type)).toEqual([...Array(4).fill('image/jpeg'), 'image/png']);
+  expect(commands.some(c => c.action === 'personalizations.lock')).toBe(true);
+});
+
+test('Miles Apart shows only selected pictures in the album and adds illustrations separately', async ({ page }) => {
+  await setup(page, { template: 'miles-apart' });
+  const editor = page.frameLocator('iframe[title="Personalise Miles Apart"]');
+  const addArt = editor.getByRole('button', { name: 'Add illustration', exact: true });
+  const picker = editor.getByRole('dialog', { name: 'Add an illustration' });
+  const album = editor.getByRole('group', { name: 'In your gift' });
+  const thumbs = album.getByRole('button');
+  await editor.locator('[data-go=photos]').click();
+  await expect(editor.locator('#art-picks')).toBeHidden();
+  await expect(editor.locator('#photo-count')).toHaveText('0 of 3 photos added · Add 3 more to continue');
+  await expect(album.locator('.empty-photo')).toHaveText(['1', '2', '3']);
+  await editor.locator('#photo-file').setInputFiles([10, 90, 170].map(red => ({
+    name: red + '.png', mimeType: 'image/png', buffer: tinyPng(red, 30, 70, 64, 60),
+  })));
+  await expect(thumbs).toHaveCount(3);
+  await expect(editor.locator('#photo-count')).toHaveText('3 of 5 added');
+  const card = editor.locator('#moment .memory');
+  await expect(card).toHaveText('[Your caption]');
+  await editor.locator('#flip').click();
+  await expect(card).toHaveText('[Your note]');
+  await editor.locator('[name=title0]').fill('Morning coffee');
+  await expect(card).toHaveText('Morning coffee');
+  const samples = editor.getByRole('checkbox', { name: 'Use sample captions and notes' });
+  await samples.check();
+  await expect(card).toHaveText('Morning coffee');
+  await editor.locator('#flip').click();
+  await expect(card).toHaveText(await editor.locator('[name=note0]').inputValue());
+  await samples.uncheck();
+  await expect(card).toHaveText('[Your note]');
+  const uploads = await album.locator('img').evaluateAll(images => images.map(img => img.getAttribute('src')));
+  await addArt.click();
+  await expect(picker.getByRole('button', { name: /^Add illustration/ })).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(thumbs).toHaveCount(3);
+  await addArt.click();
+  await picker.getByRole('button', { name: /Our first date/ }).click();
+  await expect(picker).toBeHidden();
+  await expect(thumbs).toHaveCount(4);
+  await expect(thumbs.last()).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.locator('#order-tip')).toHaveText('Illustration 4');
+  await expect(editor.locator('#photo-count')).toHaveText('4 of 5 added');
+  await addArt.click();
+  await expect(picker.getByRole('button', { name: /Our first date/ })).toBeDisabled();
+  await picker.getByRole('button', { name: 'Close illustrations' }).click();
+  await editor.getByRole('button', { name: 'Remove illustration 4' }).click();
+  await expect(thumbs).toHaveCount(3);
+  expect(await album.locator('img').evaluateAll(images => images.map(img => img.getAttribute('src')))).toEqual(uploads);
+  await expect(editor.locator('#photo-count')).toHaveText('3 of 5 added');
+});
+
+test('Miles Apart fills the tapped box and keeps the other boxes available', async ({ page }) => {
+  await setup(page, { template: 'miles-apart' });
+  const editor = page.frameLocator('iframe[title="Personalise Miles Apart"]');
+  await editor.locator('[data-go=photos]').click();
+  const boxes = editor.locator('.picks > button');
+  const fill = async (slot: number, reds: number[]) => {
+    const picker = page.waitForEvent('filechooser');
+    await editor.getByRole('button', { name: 'Add photo ' + slot, exact: true }).click();
+    await (await picker).setFiles(reds.map(red => ({
+      name: red + '.png', mimeType: 'image/png', buffer: tinyPng(red, 20, 50, 80, 40),
+    })));
+    await expect(boxes.nth(slot - 1).locator('img')).toBeVisible();
+  };
+  await fill(3, [180]);
+  await expect(editor.locator('#order-tip')).toHaveText('Photo 3');
+  await expect(editor.locator('.empty-photo')).toHaveText(['1', '2']);
+  await editor.locator('[name=title0]').fill('Last one');
+  await fill(1, [10, 90]);
+  await expect(editor.locator('.empty-photo')).toHaveCount(0);
+  await expect(editor.locator('[name=title2]')).toHaveValue('Last one');
+  await boxes.nth(1).click();
+  await editor.locator('#restore-photo').click();
+  await expect(editor.locator('.empty-photo')).toHaveText('2');
+  await expect(editor.locator('#photo-count')).toContainText('Add 1 more to continue');
+  await fill(2, [80]);
+  await expect(editor.locator('[name=title2]')).toHaveValue('Last one');
+  await expect(editor.locator('.picks img')).toHaveCount(3);
+});
+
+test('Miles Apart skips broken photos and keeps replaced pictures with their words after a move and reload', async ({ page }) => {
+  await setup(page, { template: 'miles-apart' });
+  const editor = page.frameLocator('iframe[title="Personalise Miles Apart"]');
+  const photos = editor.locator('.photo-thumb');
+  const choose = async (button: string, files: { name: string; mimeType: string; buffer: Buffer }[]) => {
+    const picker = page.waitForEvent('filechooser');
+    await editor.locator(button).click();
+    await (await picker).setFiles(files);
+  };
+  const good = [20, 50, 80, 110, 140, 200].map(red => ({
+    name: red + '.png', mimeType: 'image/png', buffer: tinyPng(red, 20, 50, 80, 40),
+  }));
+  const bad = { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('broken') };
+  await editor.locator('[data-go=photos]').click();
+  await choose('#pick', [bad, ...good.slice(0, 5)]);
+  await expect(photos).toHaveCount(5);
+  await expect(editor.locator('#photo-status')).toHaveText('5 photos added. Skipped 1 unreadable file.');
+  await expect(editor.locator('#pick')).toBeDisabled();
+  await photos.nth(2).click();
+  await editor.locator('[name=title2]').fill('Our trip');
+  await editor.locator('[name=note2]').fill('The train home');
+  const first = await photos.nth(2).locator('img').getAttribute('src');
+  await choose('#replace-photo', [bad]);
+  await expect(editor.locator('#replace-photo')).toBeEnabled();
+  await expect(editor.locator('#photo-status')).toContainText('Your original photo is still here');
+  await expect(photos.nth(2).locator('img')).toHaveAttribute('src', first!);
+  await choose('#replace-photo', [good[5]]);
+  await expect(photos.nth(2).locator('img')).not.toHaveAttribute('src', first!);
+  await editor.locator('#move-left').click();
+  await expect(editor.locator('[name=title1]')).toHaveValue('Our trip');
+  await expect(editor.locator('[name=note1]')).toHaveValue('The train home');
+  await photos.nth(3).click();
+  await editor.locator('#restore-photo').click();
+  await expect(photos).toHaveCount(4);
+  await expect(editor.locator('#pick')).toBeEnabled();
+  await choose('#pick', [good[3]]);
+  await expect(photos).toHaveCount(5);
+  await expect.poll(async () => (await savedDraft(page, 'miles-apart'))?.fileSizes.length).toBe(5);
+  await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+  await page.reload();
+  await editor.locator('[data-go=photos]').click();
+  await photos.nth(1).click();
+  await expect(editor.locator('#moment .memory')).toContainText('Our trip');
+  await editor.locator('#flip').click();
+  await expect(editor.locator('#moment .memory')).toContainText('The train home');
+  await editor.locator('#preview').click();
+  const scene = editor.frameLocator('#review iframe');
+  await expect(scene.locator('h1')).toHaveText('I Miss You');
+  const red = await scene.locator('h1').evaluate(async () => {
+    const img = new Image();
+    img.src = (window as any).gift.memories[1].photo;
+    await img.decode();
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    return ctx.getImageData(5, 5, 1, 1).data[0];
+  });
+  expect(Math.abs(red - 200)).toBeLessThan(5);
 });
 
 test('Birthday Book guides the buyer back to unfinished captions and notes without losing edits', async ({ page }) => {
@@ -2265,7 +2454,8 @@ for (const template of ['birthday-book', 'make-some-wishes', 'missing-you-oclock
       const expected = [...original];
       expected.splice(offset, 2, original[offset + 1], original[offset]);
       await expect.poll(async () => (await savedDraft(page, template))!.photos).toEqual(expected);
-      await next.click();
+      if (book) await next.click();
+      else await editor.locator('#skip-captions').click();
       if (book) {
         await editor.locator('#choices button').nth(2).click();
         await editor.locator('[name=note2]').fill('Window seat');
@@ -2446,6 +2636,364 @@ for (const template of ['boyfriend-board-exam', 'girlfriend-board-exam'] as cons
   });
 }
 
+test('Birthday Picnic album accepts batches, drops and recovery at the photo limit', async ({ page }) => {
+  await setup(page, { template: 'birthday-picnic' });
+  const editor = page.frameLocator('iframe[title="Personalise Birthday Picnic"]');
+  await editor.locator('nav [data-go=photos]').click();
+  const pick = editor.getByRole('button', { name: 'Add photos', exact: true });
+  const count = editor.locator('#photo-count');
+  const thumbs = editor.locator('#album img');
+  const file = (i: number) => ({
+    name: 'memory-' + i + '.png', mimeType: 'image/png', buffer: tinyPng(i * 20, 80, 100, 48, 48),
+  });
+  await expect(count).toContainText('0 of 8');
+  const choose = page.waitForEvent('filechooser');
+  await pick.press('Enter');
+  await (await choose).setFiles([file(1), file(2)]);
+  await expect(thumbs).toHaveCount(2);
+  const original = await thumbs.first().getAttribute('src');
+  const cancel = page.waitForEvent('filechooser');
+  await editor.locator('#replace-photo').click();
+  await (await cancel).setFiles([]);
+  await thumbs.first().evaluate((target, bytes) => {
+    const files = new DataTransfer();
+    files.items.add(new File([new Uint8Array(bytes)], 'three.png', { type:'image/png' }));
+    for (const type of ['dragover', 'drop'])
+      target.dispatchEvent(new DragEvent(type, { dataTransfer:files, bubbles:true, cancelable:true }));
+  }, [...file(3).buffer]);
+  await expect(count).toContainText('3 of 8');
+  await expect(thumbs.first()).toHaveAttribute('src', original!);
+  const more = page.waitForEvent('filechooser');
+  await pick.click();
+  await (await more).setFiles([4, 5, 6, 7, 8, 9].map(file));
+  await expect(thumbs).toHaveCount(8);
+  await expect(editor.locator('#photo-status')).toContainText('Skipped 1');
+  await expect(pick).toBeHidden();
+  await editor.locator('#restore-photo').click();
+  await expect(count).toContainText('7 of 8');
+  await expect(pick).toBeEnabled();
+  await expect(editor.locator('#photo-status')).toBeEmpty();
+});
+
+test('Birthday Picnic lets the sender upload from a camera slot and mix optional photos and illustrations', async ({ page }) => {
+  await setup(page, { template: 'birthday-picnic' });
+  const editor = page.frameLocator('iframe[title="Personalise Birthday Picnic"]');
+  const live = editor.frameLocator('.still iframe');
+  await editor.locator('nav [data-go=photos]').click();
+  await editor.locator('#jump-camera').click();
+  const slots = editor.locator('.pose-grid button');
+  await expect(slots).toHaveCount(4);
+  const picker = editor.locator('.pose-picker');
+  for (let i = 0; i < 4; i++) {
+    await slots.nth(i).click();
+    await expect(picker).toBeVisible();
+    await expect(picker.locator('h2')).toHaveText('Choose pose ' + (i+1));
+    await expect(picker.locator('.pose-artwork button')).toHaveCount(4);
+    await expect(picker.locator('.pose-upload')).toBeVisible();
+    if (i !== 3) await page.keyboard.press('Escape');
+  }
+  const slot = slots.last();
+  const upload = page.waitForEvent('filechooser');
+  await picker.locator('.pose-upload').click();
+  await (await upload).setFiles({ name: 'starlight.png', mimeType: 'image/png', buffer: tinyPng(38, 95, 160, 64, 48) });
+  await expect(slot).toHaveAttribute('aria-label', /Photo 1/);
+  const original = await editor.locator('#album img').getAttribute('src');
+  await expect(live.locator('#souvenir img')).toHaveAttribute('src', original!);
+  await editor.locator('#album button').click();
+  await editor.locator('#crop-photo').click();
+  await editor.locator('#crop input').fill('1.7');
+  await editor.locator('#crop .actions button').first().click();
+  await expect(editor.locator('#album img')).toHaveAttribute('src', original!);
+  await editor.locator('#restore-photo').click();
+  await expect(slot).toHaveAttribute('aria-label', /Empty/);
+  await expect(editor.locator('.pose-count')).toContainText('0 of 4');
+  await slots.nth(1).press('Enter');
+  await picker.getByRole('button', { name: 'Stargazing' }).click();
+  await expect(picker).toBeHidden();
+  await expect(slots.nth(1).locator('img')).toHaveAttribute('src', 'assets/pose-3.webp');
+  await expect(live.locator('#souvenir img')).toHaveAttribute('src', 'assets/pose-3.webp');
+  await editor.locator('#inspect').click();
+  const play = editor.frameLocator('#review iframe');
+  await expect(play.locator('#choices button')).toHaveCount(1);
+  await expect(play.locator('#lens img')).toHaveAttribute('src', 'assets/pose-3.webp');
+  await editor.locator('#edit-again').click();
+  await slots.nth(1).click();
+  await expect(picker.locator('h2')).toHaveText('Edit pose 2');
+  await picker.getByRole('button', { name: 'Clear pose' }).click();
+  await editor.locator('#inspect').click();
+  await expect(play.locator('#choices button')).toHaveCount(4);
+});
+
+for (const template of ['make-some-wishes', 'birthday-picnic'] as const) {
+  test(storyTitles[template] + ' follows the selected photo, returns to writing and keeps optional extras separate', async ({ page }) => {
+    await setup(page, { template });
+    const picnic = template === 'birthday-picnic';
+    const editor = page.frameLocator('iframe[title="Personalise ' + storyTitles[template] + '"]');
+    const live = editor.frameLocator('.still iframe');
+    const play = editor.frameLocator('#review iframe');
+    const scene = editor.locator('#placement');
+    const next = editor.locator('#next');
+    const samples = editor.locator('.page:visible .sample-option input');
+    const front = picnic ? '.pos0 span' : '[data-position=front] .print-caption';
+    await editor.locator('[name=to]').fill('Diya');
+    await editor.locator('[name=from]').fill('Kabir');
+    if (picnic) {
+      await expect(editor.locator('[name=birthday_date]')).toHaveCount(0);
+      await expect(live.locator('#birthdayDate')).toHaveCount(0);
+      await next.click();
+      await expect(editor.locator('[name=age]')).toBeFocused();
+      await expect(editor.locator('#field-error')).toContainText('age');
+    }
+    await editor.locator('[name=age]').fill('0');
+    await next.click();
+    await expect(editor.locator('[name=age]')).toBeFocused();
+    await editor.locator('[name=age]').fill('28');
+    if (picnic) {
+      await expect(live.locator('#candles')).toHaveText('28');
+      await expect(live.locator('#cakeTitle')).toHaveText('Birthday cake');
+    } else {
+      await expect(live.locator('.greeting')).toContainText('Happy 28th birthday');
+      await scene.selectOption('final');
+      await expect(live.locator('#final h2')).toContainText('28th');
+    }
+    await next.click();
+    await editor.locator('#inspect').click();
+    await expect(editor.locator('.draft-label')).toBeVisible();
+    await expect(play.locator(picnic ? '#cake' : '#photos')).toBeVisible();
+    await editor.locator('#edit-again').click();
+    const images = [40, 95, 150].map((red, i) => ({
+      name: 'memory-' + i + '.png', mimeType: 'image/png', buffer: tinyPng(red, 75, 130, 90, 48),
+    }));
+    await editor.locator('#photo-file').setInputFiles(images);
+    await editor.locator('#album button').nth(1).click();
+    const middle = editor.locator('[name=title1]');
+    await middle.fill('A walk at sunset');
+    const thumb = editor.locator('#album img').nth(1);
+    const before = await thumb.getAttribute('src');
+    await editor.locator('#crop-photo').click();
+    await editor.locator('#crop input').fill('1.5');
+    await editor.locator('#crop canvas').press('ArrowLeft');
+    await editor.locator('#crop .main').click();
+    await expect(thumb).not.toHaveAttribute('src', before!);
+    await expect(middle).toHaveValue('A walk at sunset');
+    await expect(editor.locator('[name=title0]')).toHaveValue('');
+    await expect(editor.locator('[name=title2]')).toHaveValue('');
+    await middle.focus();
+    await expect(live.locator(front)).toHaveText('A walk at sunset');
+    await editor.locator('#inspect').click();
+    await expect(play.locator(front)).toHaveText('A walk at sunset');
+    await expect(editor.locator('.draft-label')).not.toContainText('stamp');
+    await editor.locator('#edit-again').click();
+    await expect(middle).toBeFocused();
+    if (picnic) {
+      await scene.selectOption('envelope');
+      await expect(live.locator('#envelope .postage img')).toHaveAttribute('src', await editor.locator('#album img').nth(1).getAttribute('src') as string);
+      await scene.selectOption('print');
+      await expect(live.locator('#souvenir .postage')).toBeVisible();
+      await editor.locator('#pose-art').click();
+      await editor.locator('.pose-options button').nth(2).click();
+      await editor.locator('.pose-grid button').nth(1).click();
+      await editor.locator('.pose-options button').filter({hasText:'Photo 2'}).click();
+      await expect(live.locator('#souvenir img').first()).toHaveAttribute('src', (await thumb.getAttribute('src'))!);
+      await editor.locator('#inspect').click();
+      await expect(play.locator('#choices button')).toHaveCount(2);
+      await expect(play.locator('#choices img').first()).toHaveAttribute('src', 'assets/pose-2.webp');
+      await expect(play.locator('#lens img')).toHaveAttribute('src', (await thumb.getAttribute('src'))!);
+      await editor.locator('#edit-again').click();
+    } else {
+      await expect(next).toContainText('Write next caption');
+      await next.click();
+      await expect(editor.locator('[name=title2]')).toBeFocused();
+      await expect(live.locator(front)).toBeEmpty();
+      await expect(editor.locator('[name=title2]')).toHaveValue('');
+      await editor.locator('#album button').nth(1).click();
+    }
+    await editor.locator('#move-right').click();
+    await expect(editor.locator('[name=title2]')).toHaveValue('A walk at sunset');
+    await editor.locator('#replace-photo').click();
+    await editor.locator('#photo-file').setInputFiles(images[0]);
+    await expect(editor.locator('#photo-status')).toBeEmpty();
+    await expect(live.locator(front)).toHaveText('A walk at sunset');
+    if (picnic) {
+      await expect(editor.locator('.pose-grid button').nth(1)).toHaveAttribute('aria-label', /Photo 3/);
+      await next.click();
+    } else await editor.locator('#skip-captions').click();
+    await samples.check();
+    if (picnic) {
+      await expect(editor.locator('[data-page=letter] details, [name=sign], [name=ps], [name=caption], [name=ticket_title], [name=ticket_note]')).toHaveCount(0);
+      await expect(editor.locator('[data-page=letter] .soundtrack')).toBeVisible();
+      await expect(scene.locator('option')).toHaveText(['Letter', 'Final photo']);
+    }
+    await editor.locator('[name=letter]').fill('Always save me a slice.');
+    await expect(live.locator(picnic ? '#bodyText' : '.message')).toHaveText('Always save me a slice.');
+    if (picnic) {
+      await scene.selectOption('print');
+      await expect(live.locator('#souvenir')).toBeVisible();
+      await expect(live.locator('#caption')).toBeHidden();
+      await expect(live.locator('#ticket, #peek')).toHaveCount(0);
+      await editor.locator('#inspect').click();
+      await expect(play.locator('#souvenir')).toBeVisible();
+      await expect(play.locator('#ticket, #peek')).toHaveCount(0);
+      await editor.locator('#edit-again').click();
+    }
+    await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+    await page.reload();
+    await expect(editor.locator('[name=age]')).toHaveValue('28');
+    await editor.locator('nav [data-go=photos]').click();
+    await expect(editor.locator('[name=title0]')).toHaveValue('');
+    await expect(editor.locator('[name=title1]')).toHaveValue('');
+    if (picnic) await expect(editor.locator('.pose-grid button').nth(1)).toHaveAttribute('aria-label', /Photo 3/);
+    await editor.locator('#album button').nth(2).click();
+    await expect(live.locator(front)).toHaveText('A walk at sunset');
+    await editor.locator('#inspect').click();
+    await expect(play.locator(front)).toHaveText('A walk at sunset');
+    await editor.locator('#edit-again').click();
+    if (!picnic) {
+      await next.click();
+      await editor.locator('[name=title0]').fill('First');
+      await next.click();
+      await editor.locator('[name=title1]').fill('Second');
+      await expect(next).toContainText('Write a letter');
+      await editor.locator('#inspect').click();
+      await expect(play.locator('.print-caption')).toHaveText(['First', 'Second', 'A walk at sunset']);
+      await editor.locator('#edit-again').click();
+    }
+    await next.click();
+    await expect(editor.locator('[name=letter]')).toHaveValue('Always save me a slice.');
+    if (picnic) await expect(editor.locator('[data-page=letter] details')).toHaveCount(0);
+    await editor.locator('#preview').click();
+    await expect(play.locator(picnic ? '#start' : '#openMail')).toBeVisible();
+  });
+}
+
+for (const template of ['a-year-together', 'the-rose-i-kept'] as const) {
+  test(storyTitles[template] + ' follows a middle story, restores focus and finds an unfinished item', async ({ page }) => {
+    await setup(page, { template });
+    const year = template === 'a-year-together';
+    const editor = page.frameLocator('iframe[title="Personalise ' + storyTitles[template] + '"]');
+    const still = editor.frameLocator('.still iframe');
+    const player = editor.frameLocator('#review iframe');
+    const input = (name: string) => editor.locator('[name="' + name + '"]');
+    const samples = editor.locator('.page:visible .sample-option input');
+    const next = editor.locator('#next');
+    const choose = (number: number) => year ? input('stat_values' + (number - 1)) : editor.locator('.reasons button').nth(number - 1);
+    const text = (number: number) => input((year ? 'stat_values' : 'reasons') + (number - 1));
+    const result = year ? '[data-stat="2"] b' : '#reason';
+    const line = year ? '37' : 'You saved me the last slice of mango.';
+    const other = year ? '389' : 'We walked all the way home.';
+    await input('to').fill('Mina');
+    await input('from').fill('Ravi');
+    if (year) {
+      await input('year').fill('2024');
+      await input('days').fill('106');
+      await expect(editor.locator('[data-page=names] .soundtrack')).toHaveCount(0);
+      await expect(input('track')).toBeHidden();
+      await editor.locator('[data-go=song]').click();
+      await expect(editor.locator('#placement')).toHaveValue('record');
+      await input('track').fill('The last train');
+      await input('plays').fill('01');
+      await next.click();
+      await expect(input('plays')).toBeFocused();
+      await expect(editor.locator('#field-error')).toContainText('play count');
+      await input('plays').fill('17');
+      await expect(still.locator('.p6 h1')).toHaveText('The last train');
+      await editor.locator('#inspect').click();
+      await expect(player.locator('.p6 h1')).toHaveText('The last train');
+      await expect(player.locator('.p6 .hint')).toContainText('17 times');
+      await editor.locator('#edit-again').click();
+      await expect(input('plays')).toBeFocused();
+      await editor.locator('#placement').selectOption('card');
+      await expect(still.locator('.summary')).toHaveAttribute('width', '1080');
+      await editor.locator('[data-go=names]').first().click();
+    } else {
+      await input('date').fill('Our first Friday');
+      await expect(still.locator('.gilded')).toContainText('Our first Friday');
+    }
+    await next.click();
+    if (year) {
+      await expect(editor.locator('[name=intro],[name=day_note],[name^=stat_labels],[name^=stat_notes],[name=closing]')).toHaveCount(0);
+      await expect(editor.locator('[name^=stat_values]')).toHaveCount(6);
+      await expect(editor.locator('#placement')).toHaveValue('tiles');
+      await editor.locator('#placement').selectOption('calendar');
+      await expect(still.locator('.p2 .verse')).toContainText('On the other 260 days');
+      await editor.locator('#placement').selectOption('intro');
+      await expect(still.locator('.p1 .verse')).toContainText('I was looking through our photos');
+    }
+    if (year) {
+      await expect(editor.locator('[data-page=messages] details, [data-page=messages] .positions')).toHaveCount(0);
+      await expect(editor.locator('[name^=stat_values]:visible')).toHaveCount(6);
+      await expect(editor.locator('[name^=promises]:visible')).toHaveCount(4);
+      await text(2).focus();
+      await page.keyboard.press('Tab');
+      await expect(text(3)).toBeFocused();
+    } else await choose(3).press('Enter');
+    await text(3).fill(line);
+    if (year) await expect(editor.locator('#placement option:checked')).toHaveText('Dates together');
+    await expect(still.locator(result)).toHaveText(line);
+    await expect(editor.locator('#placement')).toHaveValue(year ? 'tiles' : 'petal');
+    await editor.locator('#inspect').click();
+    await expect(player.locator(result)).toHaveText(line);
+    if (year) {
+      await player.locator(result).click();
+      await expect(player.locator('#sheet')).toContainText('37 dates together');
+      await expect(player.locator('#sheet .verse')).toContainText('went for a walk');
+    }
+    await expect(editor.locator('.draft-label')).toContainText('Draft');
+    await editor.locator('#edit-again').click();
+    await expect(text(3)).toBeFocused();
+    if (year) {
+      await input('promises2').fill('I’ll always save you a window seat.');
+      await expect(still.locator('[data-v="2"]')).toHaveText('I’ll always save you a window seat.');
+      await expect(editor.locator('#placement option:checked')).toHaveText('Promise 3');
+    } else await expect(choose(3)).toHaveAttribute('aria-pressed', 'true');
+    await choose(4).click();
+    await text(4).fill(other);
+    await samples.check();
+    await choose(3).click();
+    await expect(text(3)).toHaveValue(line);
+    await text(3).fill('');
+    await choose(1).click();
+    await next.click();
+    await expect(text(3)).toBeFocused();
+    await expect(text(3)).toHaveAttribute('aria-invalid', 'true');
+    await text(3).fill(line);
+    await editor.locator('#preview').click();
+    await expect(player.locator(year ? '#parcel' : '#envelope')).toBeVisible();
+    await editor.locator('#edit-again').click();
+    await expect(text(3)).toBeFocused();
+    await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+    await page.reload();
+    await expect(input('to')).toHaveValue('Mina');
+    await editor.locator('[data-go=messages]').click();
+    if (year) await expect(input('promises2')).toHaveValue('I’ll always save you a window seat.');
+    await choose(4).click();
+    await expect(text(4)).toHaveValue(other);
+    await choose(3).click();
+    await text(3).focus();
+    await expect(still.locator(result)).toHaveText(line);
+    await editor.locator('[data-go=letter]').click();
+    await input('letter').fill('Here is to another year.');
+    await editor.locator('#inspect').click();
+    const paper = player.locator(year ? '.paper p' : '#letterpaper .prose');
+    await expect(paper).toHaveText('Here is to another year.');
+    await paper.click();
+    await page.keyboard.press('Escape');
+    await expect(editor.locator('#review')).toBeHidden();
+    await expect(input('letter')).toBeFocused();
+    if (year) {
+      await expect(still.locator('.paper .signature')).toContainText('Always yours,Ravi');
+    } else {
+      await expect(still.locator('#letterpaper h2')).toHaveText('My dearest Mina,');
+      await expect(still.locator('#letterpaper .sign')).toContainText('All my love,Ravi');
+      await input('inscription').fill('A rose for our next chapter');
+      await expect(still.locator('#bookmark .quote')).toHaveText('A rose for our next chapter');
+      await expect(still.locator('#bookmark .markDate')).toHaveText('Our first Friday');
+      await input('invitation').fill('Meet me at the station');
+      await expect(still.locator('#invite .prose')).toHaveText('Meet me at the station');
+    }
+  });
+}
+
 for (const template of ['birthday-airmail', 'birthday-picnic', 'a-year-together'] as const) {
   test(storyTitles[template] + ' restores writing and previews the actual recipient scene', async ({ page, isMobile }) => {
     await setup(page, { template });
@@ -2459,6 +3007,10 @@ for (const template of ['birthday-airmail', 'birthday-picnic', 'a-year-together'
     await name.fill('Ada');
     await samples.check();
     await expect(name).toHaveValue('Ada');
+    if (picnic) {
+      await expect(editor.locator('[name=age]')).toHaveValue('');
+      await editor.locator('[name=age]').fill('23');
+    }
     if (isMobile) {
       await editor.locator('#fold').click();
       await expect(editor.locator('#fold')).toHaveAttribute('aria-expanded', 'false');
@@ -2482,22 +3034,69 @@ for (const template of ['birthday-airmail', 'birthday-picnic', 'a-year-together'
       await expect(editor.locator('#photo-status')).toContainText('Skipped 1');
       await editor.locator('#album button').first().click();
       await editor.locator('[name=title0]').fill('My first memory');
-      if (year) await editor.locator('[name=month0]').selectOption('January');
+      if (year) {
+        await expect(editor.locator('[name^=memory]')).toHaveCount(0);
+        await editor.locator('[name=month0]').selectOption('January');
+        const still = editor.frameLocator('.still iframe');
+        await editor.locator('#placement').selectOption('print');
+        await expect(still.locator('.polaroid')).toHaveText('January 2024');
+        await editor.locator('#placement').selectOption('note');
+        await expect(still.locator('#sheet h2')).toHaveText('January 2024');
+        await expect(still.locator('#sheet .verse')).toHaveText('My first memory');
+        await editor.locator('#placement').selectOption('front');
+        await expect(still.locator('.p5 h1')).toHaveText('My favourite memory');
+        await expect(still.locator('.front .script')).toHaveText('January 2024');
+        await editor.locator('#placement').selectOption('back');
+        await expect(still.locator('.rear .script')).toHaveText('My first memory');
+      }
       await samples.check();
       await editor.locator('#move-right').click();
       await expect(editor.locator('[name=title1]')).toHaveValue('My first memory');
-      if (year) await expect(editor.locator('[name=month1]')).toHaveValue('January');
+      if (year) {
+        await expect(editor.locator('[name=month1]')).toHaveValue('January');
+        await editor.locator('#album button').last().click();
+        await editor.locator('[name=postscript]').fill('One more sunrise');
+        await expect(editor.frameLocator('.still iframe').locator('#last em')).toHaveText('One more sunrise');
+        await editor.locator('#placement').selectOption('card');
+        await expect(editor.locator('.scene-status')).toContainText('Photos 1 and 6');
+        await expect(editor.frameLocator('.still iframe').locator('.summary')).toHaveAttribute('width', '1080');
+      }
       await next.click();
     } else if (picnic) await next.click();
-    await editor.locator('[name=letter]').fill('A real letter');
-    await editor.locator('[data-page=letter] summary').click();
-    await expect(editor.locator('#moment')).toContainText('A real letter');
-    if (picnic) {
-      await editor.locator('[name=ticket_note]').fill('Picnic at sunset');
+    if (year) {
+      await expect(editor.locator('[data-go=song]')).toHaveAttribute('aria-current', 'step');
+      await expect(editor.locator('[name=track]')).toHaveValue('');
+      await expect(editor.locator('[data-page=song] #listen')).toBeVisible();
+      await editor.locator('#song-file').setInputFiles({ name: 'record.wav', mimeType: 'audio/wav', buffer: await musicTone('wav') });
+      await expect(editor.locator('#song-name')).toHaveText('record.mp3');
+      if (!isMobile) {
+        const heading = editor.locator('[data-page=song] h1');
+        await expect(heading).toBeVisible();
+        const header = await editor.locator('.mast').boundingBox();
+        expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
+      }
+      await editor.locator('#original-song').click();
+      await expect(editor.locator('#song-name')).toHaveText('Original music');
       await next.click();
-      await expect(editor.locator('#field-error')).toContainText('title');
-      await editor.locator('[name=ticket_title]').fill('A plan');
+      await expect(editor.locator('[name=track]')).toBeFocused();
+      await editor.locator('[name=track]').fill('Under the stars');
+      await samples.check();
+      await expect(editor.locator('[name=track]')).toHaveValue('Under the stars');
+      await expect(editor.locator('[name=plays]')).toHaveValue('48');
+      await editor.locator('#previous').click();
+      await expect(next).toContainText('Choose your song');
+      await next.click();
+      await expect(next).toContainText('Write a letter');
+      await next.click();
     }
+    await editor.locator('[name=letter]').fill('A real letter');
+    if (year || picnic) await expect(editor.locator('[data-page=letter] summary')).toHaveCount(0);
+    else await editor.locator('[data-page=letter] summary').last().click();
+    if (picnic) {
+      await expect(editor.frameLocator('.still iframe').locator('#bodyText')).toHaveText('A real letter');
+    } else if (year) {
+      await expect(editor.frameLocator('.still iframe').locator('.paper p')).toHaveText('A real letter');
+    } else await expect(editor.locator('#moment')).toContainText('A real letter');
     await next.click();
     await editor.locator('.pin-keys [value="7"]').click();
     await expect(editor.locator('#saved')).toHaveText('Saved on this device');
@@ -2511,11 +3110,16 @@ for (const template of ['birthday-airmail', 'birthday-picnic', 'a-year-together'
     expect(scene.to || scene.recipientName).toBe('Ada');
     if (year) {
       expect(scene.days).toBe(366);
-      expect(scene.memories[1].slice(1)).toEqual(['January', 'My first memory']);
+      expect(scene.track).toBe('Under the stars');
+      expect(scene.plays).toBe(48);
+      expect(scene.postscript).toBe('One more sunrise');
+      expect(scene.memories[1]).toEqual(['January', 'My first memory']);
       expect(scene.photos).toHaveLength(6);
     } else if (picnic) {
       expect(scene.memories).toEqual([]);
-      expect(scene.ticketTitle).toBe('A plan');
+      expect(scene.caption).toBe('');
+      expect(scene.ticketTitle).toBe('');
+      expect(scene.ticketNote).toBe('');
       expect(scene.voice).toBe('');
     } else {
       expect(scene.memories[1].text).toBe('My first memory');
@@ -2528,6 +3132,83 @@ for (const template of ['birthday-airmail', 'birthday-picnic', 'a-year-together'
     await expect(page.getByRole('group', { name: 'Delivery methods' })).toBeVisible();
   });
 }
+
+test('A Year Together keeps numbered memories separate from the optional letter photo', async ({ page }) => {
+  await setup(page, { template: 'a-year-together' });
+  const editor = page.frameLocator('iframe[title="Personalise A Year Together"]');
+  const boxes = editor.locator('#album button');
+  const add = async (slot: number) => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      editor.getByRole('button', { name: 'Add photo ' + slot, exact: true }).click(),
+    ]);
+    await chooser.setFiles({ name: 'day-' + slot + '.png', mimeType: 'image/png', buffer: tinyPng(slot * 40, 65, 120, 48, 48) });
+    await expect(boxes.nth(slot - 1)).toHaveAttribute('aria-pressed', 'true');
+  };
+  await editor.locator('[data-go=photos]').click();
+  await expect(boxes).toHaveCount(6);
+  await add(6);
+  await expect(editor.locator('#photo-count')).toContainText('0 of 5 memories');
+  await editor.locator('[name=postscript]').fill('One last sunset');
+  await add(4);
+  await editor.locator('[name=month0]').selectOption('July');
+  await editor.locator('[name=title0]').fill('Our picnic');
+  await expect(editor.frameLocator('.still iframe').locator('#sheet .verse')).toHaveText('Our picnic');
+  await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+  await page.reload();
+  await editor.locator('[data-go=photos]').click();
+  await expect(boxes.nth(3)).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.locator('[name=month0]')).toHaveValue('July');
+  await boxes.last().click();
+  await expect(editor.locator('[name=postscript]')).toHaveValue('One last sunset');
+  await expect(editor.locator('#move-left')).toBeDisabled();
+  for (const slot of [1, 2, 3]) await add(slot);
+  await editor.locator('#next').click();
+  await expect(editor.locator('#field-error')).toContainText('Add all five memories');
+  await add(5);
+  await boxes.nth(3).click();
+  await expect(editor.locator('[name=title3]')).toHaveValue('Our picnic');
+  await expect(editor.locator('#pick')).toBeDisabled();
+});
+
+test('The Rose I Kept keeps empty boxes out of the gift and captions with their photos', async ({ page }) => {
+  const template = 'the-rose-i-kept';
+  await setup(page, { template });
+  const editor = page.frameLocator('iframe[title="Personalise The Rose I Kept"]');
+  const boxes = editor.locator('#album button');
+  const caption = editor.locator('#photo-fields textarea:visible');
+  const add = async (slot: number, text: string) => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      editor.getByRole('button', { name: 'Add photo ' + slot, exact: true }).click(),
+    ]);
+    expect(chooser.isMultiple()).toBe(false);
+    await chooser.setFiles({ name: 'print-' + slot + '.png', mimeType: 'image/png', buffer: tinyPng(slot * 40, 65, 120, 48, 48) });
+    await expect(boxes.nth(slot - 1)).toHaveAttribute('aria-pressed', 'true');
+    await caption.fill(text);
+  };
+  await editor.locator('[data-go=photos]').click();
+  await expect(boxes).toHaveCount(4);
+  await expect(editor.locator('#photo-count')).toContainText('0 of 4 photos added');
+  await add(3, 'A rainy day');
+  await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+  await page.reload();
+  await editor.locator('[data-go=photos]').click();
+  await expect(boxes.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(caption).toHaveValue('A rainy day');
+  await add(1, 'Our first trip');
+  await editor.locator('#move-right').click();
+  await expect(boxes.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(caption).toHaveValue('Our first trip');
+  await editor.locator('#preview').click();
+  const frame = editor.locator('#review iframe');
+  const notes = await frame.evaluate(el => (el as any).storyData.memories.map((m: { note: string }) => m.note));
+  expect(notes).toEqual(['A rainy day', 'Our first trip']);
+  await editor.locator('#edit-again').click();
+  await editor.locator('#restore-photo').click();
+  await expect(boxes.nth(2)).toHaveAccessibleName('Add photo 3');
+  await expect(caption).toHaveValue('A rainy day');
+});
 
 for (const template of ['all-our-sundays', 'for-those-days', 'the-rose-i-kept', 'im-sorry-for-her', 'im-sorry-for-him'] as const) {
   test(storyTitles[template] + ' restores a keepsake draft and opens its own scene', async ({ page, isMobile }) => {
@@ -2568,7 +3249,16 @@ for (const template of ['all-our-sundays', 'for-those-days', 'the-rose-i-kept', 
       const input = editor.locator('#photo-file');
       await input.setInputFiles(pictures.slice(0, 1));
       await editor.locator('[name=title0]').fill('First photo');
-      if (rose) await editor.locator('[name=memory0]').fill('A trip');
+      if (rose) {
+        await expect(editor.locator('[name^=memory]')).toHaveCount(0);
+        await expect(editor.locator('#photo-fields [name]')).toHaveCount(1);
+        const still = editor.frameLocator('.still iframe');
+        await expect(still.locator('#memoryText')).toHaveText('First photo');
+        await expect(still.locator('.print.front')).toHaveText('');
+        await editor.locator('#placement').selectOption('zoom');
+        await expect(still.locator('#full')).toHaveAttribute('alt', 'Photo 1 of 1');
+        await expect(still.locator('#zoom')).toHaveText('');
+      }
       await input.setInputFiles(pictures.slice(1));
       await expect(editor.locator('#photo-status')).toContainText('Skipped 1');
       await expect(editor.locator('#album button')).toHaveCount(limit);
@@ -2576,7 +3266,19 @@ for (const template of ['all-our-sundays', 'for-those-days', 'the-rose-i-kept', 
       await editor.locator('#album button').first().click();
       await editor.locator('#move-right').click();
       await expect(editor.locator('[name=title1]')).toHaveValue('First photo');
-      if (rose) await expect(editor.locator('[name=memory1]')).toHaveValue('A trip');
+      if (rose) {
+        await expect(editor.locator('#photo-fields [name]')).toHaveCount(4);
+        await editor.locator('#inspect').click();
+        const player = editor.frameLocator('#review iframe');
+        await expect(player.locator('#memoryText')).toHaveText('First photo');
+        await player.getByRole('button', { name: 'Enlarge photo 2 of 4' }).click();
+        await expect(player.locator('#full')).toBeVisible();
+        await expect(player.locator('#full')).toHaveAttribute('alt', 'Photo 2 of 4');
+        await expect(player.locator('#zoom')).toHaveText('');
+        await player.locator('#closeZoom').click();
+        await editor.locator('#edit-again').click();
+        await expect(editor.locator('[name=title1]')).toHaveValue('First photo');
+      }
       await next.click();
     }
     await samples.check();
@@ -2596,7 +3298,10 @@ for (const template of ['all-our-sundays', 'for-those-days', 'the-rose-i-kept', 
     expect(scene.to || scene.recipient).toBe('Leela');
     expect(scene.letter || scene.closing || scene.dedication || scene.reflection).toBe('My own words <3');
     if (album) expect(scene.chapters[0].photos[1][1]).toBe('First photo');
-    if (rose) expect(scene.memories[1]).toMatchObject({ title: 'A trip', note: 'First photo' });
+    if (rose) {
+      expect(scene.memories[1]).toMatchObject({ alt: 'Photo 2 of 4', note: 'First photo' });
+      for (const memory of scene.memories) expect(memory).not.toHaveProperty('title');
+    }
     if (bundle) expect(scene.letters).toHaveLength(5);
     if (template.startsWith('im-sorry')) expect(scene.messages.moods).toHaveLength(5);
     await editor.locator('#continue').click();
@@ -2605,3 +3310,91 @@ for (const template of ['all-our-sundays', 'for-those-days', 'the-rose-i-kept', 
     await expect(page.getByRole('group', { name: 'Delivery methods' })).toBeVisible();
   });
 }
+
+test('For Those Days keeps fixed artwork and pairs each letter with its date through inspection and resume', async ({ page, isMobile }) => {
+  await setup(page, {template:'for-those-days'});
+  const editor = page.frameLocator('iframe[title="Personalise For Those Days"]');
+  const live = editor.frameLocator('#moment iframe');
+  const player = editor.frameLocator('#review iframe');
+  const choose = (i: number) => editor.locator('.letter-tabs button').nth(i);
+  const field = (name: string) => editor.locator('[name="' + name + '"]');
+  const next = editor.locator('#next');
+  const date = new Date(Date.now() + 7 * 86400000).toISOString().slice(0,10);
+  await field('to').fill('Maya');
+  await field('from').fill('Sam');
+  await expect(live.locator('#addressee')).toHaveText('For Maya');
+  await next.click();
+  await expect(editor.locator('[name=intro],[name=sign],[name^=postscripts],.letter-tabs img')).toHaveCount(0);
+  await expect(live.locator('#introduction')).toHaveText('I wrote these for the times I can’t be there with you. Open the one you need today.');
+  await choose(2).click();
+  await field('occasions2').fill('it rains');
+  await editor.locator('.use-example:visible').click();
+  await expect(field('occasions2')).toHaveValue('it rains');
+  await expect(field('letters2')).not.toHaveValue('');
+  await expect(field('letters1')).toHaveValue('');
+  if (isMobile) {
+    const size = page.viewportSize()!;
+    const body = field('letters2');
+    const long = 'Rain on the roof. '.repeat(140).slice(0, 2396) + 'End.';
+    await body.fill(long);
+    await page.setViewportSize({ width: size.width, height: 401 });
+    await expect(editor.locator('body')).toHaveClass(/keyboard/);
+    await expect(body).toBeFocused();
+    await expect.poll(() => body.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+    await expect(live.locator('#message')).toHaveText(long);
+    await page.setViewportSize(size);
+    await expect(editor.locator('body')).not.toHaveClass(/keyboard/);
+  }
+  await field('letters2').fill('Two fish.\n\nOne pond.');
+  await expect(live.locator('#message')).toHaveText('Two fish. One pond.');
+  await expect(live.locator('#print button, .flip, .reverse')).toHaveCount(0);
+  await field('dates2').fill(date);
+  await expect(live.locator('#breakSeal')).toBeDisabled();
+  await choose(4).click();
+  await next.click();
+  await expect(choose(0)).toHaveAttribute('aria-pressed','true');
+  await expect(field('occasions0')).toBeFocused();
+  await editor.locator('[data-page=messages] .sample-option input').check();
+  await choose(2).click();
+  await field('letters2').focus();
+  await editor.locator('#inspect').click();
+  await expect(player.locator('#subject')).toHaveText('it rains');
+  await expect(player.locator('#print img')).toHaveAttribute('src','assets/pond.jpg');
+  await expect(player.locator('#print button, .flip, .reverse')).toHaveCount(0);
+  await expect(player.locator('#message')).toHaveText('Two fish. One pond.');
+  await expect(editor.locator('.bundle-banner')).toContainText('opening date stays set');
+  await player.locator('#fold').press('Escape');
+  await expect(field('letters2')).toBeFocused();
+  await expect(choose(2)).toHaveAttribute('aria-pressed','true');
+  await expect(field('dates2')).toHaveValue(date);
+  await choose(4).click();
+  await field('letters4').fill('A lotus for you.');
+  await next.click();
+  await expect(live.locator('.closing-print')).toBeInViewport();
+  await field('letter').fill('Right beside you.');
+  await editor.locator('#inspect').click();
+  await expect(player.locator('#endNote')).toHaveText('Right beside you.');
+  await expect(player.locator('.closing-print')).toHaveAttribute('src','assets/beside-you.webp');
+  await expect.poll(() => player.locator('.closing-print').evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await editor.locator('#edit-again').click();
+  await expect(live.locator('#lastTitle')).toHaveText('For you, Maya');
+  await expect(live.locator('#closing .autograph span')).toHaveText('With love,');
+  await expect(editor.locator('#saved')).toHaveText('Saved on this device');
+  await page.reload();
+  await editor.locator('[data-go=messages]').click();
+  await choose(2).click();
+  await expect(field('dates2')).toHaveValue(date);
+  await expect(field('letters2')).toHaveValue('Two fish.\n\nOne pond.');
+  await expect(field('letters4')).toHaveValue('A lotus for you.');
+  await editor.locator('#preview').click();
+  await player.locator('#untie').click();
+  await player.locator('.sleeve').nth(2).click();
+  await expect(player.locator('#breakSeal')).toBeDisabled();
+  await player.locator('#returnToStack').click();
+  await player.locator('.sleeve').nth(4).click();
+  await player.locator('#breakSeal').click();
+  await expect(player.locator('#message')).toHaveText('A lotus for you.');
+  await expect(player.locator('#reading .autograph span')).toHaveText('With love,');
+  await editor.locator('#edit-again').click();
+  await expect(choose(2)).toHaveAttribute('aria-pressed','true');
+});

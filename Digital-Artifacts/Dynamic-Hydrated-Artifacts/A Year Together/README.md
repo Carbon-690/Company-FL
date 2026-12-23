@@ -14,18 +14,32 @@ The [sample](sample.js) defines the complete fictional story and editor examples
 | --- | --- | --- |
 | Their name `recipient` and your name `sender` | Parcel, greeting, details, letter, reply prompt and PNG | Both required, 24 each. Aditi and Arnav in the example. |
 | Year `year` and days together `days` | Year digits, calendar, memories and card | Required. Year 1000–9998 and 0–365 days, up to 366 in leap years. Example 2026 and 104. The next year, percentage and remaining days are calculated. |
-| First message `intro` and calendar note `day_note` | Opening note and calendar | Both required. Up to 180 and 145. The sample starts “I was looking through our photos” and uses `{rest}` to insert the remaining days. |
-| Highlight numbers `stat_values`, labels `stat_labels`, stories `stat_notes` | Six tappable number tiles and their detail sheets | Six required triples with limits of 8, 30 and 210. Values are text to allow counts like “8,642”. The first example is 168 hours on the phone. Custom labels get general illustrations. |
+| First message `intro` and calendar note `day_note` | Opening note and calendar | The editor supplies both lines automatically. The calendar replaces `{rest}` with the remaining days. |
+| Highlight numbers `stat_values`, labels `stat_labels`, stories `stat_notes` | Six tappable number tiles and their detail sheets | Buyers enter only the six counts, up to 8 characters each, including counts like “8,642”. The editor supplies the labels and stories. |
 | Your photos `photos` | Five camera prints, favourite note, optional surprise, card | Five required private images and one optional. The first print also flips over in its own chapter. Photo six hides in the letter. The demo uses six fictional portraits or moments. |
-| Memory title `titles`, month `months`, note `captions` | First five photos, in order | Five required triples, 29 for each title, full English month name and up to 150 for each note. The first is “That laugh of yours”, March. |
+| Month `months`, note `captions` | First five photos, in order | Five pairs, each with a full English month and a note of up to 150 characters. The camera print and opened note show the month and year. The first photo flips to reveal its note. |
 | Last photo caption `postscript` | Sixth print in the letter | Optional, up to 29. The sample says “Five more minutes.” Blank leaves the print uncaptioned. Omit or clear this value for a five-photo gift. |
 | Song `music` | Record player | Optional, one private MP3 prepared by the website. Removing it restores [the original record](assets/song.mp3). The background track and effects stay fixed. |
 | Song title `track`, artist or dedication `artist`, times played `plays` | Record player, title and play count on card | Title required up to 36, dedication optional up to 55 and hidden when empty. Count required from 0 to 999999. Example “Our song”, “I think of you every time I hear this.” and 48. |
 | Your promises `promises` | Four heart buttons for the following year | Four required promises, up to 88 each. The first sample starts “I’ll make time for us”. |
-| Your letter `message` and sign-off `closing` | Sealed letter | Letter required up to 2400, optional closing up to 30. Blank closing becomes “With love,”. The example recalls asking for five more minutes and signs off “Always yours,”. Greeting and signature come from the names. |
+| Your letter `message` and sign-off `closing` | Sealed letter | Letter required up to 2400. New gifts sign off “Always yours,” with the sender’s name. The greeting uses the recipient’s name. |
 | Gift PIN | Private access screen | Optional four digits. The access service handles this separately from the content. |
 
-The recipient can change the colour, choose a different print and write a reply. Their reply starts blank in a private gift. The example reply refers to the fictional couple’s joke. Nothing is sent automatically. The 1080 × 1620 card pairs the first photo with the optional sixth or else the second. A replacement print from photos two through five pairs with the first. The original choreography, record crossfade and gesture sounds stay fixed.
+The recipient can change the colour, choose a different print and write a reply. Their reply starts blank in a private gift. The example reply refers to the fictional couple’s joke. Nothing is sent automatically. The 1080 × 1620 card pairs the first photo with the optional sixth or else the second. A replacement print from photos two through five pairs with the first. Playing the record fades out the opening music. The chosen song loops across chapters, including the letter and saved card. Pausing it leaves only gesture sounds. Play again resets the record and restores the opening music.
+
+## Store editor · Local review, 23 December 2026
+
+The [form](../Story%20editor/story-fields.js) supplies the opening, calendar note, six labels, six stories and sign-off from the original gift text. Existing drafts keep previously written text in those slots. These fields still travel in the same payload for preview and delivery. The year step opens on the number tiles.
+
+The form and recipient gift use only a month and note for each memory. The [checkout adapter](../../../FL-Website/app/components/personalisation/model.ts) sends photo numbers in the five legacy `titles` slots required by the version 2 API and database. The renderer ignores those slots, including titles in older orders.
+
+The Song step sits between Photos and Letter. It groups playback, file choice, the record title, play count and optional dedication. Its examples fill only blank song fields. The [preview](../Story%20editor/anniversary/anniversary.js) opens on the record player and also offers the saved card.
+
+The Your year step shows six named counts followed by four promises. Focusing a field previews its tile or promise. One checkbox fills only empty fields with examples. The [scene adapter](../Story%20editor/anniversary/year.js) follows the calendar, record, tiles and notes, flip card, promises, letter and saved card. Photo 6 and its optional caption are edited together under Photos. The chosen-print card is a simulation of the recipient’s choice.
+
+Local simulation 101025 matched the preview after moving and replacing a photo, including six decoded images, the secret caption and a 1080 × 1620 card download.
+
+**Play here** inspects the selected moment. **Play gift** starts at the beginning. The [editor packager](../../../FL-Website/scripts/store-demos.mjs) keeps both shortcuts out of public samples and private links. [Browser tests](../../../FL-Website/tests/personalisation-journey.spec.ts) cover returning to a middle item, missing-field recovery, draft reload and delivery handoff. Phone checks used Chromium emulation. The production release below predates these local editor changes.
 
 ## Local evidence
 

@@ -9,10 +9,10 @@ const specificFields = {
   'im-sorry-for-her': apology,
   'im-sorry-for-him': apology,
   'missing-you-oclock': [],
-  'make-some-wishes': [],
+  'make-some-wishes': ['age'],
   'birthday-book': ['opening_note', 'notes'],
   'birthday-airmail': ['age', 'notes', 'plan_titles', 'plan_details', 'sign', 'goodbye'],
-  'birthday-picnic': ['age', 'sign', 'ps', 'caption', 'ticket_title', 'ticket_note'],
+  'birthday-picnic': ['age', 'pose_photos', 'sign', 'ps', 'caption', 'ticket_title', 'ticket_note'],
   'a-year-together': ['year', 'days', 'plays', 'intro', 'day_note', 'stat_values', 'stat_labels', 'stat_notes',
     'titles', 'months', 'track', 'artist', 'promises', 'closing', 'postscript'],
   'girlfriend-board-exam': exams,
@@ -30,7 +30,7 @@ export type StoryWriting = {
   date?: string; opening?: string; beginning?: string; reasons?: string[]; invitation?: string; inscription?: string;
   apology?: string; promise?: string; responses?: string[]; answers?: string[];
   opening_note?: string; notes?: string[]; age?: string; plan_titles?: string[]; plan_details?: string[];
-  sign?: string; goodbye?: string; ps?: string; caption?: string; ticket_title?: string; ticket_note?: string;
+  pose_photos?: string[]; sign?: string; goodbye?: string; ps?: string; caption?: string; ticket_title?: string; ticket_note?: string;
   year?: string; days?: string; plays?: string; intro?: string; day_note?: string; stat_values?: string[];
   stat_labels?: string[]; stat_notes?: string[]; titles?: string[]; months?: string[]; track?: string;
   artist?: string; promises?: string[]; closing?: string; postscript?: string;
@@ -63,7 +63,7 @@ function openingDate(s: unknown) {
   return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === s;
 }
 
-export function storyComplete(key: StoryKey, data: Fields) {
+export function storyComplete(key: StoryKey, data: Fields, issuedGift = false) {
   const exam = specificFields[key] === exams;
   const sorry = specificFields[key] === apology;
   const names = key === 'birthday-airmail' ? 25
@@ -97,12 +97,16 @@ export function storyComplete(key: StoryKey, data: Fields) {
     && optional(data.date, 35) && text(data.opening, 52) && text(data.beginning, 560) && list(data.reasons, 5, 195)
     && text(data.closing, 75) && text(data.invitation, 320) && text(data.inscription, 52);
   if (key === 'birthday-book') return n === 8 && list(data.captions, 6, 40) && text(data.opening_note, 240) && list(data.notes, 6, 120);
-  if (key === 'make-some-wishes') return n >= 3 && n <= 5 && list(data.captions, n, 40, true);
   const age = typeof data.age === 'string' && /^[1-9][0-9]{0,2}$/.test(data.age);
+  const optionalAge = age || data.age === undefined || data.age === '';
+  if (key === 'make-some-wishes') return optionalAge && n >= 3 && n <= 5 && list(data.captions, n, 40, true);
   if (key === 'birthday-airmail') return age && n >= 1 && n <= 8 && list(data.captions, n, 62)
     && Array.isArray(data.notes) && data.notes.length >= 1 && data.notes.length <= 5 && list(data.notes, data.notes.length, 108)
     && list(data.plan_titles, 3, 32) && list(data.plan_details, 3, 71) && optional(data.sign, 100) && optional(data.goodbye, 68);
-  if (key === 'birthday-picnic') return (age || data.age === undefined || data.age === '') && n <= 8 && list(data.captions, n, 110, true)
+  if (key === 'birthday-picnic') return (issuedGift ? optionalAge : age) && n <= 8 && list(data.captions, n, 110, true)
+    && (data.pose_photos === undefined || (Array.isArray(data.pose_photos) && data.pose_photos.length === 4
+      && data.pose_photos.every(slot => slot === '' || count(slot, n) ||
+        (typeof slot === 'string' && /^art:[0-3]$/.test(slot)))))
     && optional(data.sign, 80) && optional(data.ps, 270) && optional(data.caption, 52) && optional(data.ticket_title, 35)
     && optional(data.ticket_note, 110) && (!text(data.ticket_note, 110) || text(data.ticket_title, 35));
   const year = Number(data.year);

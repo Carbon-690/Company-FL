@@ -50,7 +50,7 @@
     if (story.personal) Object.assign(stepLabels, { messages: story.nextMessage, letter: story.nextLetter });
     if (story.exam) stepLabels.messages = 'Write questions';
     if (story.guided) stepLabels.messages = 'Pick answers';
-    if (story.annual) stepLabels.messages = 'Write highlights';
+    if (story.annual) Object.assign(stepLabels, { messages: 'Write highlights', song: 'Choose your song' });
   }
   const limit = story?.limit ?? (book ? 6 : 5);
   const minimum = story?.minimum ?? (book ? 6 : 3);
@@ -78,14 +78,18 @@
     input.maxLength = 120;
     examples[input.name] = line;
   });
+  function replaceCrop(card, photo) {
+    discard(card);
+    Object.assign(card, photo);
+    album();
+    changed();
+  }
   const bookEditor = book && window.createBookEditor({
-    $, all, field, stepLabels, sampleFields, select, render, clearFieldError, report, show,
-    replaceCrop(card, photo) {
-      discard(card);
-      Object.assign(card, photo);
-      album();
-      changed();
-    },
+    $, all, field, stepLabels, sampleFields, select, render, clearFieldError, report, show, replaceCrop,
+  });
+  const scenePreview = (window.createBundlePreview || window.createAnniversaryPreview || window.createBirthdayPreview)?.({
+    $, all, field, put, action, render, story, changed, sampleFields, clearFieldError, report,
+    select, replaceCrop, addPhoto, dropPhotos: files => preparePhotos(Array.from(files)), skipPhotos() { if (valid('photos')) show('letter'); },
   });
   const pages = all('[data-page]').map(page => page.dataset.page);
   for (const input of all('[name]', form)) if (examples[input.name]) input.placeholder = examples[input.name];
@@ -94,10 +98,16 @@
   const preview = key => value(key).trim() ? value(key) : examples[key];
   let cards = [], covers = [], onUpdate, onContinue, replacing, pending = false;
   const fallback = i => sample.memories[i]?.caption || ['A favourite day', 'One for the album'][i-3];
+  function sampleInputs(page) {
+    if (story?.picnic && page === 'letter') return [field('letter')];
+    if (key === 'make-some-wishes' && page === 'photos') return [field('title'+index)].filter(Boolean);
+    if ((story?.picnic || key === 'make-some-wishes') && page === 'names') return [field('to'), field('from')];
+    return fields(page);
+  }
   function syncSamples(page) {
     const box = group(page);
     if (!box) return;
-    const inputs = fields(page).filter(el => el.dataset.example || el.placeholder);
+    const inputs = sampleInputs(page).filter(el => el.dataset.example || el.placeholder);
     const blank = inputs.some(input => !input.value.trim());
     const used = inputs.some(input => sampleFields.has(input.name));
     box.checked = used && !blank;
@@ -107,7 +117,7 @@
     const box = group(page);
     if (!box) continue;
     box.onchange = () => {
-      for (const input of fields(page)) {
+      for (const input of sampleInputs(page)) {
         if (box.checked && !input.value.trim() && (input.dataset.example || input.placeholder)) {
           input.value = input.dataset.example || input.placeholder;
           sampleFields.add(input.name);
@@ -122,6 +132,10 @@
     if (!clock) $('#count').textContent = field('letter').value.length + ' / ' + field('letter').maxLength.toLocaleString('en-US');
     if (book) {
       bookEditor.render({scene, cards, covers, index});
+      return;
+    }
+    if (scenePreview) {
+      scenePreview.render(scene, cards, index, song);
       return;
     }
     const scroll = moment.scrollTop;
@@ -139,19 +153,19 @@
       const image = put(card, 'img', '', 'image' + (cards[index] ? '' : ' ghost'));
       image.alt = cards[index] ? 'Album photo ' + (index+1) : 'Sample photo';
       image.src = cards[index]?.url || window.storyFields?.photos?.[0] || sample.memories[0].photo;
-      put(card, 'span', cards[index] ? (story?.annual && index === 5 ? 'Inside the letter' : cards[index].title) : 'Your photo here');
+      put(card, 'span', cards[index] ? (story?.annual && cards[index].slot === 5 ? 'Inside the letter' : cards[index].title) : 'Your photo here');
     } else if (scene === 'letter') {
       const active = document.activeElement;
       const closing = story?.album ? value('sign').trim() || 'Love,'
         : story?.bundle ? value('sign').trim() || 'With love,'
-        : story?.annual ? value('closing').trim() || 'With love,'
+        : story?.annual ? story.save(cards).closing
         : story?.air ? value('sign').trim() || 'Happy birthday!'
-        : story?.picnic ? value('sign').trim() : story?.exam ? '' : 'With love,';
-      const personal = active.matches('.story-group [name]') && active.name !== 'sign' && !(story?.annual && active.name === 'closing');
+        : story?.exam ? '' : 'With love,';
+      const personal = active.matches('.story-group [name]') && active.name !== 'sign';
       if (story && personal && active.value.trim()) {
         put(moment, 'article', active.value, 'letter');
       } else {
-        const greeting = story?.picnic || story?.album ? '' : 'Dear ';
+        const greeting = story?.album ? '' : 'Dear ';
         put(moment, 'article', greeting + preview('to') + ',\n\n' + preview('letter') +
           '\n\n' + (closing ? closing + ' ' : '') + preview('from'), 'letter');
       }
@@ -162,16 +176,20 @@
   function select(i) {
     if (story?.annual) {
       // Never promote the surprise print or discard its note when replacing a memory.
-      $('#restore-photo').hidden = cards.length === 6 && i < 5;
+      $('#restore-photo').hidden = cards.length === 6 && cards[i]?.slot !== 5;
     }
     index = i;
+    scenePreview?.photo?.(i);
+    if (key === 'make-some-wishes') syncSamples('photos');
     all('#covers button').forEach((b,j) => b.setAttribute('aria-pressed', String(-j-1 === i)));
-    all('#album button').forEach((b,j) => b.setAttribute('aria-pressed', String(i === j)));
+    all('#album .custom').forEach((b,j) => b.setAttribute('aria-pressed', String(i === j)));
     all('#photo-fields > div').forEach((el,j) => el.hidden = i !== j);
-    $('#move-left').disabled = i <= 0 || (story?.annual && i === 5);
-    $('#move-right').disabled = i < 0 || i >= cards.length - 1 || (story?.annual && i === 4);
+    $('#move-left').disabled = i <= 0 || (story?.annual && cards[i]?.slot === 5);
+    $('#move-right').disabled = i < 0 || i >= cards.length - 1 || (story?.annual && cards[i+1]?.slot === 5);
     $('#order-tip').textContent = i >= 0 && cards.length ? (i+1) + ' of ' + cards.length : '';
-    $('#photo-tools').hidden = $('.photo-order').hidden = group('photos').parentElement.hidden = i < 0 || !cards.length;
+    $('#photo-tools').hidden = i < 0 || !cards.length;
+    $('.photo-order').hidden = group('photos').parentElement.hidden = !photoBoxes && $('#photo-tools').hidden;
+    if (photoBoxes) $('#order-tip').textContent = 'Drag to reorder';
     render();
   }
   const coverPicker = $('#cover-file');
@@ -182,7 +200,7 @@
     for (const name of sampleFields) if (/^(title|memory|month)\d+$/.test(name)) sampleFields.delete(name);
     if (story?.annual) {
       const note = field('postscript');
-      note.disabled = note.parentElement.hidden = cards.length < 6;
+      note.disabled = note.parentElement.hidden = !cards.some(c => c.slot === 5);
       if (note.disabled) { note.value = ''; sampleFields.delete(note.name); }
     }
     const strip = $('#album'), box = $('#photo-fields');
@@ -215,7 +233,7 @@
         img.src = card.url;
       }
       put(b,'span', String(i+1));
-      b.draggable = true;
+      b.draggable = !photoBoxes;
       b.ondragstart = e => e.dataTransfer.setData('text/plain', String(i));
       b.ondragover = e => e.preventDefault();
       b.ondrop = e => {
@@ -229,28 +247,37 @@
       input.name = 'title' + i;
       input.required = book;
       input.maxLength = 40;
-      input.placeholder = fallback(i);
+      if (key === 'make-some-wishes') {
+        input.autocomplete = 'off';
+        input.dataset.example = fallback(i);
+        input.placeholder = 'Write a caption for photo ' + (i+1);
+      } else input.placeholder = fallback(i);
       input.value = card.title;
       if (card.titleSample) sampleFields.add(input.name);
       input.onfocus = () => select(i);
     });
+    photoBoxes?.render(cards);
     $('#pick').disabled = cards.length >= limit || pending;
     select(index < 0 ? index : Math.max(0, Math.min(index,cards.length-1)));
     syncSamples('photos');
   }
-  function move(from,to) {
-    if ((story?.annual && (from === 5 || to === 5)) || pending || !cards[from] || !cards[to]) return;
-    cards.splice(to, 0, ...cards.splice(from,1));
-    index = to;
+  function move(from,to,emptySlot) {
+    if ((story?.annual && (cards[from]?.slot === 5 || cards[to]?.slot === 5 || emptySlot === 5)) || pending || !cards[from] || !cards[to]) return;
+    if (photoBoxes) index = photoBoxes.move(cards, from, to, emptySlot);
+    else {
+      cards.splice(to, 0, ...cards.splice(from,1));
+      index = to;
+    }
     album();
     changed();
-    all('#album button')[index].focus({preventScroll:true});
+    all('#album .custom')[index].focus({preventScroll:true});
   }
   $('#move-left').onclick = () => move(index,index-1);
   $('#move-right').onclick = () => move(index,index+1);
   $('#restore-photo').onclick = () => {
     if (pending || index < 0 || !cards[index]) return;
     discard(cards.splice(index,1)[0]);
+    if (scenePreview) $('#photo-status').textContent = '';
     album();
     changed();
   };
@@ -258,23 +285,41 @@
     if (item?.id.startsWith('local-') && item.url) URL.revokeObjectURL(item.url);
   }
   const picker = $('#photo-file');
-  $('#pick').onclick = () => { replacing = null; picker.multiple = true; picker.click(); };
-  $('#replace-photo').onclick = () => { replacing = cards[index]; picker.multiple = false; picker.click(); };
-  picker.onchange = coverPicker.onchange = async event => {
+  const photoBoxes = story?.rose || story?.annual ? window.createAnniversaryPhotoBoxes({ $, all, action, put, addPhoto, move, limit, annual:story.annual }) : null;
+  let onPhotoAdded, requestedSlot;
+  function addPhoto(callback, slot) {
+    if (pending || cards.length >= limit) return;
+    replacing = null;
+    onPhotoAdded = callback;
+    requestedSlot = slot;
+    picker.multiple = !callback && slot === undefined;
+    picker.click();
+  }
+  $('#pick').onclick = () => addPhoto();
+  $('#replace-photo').onclick = () => { requestedSlot = undefined; onPhotoAdded = null; replacing = cards[index]; picker.multiple = false; picker.click(); };
+  picker.onchange = coverPicker.onchange = event => {
     const input = event.target, cover = input === coverPicker;
     const selected = Array.from(input.files);
+    const options = cover ? { cover } : { assign:onPhotoAdded, targetSlot:requestedSlot, replacing };
+    requestedSlot = undefined;
+    onPhotoAdded = replacing = null;
     input.value = '';
+    return preparePhotos(selected, options);
+  };
+  // Dropping files always adds to the album, even after cancelling a replacement or pose picker.
+  async function preparePhotos(selected, { cover, assign, targetSlot, replacing } = {}) {
     if (!selected.length || pending) return;
+    const firstNew = cards.length;
     pending = true;
     const status = $(cover ? '#cover-status' : '#photo-status');
     status.textContent = 'Preparing photos…';
     status.removeAttribute('data-warning');
-    const capacity = cover ? (coverPicker.multiple ? 2 : 1) : replacing ? 1 : limit - cards.length;
+    const capacity = cover ? (coverPicker.multiple ? 2 : 1) : replacing || targetSlot !== undefined ? 1 : limit - cards.length;
     const warnings = [];
     for (const [slot,file] of selected.slice(0,capacity).entries()) {
       try {
         const photo = await preparePhoto(file);
-        if (book) { photo.source = file; photo.crop = null; }
+        if (window.createPhotoCrop) { photo.source = file; photo.crop = null; }
         if (cover) {
           const pos = slot ? 1 - coverIndex : coverIndex;
           discard(covers[pos]);
@@ -296,10 +341,13 @@
       // A buyer may switch chapters while large photos are decoding.
       index = scene === 'names' ? -1 : Math.max(0,index);
     } else if (cover) index = -coverIndex-1;
+    else if (photoBoxes && cards.length > firstNew) index = photoBoxes.insert(cards, firstNew, targetSlot);
+    else if (scenePreview && !replacing) index = firstNew < cards.length ? firstNew : index;
     else if (!replacing) index = book ? Math.max(0, cards.findIndex(card => !card.title.trim())) : Math.max(0,cards.length-1);
     album();
+    if (assign && cards[firstNew]) assign(cards[firstNew]);
     changed();
-  };
+  }
   async function preparePhoto(file) {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw Error('Choose a JPEG, PNG or WebP photo.');
     const img = new Image();
@@ -326,6 +374,7 @@
   }
   const songPicker = $('#song-file'), listen = $('#listen'), songError = $('#song-error');
   const voice = story?.picnic;
+  const musicPage = voice ? 'letter' : story?.annual ? 'song' : 'names';
   const player = new Audio();
   player.preload = 'none';
   player.volume = 0.28;
@@ -354,6 +403,7 @@
     playbackState();
     songError.textContent = '';
     renderSong();
+    if (scenePreview && (scene === 'letter' || story?.annual)) render();
   }
   function stopMusic() {
     player.pause();
@@ -373,8 +423,8 @@
     try { await player.play(); }
     catch (error) {
       if (error.name !== 'AbortError') {
-        const warning = scene === 'names' || voice ? songError : $('#form-error');
-        warning.textContent = voice ? 'Couldn’t play this recording. Choose a different audio file.' : 'Couldn’t play this song. Try again or choose another file under Names.';
+        const warning = scene === musicPage || voice ? songError : $('#form-error');
+        warning.textContent = voice ? 'Couldn’t play this recording. Choose a different audio file.' : 'Couldn’t play this song. Try again or choose another file under ' + (story?.annual ? 'Song.' : 'Names.');
         warning.scrollIntoView({ block: 'nearest' });
       }
     }
@@ -410,7 +460,7 @@
   };
   function songReady() {
     if (!preparingSong && (!song || song.url)) return true;
-    if (scene !== (voice ? 'letter' : 'names')) show(voice ? 'letter' : 'names');
+    if (scene !== musicPage) show(musicPage);
     story?.openMusic?.();
     songError.textContent = preparingSong ? 'Wait for the audio to finish preparing.' : 'The audio hasn’t loaded. Try again or choose another file.';
     songError.scrollIntoView({ block: 'nearest' });
@@ -506,7 +556,7 @@
   // A long text field, a zoomed page and the software keyboard keep their
   // native gestures. The handle still works while the keyboard is open.
   function canPull(target) {
-    if (book && !fold.contains(target)) return false;
+    if ((book || scenePreview) && !fold.contains(target)) return false;
     if (previewPane.hidden || !small.matches || (viewport?.scale || 1) !== 1) return false;
     return fold.contains(target) || !document.body.classList.contains('keyboard');
   }
@@ -658,7 +708,7 @@
   const review = $('#review'), frame = $('#review iframe');
   function updatePreviewLabel() { foldLabel.textContent = wideLabel.textContent; }
   function followLine(input) {
-    if (!book && input.name === 'letter') {
+    if (!book && !scenePreview && input.name === 'letter') {
       const pos = input.selectionStart / Math.max(1,input.value.length);
       const panel = small.matches ? moment : previewPane;
       panel.scrollTop = pos * (panel.scrollHeight - panel.clientHeight);
@@ -668,11 +718,10 @@
     clearFieldError();
     $('#form-error').textContent = '';
     cards.forEach((card,i) => {
-      if (story?.annual && i === 5) return;
-      if (story?.rose || story?.annual) {
-        card.memory = value('memory'+i);
-        if (story.annual) card.month = value('month'+i);
-        card.samples = ['memory','month'].filter(k => sampleFields.has(k+i));
+      if (story?.annual && cards[i]?.slot === 5) return;
+      if (story?.annual) {
+        card.month = value('month'+i);
+        card.samples = sampleFields.has('month'+i) ? ['month'] : [];
       }
       card.title = field('title'+i).value;
       card.titleSample = sampleFields.has('title'+i);
@@ -691,12 +740,16 @@
     bookEditor.onFocus(e.target);
     scheduleFit();
   });
+  else if (scenePreview) form.addEventListener('focusin', e => {
+    scenePreview.focus(e.target);
+    if (e.target.name) scheduleFit();
+  });
   else form.onfocusin = e => {
     if (story && scene === 'letter') render();
     if (e.target.name) scheduleFit();
   };
   function show(page) {
-    if (musicEnabled && !voice && !story?.guided) $(page === 'names' ? '.soundtrack' : '.preview-actions').prepend(listen);
+    if (musicEnabled && !voice && !story?.guided) $(page === musicPage ? '.soundtrack' : '.preview-actions').prepend(listen);
     clearFieldError();
     if (scene === 'secure') revealPin(false);
     scene = page;
@@ -714,6 +767,7 @@
     $('#form-error').textContent = '';
     updateNextLabel();
     syncSamples(page);
+    scenePreview?.enter(page);
     story?.enter?.(page);
     if (book) bookEditor.enter(page);
     else if (page === 'photos') select(index);
@@ -734,13 +788,16 @@
     clearFieldError();
     const details = input.closest('details');
     if (details) details.open = true;
+    scenePreview?.reveal?.(input);
     invalidField = input;
     input.setAttribute('aria-invalid','true');
     input.setAttribute('aria-errormessage',fieldError.id);
     fieldError.textContent = text;
     (input.closest('label, #covers, .photo-actions') || input).after(fieldError);
     input.focus({preventScroll:true});
-    fieldError.scrollIntoView({block:'nearest'});
+    // After a long list, scrolling only the error can leave its input above the pane.
+    if (story?.annual && scene === 'messages') input.scrollIntoView({block:'center'});
+    else fieldError.scrollIntoView({block:'nearest'});
     return false;
   }
   function valid(page) {
@@ -752,7 +809,7 @@
       select(-i-1);
       return report(all('#covers button')[i], 'Choose both cover photos.');
     }
-    if (page === 'photos' && cards.length < minimum && (!book || cards.every(card => card.title.trim()))) {
+    if (page === 'photos' && (story?.annual ? cards.filter(c => c.slot < 5).length : cards.length) < minimum && (!book || cards.every(card => card.title.trim()))) {
       show(page);
       if (book && !cards.length) return report($('#next'), 'Add all 6 album photos.');
       return report($('#pick'),minimum === 1 ? 'Add at least one photo.' : story?.annual ? 'Add all five memories.' : book ? 'Add all 6 album photos.' : 'Choose at least 3 photos.');
@@ -768,7 +825,7 @@
       if (page === 'photos') select(Number(missing.name.match(/\d+$/)?.[0]));
       if (book) return bookEditor.missing(missing);
       if (story?.guided) return report(missing, 'Enter a name or nickname.');
-      return report(missing, 'Fill this in or use the sample.');
+      return report(missing, scenePreview?.missing?.(missing) || 'Fill this in or use the sample.');
     }
     if (page === 'secure' && pin && pin.length !== 4) {
       if (page !== scene) show(page);
@@ -781,6 +838,7 @@
     if (book && !pending && bookEditor.advance()) return;
     if (scene === 'messages' && story?.advance?.()) return;
     if (!valid(scene)) return;
+    if (scene === 'photos' && scenePreview?.advanceCaption?.()) return;
     if (scene === 'secure') {
       if (!pages.every(valid)) return;
       save();
@@ -789,6 +847,7 @@
   };
   function giftData() {
     if (book) return bookEditor.data(song);
+    if (scenePreview) return scenePreview.data();
     if (story) return story.preview(cards, song, preview);
     const music = song?.url || sample.music;
     if (clock) return { ...sample, recipient: preview('to'), sender: preview('from'), music };
@@ -807,6 +866,7 @@
     stopMusic();
     revealPin(false);
     frame.storyData = giftData();
+    scenePreview?.review(frame);
     frame.src = 'scene.html';
     $('#continue').textContent = scene === 'secure' ? 'Continue to delivery' : 'Secure your gift';
     if (book) bookEditor.review(frame);
@@ -819,7 +879,14 @@
     if (scene !== 'secure') show('secure');
     else form.requestSubmit();
   };
-  review.onclose = () => { frame.removeAttribute('src'); delete frame.storyData; };
+  review.onclose = () => {
+    frame.removeAttribute('src');
+    delete frame.storyData;
+    delete frame.birthdayStart;
+    delete frame.bundleStart;
+    delete frame.anniversaryStart;
+    if (scenePreview && !invalidField && scene !== 'secure') scenePreview.returnToForm();
+  };
   function save() {
     if (!onUpdate) return;
     const added = [];
@@ -832,6 +899,7 @@
     onUpdate({
       recipient:field('to').value, sender:field('from').value, message:clock ? '' : story?.fixedLetter ?? field('letter').value,
       ...(story && {writing:story.save(cards)}),
+      ...(key === 'make-some-wishes' && {writing:{age:value('age')}}),
       messages:book ? [field('opening').value] : [],
       notes:book ? sample.reasons.map((_,i) => field('note'+i).value) : [],
       photos:[...covers, ...cards].map(c => c?.id || ''), captions:cards.slice(0,story?.annual ? 5 : cards.length).map(c => c.title.trim() ? c.title : ''),
@@ -840,7 +908,8 @@
     }, added);
   }
   function restore(draft,local,urls) {
-    const media = id => ({id,url:local[id] ? URL.createObjectURL(local[id]) : urls[id]});
+    const media = id => ({id, url:local[id] ? URL.createObjectURL(local[id]) : urls[id],
+      ...(window.createPhotoCrop && local[id] && {source:local[id]})});
     sampleFields.clear();
     for (const name of draft.sampleFields || []) sampleFields.add(name);
     const data = {to:draft.recipient, from:draft.sender, letter:draft.message, opening:draft.messages?.[0]};
@@ -849,15 +918,18 @@
       field(name).value = name.startsWith('note') ? draft.notes?.[Number(name.slice(4))] || '' : data[name] || '';
     }
     story?.restore(draft.writing || {});
+    if (key === 'make-some-wishes') field('age').value = draft.writing?.age || '';
+    scenePreview?.reset?.();
     pin = draft.pin || '';
     renderPin();
     index = book ? -1 : 0;
     const photos = draft.photos || [];
     covers = book ? [0,1].map(i => photos[i] ? media(photos[i]) : null) : [];
     cards = photos.slice(covers.length).map((id,i) => ({
-      ...media(id), memory:draft.writing?.titles?.[i], month:draft.writing?.months?.[i],
-      samples:['memory','month'].filter(k => sampleFields.has(k+i)), title:draft.captions?.[i] || '', titleSample:sampleFields.has('title'+i),
+      ...media(id), month:draft.writing?.months?.[i],
+      samples:sampleFields.has('month'+i) ? ['month'] : [], title:draft.captions?.[i] || '', titleSample:sampleFields.has('title'+i),
     }));
+    photoBoxes?.restore(cards, draft.writing?.photoSlots);
     selectSong(draft.musicIds?.[0] ? {...media(draft.musicIds[0]), name:draft.musicNames[0]} : null);
     album();
     show('names');

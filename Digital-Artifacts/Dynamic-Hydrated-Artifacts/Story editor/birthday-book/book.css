@@ -56,13 +56,6 @@ body[data-scene] .scene {background:#efe6d8;overflow:hidden}
 #inspect {display:inline-flex;align-items:center;gap:7px;position:absolute;inset:16px 20px auto auto;min-height:42px}
 #inspect svg {width:17px;height:17px}
 #inspect:hover {background:white}
-#crop {padding:22px;margin:auto;max-height:96dvh}
-#crop h2 {font-size:32px}
-#crop canvas {width:min(100%,46dvh);aspect-ratio:1;cursor:grab;display:block;margin:auto;touch-action:none;border-radius:6px}
-#crop canvas:active {cursor:grabbing}
-#crop label {display:flex;align-items:center;gap:12px;margin:12px auto 16px}
-#crop input {padding:0;margin:0;accent-color:var(--wine);height:36px}
-#crop .main {min-height:44px;padding:10px 22px}
 #empty-slots {display:flex;gap:8px;width:100%;font:inherit}
 #empty-slots span {position:relative;flex:1;text-align:center;padding-block:15px;border:1px dashed #bf9888;background:#fbf1e7;color:var(--sub);border-radius:9px}
 #empty-slots span::before {content:"+";position:absolute;inset:0;display:grid;place-items:center;font:500 25px/1 Sans;color:var(--wine)}
@@ -73,8 +66,6 @@ body[data-scene] .scene {background:#efe6d8;overflow:hidden}
 #album + .photo-actions {margin:6px 0}
 #photo-fields label {margin:3px 0}
 #album:empty ~ #photo-tools {display:none}
-#crop label {white-space:nowrap}
-#crop input {flex:1;width:auto}
 #cover-section .tools {margin-top:5px}
 .names .entry svg {right:10px;width:15px}
 [data-page=names] .names .entry input {padding-right:32px}
@@ -142,7 +133,6 @@ body[data-scene] .scene {background:#efe6d8;overflow:hidden}
   .keyboard #photo-fields label {margin-top:12px}
   .keyboard .controls {margin-top:5px}
   .keyboard .writing textarea {max-height:calc(var(--visible)*.32)}
-  #crop {padding:16px}
 }
 @media(max-width:365px) {
   .mast nav {margin-inline:-10px}

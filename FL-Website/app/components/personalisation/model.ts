@@ -44,7 +44,7 @@ export type Draft = {
   promise: string; bucketList: string; finalMessage: string; instagram: string; pin: string;
   valentineNotes?: string[]; bucketListExtra?: string[];
   messages?: string[]; captions?: string[]; notes?: string[];
-  heading?: string; daysUntil?: string; daysTogether?: string; attachment?: string; attachmentName?: string; attachmentType?: string;
+  plansEdited?: boolean; heading?: string; daysUntil?: string; daysTogether?: string; attachment?: string; attachmentName?: string; attachmentType?: string;
   sampleFields?: string[]; sampleOrder?: number[];
   story?: string; specialDates?: string[];
   photos: string[]; musicIds: string[]; musicNames: string[]; useExistingSongs?: boolean;
@@ -85,7 +85,7 @@ export function validatePersonalisation(draft: Draft): Record<string, string> {
   }
   if (draft.giftKey === 'miles-apart') {
     const data = toPersonalizationData(draft);
-    if (!milesTextComplete(data)) errors.text = 'Complete the cover, memories, chat message, five plans and letter.';
+    if (!milesTextComplete(data)) errors.text = 'Check your names, day counts, memories, plans and letter.';
     const ids = [...data.photos!, ...draft.musicIds, ...(draft.attachment ? [draft.attachment] : [])];
     if (new Set(ids).size !== ids.length || draft.musicIds.length > 1 ||
         ids.some(id => !/^(?:local-)?[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)))
@@ -157,9 +157,20 @@ export function toPersonalizationData(draft: Draft): PersonalizationData {
   const gift = gifts.find(item => item.key === draft.giftKey)!;
   const data: PersonalizationData = {};
   if (isStoryGift(draft.giftKey)) {
+    const writing = storyWriting(draft.giftKey, draft.writing || {});
+    if (draft.giftKey === 'birthday-picnic') {
+      // A resumed draft may still contain fields that are no longer shown in the editor.
+      delete writing.caption;
+      delete writing.ticket_title;
+      delete writing.ticket_note;
+    }
     return {
       recipient: draft.recipient, sender: draft.sender,
-      ...storyWriting(draft.giftKey, draft.writing || {}),
+      ...writing,
+      // The v2 API and database still require title slots. The sixth year photo is a separate surprise.
+      ...((draft.giftKey === 'a-year-together' || draft.giftKey === 'the-rose-i-kept') && {
+        titles: draft.photos.slice(0, 5).map((_, i) => 'Photo ' + (i + 1)),
+      }),
       ...(draft.giftKey === 'birthday-airmail' && { notes: draft.writing?.notes?.filter(note => note.trim()) }),
       ...(gift.hasLetter && { message: draft.message }),
       ...(gift.photoCount > 0 && { photos: draft.photos, captions: draft.captions }),
@@ -231,7 +242,8 @@ export function fromPersonalizationData(giftKey: GiftKey, kind: Draft['kind'], d
     ...(giftKey === 'our-evening' ? {
       messages: data.messages || [], captions: data.captions || [], notes: data.notes || [],
     } : {}),
-    promises: Array.from({ length: giftKey === 'our-evening' ? 3 : 5 }, (_, index) => data.promises?.[index] || ''),
+    promises: giftKey === 'miles-apart' && data.promises?.length ? data.promises :
+      Array.from({ length: giftKey === 'our-evening' ? 3 : 5 }, (_, index) => data.promises?.[index] || ''),
     ...(giftKey === 'miles-apart' ? {
       heading: data.heading, daysUntil: data.days_until, daysTogether: data.days_together,
       captions: data.captions || [], notes: data.notes || [], attachment: data.attachment,

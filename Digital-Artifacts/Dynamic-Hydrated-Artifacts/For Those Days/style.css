@@ -213,25 +213,8 @@ h2:focus,h1:focus { outline: 0 }
 .reading-head { display: flex; align-items: center; gap:10px; justify-content: space-between; margin-bottom: 18px }
 #subject, #lastTitle, #replyTitle { font-size: clamp(2.08rem,5.1vw,2.75rem); letter-spacing: -.045em; font-style: italic; line-height: 1.1 }
 #firstDate { flex:none; text-align:center; font: 550 .71rem/1.32 Sans,sans-serif; color:#70503e; white-space: pre-line; transform: rotate(4deg) }
-#print { perspective: 1000px; margin: 0 0 22px }
-.photo { display: grid; width:100%; position:relative; transform-style:preserve-3d; transition: transform .66s ease-in-out }
-.photo[aria-pressed=true] { transform:rotateY(180deg) }
-.picture,.reverse {
-  grid-area:1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden;
-  transition: visibility 0s .33s;
-  position:relative; box-shadow: 0 1px 3px #4c2b1445,0 4px 8px #3c180b14;
-}
-.photo > [aria-hidden=true] { visibility:hidden }
-.picture { background:#f4e6d2; padding:5px; min-width:0; display:flex; flex-direction:column; justify-content:center }
-.picture img { display:block; width:100%; height:auto; max-height: 292px; margin: auto; object-fit:contain }
-.flip { display:flex; justify-content:center; align-items:center; gap:7px; padding:7px 0 2px; font-size:.82rem; font-weight:550 }
-.photo:disabled .flip { display:none }
-.reverse {
-  transform: rotateY(180deg); background:var(--fibre),#f5e5c8; display:flex; flex-direction:column;
-  justify-content:center; align-items:center; padding: 26px 18px 30px; gap:8px;
-}
-.reverse svg { position:absolute; bottom:9px; right:12px }
-#ps { font: 500 italic clamp(1.36rem,3.25svh,1.9rem)/1.13 var(--serif); text-wrap: balance; max-width:100%; white-space: pre-line }
+#print { margin:0 0 22px; padding:5px; background:#f4e6d2; box-shadow:0 1px 3px #4c2b1445,0 4px 8px #3c180b14 }
+#print img { display:block; width:100%; height:auto; max-height:292px; object-fit:contain }
 .writing { font: 400 clamp(1.24rem,2.43svh,1.43rem)/1.38 var(--letter); white-space:pre-wrap; tab-size: 2 }
 .autograph { display:grid; grid-template-columns:minmax(0,auto) 38px; align-items:center; justify-content:end; text-align:right; column-gap:14px; margin: 23px 2px 5px 0; font: 500 italic 1.35rem/1.1 var(--serif) }
 .autograph strong { grid-column:1; margin-top:4px; font: 400 2.38rem/1.15 var(--hand); transform:rotate(-4deg) }
@@ -244,13 +227,10 @@ h2:focus,h1:focus { outline: 0 }
   color:#a34f37; pointer-events:none;
 }
 .fold-leaf svg { width: 14%; height: auto; aspect-ratio: 1.35 }
-.tea-scene {
-  width:100%; aspect-ratio: 1.6; position:relative; background: var(--landscape) center/cover; margin:0 auto 24px; outline: 1px solid #c2935d80; outline-offset: 3px;
+.closing-print {
+  display:block; width:100%; height:auto; margin:0 auto 24px;
+  outline:1px solid #c2935d80; outline-offset:3px;
 }
-.cups { width: 55%; position:absolute; bottom:0; left: 22%; overflow:visible }
-.steam { stroke:#fff9ec; opacity:.9; stroke-width:3; stroke-dasharray:32 40; animation: tea 4s linear infinite }
-.steam path:nth-child(2) { stroke-dasharray:24 48 }
-@keyframes tea { to { stroke-dashoffset: -72 } }
 #lastTitle { margin: 5px 0 20px }
 #delivery { font:italic 500 1.25rem/1.25 var(--serif); padding:8px 16px; background:var(--fibre),#fff4dd; box-shadow:var(--shadow); transform:rotate(-1deg) }
 #reply .sheet { text-align:center; width:min(500px,100%) }

@@ -29,6 +29,14 @@ balloons.innerHTML = Array.from(
 ).join('');
 all('nav button').forEach((node) => (node.innerHTML = decor.arrow));
 all('.action').forEach((node) => node.insertAdjacentHTML('beforeend', decor.arrow));
+function birthdayGreeting(age) {
+  const ordinal = { one:'st', two:'nd', few:'rd', other:'th' };
+  const suffix = age && ordinal[new Intl.PluralRules('en', { type:'ordinal' }).select(Number(age))];
+  const greeting = age ? 'Happy ' + age + suffix + ' birthday,' : 'Happy birthday,';
+  $('.greeting').firstChild.textContent = greeting;
+  setText('#final h2 > span', greeting);
+}
+birthdayGreeting(gift.age);
 setText('.name', gift.recipientName);
 setText('.sender', gift.senderName);
 setText('.date', gift.date);

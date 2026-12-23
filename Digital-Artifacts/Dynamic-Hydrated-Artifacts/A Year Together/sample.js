@@ -14,11 +14,11 @@ window.storySample = {
     ["112", "hugs shared", "I love it when we start to let go, then hug a little tighter.", "hug"]
   ],
   "memories": [
-    ["That laugh of yours", "March", "We tried to keep a straight face for one photo. You lasted two seconds. I lasted one."],
-    ["A little wish", "June", "I don’t know what you wished for that day. I wished for more days like this with you."],
-    ["A change of plans", "July", "Nothing went as planned. Then you started laughing, and suddenly I didn’t mind."],
-    ["That look we share", "September", "You caught my eye in the middle of a conversation. I knew exactly what you were thinking. We both had to hide a smile."],
-    ["All dressed up", "October", "I told you how good you looked. I wish I’d told you how happy I was to be there with you."]
+    ["March", "We tried to keep a straight face for one photo. You lasted two seconds. I lasted one."],
+    ["June", "I don’t know what you wished for that day. I wished for more days like this with you."],
+    ["July", "Nothing went as planned. Then you started laughing, and suddenly I didn’t mind."],
+    ["September", "You caught my eye in the middle of a conversation. I knew exactly what you were thinking. We both had to hide a smile."],
+    ["October", "I told you how good you looked. I wish I’d told you how happy I was to be there with you."]
   ],
   "photos": ["assets/1.webp","assets/2.webp","assets/3.webp","assets/4.webp","assets/5.webp","assets/6.webp"],
   "track": "Our song",
@@ -52,9 +52,8 @@ window.storySample = {
     stat_labels: sample.stats.map(item => item[1]),
     stat_notes: sample.stats.map(item => item[2]),
     photos: sample.photos.slice(),
-    titles: sample.memories.map(item => item[0]),
-    months: sample.memories.map(item => item[1]),
-    captions: sample.memories.map(item => item[2]),
+    months: sample.memories.map(item => item[0]),
+    captions: sample.memories.map(item => item[1]),
     track: sample.track,
     artist: sample.artist,
     plays: String(sample.plays),

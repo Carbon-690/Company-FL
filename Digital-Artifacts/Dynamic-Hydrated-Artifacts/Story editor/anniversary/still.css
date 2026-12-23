@@ -1,0 +1,136 @@
+/* The editor's read-only view centers the active detail. Playback uses
+   the recipient layout and animations at their original size. */
+*,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important;scrollbar-width:none}
+header,footer,#dismiss,#closeZoom,.endActions,#read,#press,#save,#again,#open,#last.primary,.photoControls,#unfold,
+.opener,.printControls,#unseal,.transport,#turn,.fav,.zoomHint {display:none!important}
+html {overflow-x:hidden}
+body {min-width:0}
+body section[id] {padding:24px 16px}
+body #cover {gap:24px;padding:20px}
+body #letterpaper {width:100%;padding:24px}
+body #heading h1 {font-size:clamp(26px,10vw,42px)}
+body .recipient {font-size:clamp(24px,8vw,40px)}
+body #finalLayout {--markWidth:min(46vw,25svh);gap:18px}
+body[data-placement=bookmark] #invite {display:none}
+body[data-placement=bookmark] #finalLayout {--markWidth:min(64vw,38svh)}
+body[data-placement=pullout] :is(.action,#heading,.env > :not(#pullout)) {display:none}
+body[data-placement=pullout] #cover {--w:88vw}
+body[data-placement=pullout] #pullout {z-index:8}
+body #zoom,body #sheet {position:fixed;inset:0;margin:auto;overflow:auto}
+body:has(dialog[open]) main {visibility:hidden}
+body #sheet {padding:24px}
+body #story {padding:16px}
+body .chosen {outline:2px solid var(--dark);outline-offset:2px}
+body .polaroid {transform:translateY(0) rotate(-3deg)}
+body .p4 .instant {margin-bottom:60px}
+#story .paper {width:100%}
+#story #last {max-width:none}
+body[data-placement=surprise] #last {width:min(45vw,65svh);margin:8px auto 0}
+body[data-placement=surprise] #last em {font-size:1.07rem}
+body[data-placement=surprise] .signature {max-width:none}
+body .p9 .summary {width:min(87vw,60svh)}
+@media(max-height:400px) {
+  /* Live phone strip. Show the artwork and the edited text side by side. */
+  body section[id],body #story {padding:10px 16px}
+  body #cover {padding:8px 16px;display:grid;grid-template-columns:38% 1fr;gap:6px 12px;--w:min(34vw,73svh)}
+  #cover #envelope {grid-column:1;grid-row:1/3;justify-self:center}
+  body #heading {align-self:end}
+  body #cover .action {grid-column:2;align-self:start}
+  body #cover {grid-template-rows:auto auto;align-content:center}
+  body #cover .recipient {margin:3px 0 0;font-size:1.55rem}
+  body #heading .gilded {font-size:.72rem;margin:0 0 5px}
+  body #heading .gilded svg {display:none}
+  body #heading h1 {font-size:clamp(21px,6.6vw,30px)}
+  body #cover .sender {display:block;font-size:1.03rem}
+  body[data-placement=pullout] #cover {display:flex;--w:min(86vw,142svh)}
+  #origin .firstCard {display:grid;grid-template-columns:26% 1fr;width:100%;padding:23px 8%;gap:6px}
+  #origin .firstCard .roseSide {width:100%;margin:0}
+  #origin .firstWords h2,#invite h2 {font-size:1.5rem;margin-bottom:6px}
+  #origin .prose,#invite .prose,body #memoryText {font-size:1.06rem;line-height:1.23}
+  #prints {margin-top:4px}
+  body #memories,body #petals {flex-direction:row;gap:14px;--side:min(36vw,66svh);--diam:min(31vw,64svh)}
+  body #stack,body #bloom {flex:none}
+  body #memories .caption {min-width:0;padding:0}
+  .smallTitle,#petalRow,#pluckHint {display:none}
+  body #reason {font-size:1.08rem;padding:12px;min-height:0;margin:0;line-height:1.24}
+  body #letterpaper {padding:18px 24px}
+  body #letterpaper h2 {font-size:1.8rem;margin:6px auto}
+  body #letterpaper .prose {font-size:1.1rem}
+  body #finalLayout {flex-direction:row;--markWidth:37svh;width:96%}
+  body #bookmark.long {--markWidth:37svh}
+  body[data-placement=bookmark] #finalLayout,body[data-placement=bookmark] #bookmark.long {--markWidth:min(54vw,200px)}
+  #invite .prose {margin:6px auto}
+  #zoom[open] {display:flex;align-items:center;padding:6px}
+  #story .scene {min-height:0;margin:0;gap:10px}
+  #story .p0,#story .p1,#story .p6 {display:grid;grid-template-columns:36% minmax(0,1fr);--size:min(33vw,78svh)}
+  #story .hero {margin:0}
+  .greeting .kicker {font-size:.67rem}
+  #story .greeting h1,#story .introNote h1,#story .p6 h1 {font-size:clamp(22px,6.4vw,28px);line-height:1.04;margin:0}
+  #story .greeting .script,#story .p6 .script {font-size:1.24rem;margin-top:8px}
+  #story .yearArt,#story .recordPlayer {width:min(34vw,76svh);margin:auto}
+  #story .verse,#sheet .verse {font-size:1rem;line-height:1.35;margin:5px 0}
+  #story :is(.p1,.p2,.p3,.p4,.p5,.p6,.p7,.p8) .kicker,
+  #story :is(.p2,.p3,.p4,.p5,.p7,.p8) > h1,#story :is(.p3,.p7) .hint,.yearHearts {display:none}
+  #story .p2 {display:grid;grid-template-columns:34% 1fr;gap:4px 12px}
+  #story .calendar {width:min(31vw,70svh);grid-row:1/3}
+  #story .percent {margin:0;font-size:1rem;align-self:end}
+  #story .p2 .verse {align-self:start}
+  #story .stats {width:100%;gap:8px;margin:0}
+  #story .tile {display:none}
+  #story .tile.chosen {display:grid;grid-template-columns:36% 1fr;grid-column:1/-1;padding:12px;gap:4px}
+  #story .tile .charm {width:min(25vw,60svh);grid-row:1/3;margin:auto}
+  #story .tile b {align-self:end}
+  #story .tile span {min-height:0;align-self:start;justify-content:center}
+  body #sheet {max-height:94svh;padding:14px 18px;border-radius:18px}
+  body #sheet h2 {font-size:1.35rem;margin:0}
+  body #sheet .script {font-size:1.16rem;margin:4px auto}
+  body #sheet .charm {width:35px;margin-bottom:3px}
+  body #sheet.note[open] {display:grid;grid-template-columns:32% 1fr;column-gap:14px}
+  body #sheet .snap {grid-row:1/4;width:100%;align-self:center}
+  #story .p4 .instant {height:78svh;width:min(38vw,65svh);margin:0}
+  #camera {display:none}
+  #story .slot {inset:0 -70%;clip-path:none}
+  #story .polaroid {width:100%;left:0;display:grid;grid-template-columns:45% 1fr;gap:6px 12px;padding:7px;transform:rotate(-2deg)}
+  #story .polaroid img {max-height:none}
+  #story .polaroid span {align-self:center;margin:0;font-size:1.2rem}
+  #story .postcard {width:min(70vw,270px);aspect-ratio:1.65;margin:0}
+  #story .postcard:not(.flipped) {width:min(42vw,68svh);aspect-ratio:.86}
+  #story .rear {padding:12px}
+  #story .rear img {display:none}
+  #story .rear .script {font-size:1.16rem}
+  #story .recordPlayer {grid-row:1/4}
+  #story .p6 {gap:4px 12px}
+  #story .p6 .hint {font-size:.85rem}
+  #story .p7 #pinky {width:min(32vw,42svh);margin:0 auto}
+  #story .p7 .vows {margin:0}
+  #story .vows button:not(.chosen) {display:none}
+  #story .paper {padding:18px 22px}
+  #story .paper p {font-size:1rem}
+  #story .paper h1 {font-size:1.7rem}
+  #story #last {margin:0 0 0 auto}
+  body[data-placement=surprise] #story .paper {padding:10px 18px}
+  body[data-placement=surprise] #story .paper > :not(#last) {display:none}
+  body[data-placement=surprise] #story #last {width:100%;max-width:none;aspect-ratio:auto;rotate:none;margin:0}
+  body[data-placement=surprise] #story #last span {position:relative;flex-direction:row;gap:12px;padding:9px}
+  body[data-placement=surprise] #story #last img {width:min(32vw,64svh);max-height:none}
+  body[data-placement=surprise] #story #last em {font-size:1.25rem;flex:1 1 0;min-width:0;line-height:1.1}
+  #story .p9 .summary {width:59svh;border-radius:9px}
+  body #unfoldPaper {width:min(72vw,270px,147svh)}
+  body #unfoldPaper .greeting {font-size:clamp(1rem,5vw,1.4rem);line-height:1}
+  body #unfoldPaper.longName .greeting {font-size:1rem}
+  body #story #envelope {width:min(48vw,160px)}
+  body #story .p8 > .script {font-size:1.18rem}
+  body #story .p8:has(#envelope) {flex-direction:row}
+  body #story .signature {font-size:1.36rem}
+  body #story .paper .signature + #last:not(.shown) {margin-top:-42px}
+  #story .polaroid .readIcon {display:none}
+}
+@media(max-height:165px) {
+  body #cover .recipient {font-size:1.22rem}
+  body #heading h1 {font-size:1.32rem}
+  body #cover .sender {font-size:.94rem}
+  body #cover .gilded {margin:0}
+  body #sheet .charm {display:none}
+  body #story .p7 #pinky {display:none}
+  #story .polaroid span {font-size:1rem}
+}

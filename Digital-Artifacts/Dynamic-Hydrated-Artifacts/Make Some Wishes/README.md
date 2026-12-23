@@ -13,12 +13,17 @@ The [shared editor](../Story%20editor/editor.js) uses the [sample values](sample
 | Field | Scene | Defaults and limits |
 | --- | --- | --- |
 | Names (`recipient`, `sender`) | Invitation, birthday greeting, letter and fireworks | Both required, up to 32 characters each. The samples are Aditi and Arnav. |
+| Age on their birthday (`age`) | Cake greeting and fireworks | Optional, 1–999. Blank keeps “Happy birthday”. |
 | Photos (`photos`, `captions`) | Carousel after the cake | 3–5 private photos. Each has an optional caption up to 40 characters. The demo uses three sample photos. |
 | Letter (`message`) | Birthday letter before the fireworks | Required, up to 3,000 characters. The sample starts “Sometimes the best part of my day is telling you about it.” |
 
 Blank captions stay blank. The invitation, cake, lights, fireworks, original music, effects and closing wish stay fixed. The date remains empty. The letter greeting and signature use the two names.
 
-The editor centre-crops JPEG, PNG and WebP photos to squares up to 1,200 px. Captions follow their photos. Extra selections are skipped with a warning. Sample pictures stay in the demo or incomplete preview.
+The editor starts JPEG, PNG and WebP uploads with a square centre crop up to 1,200 px. **Crop photo** lets the sender pan and zoom. Only the square is saved to the draft. Captions follow their photos. **Write next caption** focuses the next blank caption and skips completed ones. The sender can also skip straight to the letter. Extra selections are skipped with a warning. Sample pictures stay in the demo or incomplete preview.
+
+## Local buyer editor · 23 December 2026
+
+The [birthday preview](../Story%20editor/birthday-preview/birthday.js) follows names, the selected carousel print and the letter. **Play here** opens the chosen moment. **Play gift** starts at the envelope. Brackets and numbered photo spaces mark missing content in the preview only. The slide order and captions survive replacing or moving an image. The [Store packager](../../../FL-Website/scripts/store-demos.mjs) adds these shortcuts only to the editor.
 
 ## Local verification
 

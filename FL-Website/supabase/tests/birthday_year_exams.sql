@@ -94,9 +94,19 @@ begin
     perform pg_temp.reject_story(oid,data||jsonb_build_object('music',ids[10:10]),gift||' music');
   elsif gift='birthday-picnic' then
     data:=data||'{"photos":[],"captions":[]}';
+    perform pg_temp.reject_story(oid,data,gift||' missing age');
+    perform pg_temp.reject_story(oid,data||'{"age":""}',gift||' blank age');
+    perform pg_temp.reject_story(oid,data||'{"age":"0"}',gift||' zero age');
+    perform foreverlink_private.validate_personalization(oid,data||'{"age":""}',2,false);
+    data:=data||'{"age":"23"}';
+    perform pg_temp.reject_story(oid,data||'{"pose_photos":["art:4","","",""]}',gift||' unknown drawing');
     expanded:=data||jsonb_build_object('age','999','photos',ids[1:8],'captions',array_fill(''::text,array[8]),
-      'sign',repeat('s',80),'ps',repeat('p',270),'caption',repeat('c',52),'ticket_title',repeat('t',35),'ticket_note',repeat('n',110));
+      'pose_photos',array['8','art:3','','1'],'sign',repeat('s',80),'ps',repeat('p',270),'caption',repeat('c',52),'ticket_title',repeat('t',35),'ticket_note',repeat('n',110));
     perform pg_temp.reject_story(oid,data||'{"age":"18x"}',gift||' age');
+    perform pg_temp.reject_story(oid,data||'{"pose_photos":["1","0","0","0"]}',gift||' missing camera photo');
+    perform pg_temp.reject_story(oid,expanded||'{"pose_photos":["1","3","2"]}',gift||' pose count');
+    perform pg_temp.reject_story(oid,expanded||'{"pose_photos":["9","3","2","1"]}',gift||' pose range');
+    perform pg_temp.reject_story(oid,expanded||'{"pose_photos":[1,2,3,4]}',gift||' pose type');
     perform pg_temp.reject_story(oid,data||'{"ticket_note":"Plan without a title"}',gift||' ticket');
     perform pg_temp.reject_story(oid,data||jsonb_build_object('ticket_title',repeat('t',36)),gift||' title');
   elsif gift='a-year-together' then

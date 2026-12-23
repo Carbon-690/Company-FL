@@ -20,7 +20,8 @@ function hydrate(p, resolveMedia) {
   const n = p.album?.length;
   if (!text(p.recipient, 32) || !text(p.sender, 32) || !text(p.heading, 32) ||
       !count(p.days_until) || !count(p.days_together) || !text(p.final_message, 240) ||
-      !text(p.message, 3000) || !list(p.promises, 5, 100) || !Array.isArray(p.album) ||
+      !text(p.message, 3000) || !Array.isArray(p.promises) || p.promises.length < 1 ||
+      p.promises.length > 5 || !p.promises.every(plan => text(plan, 100)) || !Array.isArray(p.album) ||
       n < 3 || n > 5 || !list(p.captions, n, 32) || !list(p.notes, n, 140) ||
       !Array.isArray(p.photos) || p.photos.length !== p.album.filter(s => s === 'upload').length ||
       (p.music !== undefined && (!Array.isArray(p.music) || p.music.length > 1))) throw Error('Incomplete gift');

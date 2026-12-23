@@ -10,17 +10,26 @@ const legacyCovers = new Map([
 ]);
 const legacyObject = /^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\/foreverlink-catalog\/products\/[^/]+\/([a-f0-9-]+)\.png$/;
 
-export function coverSources(original: string | null | undefined, cover: ProductImage | null | undefined, sizes: string) {
+/** Keep the full-size URL in Product data in sync with the responsive image. */
+export function coverFiles(original: string | null | undefined, cover: ProductImage | null | undefined) {
   const src = original || cover?.url;
   if (!src) return null;
   if (cover?.url === src && cover.thumbnail && cover.width) {
-    return { src: cover.thumbnail.url, srcSet: `${cover.thumbnail.url} ${cover.thumbnail.width}w, ${src} ${cover.width}w`, sizes };
+    return { url: src, width: cover.width, thumbnail: cover.thumbnail };
   }
 
   const id = legacyObject.exec(src)?.[1];
   const legacy = id ? legacyCovers.get(id) : undefined;
-  if (!legacy) return { src };
+  if (!legacy) return { url: src };
 
   const base = `/assets/store/legacy-covers/${legacy.slug}`;
-  return { src: `${base}-480.webp`, srcSet: `${base}-480.webp ${legacy.thumb}w, ${base}-960.webp ${legacy.full}w`, sizes };
+  return { url: `${base}-960.webp`, width: legacy.full, thumbnail: { url: `${base}-480.webp`, width: legacy.thumb } };
+}
+
+export function coverSources(original: string | null | undefined, cover: ProductImage | null | undefined, sizes: string) {
+  const files = coverFiles(original, cover);
+  if (!files) return null;
+  const { url, width, thumbnail } = files;
+  if (!thumbnail) return { src: url };
+  return { src: thumbnail.url, srcSet: `${thumbnail.url} ${thumbnail.width}w, ${url} ${width}w`, sizes };
 }

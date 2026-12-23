@@ -3,6 +3,10 @@ import { index, route, type RouteConfig } from '@react-router/dev/routes';
 export default [
   index('routes/home.tsx'),
   route('gifts', 'routes/gifts.tsx'),
+  route('occasions/birthday', 'routes/birthday.tsx'),
+  route('occasions/valentines-day', 'routes/valentines-day.tsx'),
+  route('occasions/anniversary', 'routes/anniversary.tsx'),
+  route('occasions/long-distance', 'routes/long-distance.tsx'),
   route('gifts/:slug', 'routes/gift-detail.tsx'),
   route('personalise/:slug', 'routes/personalise.tsx'),
   route('custom', 'routes/custom.tsx'),

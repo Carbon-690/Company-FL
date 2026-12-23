@@ -1,0 +1,47 @@
+/* Stationary crop of the same sheet, seal, or postcard as playback. */
+html {scrollbar-width:none;overflow:hidden}
+*, *::after, *::before {transition:none!important;animation:none!important}
+.corner, .primary, .again, #delivery, #chooser, #words, #reply label, #downloadInfo {display:none!important}
+#letters, #reading, #closing, #reply {padding-block:24px}
+#cover {min-height:100svh}
+@media (max-height:480px) {
+  #cover,#sealed {min-height:100svh;display:flex;flex-direction:row;justify-content:space-evenly;align-items:center}
+  #cover .cover-type, #sealed header, #untie, #breakSeal, #waiting {position:static;transform:none}
+  #untie,#breakSeal {width:min(46vw,123svh)}
+  .cover-type, #sealed header {width:45%;max-width:none}
+  #title {font-size:min(6.2vw,15svh);margin-inline:0}
+  .cover-type p {width:100%;font-size:clamp(16px,5vw,24px)}
+  .cover-type .ornament {display:none}
+  #occasion {font-size:clamp(18px,5.6vw,27px)}
+  #sealed:has(.locked) header {display:none}
+  #waiting {width:45%;padding:0}
+  #date {margin:0;font-size:1.25rem}
+  #letters header {padding-block:6px;margin-bottom:18px}
+  [data-placement=sleeve] .sleeve {visibility:hidden}
+  [data-placement=sleeve] .sleeve.selected {visibility:visible}
+  [data-placement=sleeve] #letters header {visibility:hidden}
+  #card {max-height:90svh;width:auto}
+  #postcard {width:fit-content;margin:auto}
+}
+/* Playback's fixed Back and Sound buttons have a scrim when scrolled. */
+body.past-top::before {display:none!important}
+[data-placement=sleeve] .sleeve.selected {z-index:2;outline:2px solid #993c30;outline-offset:1px}
+@media (max-height:480px) {
+  #cover .cover-type,#sealed header,#waiting {
+    background:var(--fibre),#fff4dff5;box-shadow:var(--shadow);border-radius:3px;padding:9px 5px
+  }
+  #cover #title {font-size:min(5.75vw,14svh);margin:0 0 4px}
+  .cover-type p {font-size:clamp(15px,4.6vw,22px)}
+  #occasion.long {font-size:clamp(15px,4.9vw,21px)}
+  #letters header:not(.extended) {padding:8px 12px}
+  #greeting {font-size:clamp(25px,8vw,36px)}
+  .signature {font-size:1.6rem;margin-top:2px}
+  #introduction {font-size:1.1rem}
+  .closing-print {max-width:132svh}
+  [data-placement=sleeve] .sleeve.selected {outline:0}
+}
+@media (max-height:100px) {
+  #cover #title {display:none}
+  #cover .cover-type,#waiting {padding:3px}
+  .cover-type p,#date {font-size:16px}
+}

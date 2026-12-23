@@ -161,7 +161,8 @@ test('the gift store keeps one cover, gift navigation and responsive sticky cont
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/gifts');
   const store = page.locator('#store');
-  const card = store.getByRole('article').first();
+  await expect(store.getByRole('article')).toHaveCount(gifts.length);
+  const card = store.locator('[data-gift="xxx2"]');
   const image = card.getByRole('link', { name: 'View Melody Secret', exact: true }).locator('img');
   const original = await image.getAttribute('src');
   await expect(card.getByRole('button', { name: /artwork/ })).toHaveCount(0);

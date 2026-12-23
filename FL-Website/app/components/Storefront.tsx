@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useCatalog } from '../lib/useCatalog';
+import type { Catalog } from '../lib/backend';
 import { coverSources } from '../lib/cover-sources';
+import { collectionLinks } from '../data/occasion-collections';
 import { storeTicket } from '../data/store-tickets';
 import { ArrowIcon, CloseIcon, PhotoIcon, SearchIcon } from './icons';
 import { GiftFeatureIcon } from './GiftFeatureIcon';
@@ -30,6 +32,10 @@ const cardImageSizes = '(max-width: 767px) 41vw, (max-width: 1023px) 27vw, min(2
 // one more. Native lazy loading alone can fetch most of a long catalogue.
 const priorityCards = 4;
 const initialCards = priorityCards + 2;
+
+function giftPositions(catalog: Catalog | null) {
+  return new Map(catalog?.products.map((gift, index) => [gift.id, index]));
+}
 
 function GiftCard({ gift, primary, position }: { gift: ReturnType<typeof storeTicket>; primary: boolean; position: number }) {
   const navigate = useNavigate();
@@ -126,7 +132,15 @@ function GiftCard({ gift, primary, position }: { gift: ReturnType<typeof storeTi
 export function Storefront({ standalone = false, entrance = false, children }: { standalone?: boolean; entrance?: boolean; children?: ReactNode }) {
   const { catalog, loading, error } = useCatalog();
   const ResultHeading = entrance ? 'h2' : 'h3';
+  // Pages may have rendered /gifts before an Admin reorder. Keep only the
+  // positions the shopper saw, never a stale copy of prices or availability.
+  const [positions, setPositions] = useState(() => entrance ? giftPositions(catalog) : null);
   const availableGifts = catalog?.products.map(storeTicket) || [];
+  const collections = entrance && catalog ? collectionLinks(catalog.products) : [];
+  if (positions) {
+    // New listings follow the existing cards in their published order.
+    availableGifts.sort((a, b) => (positions.get(a.id) ?? positions.size) - (positions.get(b.id) ?? positions.size));
+  }
   const { key, hash, state } = useLocation();
   const preview = hash === '#gift-preview' && availableGifts.find(gift => gift.id === state?.storePreview && /^https:\/\//i.test(gift.preview));
   const searchRef = useRef<HTMLInputElement>(null);
@@ -242,6 +256,8 @@ export function Storefront({ standalone = false, entrance = false, children }: {
   useCardDissolve(controlsRef, cardLineRef, visible.map(gift => gift.id).join(','));
 
   const revealResults = () => {
+    // A deliberate search or filter starts a new view in the current Admin order.
+    if (entrance) setPositions(giftPositions(catalog));
     const controls = controlsRef.current;
     const results = resultsRef.current;
     if (controls && results) {
@@ -301,6 +317,10 @@ export function Storefront({ standalone = false, entrance = false, children }: {
       </div>
       <p className="sr-only" aria-live="polite">{!loading && `${visible.length} ${visible.length === 1 ? 'gift' : 'gifts'} shown.`}</p>
       <div className={styles.results} ref={resultsRef}>
+        {collections.length > 0 && <nav className={styles.collections} aria-label="Gift guides by occasion">
+          <span>Gift guides</span>
+          {collections.map(({ path, label }) => <Link key={path} to={path}>{label} <InkArrow /></Link>)}
+        </nav>}
         {loading ? <LoadingSkeleton variant="cards" count={4} label="Loading gifts…" /> : visible.length ?
           <div className={styles.grid}>
             {visible.map((gift, position) => <GiftCard gift={gift} primary={entrance} position={position} key={gift.id} />)}

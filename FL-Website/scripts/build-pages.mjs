@@ -7,10 +7,11 @@ import { demoHeaders, editorHeaders } from './store-demos.mjs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { coverMaxEdge, coverThumbnailEdge } from '../supabase/functions/_shared/webp.ts';
+import { occasionCollections } from '../app/data/occasion-collections.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const origin = 'https://foreverlink.online';
-const publicPages = ['/', '/gifts', '/custom', '/about', '/help', '/privacy-policy.html', '/terms-and-conditions.html', '/refund-policy.html'];
+const publicPages = ['/', '/gifts', ...occasionCollections.map(collection => collection.path), '/custom', '/about', '/help', '/privacy-policy.html', '/terms-and-conditions.html', '/refund-policy.html'];
 const policies = publicPages.filter(path => path.endsWith('.html'));
 const privatePages = ['/view-gift', '/account', '/admin', '/auth/callback'];
 const textFields = ['tagline', 'head_description', 'sub_description', 'personalization_description', 'image_url', 'image_alt', 'demo_url', 'search_keywords'];
@@ -115,10 +116,18 @@ export async function renderNotFound() {
 </html>\n`;
 }
 
+export function sitemapPaths(snapshot) {
+  // Keep the empty collection reachable, but respect its noindex metadata.
+  return snapshot.paths.filter(path => {
+    const collection = occasionCollections.find(item => item.path === path);
+    return !collection || collection.select(snapshot.catalog.products).length > 0;
+  });
+}
+
 export async function writeSeoResources(snapshot) {
   const client = join(root, 'build/client');
   const escapeXml = value => value.replace(/[<>&"']/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[character]);
-  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${snapshot.paths.map(path => `  <url><loc>${escapeXml(`${origin}${path}`)}</loc></url>`).join('\n')}\n</urlset>\n`;
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapPaths(snapshot).map(path => `  <url><loc>${escapeXml(`${origin}${path}`)}</loc></url>`).join('\n')}\n</urlset>\n`;
   await writeFile(join(client, 'sitemap.xml'), sitemap);
   await writeFile(join(client, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /storefront-playground\nDisallow: /playgrounds/\nDisallow: /loading-preview\n\nSitemap: ${origin}/sitemap.xml\n`);
   // Retirement can be confirmed only against the catalogue served by a newer release.

@@ -63,7 +63,7 @@ const requirements: Partial<Record<PersonalizationTemplate, string>> = {
   'night-sky-love': 'You’ll need your story and 1–8 photos',
   'melody-secret': 'Write a message and keep the music or add 1–2 songs',
   'all-our-sundays': 'You’ll need 1–12 photos',
-  'the-rose-i-kept': 'You’ll need 1–4 photos with titles and captions',
+  'the-rose-i-kept': 'You’ll need 1–4 photos with captions',
   'birthday-airmail': 'You’ll need 1–8 photos with captions',
   'birthday-picnic': 'You can add up to 8 photos',
   'a-year-together': 'You’ll need 5 photos, plus an optional sixth',

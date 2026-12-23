@@ -35,6 +35,7 @@ begin
   perform foreverlink_private.validate_personalization(oid,payload,2,true);
   perform foreverlink_private.validate_personalization(oid,payload||'{"album":["date","car","last"],"photos":[]}',2,true);
   perform foreverlink_private.validate_personalization(oid,'{"heading":"short draft"}',2,false);
+  perform foreverlink_private.validate_personalization(oid,payload||'{"promises":["A hug"]}',2,true);
   for k in select jsonb_object_keys(payload) loop
     begin
       perform foreverlink_private.validate_personalization(oid,payload-k,2,true);
@@ -56,7 +57,8 @@ begin
     (jsonb_build_object('photos',array[ids[4]])),(jsonb_build_object('photos',array[ids[5]])),
     (jsonb_build_object('attachment',ids[3])),(jsonb_build_object('attachment',ids[4])),
     (jsonb_build_object('attachment',ids[5])),('{"days_until":"-1"}'::jsonb), ('{"days_together":"1.2"}'::jsonb),
-    ('{"notes":["short"]}'::jsonb),('{"promises":["too few"]}'::jsonb),
+    ('{"notes":["short"]}'::jsonb),('{"promises":[]}'::jsonb), ('{"promises":[" "]}'::jsonb),
+    ('{"promises":["a","b","c","d","e","f"]}'::jsonb),
     (jsonb_build_object('heading',repeat('x',33))),(jsonb_build_object('final_message',repeat('x',241))),
     ('{"extra":"not allowed"}'::jsonb)
   ) as invalid(patch) loop
@@ -66,11 +68,12 @@ begin
     end;
     raise exception 'Invalid miles content accepted: %', bad;
   end loop;
-  payload:=payload||jsonb_build_object('music',array[ids[5]],'attachment',ids[1]);
+  payload:=payload||jsonb_build_object('promises',array['First','Last'],'music',array[ids[5]],'attachment',ids[1]);
   perform public.fl_production('personalizations.update',owner_id,jsonb_build_object('order_id',oid,'schema_version',2,'data',payload));
   perform public.fl_production('personalizations.lock',owner_id,jsonb_build_object('order_id',oid));
   perform public.fl_gift('gifts.prepare',owner_id,jsonb_build_object('order_id',oid));
   if not exists(select from foreverlink_private.artifacts where order_id=oid and released_at is null
+    and private_payload->'promises'='["First","Last"]'::jsonb
     and private_payload#>>'{photos,0,id}'=ids[3]::text and private_payload#>>'{captions,0}'='C'
     and private_payload#>>'{notes,0}'='Third' and jsonb_array_length(media_manifest)=3 and media_manifest#>>'{1,id}'=ids[1]::text
     and private_payload#>>'{music,0,id}'=ids[5]::text and media_manifest#>>'{2,id}'=ids[5]::text) then

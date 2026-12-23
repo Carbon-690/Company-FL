@@ -1,6 +1,7 @@
 import { PageError } from '../components/PageError';
 import type { Catalog } from '../lib/backend';
-import { productDescription, productStructuredData, seoMeta } from '../lib/seo';
+import { giftSeo } from '../lib/gift-seo';
+import { productStructuredData, seoMeta } from '../lib/seo';
 import { useCatalog } from '../lib/useCatalog';
 import { GiftDetail } from '../components/GiftDetail';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
@@ -8,10 +9,9 @@ import styles from '../styles/Pages.module.css';
 import type { Route } from './+types/gift-detail';
 
 export const meta: Route.MetaFunction = ({ params, matches, error }) => {
-  const catalog = (matches.find(match => match?.id === 'root')?.data as { catalog?: Catalog } | undefined)?.catalog;
-  const product = catalog?.products.find(item => item.published && item.slug === params.slug);
+  const root = matches.find(match => match?.id === 'root')?.data as { catalog?: Catalog | null; catalogError?: string } | undefined;
+  const product = root?.catalog?.products.find(item => item.published && item.slug === params.slug);
   if (!product || error) return [{ title: 'Gift unavailable | Forever Link' }, { name: 'robots', content: 'noindex, nofollow' }];
-  const description = productDescription(product);
   const story = product.template_version === 2 && product.slug === product.template_key &&
     [
       { key: 'missing-you-oclock', alt: 'A bear holds a jar of glowing fireflies beneath the moon' },
@@ -31,16 +31,16 @@ export const meta: Route.MetaFunction = ({ params, matches, error }) => {
   const miles = product.slug === 'miles-apart' && product.template_key === 'miles-apart' && product.template_version === 2;
   const evening = product.slug === 'our-evening' && product.template_key === 'our-evening' && product.template_version === 2;
   return seoMeta({
-    title: `${product.title} Personalized Digital Gift | Forever Link`, description, path: `/gifts/${product.slug}`,
+    ...giftSeo(product), path: `/gifts/${product.slug}`,
     image: story ? '/assets/store/social/' + story.key + '.png' : miles ? '/assets/store/social/miles-apart.png' : evening ? '/assets/store/social/our-evening.png' : product.image_url,
     imageAlt: story ? story.alt : miles ? 'A couple holding hands on a night drive' : evening ? 'A couple watching the crescent moon together' : product.image_alt || product.title,
-    structuredData: productStructuredData(product),
+    structuredData: productStructuredData(product, root?.catalogError ? undefined : root?.catalog?.capabilities),
   });
 };
 export default function GiftDetailRoute({ params }: Route.ComponentProps) {
   const { catalog, loading, error } = useCatalog();
   const product = catalog?.products.find(item => item.slug === params.slug);
   if (loading) return <section className={styles.pageHero} data-aura-section="hero"><div className={styles.inner}><LoadingSkeleton variant="detail" label="Loading gift…" /></div></section>;
-  if (catalog && product) return <GiftDetail key={product.id} product={product} error={error} capabilities={catalog.capabilities} />;
+  if (catalog && product) return <GiftDetail key={product.id} product={product} error={error} catalog={catalog} />;
   return <PageError kind={error ? 'catalogue' : 'gift'} embedded />;
 }

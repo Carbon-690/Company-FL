@@ -29,13 +29,13 @@
 .inner { max-width: 1344px; margin-inline: auto; container: product / inline-size; }
 .page :where(button, a, summary, [tabindex]) { scroll-margin-block: calc(var(--cover-header) + 12px) 15px; }
 .page :where(button, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.identity h1, .faq h2, .custom p {
+.identity h1, .faq h2, .related h2, .custom p {
   margin: 0;
   font: 400 clamp(2.25rem, 3.4vw, 3.25rem)/1.08 var(--hero-heading-font);
   letter-spacing: -.035em;
   text-wrap: balance;
 }
-.faq em, .custom em {
+.faq em, .related em, .custom em {
   display: inline-block;
   color: var(--accent);
   font: 500 1.35em/.82 'Forever Link Hand', cursive;
@@ -273,6 +273,48 @@
 .questions summary span::before { position: absolute; content: ''; inset: 0; transform: rotate(90deg); background: inherit; }
 .questions details[open] summary span::before { transform: none; }
 .questions p { color: var(--text); padding-right: 5%; margin-bottom: 24px; line-height: 1.65; }
+.related {
+  display: grid;
+  grid-template-columns: .85fr 2fr;
+  align-items: start;
+  gap: 2rem;
+  padding: clamp(2.25rem, 4vw, 4rem) 0;
+  border-top: 1px solid var(--gift-rule);
+}
+.related h2 { font-size: clamp(2rem, 3vw, 3rem); padding-right: .2em; }
+.ideas a {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  margin-top: .6rem;
+  color: var(--cover-rose);
+  font-size: .95rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.ideas a svg { flex: none; }
+.related nav { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+.related nav a { display: grid; align-content: start; gap: .5rem; color: var(--text); text-wrap: pretty; }
+.related strong {
+  color: var(--cover-rose);
+  font: 400 clamp(1.35rem, 1.8vw, 1.65rem)/1.2 var(--hero-heading-font);
+  letter-spacing: -.02em;
+}
+.related svg { vertical-align: middle; margin-left: .2em; }
+.related a:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: .16em; }
+.related nav a + a { border-left: 1px solid var(--gift-rule); padding-left: 2rem; }
+@container product (max-width: 62rem) {
+  .related { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .ideas { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem 1rem; }
+  .ideas a { margin-top: 0; }
+  .related nav { gap: 1.5rem; }
+}
+@container product (max-width: 40rem) {
+  .related, .related nav { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; font-size: .95rem; }
+  .related nav a + a { border-left: 0; border-top: 1px solid var(--gift-rule); padding: 1.25rem 0 0; }
+}
 .custom {
   display: flex;
   align-items: center;

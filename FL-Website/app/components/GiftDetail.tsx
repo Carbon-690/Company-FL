@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLinkClickHandler, useLocation } from 'react-router';
+import { Link } from 'react-router';
+import { giftFaqs } from '../data/gift-faqs';
+import { collectionLinks } from '../data/occasion-collections';
+import { relatedGifts } from '../data/related-gifts';
 import { storeTicket } from '../data/store-tickets';
 import type { BackendProduct, Catalog } from '../lib/backend';
 import { coverSources } from '../lib/cover-sources';
@@ -7,7 +10,8 @@ import { productDescription } from '../lib/seo';
 import { GiftFeatureIcon } from './GiftFeatureIcon';
 import { ProductLabel } from './ProductLabel';
 import { ProductReviews, type ReviewSummary } from './ProductReviews';
-import { StorePreview } from './StorePreview';
+import { PreviewLink } from './StorePreview';
+import { deliveryFor } from '../lib/gift-delivery-info';
 import { InkArrow, OccasionIcon } from './StorefrontArtwork';
 import { PlayIcon, PhotoIcon } from './icons';
 import { PostageStamp } from './PostageStamp';
@@ -24,38 +28,6 @@ function DetailIcon({ name }: { name: keyof typeof detailPaths }) {
   return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={detailPaths[name]} />
   </svg>;
-}
-
-function PreviewLink({ gift }: { gift: ReturnType<typeof storeTicket> }) {
-  const { search, hash, state } = useLocation();
-  // Keep the demo URL usable before hydration. The dialog closes by going Back.
-  const openPreview = useLinkClickHandler({ search, hash: '#gift-preview' }, {
-    state: { storePreview: gift.id }, preventScrollReset: true, replace: false,
-  });
-  if (!/^https:\/\//i.test(gift.preview)) return <span className={styles.noPreview}>Live preview coming soon</span>;
-  return <>
-    <a href={gift.directPreview} className={styles.demo} rel="noreferrer" aria-haspopup="dialog" onClick={openPreview}>
-      <span className={styles.play}><PlayIcon /></span>
-      <span>Open live preview</span>
-    </a>
-    {hash === '#gift-preview' && state?.storePreview === gift.id && <StorePreview gift={gift} />}
-  </>;
-}
-
-function deliveryFor(product: BackendProduct, capabilities: Catalog['capabilities']) {
-  const paid = product.kind === 'paid';
-  const months = product.hosting_months ?? 6;
-  const unit = months === 1 ? 'month' : 'months';
-  const duration = paid ? `${months} ${unit}` : '24 hours';
-  const period = paid ? `${months} calendar ${unit}` : duration;
-  const email = capabilities.delivery_channels?.email;
-  const whatsapp = paid && capabilities.delivery_channels?.whatsapp;
-  const channel = [whatsapp && 'WhatsApp', email && 'email'].filter(Boolean).join(' or ');
-  const contact = whatsapp && email ? 'Choose WhatsApp or email for delivery'
-    : whatsapp ? 'Enter your WhatsApp number' : 'Enter your email address';
-  const enabled = capabilities.artifacts_enabled === true && Boolean(channel);
-  const ready = paid ? 'Usually ready within 15 minutes of confirmed payment' : 'Sign in to confirm. A daily free-gift limit applies.';
-  return { paid, duration, period, channel, contact, enabled, ready };
 }
 
 type Delivery = ReturnType<typeof deliveryFor>;
@@ -107,11 +79,18 @@ function InfoRows({ product, info }: { product: BackendProduct; info: Delivery }
   </div>;
 }
 
-function Questions({ info }: { info: Delivery }) {
+function Questions({ product, info }: { product: BackendProduct; info: Delivery }) {
+  const questions = giftFaqs(product);
   return <section className={styles.faq} aria-labelledby="gift-faq-title">
     <h2 id="gift-faq-title">Before you<br /> make it <em>yours.</em></h2>
     <div className={styles.questions}>
-      <details open>
+      {questions.map(({ question, answer }, index) => (
+        <details key={question} open={info.enabled && index === 0}>
+          <summary>{question}<span aria-hidden="true" /></summary>
+          <p>{answer}</p>
+        </details>
+      ))}
+      <details open={!info.enabled || questions.length === 0}>
         <summary>How will I receive my gift?<span aria-hidden="true" /></summary>
         <p>{info.enabled ? <>
           {info.paid ? 'We’ll send your gift link and QR code' : 'We’ll send your gift link'} by {info.channel} to the {info.paid ? 'contact you choose' : 'address you enter'} at checkout.
@@ -133,12 +112,14 @@ function Questions({ info }: { info: Delivery }) {
 type GiftDetailProps = {
   product: BackendProduct;
   error: string;
-  capabilities: Catalog['capabilities'];
+  catalog: Catalog;
 };
 
-export function GiftDetail({ product, error, capabilities }: GiftDetailProps) {
+export function GiftDetail({ product, error, catalog }: GiftDetailProps) {
   const gift = storeTicket(product);
-  const info = deliveryFor(product, capabilities);
+  const info = deliveryFor(product, catalog.capabilities);
+  const related = relatedGifts(product, catalog.products);
+  const collections = collectionLinks(catalog.products, product);
   const features = gift.featureBadges?.slice(0, 4) ?? [];
   const words = gift.title.trim().split(/\s+/);
   const last = words.pop();
@@ -193,7 +174,12 @@ export function GiftDetail({ product, error, capabilities }: GiftDetailProps) {
           <div className={styles.actions}>
             {error ? <button type="button" className={styles.primary} disabled>Personalise this gift <InkArrow /></button>
               : <Link className={styles.primary} aria-describedby={gift.photoRequirement ? 'gift-requirement' : undefined} to={`/personalise/${product.slug}`} prefetch={ready ? 'viewport' : 'intent'}>Personalise this gift <InkArrow /></Link>}
-            <PreviewLink gift={gift} />
+            {/^https:\/\//i.test(gift.preview)
+              ? <PreviewLink gift={gift} className={styles.demo}>
+                  <span className={styles.play}><PlayIcon /></span>
+                  <span>Open live preview</span>
+                </PreviewLink>
+              : <span className={styles.noPreview}>Live preview coming soon</span>}
             {gift.photoRequirement && <p className={styles.requirement} id="gift-requirement">{product.template_key === 'melody-secret' ? <OccasionIcon name="custom" /> : <PhotoIcon />}{gift.photoRequirement}</p>}
           </div>
           {error && <p className={styles.error} role="status">We couldn’t refresh this gift. Reload the page to try again.</p>}
@@ -212,7 +198,21 @@ export function GiftDetail({ product, error, capabilities }: GiftDetailProps) {
       <div id="reviews" tabIndex={-1}>
         <ProductReviews productId={gift.id} onSummary={setReviews} />
       </div>
-      <Questions info={info} />
+      <Questions product={product} info={info} />
+      {(related.length > 0 || collections.length > 0) && <div className={styles.related}>
+        <div className={styles.ideas}>
+          <h2 id="related-gifts">More gift <em>ideas</em></h2>
+          {collections.map(({ path, label }) => <Link key={path} to={path}>{label} <InkArrow /></Link>)}
+        </div>
+        {related.length > 0 && <nav aria-labelledby="related-gifts">
+          {related.map(({ gift: other, reason }) => (
+            <Link key={other.id} to={`/gifts/${other.slug}`}>
+              <strong>{other.title} <InkArrow /></strong>
+              <span>{reason}</span>
+            </Link>
+          ))}
+        </nav>}
+      </div>}
       <aside className={styles.custom}>
         <PostageStamp portrait />
         <p>Some feelings deserve their own <em>little world.</em></p>

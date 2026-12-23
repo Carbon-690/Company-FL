@@ -32,7 +32,7 @@ begin
   payload:='{"recipient":"Test","sender":"Friend"}';
   if gift='make-some-wishes' then
     perform foreverlink_private.validate_personalization(oid,payload||jsonb_build_object(
-      'message','Five','photos',ids[1:5],'captions',array['','','','','']),2,true);
+      'message','Five','age','21','photos',ids[1:5],'captions',array['','','','','']),2,true);
     payload:=payload||jsonb_build_object('message','Wishes','photos',ids[2:4],'captions',array['A','','C']);
   elsif gift='birthday-book' then
     payload:=payload||jsonb_build_object('message','Book','opening_note','Open me','photos',ids[1:8],
@@ -54,6 +54,7 @@ begin
     (jsonb_build_object('photos',ids[1:6],'captions',array['A','B','C','D','E','F'])),
     (jsonb_build_object('photos',array[ids[1],ids[1],ids[2]])), (jsonb_build_object('photos',ids[2:9])),
     (jsonb_build_object('photos',array[ids[1],ids[2],ids[9]])), ('{"notes":["x"]}'::jsonb),
+    ('{"age":"0"}'::jsonb), ('{"age":"1000"}'::jsonb), ('{"age":23}'::jsonb),
     ('{"captions":[]}'::jsonb), ('{"extra":"invalid"}'::jsonb), ('{"message":""}'::jsonb),
     ('{"opening_note":"  "}'::jsonb), ('{"sender":"  "}'::jsonb)
   ) invalid(patch) loop

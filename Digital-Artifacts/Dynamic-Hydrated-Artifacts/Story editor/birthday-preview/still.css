@@ -1,0 +1,53 @@
+/* The live frame is read-only. Playback uses the untouched scene layout. */
+*, *::before, *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+header, #start, #openMail, #read, #last, #lastFrame, .bottom, #replay, #spark, #peek,
+#photo-instructions, .print-expand, .cake-controls {display:none!important}
+#memories {overflow:hidden}
+#letter, .reading {scrollbar-width:none}
+@media(max-height:420px) {
+  #mail {display:grid;grid-template-columns:1fr 44%;grid-template-rows:1fr 1fr;padding:0 5%;gap:8px 14px;align-items:center;justify-items:center}
+  #mail .address {align-self:end;margin:0}
+  #mail .eyebrow {display:none}
+  #mail h1 {font-size:clamp(23px,8vw,36px);margin:0}
+  #mail .from {margin:0;align-self:start}
+  #mail .from p {font-size:19px;margin:0}
+  #mail .envelope {width:95%;grid-column:2;grid-row:1 / 3;margin:0}
+  #invitation {top:50%;left:28%;width:50%}
+  #painting {width:min(46vw,96vh);left:76%;bottom:1%}
+  .salute {font-size:min(8vw,18vh)}
+  .inscription {font-size:max(.38em,14px)}
+  #memories, .scene:is(.album,.endScene,.cakeScene,.mailScene) {display:flex;padding:0;justify-content:center;align-items:center;gap:0}
+  #memories h2, .scene .title, .machine {display:none}
+  #photos {--print:min(54vw,77vh);margin:0;width:100%}
+  #stack {width:min(60vw,70vh);aspect-ratio:.807}
+  #stack .print {display:flex;padding:4.8% 4.8% 2%}
+  #stack .print img {height:auto}
+  #stack .print span {display:flex;padding:0;font-size:clamp(11px,8.6cqw,16px)!important}
+  #stack .silent span {display:none}
+  #stack .print span {max-height:none}
+  #stack .silent:after {font-size:1.2rem}
+  #stack #favourite {scale:.72}
+  #output {width:min(53vw,70vh);margin:0}
+  #output .slot {position:relative;inset:auto;width:100%;aspect-ratio:1/1.3;transform:none}
+  .cakeScene #cake {width:min(60vw,95vh);margin:0;align-self:center}
+  #envelope {width:min(62vw,113vh);margin:0}
+  #letter:not(article), .reading {padding:10px 14px;display:block;overflow:auto;height:100dvh}
+  #letter article, article#letter {margin:auto;padding:20px 24px}
+  #dark {min-height:100dvh;gap:0;padding:0 5%}
+  #dark #pull {min-height:0;height:53dvh}
+  #dark .charm {width:24dvh}
+  #dark h2 {font-size:min(7vw,16dvh)}
+  #dark p, #pull .down {display:none}
+  #party {min-height:0;--size:min(43vw,86dvh)}
+  #party .occasion {inset:16% 47% 2% 4%;height:auto}
+  #party .greeting {font-size:min(6.6vw,15dvh)}
+  #party .dessert {right:5%;bottom:6%}
+  #final {padding:10px 6%;justify-content:center}
+  #final .dedication {gap:2px}
+  #final .dedication {margin:0}
+  #final h2 {font-size:min(29px,16dvh)}
+  #final .signature, #final .closing {margin-top:6px;font-size:18px}
+}
+
+/* Show only the caption being edited. Playback keeps the full carousel. */
+#photos .print:not([data-position=front]) .print-caption {visibility:hidden}

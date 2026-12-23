@@ -106,8 +106,92 @@ export async function* eveningEditorFiles() {
   for (const key of Object.keys(stories)) {
     const { source, files } = await readProductFiles(key);
     const shared = join(source, '..', 'Story editor');
-    const html = (await readFile(join(shared, 'index.html'), 'utf8'))
+    let html = (await readFile(join(shared, 'index.html'), 'utf8'))
       .replaceAll('{{title}}', stories[key].title).replaceAll('{{key}}', key);
+    if (key === 'for-those-days') {
+      const adapter = join(shared, 'for-those-days');
+      for (const name of ['bundle.js', 'bundle.css', 'still.css'])
+        yield [key + '/' + name, await readFile(join(adapter, name))];
+      html = html.replace('</head>', '<link rel="stylesheet" href="bundle.css"></head>')
+        .replace('<script src="editor.js">', '<script src="bundle.js"></script><script src="editor.js">');
+      yield [key + '/still.html', files.get('scene.html').toString()
+        .replace('</head>', '<link rel="stylesheet" href="still.css"></head>')
+        .replace('<body', '<body inert')];
+
+      // Expose the recipient's addressing and scene functions only inside the
+      // Store editor. Every playback starts fresh, even with an identical draft.
+      const gift = files.get('gift.js').toString();
+      const address = gift.indexOf("document.title='For Those Days");
+      const end = gift.indexOf('draw(0);', address);
+      const start = "go(Object.keys(opened).length?'letters':'cover',0,true);";
+      const desk = files.get('desk.js').toString();
+      if (address < 0 || end < 0 || !gift.includes(start) || !gift.includes('const draw=tieCord();') ||
+          !desk.includes('const motion = matchMedia'))
+        throw Error('For Those Days scene entry changed');
+      const placement = await readFile(join(adapter, 'placement.js'), 'utf8');
+      const scene = gift.slice(0, address) +
+        'function address({to,from,opening,closing}) {\n' + gift.slice(address, end) +
+        '}\n  address(story);\n  ' + gift.slice(end);
+      files.set('gift.js', scene
+        .replace('const draw=tieCord();', 'const draw=tieCord();\n  const localStorage = {getItem:()=>null, setItem:()=>{}};')
+        .replace(start, () => placement));
+      files.set('desk.js', desk
+        .replace('const motion = matchMedia', 'const motion = document.body.inert ? {matches:true,addEventListener(){}} : matchMedia'));
+    }
+    if (key === 'a-year-together' || key === 'the-rose-i-kept') {
+      // Add navigation only to the Store editor. Both its still and its player
+      // run the real gift builders, with a fresh in-memory copy of the draft.
+      const year = key === 'a-year-together';
+      const adapter = join(shared, 'anniversary');
+      for (const name of ['anniversary.js', 'anniversary.css', 'still.css'])
+        yield [key + '/' + name, await readFile(join(adapter, name))];
+      yield [key + '/placement.js', await readFile(join(adapter, year ? 'year.js' : 'rose.js'))];
+      html = html.replace('</head>', '<link rel="stylesheet" href="anniversary.css"></head>')
+        .replace('<script src="editor.js">', '<script src="anniversary.js"></script><script src="editor.js">');
+      const scene = files.get('scene.html').toString()
+        .replace('</body>', '<script src="placement.js"></script></body>');
+      yield [key + '/review.js', await readFile(join(adapter, 'review.js'))];
+      files.set('scene.html', scene.replace('</head>', '<script src="review.js"></script></head>'));
+      yield [key + '/still.html', scene.replace('<body', '<body inert')
+        .replace('</head>', '<link rel="stylesheet" href="still.css"></head>')];
+      if (year) {
+        // The recipient reads these three values once. The stationary view
+        // updates them without reloading the document as the buyer types.
+        const source = files.get('gift.js').toString();
+        if (!source.includes('const to=safe(S.to),from=safe(S.from),year=+S.year;') ||
+            !source.includes('const reduced=()=>matchMedia')) throw Error('Year scene entry changed');
+        files.set('gift.js', source.replace('const to=safe(S.to)', 'let to=safe(S.to)')
+          .replace('const reduced=()=>matchMedia', 'const reduced=()=>document.body.inert || matchMedia'));
+      }
+    }
+    if (['birthday-book', 'birthday-picnic', 'make-some-wishes'].includes(key)) {
+      for (const name of ['photo-crop.js', 'photo-crop.css'])
+        yield [key + '/' + name, await readFile(join(shared, name))];
+      html = html.replace('</head>', '<link rel="stylesheet" href="photo-crop.css"><script src="photo-crop.js"></script></head>');
+    }
+    if (key === 'birthday-picnic' || key === 'make-some-wishes') {
+      // Only the Store editor gets scene shortcuts. Keep the public demos and
+      // private renderer packages byte-for-byte independent of the form.
+      const adapter = join(shared, 'birthday-preview');
+      for (const name of ['birthday.js', 'birthday.css', 'still.css'])
+        yield [key + '/' + name, await readFile(join(adapter, name))];
+      html = html.replace('</head>', '<link rel="stylesheet" href="birthday.css"></head>')
+        .replace('<script src="editor.js">', '<script src="birthday.js"></script><script src="editor.js">');
+      yield [key + '/still.html', files.get('scene.html').toString()
+        .replace('</head>', '<link rel="stylesheet" href="still.css"></head>')
+        .replace('<body', '<body inert')];
+      if (key === 'birthday-picnic') {
+        // The scene builders are private to Picnic's closure. Insert the
+        // adapter there so that the live view uses the real cake and ticket.
+        const source = files.get('picnic.js').toString();
+        if (!source.includes('const ageDigits=') || !source.trimEnd().endsWith('})()'))
+          throw Error('Birthday Picnic scene entry changed');
+        files.set('picnic.js', source.trimEnd().slice(0, -4).replace('const ageDigits=', 'let ageDigits=') +
+          await readFile(join(adapter, 'picnic.js'), 'utf8') + '\n})()');
+      } else {
+        files.set('script.js', files.get('script.js') + '\n' + await readFile(join(adapter, 'wishes.js'), 'utf8'));
+      }
+    }
     if (key === 'birthday-book') {
       // Both views share the recipient's real page builders, fonts and art.
       // Only the editor package gets selection controls and chapter shortcuts.

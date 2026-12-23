@@ -1,9 +1,26 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router';
+import { useLinkClickHandler, useLocation, useNavigate } from 'react-router';
 import type { storeTicket } from '../data/store-tickets';
 import { GiftRibbon, ScarfDiamonds } from './StorefrontArtwork';
 import styles from './StorePreview.module.css';
+
+export function PreviewLink({ gift, className, children, label }: {
+  gift: ReturnType<typeof storeTicket>; className: string; children: ReactNode; label?: string;
+}) {
+  const { search, hash, state } = useLocation();
+  // Keep the demo URL usable before hydration. The dialog closes by going Back.
+  const openPreview = useLinkClickHandler({ search, hash: '#gift-preview' }, {
+    state: { storePreview: gift.id }, preventScrollReset: true, replace: false,
+  });
+
+  return <>
+    <a href={gift.directPreview} className={className} aria-label={label} rel="noreferrer" aria-haspopup="dialog" onClick={openPreview}>
+      {children}
+    </a>
+    {hash === '#gift-preview' && state?.storePreview === gift.id && <StorePreview gift={gift} />}
+  </>;
+}
 
 export function StorePreview({ gift }: { gift: ReturnType<typeof storeTicket> }) {
   const navigate = useNavigate();

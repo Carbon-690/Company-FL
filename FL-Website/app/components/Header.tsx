@@ -27,7 +27,8 @@ export function Header({ cinematic = false }: { cinematic?: boolean }) {
   const waitlistsRef = useRef<HTMLDetailsElement>(null);
   const location = useLocation();
   const storefront = location.pathname === '/gifts' || location.pathname === '/storefront-playground';
-  const paperPage = location.pathname.startsWith('/gifts/') || Boolean(policyFor(location.pathname)) || ['/custom', '/about', '/help', '/account', '/admin', '/auth/callback'].includes(location.pathname);
+  const occasion = location.pathname.startsWith('/occasions/');
+  const paperPage = occasion || location.pathname.startsWith('/gifts/') || Boolean(policyFor(location.pathname)) || ['/custom', '/about', '/help', '/account', '/admin', '/auth/callback'].includes(location.pathname);
   const sticky = storefront || paperPage;
   const previousPath = useRef(location.pathname);
   const menuMounted = menuOpen || menuExiting;
@@ -141,7 +142,7 @@ export function Header({ cinematic = false }: { cinematic?: boolean }) {
         <nav ref={navRef} className={styles.desktopNav} data-fit={navFits} aria-label="Main navigation" aria-hidden={navFits === false} inert={navFits === false}
           onClick={event => { if (menuOpen && event.target instanceof Element && event.target.closest('a')) closeMenu(); }}>
           <NavLink to="/" end className={({ isActive }) => isActive ? styles.active : ''}>Home</NavLink>
-          <NavLink to="/gifts" className={({ isActive }) => isActive || storefront ? styles.active : ''}>Gift Store</NavLink>
+          <NavLink to="/gifts" className={({ isActive }) => isActive || storefront || occasion ? styles.active : ''}>Gift Store</NavLink>
           <NavLink to="/custom" className={({ isActive }) => isActive ? styles.active : ''}>Custom Orders</NavLink>
           <details ref={waitlistsRef} className={styles.waitlists} onKeyDown={event => {
             if (event.key !== 'Escape' || !event.currentTarget.open) return;

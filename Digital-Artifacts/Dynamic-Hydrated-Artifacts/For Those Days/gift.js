@@ -130,36 +130,23 @@ const story = window.frameElement?.storyData || window.storySample;
     $('waiting').hidden=!waiting;
     $('date').textContent=waiting?'Sealed until '+pretty(l.date,true):'';
   }
-  const print=$('print').querySelector('button');
-  function turn(over) {
-    print.setAttribute('aria-pressed',String(over));
-    print.setAttribute('aria-label',over ? 'P.S. '+letters[selected].ps+' Turn the print back':
-      prints[letters[selected].art].alt+(letters[selected].ps?' · Turn over for a P.S.':''));
-    print.firstElementChild.setAttribute('aria-hidden',String(over));
-    print.lastElementChild.setAttribute('aria-hidden',String(!over));
-  }
-  print.onclick=()=>{
-    audio.start(); audio.play('turn');
-    turn(print.getAttribute('aria-pressed')!=='true');
-  };
+  const image=$('print').querySelector('img');
   function unfold(l) {
     const already=finished(), first=!opened[l.art];
     mark(l);
     finalDue=first && !already && finished();
     if(finalDue) lastNoteReady=true;
     $('subject').textContent=l.when;
-    $('message').textContent=l.body;
+    // Keep previously written notes readable on older gifts without a reverse side.
+    $('message').textContent=l.body+(l.ps?'\n\nP.S. '+l.ps:'');
     $('firstDate').textContent='Opened\n'+pretty(opened[l.art]);
-    $('ps').textContent=l.ps;
-    print.disabled=!l.ps;
-    const image=print.querySelector('img'), original=sleeves[selected].firstElementChild;
+    const original=sleeves[selected].firstElementChild;
     if(original.naturalWidth) {
       image.width=original.naturalWidth;
       image.height=original.naturalHeight;
     }
     image.src=prints[l.art].src;
     image.alt=prints[l.art].alt;
-    turn(false);
   }
   function liftPrint(source) {
     const sheet=$('reading').firstElementChild;
@@ -169,7 +156,6 @@ const story = window.frameElement?.storyData || window.storySample;
     }
     // The picture coming out of the pocket becomes the print on the sheet.
     // Align their centres and reveal the folded edges around that point.
-    const image=print.querySelector('img');
     const r=sheet.getBoundingClientRect(), p=image.getBoundingClientRect();
     const x=p.left+p.width/2, y=p.top+p.height/2;
     const dx=source.x-x, dy=source.y-y-scrollY;
@@ -183,7 +169,6 @@ const story = window.frameElement?.storyData || window.storySample;
       {transformOrigin, transform:'translate(0,0) rotate(0) scale(1)',clipPath:'inset(0px 0px 0px 0px)'}
     ],500);
     appear($('fold'),{opacity:0,transform:'translateY(12px)'},220,275);
-    appear(print.querySelector('.flip'),{opacity:0},200,100);
   }
   function liftedPrint() {
     const paper=$('breakSeal').querySelector('.insert'), image=paper.firstElementChild;

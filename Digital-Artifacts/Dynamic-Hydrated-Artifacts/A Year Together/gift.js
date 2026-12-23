@@ -10,7 +10,8 @@ const to=safe(S.to),from=safe(S.from),year=+S.year;
 const asset=(k,ext='webp')=>window.ASSETS?.[k]||'assets/'+k+'.'+ext;
 const im=(n,c='',alt='')=>`<img draggable="false" alt="${safe(alt)}" class="${c}" src="${asset(n)}">`;
 const photo=i=>S.photos[i];
-const print=(i,c='')=>`<img draggable="false" alt="${safe(S.memories[i]?.[0]||S.postscript||"One last photo")}" class="${c}" src="${safe(photo(i))}">`;
+const photoLabel=i=>S.memories[i] ? 'Photo '+(i+1)+', '+S.memories[i][0]+' '+year : S.postscript||'One last photo';
+const print=(i,c='')=>`<img draggable="false" alt="${safe(photoLabel(i))}" class="${c}" src="${safe(photo(i))}">`;
 const paths={
  gift:'<rect x="3" y="8" width="18" height="4" rx="1.3"/><path d="M5 12v8a1 1 0 001 1h12a1 1 0 001-1v-8M12 8v13M12 8C1 9 5 0 9 3c2 1 3 5 3 5Zm0 0c11 1 7-8 3-5-2 1-3 5-3 5Z"/>',
  audio:'<path d="M10 4.5 5.4 9H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.4L10 19.5a.88.88 0 0 0 1.5-.6V5a.85.85 0 0 0-1.5-.5ZM15.4 8.1a5.5 5.5 0 0 1 0 7.8M18.4 5a9.9 9.9 0 0 1 0 14"/>',
@@ -106,12 +107,12 @@ function nav(){
 function replay(){
  usedChapterActions.clear();
  film=0;pick=-1;vows.clear();opened=reverse=post=false;
- music.currentTime=0;go(0);
+ sound.resetRecord();go(0);
 }
 function go(p,first=false){
  if(p<0||p>lastChapter||locked||sheet.open)return;
  const prev=page;notice.className='';version++;page=p;cancelAnimationFrame(frame);
- sound.stopRecord();
+ if(prev===6)sound.finishHandoff();
  if(!first)cue('move',p);
  document.body.dataset.page=p;document.body.classList.toggle('cover',!p);
  document.body.classList.toggle('reading',p===letterChapter&&opened);
@@ -245,7 +246,7 @@ function memories(p){
  <div class="printControls"><div class="pins"></div>
  <button class="soft" id="print-next"></button></div>`;
  const holder=$('.prints'),slot=$('.slot'),camera=$('.instant');
- // Reserve room beneath the camera for a print with a multi-line title.
+ // Reserve room beneath the camera for the full print and its date.
  const sizePrint=new ResizeObserver(([{target}])=>{
    const extra=slot.offsetTop+target.offsetTop+target.offsetHeight+10-camera.offsetHeight;
    camera.style.marginBottom=Math.max(0,extra)+'px';
@@ -257,14 +258,14 @@ function memories(p){
   const old=$('.polaroid:not(.out)',holder);
   if(old){old.classList.add('out');old.inert=true;later(()=>old.remove(),520)}
   const card=el('button');card.className='polaroid';
-  card.innerHTML=`${print(film)}${icon('mail','readIcon')}<span>${safe(S.memories[film][0])}</span><small>${safe(S.memories[film][1])} ${year}</small>`;
-  card.setAttribute('aria-label','Read about '+S.memories[film][0]);card.onclick=()=>readMemory(film);
+  card.innerHTML=`${print(film)}${icon('mail','readIcon')}<span>${safe(S.memories[film][0])} ${year}</span>`;
+  card.setAttribute('aria-label','Read note for '+photoLabel(film));card.onclick=()=>readMemory(film);
   holder.appendChild(card);
   sizePrint.disconnect();
   sizePrint.observe(card);
   if(first)later(()=>cue('shutter'),182);else cue('shutter');
   const light=$('.bulb');if(!reduced())light.animate([{opacity:0},{opacity:1,offset:.1},{opacity:0}],{duration:490,delay:first?234:42});
-  $('.pins').innerHTML=S.memories.map((m,i)=>`<button data-pin="${i}" aria-label="Show ${safe(m[0])}" aria-pressed="${film===i}"><i></i></button>`).join('');
+  $('.pins').innerHTML=S.memories.map((_,i)=>`<button data-pin="${i}" aria-label="Show ${safe(photoLabel(i))}" aria-pressed="${film===i}"><i></i></button>`).join('');
   $$('[data-pin]').forEach((b,i)=>b.onclick=()=>showPic(i));
   $('#print-next').innerHTML=icon(film===4?'repeat':'gift')+(film===4?'First photo':'Next photo');
  }
@@ -273,13 +274,13 @@ function memories(p){
  showPic(film,true);
 }
 function readMemory(i){
- cue('page');const [title,month,msg]=S.memories[i];
- openSheet(`${safe(title)}`,`<p class="script">${safe(month)} ${year}</p>${print(i,'snap')}<p class="verse">${safe(msg)}</p><button class="soft fav">${icon('heart',pick===i?'filled':'')}${pick===i?'Use original photo':'Add to our card'}</button>`,'note');
+ cue('page');const [month,msg]=S.memories[i];
+ openSheet(`${safe(month)} ${year}`,`${print(i,'snap')}<p class="verse">${safe(msg)}</p><button class="soft fav">${icon('heart',pick===i?'filled':'')}${pick===i?'Use original photo':'Add to our card'}</button>`,'note');
  $('.fav',sheet).onclick=()=>{pick=pick===i?-1:i;cue('seal');sheet.close();notify(pick===i?'Photo added to our card.':'The original photo is back on our card.')};
 }
 function favourite(p){
- const [title,month,msg]=S.memories[0];
- p.innerHTML=`${heading('My favourite memory',`<em>${safe(title)}</em>`)}
+ const [month,msg]=S.memories[0];
+ p.innerHTML=`<h1>My favourite <em>memory</em></h1>
  <button class="postcard ${reverse?'flipped':''}" aria-label="Turn the photo over">
  <span class="inner"><span class="front side">${print(0)}${im('gem','sticker')}<span class="script">${safe(month)} ${year}</span></span>
  <span class="rear side">${im('flower')}<span class="script">${safe(msg)}</span><span>— ${from}</span></span></span></button>
@@ -331,7 +332,12 @@ function song(p){
   unlockNext();
   if(!music.paused){sound.stopRecord();cue('song');return}
   if(!sound.enabled){sound.toggle();updateSound()}
-  cue('song'); music.play().catch(error=>{if(page===6&&error.name!=='AbortError')notify("The song didn’t play. Tap to try again.")});
+  cue('song');
+  sound.playRecord().catch(error=>{
+   if(error.name==='AbortError')return;
+   sound.stopRecord();
+   if(page===6)notify("The song didn’t play. Tap to try again.");
+  });
  };
  paint();update();
 }

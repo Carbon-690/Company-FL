@@ -60,7 +60,7 @@ const entry = (page: Page) => section(page).getByRole('article', { name: 'Review
 test('public readers see real rating data, conditional badges, and a keyboard accessible drawer', async ({ page, isMobile }) => {
   const state = await setup(page);
   await page.goto('/gifts/melody-secret');
-  await expect(page).toHaveTitle('Melody Secret Personalized Digital Gift | Forever Link');
+  await expect(page).toHaveTitle('Melody Secret – A Love Confession with Music | Forever Link');
   const rating = page.getByRole('link', { name: /4\.0 out of 5 6 reviews/ });
   await expect(rating).toHaveAttribute('href', '#reviews');
   await rating.click();

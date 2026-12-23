@@ -9,6 +9,8 @@ Run website commands from `FL-Website/`. See the [beta checkpoint](beta-status.m
 - With Python 3 installed, run `npm run package:website -- /tmp/foreverlink-pages-UNIQUE` with an unused output path. By default the packager runs the Pages build, including the public catalogue snapshot and prerendered routes, then writes the public client package, manifest, and ZIP. It validates the public production configuration and excludes the server build, local-gift stack, and private files. Use `npm run build:pages` for a standalone build.
 - Check sitemap, robots, metadata, product and route status, and the private-route noindex response. Use `npm run test:seo` and the focused Pages/browser checks where the release affects these contracts. Older performance and SEO measurements are in [historical reports](../history/reports/).
 
+**Store order.** Direct visits to `/gifts` start in the order published with the Pages build. The catalogue refresh updates prices and removes unavailable gifts. It appends new gifts so existing cards stay in place during a reorder. Searches, filters and new in-app visits use the latest catalogue order. After changing the order in Admin, a fresh Pages build and release will update the opening order for direct visits.
+
 ## Deploy and verify
 
 1. Confirm the intended Supabase project, Cloudflare Pages project, and gift registries. Compare hosted migration history with [versioned migrations](../../supabase/migrations/). Record source version and a recovery point before applying an applicable migration.

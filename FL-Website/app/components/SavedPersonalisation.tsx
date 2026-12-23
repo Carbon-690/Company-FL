@@ -48,6 +48,9 @@ export function SavedPersonalisation({ record }: { record: PersonalizationRecord
         {data.responses?.map((response, i) => response && <div key={i}><dt>Mood response {i + 1}</dt><dd>{response}</dd></div>)}
         {data.answers?.map((answer, i) => answer && <div key={i}><dt>Answer {i + 1}</dt><dd>{answer}</dd></div>)}
         {data.age && <div><dt>Age</dt><dd>{data.age}</dd></div>}
+        {data.pose_photos?.map((slot, i) => slot && <div key={'pose-'+i}><dt>Camera pose {i+1}</dt>
+          <dd>{slot === '0' ? 'Original illustration' : slot.startsWith('art:')
+            ? ['Cake fight', 'Slow dance', 'Cheek kiss', 'Stargazing'][Number(slot.slice(4))] : 'Photo ' + slot}</dd></div>)}
         {data.year && <div><dt>{data.year} · {data.days} days together</dt><dd>{data.intro}</dd><dd>{data.day_note}</dd></div>}
         {data.stat_labels?.map((label, i) => <div key={i}><dt>{data.stat_values?.[i]} {label}</dt><dd>{data.stat_notes?.[i]}</dd></div>)}
         {data.track && <div><dt>{data.track} · {data.plays} plays</dt><dd>{data.artist}</dd></div>}
@@ -63,7 +66,7 @@ export function SavedPersonalisation({ record }: { record: PersonalizationRecord
         {photos.map((id, i) => {
           const index = i - (record.template_key === 'birthday-book' ? 2 : 0);
           return <div key={id}><dt>{index < 0 ? 'Cover photo ' + (i + 1) : 'Photo ' + (index + 1)}</dt>
-            {index >= 0 && <dd>{data.titles?.[index] && [data.months?.[index], data.titles[index]].filter(Boolean).join(' · ') + ' · '}{data.captions?.[index]}</dd>}<dd className={styles.file}>{filename(id)}</dd></div>;
+            {index >= 0 && <dd>{[data.months?.[index], data.captions?.[index]].filter(Boolean).join(' · ')}</dd>}<dd className={styles.file}>{filename(id)}</dd></div>;
         })}
         {data.notes?.map((note, i) => note && <div key={i}><dt>{data.apology ? 'Mood note' : record.template_key === 'birthday-airmail' ? 'Balloon' : 'Envelope'} {i + 1}</dt><dd>{note}</dd></div>)}
         {!music.length && !['make-some-wishes', 'birthday-airmail', 'birthday-picnic'].includes(record.template_key) && <div><dt>Music</dt><dd>Original music</dd></div>}

@@ -13,9 +13,9 @@
   const nextSteps = {
     names: { label: 'Your chat', page: 'messages' },
     messages: { label: 'Choose photos', page: 'photos' },
-    photos: { label: 'Write a letter', page: 'letter' },
+    photos: { label: 'When we meet', page: 'plans' },
+    plans: { label: 'Write a letter', page: 'letter' },
     letter: addPin,
-    advanced: { label: 'Save plans' },
   };
   const fieldError = document.createElement('p');
   fieldError.id = 'field-error';
@@ -27,12 +27,13 @@
   const field = name => form.elements.namedItem(name);
   const value = name => field(name).value.trim();
   const small = matchMedia('(max-width: 820px)');
-  const textPreview = () => ['messages', 'letter', 'advanced'].includes(scene);
+  const textPreview = () => ['messages', 'letter', 'plans'].includes(scene);
   const moment = $('#moment');
   const sampleFields = new Set();
+  // Preserve the wording of older drafts without asking new buyers to edit it.
+  let heading, finalMessage;
   const examples = {
-    to: sample.to, from: sample.from, heading: sample.heading, daysUntil: '46', daysTogether: '1762',
-    finalMessage: 'One day closer to that very long hug. ♡',
+    to: sample.to, from: sample.from, daysUntil: '46', daysTogether: '1762',
     letter: [sample.greeting, ...sample.paragraphs].join('\n\n'),
   };
   const put = (parent, tag, text = '', style = '') => {
@@ -48,19 +49,45 @@
     b.onclick = click;
     return b;
   };
-  sample.promises.forEach((line, i) => {
-    const input = put(put($('#vows'), 'label', 'Plan ' + (i + 1)), 'textarea');
-    input.name = 'plan' + i;
-    input.rows = 2;
-    input.maxLength = 100;
-    examples[input.name] = line;
-  });
   for (const input of all('[name]', form)) input.placeholder = examples[input.name];
   const fields = page => all('[data-page="' + page + '"] [name]');
   const group = page => $('[data-page="' + page + '"] .sample-option input');
   const preview = key => value(key) || examples[key];
-  const plans = () => sample.promises.map((_, i) => preview('plan' + i));
-  let cards = [], attachment, onUpdate, onContinue, advancedFrom, replacing, pending = false;
+  const plans = () => fields('plans').map(input => input.value);
+  function showPlans(lines) {
+    const list = $('#vows');
+    list.replaceChildren();
+    lines.forEach((line, i) => {
+      const row = put(list, 'div');
+      const label = put(row, 'label', 'Plan ' + (i + 1));
+      const remove = action(row, 'Remove', () => {
+        const remaining = plans();
+        remaining.splice(i, 1);
+        showPlans(remaining);
+        changed();
+        field('plan' + Math.min(i, remaining.length - 1)).focus();
+      });
+      remove.hidden = lines.length === 1;
+      remove.setAttribute('aria-label', 'Remove plan ' + (i + 1));
+      const input = put(row, 'textarea');
+      label.htmlFor = input.id = input.name = 'plan' + i;
+      input.rows = 2;
+      input.maxLength = 100;
+      input.required = true;
+      input.placeholder = 'What would you do together?';
+      input.value = line;
+    });
+    $('#add-plan').hidden = lines.length >= 5;
+    $('#plan-status').textContent = lines.length + ' of 5 plans';
+  }
+  $('#add-plan').onclick = () => {
+    const lines = plans();
+    if (lines.length >= 5) return;
+    showPlans([...lines, '']);
+    changed();
+    field('plan' + lines.length).focus();
+  };
+  let cards = [], attachment, onUpdate, onContinue, replacing, pending = false;
   const illustration = id => sample.memories.find(m => 'art:' + m.scene === id);
   const uploadSamples = [
     { title: 'Just us', note: 'I wish I could step back into this picture with you.' },
@@ -93,6 +120,10 @@
     };
   }
 
+  function cardText(i, key) {
+    if (!cards.length) return sample.memories[0][key];
+    return cards[i][key].trim() || (key === 'title' ? '[Your caption]' : '[Your note]');
+  }
   function image(parent, card, i) {
     if (card?.url) {
       const photo = put(parent, 'img', '', 'image');
@@ -105,11 +136,16 @@
   }
   function render() {
     $('#count').textContent = field('letter').value.length + ' / 3,000';
+    const label = scene === 'photos' && !cards.length ? 'Sample preview' : 'Live preview';
+    if (wideLabel.textContent !== label) {
+      wideLabel.textContent = label;
+      updatePreviewLabel();
+    }
     const scroll = moment.scrollTop;
     moment.replaceChildren();
     if (scene === 'names') {
       put(moment, 'p', 'For ' + preview('to') + ' ♡', 'dedication');
-      put(moment, 'h2', preview('heading'));
+      put(moment, 'h2', heading);
       put(moment, 'div', '', 'portrait');
       const counter = put(moment, 'div', '', 'counter');
       for (const [key, label] of [['daysUntil','until we meet'], ['daysTogether','of loving you']]) {
@@ -134,33 +170,57 @@
       }
       put(file, 'b', attachment ? attachment.type === 'application/pdf' ? 'PDF · ' + attachment.name : 'For you' : 'Train ticket');
       put(file, 'span', preview('from') + '  ♡  ' + preview('to'));
-      put(chat, 'p', preview('finalMessage'), 'line');
+      put(chat, 'p', finalMessage, 'line');
     } else if (scene === 'photos') {
       const flip = () => { reversed = !reversed; render(); $('.memory').focus({preventScroll:true}); };
       const card = action(moment, '', flip, 'memory' + (reversed ? ' back' : ''));
       if (!reversed) image(card, cards[index], index);
       const key = reversed ? 'note' : 'title';
-      put(card, 'span', cards[index]?.[key] || fallback(index)[key]);
+      put(card, 'span', cardText(index, key));
       action(moment, reversed ? 'See the front' : 'Read the back', flip).id = 'flip';
     } else if (scene === 'letter') {
       put(moment, 'article', preview('letter') + '\n\n— ' + preview('from'), 'letter');
-    } else if (scene === 'advanced') {
+    } else if (scene === 'plans') {
       put(moment, 'h2', 'When we meet…');
       const list = put(moment, 'div', '', 'plans');
-      plans().forEach((plan, i) => put(list, 'p', plan, document.activeElement === field('plan' + i) ? 'current' : ''));
+      plans().forEach((plan, i) => put(list, 'p', plan.trim() || '[Add a plan]', document.activeElement === field('plan' + i) ? 'current' : ''));
     }
     moment.scrollTop = scroll;
     if (scene === 'letter' && document.activeElement === field('letter')) followLine(field('letter'));
-    if (scene === 'advanced' && $('.current', moment)) $('.current', moment).scrollIntoView({block:'nearest'});
+    if (scene === 'plans' && $('.current', moment)) $('.current', moment).scrollIntoView({block:'nearest'});
+  }
+  const artDialog = $('#art-dialog');
+  const pickArt = $('#pick-art');
+  pickArt.onclick = () => artDialog.showModal();
+  $('#close-art').onclick = () => artDialog.close();
+
+  // Keep gaps in the editor only. Drafts and gifts contain actual pictures in display order.
+  let positions = [], requestedSlot;
+  const cardLabel = i => (illustration(cards[i].id) ? 'Illustration ' : 'Photo ') + (positions[i] + 1);
+  function addCards(items, start = 0) {
+    const free = [0,1,2,3,4].filter(slot => !positions.includes(slot));
+    // Include the tapped box while preserving the file picker's order.
+    const slots = free.slice(0, items.length);
+    if (free.indexOf(start) >= items.length) slots[slots.length - 1] = start;
+    items.forEach((card, n) => {
+      const slot = slots[n];
+      const at = positions.filter(pos => pos < slot).length;
+      positions.splice(at, 0, slot);
+      cards.splice(at, 0, card);
+    });
+    index = cards.indexOf(items[0]);
   }
   function select(i, back = false) {
     index = i;
     reversed = back;
     all('.photo-thumb').forEach((b,j) => b.setAttribute('aria-pressed', String(i === j)));
     all('#photo-fields > div').forEach((el,j) => el.hidden = i !== j);
-    $('#move-left').disabled = !i;
-    $('#move-right').disabled = i >= cards.length - 1;
-    $('#order-tip').textContent = cards.length ? (i+1) + ' of ' + cards.length : '';
+    $('#move-left').disabled = pending || !i;
+    $('#move-right').disabled = pending || i >= cards.length - 1;
+    const label = cards.length ? cardLabel(i) : '';
+    $('#order-tip').textContent = label;
+    $('#replace-photo').setAttribute('aria-label', 'Replace ' + label.toLowerCase() + ' with a photo');
+    $('#restore-photo').setAttribute('aria-label', 'Remove ' + label.toLowerCase());
     render();
   }
   function album() {
@@ -169,30 +229,43 @@
     strip.replaceChildren();
     box.replaceChildren();
     options.replaceChildren();
-    $('#photo-count').textContent = 'Choose 3–5 photos. Tap an illustration to add it, or upload your own.';
+    strip.style.setProperty('--slots', Math.max(3, cards.length));
+    $('#album-label').hidden = cards.length < 3;
+    $('.photo-actions').hidden = cards.length === 5;
+    $('#photo-count').textContent = cards.length < 3
+      ? cards.length + ' of 3 ' + (cards.some(c => illustration(c.id)) ? 'pictures' : 'photos') +
+        ' added · Add ' + (3 - cards.length) + ' more to continue'
+      : cards.length + ' of 5 added';
     for (const m of sample.memories) {
       const id = 'art:' + m.scene;
       const b = action(options, '', () => {
         if (pending || cards.length >= 5) return;
-        cards.push({id, title:'', note:''});
-        index = cards.length-1;
+        artDialog.close();
+        clearPhotoStatus();
+        addCards([{id, title:'', note:''}]);
         album();
         changed();
-      }, 'illustration ' + m.scene);
-      b.setAttribute('aria-label', 'Add illustration · ' + m.title);
+        all('.photo-thumb')[index].focus();
+        $('#order-status').textContent = m.title + ' added at position ' + (positions[index] + 1) + '.';
+      });
       const chosen = cards.some(c => c.id === id);
+      put(b, 'span', '', 'illustration ' + m.scene);
+      put(b, 'span', m.title);
+      b.setAttribute('aria-label', (chosen ? 'Already in your gift · ' : 'Add illustration · ') + m.title);
       b.classList.toggle('chosen', chosen);
       b.disabled = chosen || cards.length >= 5 || pending;
     }
     cards.forEach((card,i) => {
       const b = action(strip, '', () => {
+        clearPhotoStatus();
         select(i);
         if (small.matches) field('title' + i).scrollIntoView({block:'nearest'});
       }, 'photo-thumb custom');
-      b.setAttribute('aria-label', 'Photo ' + (i+1));
+      b.setAttribute('aria-label', cardLabel(i));
       image(b,card,i);
-      put(b,'span', String(i+1));
+      put(b,'span', String(positions[i]+1));
       b.draggable = true;
+      b.disabled = pending;
       b.ondragstart = e => e.dataTransfer.setData('text/plain', String(i));
       b.ondragover = e => e.preventDefault();
       b.ondrop = e => {
@@ -202,7 +275,7 @@
       };
       const slot = put(box, 'div');
       for (const [key, label, max] of [['title','Caption',32], ['note','On the back',140]]) {
-        const input = put(put(slot,'label',label + ' · ' + (i+1)), key === 'title' ? 'input' : 'textarea');
+        const input = put(put(slot,'label',label + ' · ' + (positions[i]+1)), key === 'title' ? 'input' : 'textarea');
         input.name = key + i;
         input.required = true;
         input.maxLength = max;
@@ -214,63 +287,119 @@
         input.onfocus = () => select(i, key === 'note');
       }
     });
+    for (let slot = 0; slot < 3; slot++) {
+      if (positions.includes(slot)) continue;
+      const b = action(strip, '', () => addPhotos(slot), 'empty-photo');
+      b.setAttribute('aria-label', 'Add photo ' + (slot + 1));
+      put(b, 'span', String(slot + 1));
+      b.disabled = pending;
+      strip.insertBefore(b, strip.children[slot]);
+    }
     $('#pick').disabled = cards.length >= 5 || pending;
-    $('#photo-tools').hidden = $('.photo-order').hidden = group('photos').parentElement.hidden = !cards.length;
+    pickArt.disabled = pending || !$('#art-picks button:enabled');
+    $('#photo-tools').hidden = group('photos').parentElement.hidden = !cards.length;
     select(Math.max(0,Math.min(index,cards.length-1)));
     syncSamples('photos');
   }
   function move(from,to) {
     if (pending || !cards[from] || !cards[to]) return;
+    clearPhotoStatus();
     cards.splice(to, 0, ...cards.splice(from,1));
     index = to;
     album();
     changed();
     all('.photo-thumb')[index].focus({preventScroll:true});
+    $('#order-status').textContent = 'Moved to position ' + (positions[index] + 1) + '.';
   }
   $('#move-left').onclick = () => move(index,index-1);
   $('#move-right').onclick = () => move(index,index+1);
   $('#restore-photo').onclick = () => {
     if (pending) return;
+    clearPhotoStatus();
+    const removed = cardLabel(index);
     discard(cards.splice(index,1)[0]);
+    positions.splice(index,1);
+    if (cards.length >= 3) positions = cards.map((_,i) => i);
     album();
     changed();
+    (all('.photo-thumb')[index] || $('#pick')).focus();
+    $('#order-status').textContent = removed + ' removed.';
   };
   function discard(item) {
     if (item?.id.startsWith('local-') && item.url) URL.revokeObjectURL(item.url);
   }
-  const picker = $('#photo-file');
-  $('#pick').onclick = () => { replacing = null; picker.multiple = true; picker.click(); };
+  const picker = $('#photo-file'), upload = $('#attachment-file'), status = $('#photo-status');
+  function clearPhotoStatus() {
+    status.textContent = '';
+    status.removeAttribute('data-warning');
+  }
+  function setPending(busy) {
+    pending = busy;
+    for (const b of all('#attach, #remove-file, #photo-tools button, .picks button')) b.disabled = busy;
+    for (const b of all('#art-picks button')) b.disabled = busy || cards.length >= 5 || b.classList.contains('chosen');
+    $('#pick').disabled = busy || cards.length >= 5;
+    pickArt.disabled = busy || !$('#art-picks button:enabled');
+    $('#move-left').disabled = busy || !index;
+    $('#move-right').disabled = busy || index >= cards.length - 1;
+  }
+  function addPhotos(slot) {
+    requestedSlot = slot;
+    replacing = null;
+    picker.multiple = true;
+    picker.click();
+  }
+  $('#pick').onclick = () => addPhotos();
   $('#replace-photo').onclick = () => { replacing = cards[index]; picker.multiple = false; picker.click(); };
   picker.onchange = async () => {
     const selected = Array.from(picker.files);
-    picker.value = '';
     if (!selected.length || pending) return;
-    pending = true;
-    const status = $('#photo-status');
-    status.textContent = 'Preparing photos…';
-    status.removeAttribute('data-warning');
-    const limit = replacing ? 1 : 5 - cards.length;
-    const warnings = [];
-    const incoming = [];
-    for (const file of selected.slice(0,limit)) {
-      try {
-        const photo = await preparePhoto(file);
-        if (replacing) {
-          discard(replacing);
-          Object.assign(replacing,photo);
-        } else incoming.push({ ...photo, title:'', note:'' });
-      } catch (error) { warnings.push(error.message); }
+    clearFieldError();
+    const target = replacing;
+    const limit = target ? 1 : 5 - cards.length;
+    const incoming = [], warnings = new Set();
+    let failed = 0;
+    clearPhotoStatus();
+    setPending(true);
+    try {
+      for (const [i, file] of selected.entries()) {
+        if (incoming.length === limit) {
+          warnings.add('Maximum 5 photos. Skipped ' + (selected.length - i) + ' extra.');
+          break;
+        }
+        status.textContent = 'Preparing photo ' + (i + 1) + ' of ' + selected.length + '…';
+        try {
+          incoming.push(await preparePhoto(file));
+        } catch (error) {
+          failed++;
+          warnings.add(error.message);
+        }
+      }
+      if (target && incoming.length) {
+        discard(target);
+        Object.assign(target, incoming[0]);
+        index = cards.indexOf(target);
+      } else if (incoming.length) {
+        addCards(incoming.map(photo => ({...photo, title:'', note:''})), requestedSlot);
+      }
+    } finally {
+      picker.value = '';
+      replacing = requestedSlot = null;
+      setPending(false);
     }
-    cards.push(...incoming);
-    if (selected.length > limit) warnings.push('Maximum 5 photos. Skipped ' + (selected.length-limit) + ' extra.');
-    status.textContent = warnings.join(' ');
-    status.toggleAttribute('data-warning', !!warnings.length);
-    pending = false;
-    if (!replacing) index = Math.max(0,cards.length-1);
-    album();
-    changed();
+    if (incoming.length) {
+      album();
+      changed();
+      if (scene === 'photos') all('.photo-thumb')[index].focus();
+    }
+    if (failed && target) warnings.add('Your original photo is still here.');
+    status.textContent = failed && incoming.length
+      ? incoming.length + (incoming.length === 1 ? ' photo added. ' : ' photos added. ') +
+        'Skipped ' + failed + (failed === 1 ? ' unreadable file.' : ' unreadable files.') +
+        (selected.length > incoming.length + failed ? ' Album full. Extra files skipped.' : '')
+      : [...warnings].join(' ');
+    status.toggleAttribute('data-warning', !!warnings.size);
+    if (warnings.size) status.scrollIntoView({block:'nearest'});
   };
-  const upload = $('#attachment-file');
   $('#attach').onclick = () => upload.click();
   function showAttachment() {
     $('#attachment-name').textContent = attachment?.name || 'Gift ticket';
@@ -280,50 +409,80 @@
   $('#remove-file').onclick = () => {
     discard(attachment);
     attachment = null;
+    $('#attachment-error').textContent = '';
     showAttachment();
     changed();
   };
+  // Read provider-backed files before consulting size or clearing the gallery
+  // picker. A changing Android file handle can otherwise fail during decode.
+  async function copyPickedFile(file, attachment = false) {
+    const reader = file.stream().getReader();
+    const chunks = [];
+    let size = 0;
+    try {
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (attachment && size > 10485760) throw Error('Choose a file up to 10 MB.');
+        chunks.push(value);
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
+    }
+    if (!size) throw Error('That file is empty. Choose another file.');
+    return new Blob(chunks, {type:file.type});
+  }
+  const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
   upload.onchange = async () => {
     const file = upload.files[0];
-    upload.value = '';
     if (!file || pending) return;
-    pending = true;
+    setPending(true);
     const error = $('#attachment-error');
     error.textContent = '';
-    const url = URL.createObjectURL(file);
+    let url;
     try {
-      if (!file.size || file.size > 10485760) throw Error('Choose a file up to 10 MB.');
-      if (file.type === 'application/pdf') {
-        if (await file.slice(0,5).text() !== '%PDF-') throw Error('Choose a valid PDF.');
+      if (![...imageTypes, 'application/pdf'].includes(file.type)) throw Error('Choose a JPG, PNG, WebP or PDF.');
+      const blob = await copyPickedFile(file, true);
+      url = URL.createObjectURL(blob);
+      if (blob.type === 'application/pdf') {
+        if (await blob.slice(0,5).text() !== '%PDF-') throw Error('Choose a valid PDF.');
       } else {
-        if (!['image/jpeg','image/png','image/webp'].includes(file.type)) throw Error('Choose an image or PDF.');
         const img = new Image();
         img.src = url;
         await img.decode();
       }
       discard(attachment);
-      attachment = {id:'local-' + crypto.randomUUID(), name:file.name.slice(-150), type:file.type, url, blob:file};
+      attachment = {id:'local-' + crypto.randomUUID(), name:file.name.slice(-150), type:blob.type, url, blob};
       showAttachment();
       changed();
     } catch (e) {
-      URL.revokeObjectURL(url);
-      error.textContent = e.message || 'Try another file.';
-    } finally { pending = false; }
+      if (url) URL.revokeObjectURL(url);
+      error.textContent = e instanceof DOMException ? 'Couldn’t read that file. Try another.' : e.message;
+    } finally {
+      upload.value = '';
+      setPending(false);
+    }
   };
   async function preparePhoto(file) {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw Error('Choose a JPEG, PNG or WebP photo.');
+    if (!imageTypes.includes(file.type)) throw Error('Choose a JPEG, PNG or WebP photo.');
     const img = new Image();
-    const url = URL.createObjectURL(file);
+    let url;
     try {
+      url = URL.createObjectURL(await copyPickedFile(file));
       img.src = url;
       await img.decode();
-      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      // Match the recipient's 1.09:1 print without an intermediate square crop.
+      const width = Math.min(img.naturalWidth, img.naturalHeight * 1.09);
+      const height = width / 1.09;
       const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = Math.min(side, 1200);
+      canvas.width = Math.round(Math.min(width, 1200));
+      canvas.height = Math.max(1, Math.round(canvas.width / 1.09));
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#fffaf3';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side,
+      ctx.drawImage(img, (img.naturalWidth - width) / 2, (img.naturalHeight - height) / 2, width, height,
         0, 0, canvas.width, canvas.height);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .92));
       if (!blob) throw Error();
@@ -331,7 +490,7 @@
     } catch {
       throw Error('Couldn’t read that photo. Try another image.');
     } finally {
-      URL.revokeObjectURL(url);
+      if (url) URL.revokeObjectURL(url);
     }
   }
   const songPicker = $('#song-file'), listen = $('#listen'), songError = $('#song-error');
@@ -373,7 +532,7 @@
     listen.title = label;
   }
   player.onplay = player.onpause = player.onended = playbackState;
-  listen.onclick = async () => {
+  listen.onclick = () => {
     if (pianoPlaying || !player.paused) return stopMusic();
     if (!song) {
       if (pianoStarted) sounds.toggle();
@@ -382,17 +541,23 @@
       playbackState();
       return;
     }
+    void playUploadedSong();
+  };
+  async function playUploadedSong() {
+    const track = song;
     songError.textContent = '';
-    if (!player.src) player.src = song ? song.url : sample.music;
+    if (!player.src) player.src = track.url;
     try { await player.play(); }
     catch (error) {
-      if (error.name !== 'AbortError') {
+      if (song === track && error.name !== 'AbortError') {
         const warning = scene === 'names' ? songError : $('#form-error');
-        warning.textContent = 'Couldn’t play this song. Try again or choose another file under Names.';
+        warning.textContent = error.name === 'NotAllowedError'
+          ? 'Tap the music button at the top to play your song.'
+          : 'Couldn’t play this song. Try again or choose another file under Names.';
         warning.scrollIntoView({ block: 'nearest' });
       }
     }
-  };
+  }
   $('#pick-song').onclick = () => { stopMusic(); songPicker.click(); };
   $('#original-song').onclick = () => {
     selectSong(null);
@@ -412,6 +577,7 @@
       const blob = await musicTools.prepare(file);
       if (version !== selectionVersion) return;
       selectSong({ id: 'local-' + crypto.randomUUID(), name: blob.name, url: URL.createObjectURL(blob), blob });
+      void playUploadedSong();
       save();
     } catch (error) {
       if (version === selectionVersion) songError.textContent = error.message || 'Try a different song.';
@@ -695,12 +861,11 @@
   };
   form.onfocusin = e => {
     if (e.target.name) {
-      if (scene === 'advanced') render();
+      if (scene === 'plans') render();
       scheduleFit();
     }
   };
   function show(page) {
-    if (page === 'advanced') advancedFrom = scene;
     $(page === 'names' ? '.soundtrack' : '.preview-actions').prepend(listen);
     clearFieldError();
     if (scene === 'secure') revealPin(false);
@@ -712,7 +877,7 @@
     document.body.classList.toggle('text-preview', textPreview());
     for (const panel of all('[data-page]')) panel.hidden = panel.dataset.page !== page;
     for (const button of all('nav button')) {
-      if (button.dataset.go === (page === 'advanced' ? advancedFrom : page)) button.setAttribute('aria-current','step');
+      if (button.dataset.go === page) button.setAttribute('aria-current','step');
       else button.removeAttribute('aria-current');
     }
     $('#previous').hidden = scene === 'names';
@@ -722,20 +887,20 @@
     render();
     form.scrollTop = moment.scrollTop = previewPane.scrollTop = 0;
     window.scrollTo(0,0);
-    const heading = $('[data-page="'+page+'"] h1');
-    heading.tabIndex = -1;
-    heading.focus({preventScroll:true});
+    const title = $('[data-page="'+page+'"] h1');
+    title.tabIndex = -1;
+    title.focus({preventScroll:true});
     scheduleFit();
   }
   for (const b of all('[data-go]')) b.onclick = () => show(b.dataset.go);
-  $('#previous').onclick = () => show(scene === 'advanced' ? advancedFrom : scene === 'secure' ? 'letter' : pages[pages.indexOf(scene)-1]);
+  $('#previous').onclick = () => show(pages[pages.indexOf(scene)-1]);
   function report(input, text) {
     clearFieldError();
     invalidField = input;
     input.setAttribute('aria-invalid','true');
     input.setAttribute('aria-errormessage',fieldError.id);
     fieldError.textContent = text;
-    (input.closest('label') || input).after(fieldError);
+    (input.closest('label, .photo-actions') || input).after(fieldError);
     input.focus({preventScroll:true});
     fieldError.scrollIntoView({block:'nearest'});
     return false;
@@ -745,12 +910,13 @@
     if (!songReady()) return false;
     if (page === 'photos' && cards.length < 3) {
       show(page);
-      return report($('#pick'),'Choose at least 3 photos. Gift illustrations count too.');
+      return report($('#pick'),'Add at least 3 photos or illustrations.');
     }
     const missing = fields(page).find(input => !input.validity.valid || (input.required && !input.value.trim()));
     if (missing) {
       if (page !== scene) show(page);
       if (page === 'photos') select(Number(missing.name.slice(-1)), missing.name.startsWith('note'));
+      if (page === 'plans') return report(missing, fields(page).length > 1 ? 'Write a plan or remove it.' : 'Add one plan to keep.');
       return report(missing, missing.inputMode === 'numeric' ? 'Enter 0 to 99,999 days using digits only.' : 'Fill this in or use the sample.');
     }
     if (page === 'secure' && pin && pin.length !== 4) {
@@ -766,19 +932,18 @@
       if (!pages.every(valid)) return;
       save(true);
       onContinue();
-    } else show(scene === 'advanced' ? advancedFrom : nextSteps[scene].page);
+    } else show(nextSteps[scene].page);
   };
   function giftData() {
     const [greeting, ...paragraphs] = preview('letter').split(/\n\s*\n/);
     const memories = cards.map((card, i) => ({
-      scene: fallback(i).scene, photo: card.url || '', title: card.title.trim() || fallback(i).title,
-      note: card.note.trim() || fallback(i).note,
+      scene: fallback(i).scene, photo: card.url || '', title: cardText(i, 'title'), note: cardText(i, 'note'),
     }));
     if (!memories.length) memories.push(...sample.memories);
     return {
-      ...sample, to:preview('to'), from:preview('from'), heading:preview('heading'),
+      ...sample, to:preview('to'), from:preview('from'), heading,
       sampleDaysToGo:Number(preview('daysUntil')) || 0, sampleDaysTogether:Number(preview('daysTogether')) || 0,
-      greeting, paragraphs, memories, promises:plans(), lastBubble:preview('finalMessage'),
+      greeting, paragraphs, memories, promises:plans().map(line => line.trim() || '[Add a plan]'), lastBubble:finalMessage,
       ticket:attachment?.url || '', ticketIsPDF:attachment?.type === 'application/pdf', music:song?.url || '',
     };
   }
@@ -814,10 +979,10 @@
     }
     const days = key => final ? String(Number(value(key))) : field(key).value;
     onUpdate({
-      recipient:field('to').value, sender:field('from').value, heading:field('heading').value,
+      recipient:field('to').value, sender:field('from').value, heading,
       daysUntil:days('daysUntil'), daysTogether:days('daysTogether'),
-      message:field('letter').value, finalMessage:field('finalMessage').value,
-      promises:final ? plans() : fields('advanced').map(input => input.value),
+      message:field('letter').value, finalMessage,
+      plansEdited:true, promises:final ? plans().map(line => line.trim()) : plans(),
       photos:cards.map(c => c.id), captions:cards.map(c => c.title), notes:cards.map(c => c.note),
       attachment:attachment?.id, attachmentName:attachment?.name, attachmentType:attachment?.type,
       musicIds:song ? [song.id] : [], musicNames:song ? [song.name] : [],
@@ -827,9 +992,16 @@
   function restore(draft,local,urls) {
     const media = id => ({id,url:local[id] ? URL.createObjectURL(local[id]) : urls[id]});
     sampleFields.clear();
-    for (const name of draft.sampleFields || []) sampleFields.add(name);
+    for (const name of draft.sampleFields || []) {
+      if (!/^(heading|finalMessage|plan[0-4])$/.test(name)) sampleFields.add(name);
+    }
     const data = {to:draft.recipient, from:draft.sender, letter:draft.message, ...draft};
-    for (const key in examples) field(key).value = key.startsWith('plan') ? draft.promises?.[Number(key.slice(4))] || '' : data[key] || '';
+    for (const key in examples) field(key).value = data[key] || '';
+    heading = draft.heading?.trim() || sample.heading;
+    finalMessage = draft.finalMessage?.trim() || 'One day closer to that very long hug. ♡';
+    // The old five-slot editor stored an untouched suggestion as an empty string.
+    const lines = draft.promises?.length ? draft.promises : sample.promises;
+    showPlans(lines.map((line, i) => lines.length === 5 && !draft.plansEdited && !line.trim() ? sample.promises[i] : line));
     pin = draft.pin || '';
     renderPin();
     index = 0;
@@ -837,6 +1009,7 @@
       ...media(id), title:draft.captions[i], note:draft.notes[i],
       titleSample:sampleFields.has('title'+i), noteSample:sampleFields.has('note'+i),
     }));
+    positions = cards.map((_,i) => i);
     attachment = draft.attachment ? {...media(draft.attachment), name:draft.attachmentName, type:draft.attachmentType} : null;
     showAttachment();
     selectSong(draft.musicIds?.[0] ? {...media(draft.musicIds[0]), name:draft.musicNames[0]} : null);
@@ -878,7 +1051,8 @@
     $('#restart').close();
     cards.forEach(discard);
     discard(attachment);
-    $('#photo-status').textContent = $('#attachment-error').textContent = '';
+    clearPhotoStatus();
+    $('#attachment-error').textContent = '';
     restore({}, {}, {});
     save();
   };
